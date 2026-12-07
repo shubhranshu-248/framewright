@@ -1,0 +1,14 @@
+{
+  "name": "@framewright/engine",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "TypeScript bridge to the fw-wasm engine: worker pool, message protocol, typed API",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
