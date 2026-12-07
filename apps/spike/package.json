@@ -8,6 +8,9 @@
     "build": "vite build",
     "preview": "vite preview"
   },
+  "dependencies": {
+    "mp4box": "^0.5.2"
+  },
   "devDependencies": {
     "vite": "^6.0.0"
   }
