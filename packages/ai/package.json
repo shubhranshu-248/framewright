@@ -1,0 +1,14 @@
+{
+  "name": "@framewright/ai",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "AI model registry, download/cache manager and inference workers for Framewright",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
