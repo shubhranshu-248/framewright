@@ -10,3 +10,5 @@ fw-core = { path = "../fw-core" }
 wgpu = { workspace = true }
 log = { workspace = true }
 thiserror = { workspace = true }
+bytemuck = { version = "1", features = ["derive"] }
+bytemuck_derive = "1"

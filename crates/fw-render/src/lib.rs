@@ -7,3 +7,4 @@
 #![deny(warnings)]
 
 pub mod gpu;
+pub mod frame_upload;
