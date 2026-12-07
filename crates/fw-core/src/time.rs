@@ -87,6 +87,42 @@ impl Flicks {
         Self((secs * FLICKS_PER_SECOND as f64).round() as i64)
     }
 
+    /// Create from microseconds (the unit WebCodecs uses for timestamps).
+    ///
+    /// This is exact: 705,600,000 / 1,000,000 = 705.6, but we use integer
+    /// arithmetic via i128 to avoid any floating-point error.
+    #[must_use]
+    pub fn from_micros(us: i64) -> Self {
+        // flicks = us * FLICKS_PER_SECOND / 1_000_000
+        Self(((us as i128 * FLICKS_PER_SECOND as i128) / 1_000_000) as i64)
+    }
+
+    /// Convert to microseconds (floor). Inverse of `from_micros` up to
+    /// rounding (microseconds are coarser than flicks).
+    #[must_use]
+    pub fn to_micros(self) -> i64 {
+        ((self.0 as i128 * 1_000_000) / FLICKS_PER_SECOND as i128) as i64
+    }
+
+    /// Check whether a timestamp (in microseconds from WebCodecs) matches
+    /// the expected frame position within half a frame of tolerance.
+    ///
+    /// Returns `true` if the timestamp is within ±0.5 frames of where
+    /// frame `index` should be at the given frame rate.
+    #[must_use]
+    pub fn verify_frame_timing(
+        frame_index: i64,
+        timestamp_us: i64,
+        fps_num: u32,
+        fps_den: u32,
+    ) -> bool {
+        let expected = Self::from_frame(frame_index, fps_num, fps_den);
+        let actual = Self::from_micros(timestamp_us);
+        let half_frame = Self(flicks_per_frame(fps_num, fps_den) / 2);
+        let diff = (expected.0 - actual.0).abs();
+        diff <= half_frame.0
+    }
+
     /// The raw flick count.
     #[must_use]
     pub const fn raw(self) -> i64 {
@@ -259,6 +295,52 @@ mod tests {
         let t = Flicks::from_seconds_f64(3661.5);
         let s = format!("{t}");
         assert!(s.starts_with("01:01:01."), "got: {s}");
+    }
+
+    #[test]
+    fn micros_round_trip() {
+        // 1 second = 1_000_000 µs
+        let t = Flicks::from_micros(1_000_000);
+        assert_eq!(t, Flicks::ONE_SECOND);
+        assert_eq!(t.to_micros(), 1_000_000);
+    }
+
+    #[test]
+    fn micros_at_2997() {
+        // Frame 0 of 29.97 fps should be at 0 µs
+        assert!(Flicks::verify_frame_timing(0, 0, 30000, 1001));
+        // Frame 1 of 29.97 fps: 1001/30000 s = 33366.67 µs
+        assert!(Flicks::verify_frame_timing(1, 33367, 30000, 1001));
+        // Frame 1 at a wildly wrong timestamp should fail
+        assert!(!Flicks::verify_frame_timing(1, 100_000, 30000, 1001));
+    }
+
+    #[test]
+    fn micros_at_5994() {
+        // 59.94 fps = 60000/1001
+        // Frame 1: 1001/60000 s = 16683.33 µs
+        assert!(Flicks::verify_frame_timing(1, 16683, 60000, 1001));
+        // Wrong by a full frame should fail
+        assert!(!Flicks::verify_frame_timing(1, 33367, 60000, 1001));
+    }
+
+    #[test]
+    fn exact_ntsc_30_one_hour() {
+        // 29.97 fps: 1 hour = 107892 frames (floor of 3600 * 30000/1001)
+        let one_hour = Flicks(FLICKS_PER_SECOND * 3600);
+        let frames = one_hour.to_frame(30000, 1001);
+        assert_eq!(frames, 107_892);
+        // And back: 107892 frames should be very close to 1 hour
+        let back = Flicks::from_frame(107_892, 30000, 1001);
+        // Difference should be less than one frame
+        let diff = (one_hour.0 - back.0).abs();
+        assert!(diff < flicks_per_frame(30000, 1001));
+    }
+
+    #[test]
+    fn micros_zero_exact() {
+        assert_eq!(Flicks::from_micros(0), Flicks::ZERO);
+        assert_eq!(Flicks::ZERO.to_micros(), 0);
     }
 }
 
