@@ -1,0 +1,30 @@
+[package]
+name = "fw-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WASM bindings for Framewright engine (wasm-bindgen + threads)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fw-core = { path = "../fw-core" }
+fw-render = { path = "../fw-render" }
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+    "console",
+    "Navigator",
+    "Gpu",
+    "GpuAdapter",
+    "GpuAdapterInfo",
+    "Window",
+] }
+wgpu = { workspace = true }
+log = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
+console_log = "1"
+console_error_panic_hook = "0.1"

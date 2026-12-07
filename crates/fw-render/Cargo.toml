@@ -1,0 +1,12 @@
+[package]
+name = "fw-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "wgpu-based compositor and render graph for Framewright"
+
+[dependencies]
+fw-core = { path = "../fw-core" }
+wgpu = { workspace = true }
+log = { workspace = true }
+thiserror = { workspace = true }
