@@ -1,0 +1,14 @@
+{
+  "name": "@framewright/media-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "WebCodecs decode, Mediabunny demux/mux and proxy pipeline for Framewright",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
