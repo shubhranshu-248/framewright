@@ -8,3 +8,5 @@
 
 pub mod gpu;
 pub mod frame_upload;
+pub mod texture_pool;
+pub mod compositor;
