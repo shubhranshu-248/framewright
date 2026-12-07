@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/fw-core",
     "crates/fw-render",
+    "crates/fw-audio",
     "crates/fw-wasm",
 ]
 
