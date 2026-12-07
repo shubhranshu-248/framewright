@@ -229,7 +229,9 @@ async function decodeWithMp4box(
   await videoDecoder.flush();
   videoDecoder.close();
 
-  // Build stats
+  // Build stats. videoConfig is assigned in the mp4box onReady callback,
+  // which TypeScript's flow analysis cannot see, so re-widen it here.
+  const usedConfig = videoConfig as VideoDecoderConfig | null;
   const perFrameMs = videoFrames.map((f) => f.decodeMs);
   const totalDecodeMs = perFrameMs.reduce((a, b) => a + b, 0);
 
@@ -240,10 +242,10 @@ async function decodeWithMp4box(
     avgFrameMs: totalDecodeMs / videoFrames.length,
     minFrameMs: Math.min(...perFrameMs),
     maxFrameMs: Math.max(...perFrameMs),
-    hardwareAcceleration: videoConfig?.hardwareAcceleration ?? "unknown",
-    codec: videoConfig?.codec ?? "unknown",
-    width: videoConfig?.codedWidth ?? 0,
-    height: videoConfig?.codedHeight ?? 0,
+    hardwareAcceleration: usedConfig?.hardwareAcceleration ?? "unknown",
+    codec: usedConfig?.codec ?? "unknown",
+    width: usedConfig?.codedWidth ?? 0,
+    height: usedConfig?.codedHeight ?? 0,
   };
 
   const result: DecodeResult = {

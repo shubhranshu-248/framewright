@@ -276,7 +276,7 @@ function deinterleaveToPlanes(
   interleaved: Float32Array,
   frames: number,
   channels: number,
-): Float32Array {
+): Float32Array<ArrayBuffer> {
   const planar = new Float32Array(frames * channels);
   for (let ch = 0; ch < channels; ch++) {
     for (let s = 0; s < frames; s++) {

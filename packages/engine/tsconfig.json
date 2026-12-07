@@ -12,7 +12,17 @@
     "sourceMap": true,
     "outDir": "dist",
     "rootDir": "src",
-    "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"]
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable",
+      "WebWorker"
+    ],
+    "types": [
+      "@webgpu/types"
+    ]
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }
