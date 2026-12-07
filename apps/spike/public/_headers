@@ -1,0 +1,5 @@
+# Cloudflare Pages headers for cross-origin isolation (ADR-009).
+# Required for SharedArrayBuffer and WASM threads.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
