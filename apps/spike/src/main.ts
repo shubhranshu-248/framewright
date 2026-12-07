@@ -109,7 +109,9 @@ async function loadWasm(): Promise<void> {
     // During development, the path is relative to the spike app root.
     const wasm = await import("../../../crates/fw-wasm/pkg/fw_wasm.js");
 
-    // wasm_entry() is called automatically via wasm-bindgen(start)
+    // --target web output must be instantiated before any export is called;
+    // init runs wasm_entry() through wasm-bindgen(start).
+    await wasm.default();
     report.wasm_loaded = true;
 
     // Test probe_capabilities from WASM
