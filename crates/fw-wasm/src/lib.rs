@@ -29,7 +29,7 @@ pub fn probe_capabilities() -> String {
     // On non-wasm targets this is a stub for tests.
     #[cfg(not(target_arch = "wasm32"))]
     {
-        return serde_json_stub();
+        serde_json_stub()
     }
 
     #[cfg(target_arch = "wasm32")]

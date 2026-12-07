@@ -16,7 +16,7 @@
 
 use wgpu::{
     BindGroup, BindGroupLayout, CommandEncoder, Device, Queue,
-    RenderPipeline, Sampler, Texture, TextureFormat, TextureUsages, TextureView,
+    RenderPipeline, Sampler, TextureFormat, TextureUsages, TextureView,
 };
 
 use crate::texture_pool::TexturePool;
@@ -211,6 +211,8 @@ impl SpikeCompositor {
     ///
     /// All textures come from the pool and are returned after use.
     /// The result is written to `output`.
+    // Spike signature; the render graph (P3/P4) replaces it with a frame context.
+    #[allow(clippy::too_many_arguments)]
     pub fn composite_frame(
         &self,
         device: &Device,
