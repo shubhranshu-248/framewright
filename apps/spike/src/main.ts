@@ -107,7 +107,7 @@ async function loadWasm(): Promise<void> {
   try {
     // The WASM module is built by wasm-pack and placed in pkg/.
     // During development, the path is relative to the spike app root.
-    const wasm = await import("../../crates/fw-wasm/pkg/fw_wasm.js");
+    const wasm = await import("../../../crates/fw-wasm/pkg/fw_wasm.js");
 
     // wasm_entry() is called automatically via wasm-bindgen(start)
     report.wasm_loaded = true;
