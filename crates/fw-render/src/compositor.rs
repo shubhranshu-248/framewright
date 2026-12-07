@@ -15,8 +15,8 @@
 //! texture pool is warm.
 
 use wgpu::{
-    BindGroup, BindGroupLayout, CommandEncoder, Device, Queue,
-    RenderPipeline, Sampler, TextureFormat, TextureUsages, TextureView,
+    BindGroup, BindGroupLayout, CommandEncoder, Device, Queue, RenderPipeline, Sampler,
+    TextureFormat, TextureUsages, TextureView,
 };
 
 use crate::texture_pool::TexturePool;
@@ -148,11 +148,7 @@ impl SpikeCompositor {
 
         let blur_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blur_bgl"),
-            entries: &[
-                entry_texture(0),
-                entry_sampler(1),
-                entry_uniform(2),
-            ],
+            entries: &[entry_texture(0), entry_sampler(1), entry_uniform(2)],
         });
 
         let blur_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -238,15 +234,28 @@ impl SpikeCompositor {
             radius: params.blur_radius,
             _pad: 0.0,
         };
-        queue.write_buffer(&self.blur_uniform_buf, 0, bytemuck::bytes_of(&blur_h_uniforms));
+        queue.write_buffer(
+            &self.blur_uniform_buf,
+            0,
+            bytemuck::bytes_of(&blur_h_uniforms),
+        );
 
         let blur_h_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blur_h_bg"),
             layout: &self.blur_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(fg) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.blend_sampler) },
-                wgpu::BindGroupEntry { binding: 2, resource: self.blur_uniform_buf.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(fg),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.blend_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: self.blur_uniform_buf.as_entire_binding(),
+                },
             ],
         });
 
@@ -261,15 +270,28 @@ impl SpikeCompositor {
             radius: params.blur_radius,
             _pad: 0.0,
         };
-        queue.write_buffer(&self.blur_uniform_buf, 0, bytemuck::bytes_of(&blur_v_uniforms));
+        queue.write_buffer(
+            &self.blur_uniform_buf,
+            0,
+            bytemuck::bytes_of(&blur_v_uniforms),
+        );
 
         let blur_v_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blur_v_bg"),
             layout: &self.blur_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&blur_h_view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.blend_sampler) },
-                wgpu::BindGroupEntry { binding: 2, resource: self.blur_uniform_buf.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&blur_h_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.blend_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: self.blur_uniform_buf.as_entire_binding(),
+                },
             ],
         });
 
@@ -291,16 +313,32 @@ impl SpikeCompositor {
             _pad0: 0,
             _pad1: 0,
         };
-        queue.write_buffer(&self.blend_uniform_buf, 0, bytemuck::bytes_of(&blend_uniforms));
+        queue.write_buffer(
+            &self.blend_uniform_buf,
+            0,
+            bytemuck::bytes_of(&blend_uniforms),
+        );
 
         let blend_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blend_bg"),
             layout: &self.blend_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(bg) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&blur_v_view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.blend_sampler) },
-                wgpu::BindGroupEntry { binding: 3, resource: self.blend_uniform_buf.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(bg),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&blur_v_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.blend_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: self.blend_uniform_buf.as_entire_binding(),
+                },
             ],
         });
 

@@ -52,13 +52,16 @@ pub async fn init_gpu() -> Result<GpuContext, GpuInitError> {
     let info: AdapterInfo = adapter.get_info().into();
 
     let (device, queue) = adapter
-        .request_device(&DeviceDescriptor {
-            label: Some("fw-render"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::downlevel_webgl2_defaults()
-                .using_resolution(adapter.limits()),
-            memory_hints: wgpu::MemoryHints::Performance,
-        }, None)
+        .request_device(
+            &DeviceDescriptor {
+                label: Some("fw-render"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits()),
+                memory_hints: wgpu::MemoryHints::Performance,
+            },
+            None,
+        )
         .await
         .map_err(GpuInitError::DeviceRequest)?;
 

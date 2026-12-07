@@ -45,7 +45,7 @@ fn serde_json_stub() -> String {
 
 #[cfg(target_arch = "wasm32")]
 fn probe_capabilities_web() -> String {
-    use js_sys::{global, Reflect};
+    use js_sys::{Reflect, global};
 
     let global = global();
 

@@ -6,7 +6,7 @@
 
 #![deny(warnings)]
 
-pub mod gpu;
-pub mod frame_upload;
-pub mod texture_pool;
 pub mod compositor;
+pub mod frame_upload;
+pub mod gpu;
+pub mod texture_pool;

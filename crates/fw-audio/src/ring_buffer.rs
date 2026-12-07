@@ -62,11 +62,7 @@ impl RingReader {
     pub fn available(&self, write_idx: u32, read_idx: u32) -> usize {
         let w = write_idx as usize;
         let r = read_idx as usize;
-        if w >= r {
-            w - r
-        } else {
-            self.capacity - r + w
-        }
+        if w >= r { w - r } else { self.capacity - r + w }
     }
 }
 

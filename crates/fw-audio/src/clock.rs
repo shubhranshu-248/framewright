@@ -7,7 +7,7 @@
 //!
 //! This module provides the conversion and the drift measurement.
 
-use fw_core::time::{Flicks, FLICKS_PER_SECOND};
+use fw_core::time::{FLICKS_PER_SECOND, Flicks};
 
 /// State of the audio clock.
 #[derive(Debug, Clone)]
@@ -26,8 +26,7 @@ impl AudioClock {
     /// `sample_rate` is the AudioContext sample rate (usually 48000).
     /// `output_latency_secs` is `AudioContext.outputLatency` (browser-reported).
     pub fn new(sample_rate: u32, output_latency_secs: f64) -> Self {
-        let output_latency_flicks =
-            (output_latency_secs * FLICKS_PER_SECOND as f64).round() as i64;
+        let output_latency_flicks = (output_latency_secs * FLICKS_PER_SECOND as f64).round() as i64;
         Self {
             sample_rate,
             output_latency_secs,
@@ -168,8 +167,7 @@ impl DriftProbe {
 
     /// Whether drift stayed under one frame duration (the GO threshold).
     pub fn within_one_frame(&self) -> bool {
-        let frame_ms = Flicks::from_frame(1, self.fps_num, self.fps_den)
-            .to_seconds_f64() * 1000.0;
+        let frame_ms = Flicks::from_frame(1, self.fps_num, self.fps_den).to_seconds_f64() * 1000.0;
         self.max_drift_ms() < frame_ms
     }
 }

@@ -15,9 +15,8 @@
 //! Both paths produce a `FrameTexture` that the compositor reads.
 
 use wgpu::{
-    BindGroup, BindGroupLayout, Device, Queue, RenderPipeline,
-    Sampler, Texture, TextureDescriptor, TextureFormat, TextureUsages,
-    TextureView,
+    BindGroup, BindGroupLayout, Device, Queue, RenderPipeline, Sampler, Texture, TextureDescriptor,
+    TextureFormat, TextureUsages, TextureView,
 };
 
 /// Which upload path is in use.
@@ -99,48 +98,46 @@ impl FrameUploadPipeline {
             source: wgpu::ShaderSource::Wgsl(shader_source.into()),
         });
 
-        let bind_group_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("frame_upload_bgl"),
-                entries: &[
-                    // source texture
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("frame_upload_bgl"),
+            entries: &[
+                // source texture
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    // sampler
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
+                    count: None,
+                },
+                // sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                // color params uniform
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                    // color params uniform
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
-            });
+                    count: None,
+                },
+            ],
+        });
 
-        let pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("frame_upload_pl"),
-                bind_group_layouts: &[&bind_group_layout],
-                push_constant_ranges: &[],
-            });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("frame_upload_pl"),
+            bind_group_layouts: &[&bind_group_layout],
+            push_constant_ranges: &[],
+        });
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("frame_upload"),
@@ -249,11 +246,7 @@ impl FrameUploadPipeline {
     ///
     /// `source_view` is the staging texture (option C) or the external
     /// texture view (option B).
-    pub fn create_bind_group(
-        &self,
-        device: &Device,
-        source_view: &TextureView,
-    ) -> BindGroup {
+    pub fn create_bind_group(&self, device: &Device, source_view: &TextureView) -> BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame_upload_bg"),
             layout: &self.bind_group_layout,
@@ -282,10 +275,6 @@ impl FrameUploadPipeline {
             _pad1: 0,
             _pad2: 0,
         };
-        queue.write_buffer(
-            &self.params_buffer,
-            0,
-            bytemuck::bytes_of(&params),
-        );
+        queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 }

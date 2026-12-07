@@ -5,7 +5,7 @@
 //! from 8 kHz to 192 kHz. Floating-point seconds never enter the model.
 
 use std::fmt;
-use std::ops::{Add, Sub, Mul, Div, Neg};
+use std::ops::{Add, Div, Mul, Neg, Sub};
 
 /// One flick = 1/705,600,000 of a second.
 pub const FLICKS_PER_SECOND: i64 = 705_600_000;
@@ -33,8 +33,7 @@ impl Flicks {
         assert!(fps_num > 0 && fps_den > 0, "frame rate must be positive");
         // flicks_per_frame = FLICKS_PER_SECOND * fps_den / fps_num
         // To stay exact: multiply before dividing, using i128 to avoid overflow.
-        let flicks_per_frame =
-            (FLICKS_PER_SECOND as i128 * fps_den as i128) / fps_num as i128;
+        let flicks_per_frame = (FLICKS_PER_SECOND as i128 * fps_den as i128) / fps_num as i128;
         Self((frame as i128 * flicks_per_frame) as i64)
     }
 
@@ -45,8 +44,7 @@ impl Flicks {
     #[must_use]
     pub fn from_sample(sample: i64, sample_rate: u32) -> Self {
         assert!(sample_rate > 0, "sample rate must be positive");
-        let flicks_per_sample =
-            (FLICKS_PER_SECOND as i128) / sample_rate as i128;
+        let flicks_per_sample = (FLICKS_PER_SECOND as i128) / sample_rate as i128;
         Self((sample as i128 * flicks_per_sample) as i64)
     }
 
@@ -57,8 +55,7 @@ impl Flicks {
     #[must_use]
     pub fn to_frame(self, fps_num: u32, fps_den: u32) -> i64 {
         assert!(fps_num > 0 && fps_den > 0, "frame rate must be positive");
-        let flicks_per_frame =
-            (FLICKS_PER_SECOND as i128 * fps_den as i128) / fps_num as i128;
+        let flicks_per_frame = (FLICKS_PER_SECOND as i128 * fps_den as i128) / fps_num as i128;
         (self.0 as i128 / flicks_per_frame) as i64
     }
 
@@ -69,8 +66,7 @@ impl Flicks {
     #[must_use]
     pub fn to_sample(self, sample_rate: u32) -> i64 {
         assert!(sample_rate > 0, "sample rate must be positive");
-        let flicks_per_sample =
-            (FLICKS_PER_SECOND as i128) / sample_rate as i128;
+        let flicks_per_sample = (FLICKS_PER_SECOND as i128) / sample_rate as i128;
         (self.0 as i128 / flicks_per_sample) as i64
     }
 
@@ -258,8 +254,15 @@ mod tests {
     #[test]
     fn frame_round_trip() {
         for &(num, den) in &[
-            (24, 1), (25, 1), (30, 1), (48, 1), (50, 1), (60, 1),
-            (30000, 1001), (60000, 1001), (24000, 1001),
+            (24, 1),
+            (25, 1),
+            (30, 1),
+            (48, 1),
+            (50, 1),
+            (60, 1),
+            (30000, 1001),
+            (60000, 1001),
+            (24000, 1001),
         ] {
             for frame in [0, 1, 100, 1_000, 86_400i64] {
                 let t = Flicks::from_frame(frame, num, den);
