@@ -2,15 +2,20 @@ import { useEffect } from "react";
 import { TopBar } from "./shell/TopBar";
 import { PageHost } from "./shell/PageHost";
 import { installPageShortcuts } from "./shell/shortcuts";
+import { installEditShortcuts } from "./shell/edit-shortcuts";
 import { warmAllPages } from "./shell/preload";
+import { RecoveryBanner, StatusLine } from "./shell/RecoveryBanner";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
+  useEffect(() => installEditShortcuts(), []);
   useEffect(() => warmAllPages(), []);
   return (
     <div className="app">
       <TopBar />
+      <RecoveryBanner />
       <PageHost />
+      <StatusLine />
     </div>
   );
 }

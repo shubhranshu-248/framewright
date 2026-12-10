@@ -14,7 +14,8 @@ button { font: inherit; color: inherit; }
 
 .app {
   display: grid;
-  grid-template-rows: var(--fw-titlebar) minmax(0, 1fr);
+  /* top bar, recovery banner (when shown), pages, status line */
+  grid-template-rows: var(--fw-titlebar) auto minmax(0, 1fr) 22px;
   height: 100%;
 }
 
@@ -101,7 +102,7 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 860px) {
   /* Touch layout: page tabs move to a bottom bar with 44 px targets. */
-  .app { grid-template-rows: var(--fw-titlebar) minmax(0, 1fr) 52px; }
+  .app { grid-template-rows: var(--fw-titlebar) auto minmax(0, 1fr) 22px 52px; }
   .topbar { grid-template-columns: minmax(0, 1fr) auto; }
   .topbar__saved, .mode { display: none; }
   .tabs {
@@ -117,3 +118,48 @@ button { font: inherit; color: inherit; }
   .page > .panel { grid-column: auto !important; }
   .page > .panel .viewer { min-height: 180px; }
 }
+
+/* ---- Shell: recovery banner and status line ---- */
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-3);
+  padding: var(--fw-space-2) var(--fw-space-3); background: var(--fw-raised);
+  border-bottom: 1px solid var(--fw-accent);
+}
+.btn {
+  height: 28px; padding: 0 var(--fw-space-3); border: 1px solid var(--fw-border);
+  border-radius: var(--fw-radius-control); background: var(--fw-surface); cursor: pointer;
+}
+.btn:disabled { color: var(--fw-text-disabled); cursor: default; }
+.statusline {
+  display: flex; align-items: center; padding: 0 var(--fw-space-3); border-top: 1px solid var(--fw-border);
+  color: var(--fw-text-muted); font-size: var(--fw-size-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---- Edit page: media pool and DOM timeline (GPU timeline in P3) ---- */
+.pool { display: flex; flex-direction: column; gap: var(--fw-space-2); min-height: 100%; }
+.pool__empty { margin: 0; }
+.pool__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pool__item {
+  width: 100%; display: flex; justify-content: space-between; gap: var(--fw-space-2);
+  padding: var(--fw-space-1) var(--fw-space-2); border: 0; border-radius: var(--fw-radius-control);
+  background: none; text-align: left; cursor: default; color: var(--fw-text);
+}
+.pool__item:hover { background: var(--fw-raised); }
+.pool__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl { display: grid; gap: 2px; outline-offset: -2px; }
+.tl__track { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: stretch; height: 36px; }
+.tl__label { display: flex; align-items: center; font-family: var(--fw-font-mono); color: var(--fw-text-muted); }
+.tl__lane { position: relative; background: var(--fw-surface); overflow: hidden; }
+.tl__clip {
+  position: absolute; top: 2px; bottom: 2px; padding: 0 var(--fw-space-2); border: 1px solid transparent;
+  border-radius: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left;
+  color: var(--fw-text); cursor: default;
+}
+.tl__track--video .tl__clip { background: #2f5d73; }
+.tl__track--audio .tl__clip { background: #3c6b4f; }
+.tl__clip[aria-pressed="true"] { border-color: var(--fw-accent); }
+/* Fixed rows, so the layout is the same whether or not the banner shows. */
+.app > .topbar { grid-row: 1; }
+.app > .banner { grid-row: 2; }
+.app > .pages { grid-row: 3; }
+.app > .statusline { grid-row: 4; }

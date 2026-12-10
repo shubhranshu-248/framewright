@@ -13,6 +13,9 @@
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
+    "@framewright/engine-wasm": "workspace:*",
+    "@framewright/media-web": "workspace:*",
+    "@framewright/storage": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
