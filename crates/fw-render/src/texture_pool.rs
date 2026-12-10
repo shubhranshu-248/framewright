@@ -42,11 +42,11 @@ impl TexturePool {
     ) -> Texture {
         let key = (width, height, format);
 
-        if let Some(textures) = self.free.get_mut(&key) {
-            if let Some(tex) = textures.pop() {
-                self.checked_out += 1;
-                return tex;
-            }
+        if let Some(textures) = self.free.get_mut(&key)
+            && let Some(tex) = textures.pop()
+        {
+            self.checked_out += 1;
+            return tex;
         }
 
         // No pooled texture available — create a new one.
