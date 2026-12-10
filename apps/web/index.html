@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#16181B" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Framewright</title>
+    <style>
+      /* Painted before any script runs, so there is never a white flash. */
+      html, body, #root { margin: 0; height: 100%; background: #16181b; color: #e6e8eb; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
