@@ -1,0 +1,145 @@
+import type {
+  ClipView,
+  Flicks,
+  ProjectCore,
+  ProjectFactory,
+  ProjectSettings,
+  ProjectView,
+  TrackKind,
+  TrimEdge,
+} from "./types";
+import { DEFAULT_SETTINGS } from "./types";
+
+export class EditError extends Error {
+  override name = "EditError";
+}
+
+type Listener = () => void;
+
+/**
+ * One open project. Every edit goes through here so the UI and autosave hear
+ * about it exactly once. The view is parsed once per change and the same
+ * object is returned until the next change, so React's useSyncExternalStore
+ * re-renders only when something really changed.
+ *
+ * Calls are synchronous today (the engine runs on the main thread in P2).
+ * When the engine moves into its worker, this class keeps its surface and
+ * forwards to the worker instead.
+ */
+export class ProjectSession {
+  private cached: ProjectView | null = null;
+  private readonly listeners = new Set<Listener>();
+  private closed = false;
+
+  private constructor(private readonly core: ProjectCore) {}
+
+  static create(factory: ProjectFactory, settings: Partial<ProjectSettings> = {}): ProjectSession {
+    return new ProjectSession(factory.create({ ...DEFAULT_SETTINGS, ...settings }));
+  }
+
+  static open(factory: ProjectFactory, bytes: Uint8Array): ProjectSession {
+    return new ProjectSession(factory.open(bytes));
+  }
+
+  view(): ProjectView {
+    this.cached ??= JSON.parse(this.core.viewJson()) as ProjectView;
+    return this.cached;
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  history(): string[] {
+    return this.core.history();
+  }
+
+  toBytes(): Uint8Array {
+    return this.core.toBytes();
+  }
+
+  addMedia(m: { name: string; fingerprint: string; duration: Flicks; hasVideo: boolean; hasAudio: boolean }): string {
+    return this.edit(() => this.core.addMedia(m.name, m.fingerprint, m.duration, m.hasVideo, m.hasAudio));
+  }
+
+  addTrack(kind: TrackKind, name: string): string {
+    return this.edit(() => this.core.addTrack(kind, name));
+  }
+
+  insertClip(track: string, media: string, start: Flicks, sourceIn: Flicks, duration: Flicks): string {
+    return this.edit(() => this.core.insertClip(track, media, start, sourceIn, duration));
+  }
+
+  moveClip(clip: string, track: string, start: Flicks): void {
+    this.edit(() => this.core.moveClip(clip, track, start));
+  }
+
+  trimClip(clip: string, edge: TrimEdge, delta: Flicks): void {
+    this.edit(() => this.core.trimClip(clip, edge, delta));
+  }
+
+  deleteClip(clip: string): void {
+    this.edit(() => this.core.deleteClip(clip));
+  }
+
+  rippleDelete(clip: string): void {
+    this.edit(() => this.core.rippleDelete(clip));
+  }
+
+  /** Returns the label of the undone step, or undefined if nothing to undo. */
+  undo(): string | undefined {
+    const label = this.core.undo();
+    if (label !== undefined) this.changed();
+    return label;
+  }
+
+  redo(): string | undefined {
+    const label = this.core.redo();
+    if (label !== undefined) this.changed();
+    return label;
+  }
+
+  /**
+   * Add a clip of `media` at the end of the first track of `kind`, creating
+   * the track if the project has none.
+   */
+  appendToTimeline(media: string, kind: TrackKind = "video"): string {
+    const v = this.view();
+    const m = v.media.find((x) => x.id === media);
+    if (!m) throw new EditError(`unknown media ${media}`);
+    let track = v.tracks.find((t) => t.kind === kind);
+    const trackId = track?.id ?? this.addTrack(kind, kind === "video" ? "V1" : "A1");
+    track = this.view().tracks.find((t) => t.id === trackId);
+    const end = endOf(track?.clips ?? []);
+    return this.insertClip(trackId, media, end, 0, m.duration);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.listeners.clear();
+    this.core.free();
+  }
+
+  private edit<T>(fn: () => T): T {
+    if (this.closed) throw new EditError("project is closed");
+    let out: T;
+    try {
+      out = fn();
+    } catch (e) {
+      throw new EditError(e instanceof Error ? e.message : String(e));
+    }
+    this.changed();
+    return out;
+  }
+
+  private changed(): void {
+    this.cached = null;
+    for (const l of [...this.listeners]) l();
+  }
+}
+
+export function endOf(clips: readonly ClipView[]): Flicks {
+  return clips.reduce((e, c) => Math.max(e, c.start + c.duration), 0);
+}

@@ -66,6 +66,18 @@ importers:
         specifier: ^5.7.0
         version: 5.9.3
 
+  packages/engine-wasm:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.1.0)(vite@8.4.2(@types/node@22.20.8))
+
   packages/media-web:
     dependencies:
       mediabunny:

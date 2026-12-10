@@ -1,0 +1,90 @@
+import { createRequire } from "node:module";
+import { describe, expect, it, vi } from "vitest";
+import { factoryFrom } from "./load";
+import { EditError, ProjectSession } from "./session";
+import { FLICKS_PER_SECOND as S } from "./types";
+
+// Single-threaded Node build of crates/fw-wasm (scripts/build-wasm.sh).
+const wasm = createRequire(import.meta.url)("../pkg-node/fw_wasm.js");
+const factory = factoryFrom(wasm.Project);
+
+function withClip() {
+  const s = ProjectSession.create(factory, { name: "Test" });
+  const media = s.addMedia({ name: "a.mp4", fingerprint: "v1:aa", duration: 10 * S, hasVideo: true, hasAudio: true });
+  const clip = s.appendToTimeline(media);
+  return { s, media, clip };
+}
+
+describe("ProjectSession over the real engine", () => {
+  it("creates a project with the given settings", () => {
+    const s = ProjectSession.create(factory, { name: "Trip", fpsNum: 25 });
+    const v = s.view();
+    expect(v.name).toBe("Trip");
+    expect(v.fpsNum).toBe(25);
+    expect(v.width).toBe(1920);
+    expect(v.tracks).toEqual([]);
+  });
+
+  it("appends media to a new V1 track, then after the last clip", () => {
+    const { s, media } = withClip();
+    s.appendToTimeline(media);
+    const [v1] = s.view().tracks;
+    expect(v1?.name).toBe("V1");
+    expect(v1?.clips.map((c) => [c.start, c.duration])).toEqual([
+      [0, 10 * S],
+      [10 * S, 10 * S],
+    ]);
+  });
+
+  it("keeps the same view object until something changes", () => {
+    const { s, clip } = withClip();
+    const a = s.view();
+    expect(s.view()).toBe(a);
+    s.trimClip(clip, "tail", -S);
+    const b = s.view();
+    expect(b).not.toBe(a);
+    expect(b.tracks[0]?.clips[0]?.duration).toBe(9 * S);
+  });
+
+  it("notifies listeners once per edit, undo and redo", () => {
+    const { s, clip } = withClip();
+    const fn = vi.fn();
+    const off = s.subscribe(fn);
+    s.moveClip(clip, s.view().tracks[0]!.id, 2 * S);
+    expect(s.undo()).toBeDefined();
+    expect(s.redo()).toBeDefined();
+    expect(fn).toHaveBeenCalledTimes(3);
+    off();
+    s.deleteClip(clip);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it("undo with nothing to undo returns undefined and stays quiet", () => {
+    const s = ProjectSession.create(factory);
+    const fn = vi.fn();
+    s.subscribe(fn);
+    expect(s.undo()).toBeUndefined();
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("rejects an overlapping clip with EditError and leaves the project unchanged", () => {
+    const { s, media } = withClip();
+    const before = s.view();
+    const track = before.tracks[0]!.id;
+    expect(() => s.insertClip(track, media, 5 * S, 0, 2 * S)).toThrow(EditError);
+    expect(s.view()).toEqual(before);
+  });
+
+  it("round-trips through save bytes", () => {
+    const { s } = withClip();
+    const bytes = s.toBytes();
+    const t = ProjectSession.open(factory, bytes);
+    expect(t.view()).toEqual(s.view());
+  });
+
+  it("refuses edits after close", () => {
+    const s = ProjectSession.create(factory);
+    s.close();
+    expect(() => s.addTrack("audio", "A1")).toThrow(/closed/);
+  });
+});

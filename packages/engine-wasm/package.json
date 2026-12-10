@@ -1,0 +1,18 @@
+{
+  "name": "@framewright/engine-wasm",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Typed project session over the fw-wasm engine build",
+  "main": "src/index.ts",
+  "scripts": {
+    "build:wasm": "../../scripts/build-wasm.sh",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  }
+}
