@@ -1,0 +1,4 @@
+# The desktop shell builds with stable Rust; the engine crates keep their
+# pinned nightly for WASM threads (root rust-toolchain.toml).
+[toolchain]
+channel = "stable"

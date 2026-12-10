@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Framewright",
+  "mainBinaryName": "Framewright",
+  "version": "0.1.0",
+  "identifier": "in.shubhranshusahu.framewright",
+  "build": {
+    "frontendDist": "../../web/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "pnpm --filter @framewright/web dev",
+    "beforeBuildCommand": "pnpm --filter @framewright/web build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Framewright",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "center": true,
+        "backgroundColor": "#16181B",
+        "theme": "Dark",
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "category": "Video",
+    "shortDescription": "Studio-grade video editing. Free, open, and on your own machine.",
+    "longDescription": "Framewright is a free, open-source video editor that runs on your own GPU. Your media never leaves your computer.",
+    "copyright": "Copyright (C) 2026 Shubhranshu Sahu. AGPL-3.0-or-later.",
+    "publisher": "Shubhranshu Sahu",
+    "homepage": "https://framewright.shubhranshusahu.in",
+    "license": "AGPL-3.0-or-later",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["fwproj"],
+        "name": "Framewright project",
+        "description": "Framewright project",
+        "role": "Editor",
+        "mimeType": "application/x-framewright-project"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}
