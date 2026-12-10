@@ -1,0 +1,489 @@
+//! The Loro-backed document and its checked edit operations.
+
+use std::collections::HashMap;
+
+use fw_core::Flicks;
+use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
+
+use crate::model::{
+    ClipView, MediaInfo, ProjectSettings, ProjectView, TrackKind, TrackView, TrimEdge,
+};
+
+/// Version of the document layout. Older files are migrated on open; newer
+/// ones are refused rather than silently downgraded (ADR-004).
+pub const SCHEMA_VERSION: i64 = 1;
+
+/// Bytes at the start of a saved project so a wrong file fails clearly.
+const MAGIC: &[u8; 4] = b"FWPJ";
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum ProjectError {
+    #[error("no media with id {0}")]
+    UnknownMedia(String),
+    #[error("no track with id {0}")]
+    UnknownTrack(String),
+    #[error("no clip with id {0}")]
+    UnknownClip(String),
+    #[error("a clip must last at least one flick")]
+    EmptyClip,
+    #[error("clips cannot start before zero")]
+    NegativeStart,
+    #[error("the clip would reach outside its source media")]
+    OutsideSource,
+    #[error("the clip would overlap clip {0} on the same track")]
+    Overlap(String),
+    #[error("{0} media cannot go on a {1} track")]
+    WrongTrackKind(&'static str, &'static str),
+    #[error("this file is not a Framewright project")]
+    NotAProject,
+    #[error(
+        "this project was saved by a newer Framewright (schema {0}); update the app to open it"
+    )]
+    NewerSchema(i64),
+    #[error("the project file is damaged: {0}")]
+    Corrupt(String),
+}
+
+type Result<T> = std::result::Result<T, ProjectError>;
+
+fn corrupt(e: impl std::fmt::Display) -> ProjectError {
+    ProjectError::Corrupt(e.to_string())
+}
+
+/// A project document plus its undo history.
+pub struct Project {
+    doc: LoroDoc,
+    undo: UndoManager,
+    undo_labels: Vec<String>,
+    redo_labels: Vec<String>,
+    next_id: u64,
+}
+
+impl Project {
+    /// A new, empty project.
+    pub fn new(settings: &ProjectSettings) -> Self {
+        let doc = LoroDoc::new();
+        let meta = doc.get_map("meta");
+        // Setup is not an undoable step: it is committed before the undo
+        // manager starts listening.
+        let set = |k: &str, v: LoroValue| meta.insert(k, v).expect("insert into a fresh map");
+        set("schema", SCHEMA_VERSION.into());
+        set("name", settings.name.as_str().into());
+        set("fps_num", i64::from(settings.fps_num).into());
+        set("fps_den", i64::from(settings.fps_den).into());
+        set("width", i64::from(settings.width).into());
+        set("height", i64::from(settings.height).into());
+        set("sample_rate", i64::from(settings.sample_rate).into());
+        doc.commit();
+        Self::wrap(doc)
+    }
+
+    fn wrap(doc: LoroDoc) -> Self {
+        let mut undo = UndoManager::new(&doc);
+        // Every commit is its own step; edits are already coarse-grained.
+        undo.set_merge_interval(0);
+        undo.set_max_undo_steps(10_000);
+        let next_id = doc.get_map("clips").len() as u64
+            + doc.get_map("media").len() as u64
+            + doc.get_map("track_info").len() as u64;
+        Self {
+            doc,
+            undo,
+            undo_labels: Vec::new(),
+            redo_labels: Vec::new(),
+            next_id,
+        }
+    }
+
+    // ---- ids and commits -------------------------------------------------
+
+    fn new_id(&mut self, prefix: &str) -> String {
+        self.next_id += 1;
+        // The peer id keeps ids from two editors of one project apart.
+        format!("{prefix}{:x}-{:x}", self.doc.peer_id(), self.next_id)
+    }
+
+    fn commit(&mut self, label: &str) {
+        let before = self.undo.undo_count();
+        self.doc.set_next_commit_message(label);
+        self.doc.commit();
+        // An edit that changes nothing (a move to where the clip already
+        // is) makes no undo step, so it gets no History entry either.
+        if self.undo.undo_count() > before {
+            self.undo_labels.push(label.to_string());
+            self.redo_labels.clear();
+        }
+    }
+
+    // ---- edits -----------------------------------------------------------
+
+    /// Register a source file. Returns its media id.
+    pub fn add_media(&mut self, info: &MediaInfo) -> Result<String> {
+        if info.duration <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        let id = self.new_id("m");
+        let m = self
+            .doc
+            .get_map("media")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("name", info.name.as_str()).map_err(corrupt)?;
+        m.insert("fingerprint", info.fingerprint.as_str())
+            .map_err(corrupt)?;
+        m.insert("duration", info.duration.raw()).map_err(corrupt)?;
+        m.insert("has_video", info.has_video).map_err(corrupt)?;
+        m.insert("has_audio", info.has_audio).map_err(corrupt)?;
+        self.commit(&format!("Import {}", info.name));
+        Ok(id)
+    }
+
+    /// Add a track at the bottom of the video or audio stack.
+    pub fn add_track(&mut self, kind: TrackKind, name: &str) -> Result<String> {
+        let id = self.new_id("t");
+        let order: LoroMovableList = self.doc.get_movable_list("tracks");
+        order.push(id.as_str()).map_err(corrupt)?;
+        let t = self
+            .doc
+            .get_map("track_info")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        t.insert("kind", kind.as_str()).map_err(corrupt)?;
+        t.insert("name", name).map_err(corrupt)?;
+        self.commit(&format!("Add track {name}"));
+        Ok(id)
+    }
+
+    /// Place `duration` of `media`, starting `source_in` into the file, at
+    /// `start` on `track`.
+    pub fn insert_clip(
+        &mut self,
+        track: &str,
+        media: &str,
+        start: Flicks,
+        source_in: Flicks,
+        duration: Flicks,
+    ) -> Result<String> {
+        let view = self.view();
+        let t = view
+            .track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        let info = view
+            .media(media)
+            .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?;
+        check_kind(t.kind, info)?;
+        check_range(info, source_in, duration)?;
+        check_free(t, None, start, duration)?;
+
+        let id = self.new_id("c");
+        let c = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        c.insert("track", track).map_err(corrupt)?;
+        c.insert("media", media).map_err(corrupt)?;
+        c.insert("start", start.raw()).map_err(corrupt)?;
+        c.insert("source_in", source_in.raw()).map_err(corrupt)?;
+        c.insert("duration", duration.raw()).map_err(corrupt)?;
+        self.commit(&format!("Add {}", info.name));
+        Ok(id)
+    }
+
+    /// Move a clip to `start` on `track` (which may be its own track).
+    pub fn move_clip(&mut self, clip: &str, track: &str, start: Flicks) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let to = view
+            .track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        let info = view
+            .media(&c.media)
+            .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+        check_kind(to.kind, info)?;
+        check_free(to, Some(clip), start, c.duration)?;
+        let m = self.clip_map(clip)?;
+        m.insert("track", track).map_err(corrupt)?;
+        m.insert("start", start.raw()).map_err(corrupt)?;
+        self.commit("Move clip");
+        Ok(())
+    }
+
+    /// Move one edge of a clip by `delta` (positive = later).
+    pub fn trim_clip(&mut self, clip: &str, edge: TrimEdge, delta: Flicks) -> Result<()> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let info = view
+            .media(&c.media)
+            .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+        let (start, source_in, duration) = match edge {
+            TrimEdge::Head => (c.start + delta, c.source_in + delta, c.duration - delta),
+            TrimEdge::Tail => (c.start, c.source_in, c.duration + delta),
+        };
+        check_range(info, source_in, duration)?;
+        check_free(t, Some(clip), start, duration)?;
+        let m = self.clip_map(clip)?;
+        m.insert("start", start.raw()).map_err(corrupt)?;
+        m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+        m.insert("duration", duration.raw()).map_err(corrupt)?;
+        self.commit(match edge {
+            TrimEdge::Head => "Trim start",
+            TrimEdge::Tail => "Trim end",
+        });
+        Ok(())
+    }
+
+    /// Remove a clip and leave a gap.
+    pub fn delete_clip(&mut self, clip: &str) -> Result<()> {
+        if self.view().clip(clip).is_none() {
+            return Err(ProjectError::UnknownClip(clip.to_string()));
+        }
+        self.doc.get_map("clips").delete(clip).map_err(corrupt)?;
+        self.commit("Delete clip");
+        Ok(())
+    }
+
+    /// Remove a clip and pull every later clip on its track left to close
+    /// the gap.
+    pub fn ripple_delete(&mut self, clip: &str) -> Result<()> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let shift = c.duration;
+        let later: Vec<(String, Flicks)> = t
+            .clips
+            .iter()
+            .filter(|o| o.start >= c.end())
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
+        self.doc.get_map("clips").delete(clip).map_err(corrupt)?;
+        for (id, s) in later {
+            self.clip_map(&id)?
+                .insert("start", (s - shift).raw())
+                .map_err(corrupt)?;
+        }
+        self.commit("Ripple delete");
+        Ok(())
+    }
+
+    // ---- history -----------------------------------------------------------
+
+    /// Undo the last edit. Returns its label, or `None` if there is nothing
+    /// to undo.
+    pub fn undo(&mut self) -> Result<Option<String>> {
+        if !self.undo.can_undo() {
+            return Ok(None);
+        }
+        self.undo.undo().map_err(corrupt)?;
+        let label = self.undo_labels.pop();
+        if let Some(l) = &label {
+            self.redo_labels.push(l.clone());
+        }
+        Ok(label)
+    }
+
+    /// Redo the last undone edit.
+    pub fn redo(&mut self) -> Result<Option<String>> {
+        if !self.undo.can_redo() {
+            return Ok(None);
+        }
+        self.undo.redo().map_err(corrupt)?;
+        let label = self.redo_labels.pop();
+        if let Some(l) = &label {
+            self.undo_labels.push(l.clone());
+        }
+        Ok(label)
+    }
+
+    /// Labels of the steps that can be undone, oldest first (History panel).
+    pub fn history(&self) -> &[String] {
+        &self.undo_labels
+    }
+
+    // ---- files -------------------------------------------------------------
+
+    /// Serialise the whole project.
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        let snapshot = self.doc.export(ExportMode::Snapshot).map_err(corrupt)?;
+        let mut out = Vec::with_capacity(snapshot.len() + 12);
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&SCHEMA_VERSION.to_le_bytes());
+        out.extend_from_slice(&snapshot);
+        Ok(out)
+    }
+
+    /// Open a saved project. Undo history starts empty.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() < 12 || &bytes[..4] != MAGIC {
+            return Err(ProjectError::NotAProject);
+        }
+        let mut v = [0u8; 8];
+        v.copy_from_slice(&bytes[4..12]);
+        let schema = i64::from_le_bytes(v);
+        if schema > SCHEMA_VERSION {
+            return Err(ProjectError::NewerSchema(schema));
+        }
+        let doc = LoroDoc::from_snapshot(&bytes[12..]).map_err(corrupt)?;
+        // Schema 1 is the first; later versions migrate here, forward only.
+        Ok(Self::wrap(doc))
+    }
+
+    // ---- reading -----------------------------------------------------------
+
+    fn clip_map(&self, clip: &str) -> Result<LoroMap> {
+        match self.doc.get_map("clips").get(clip) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Ok(m),
+            _ => Err(ProjectError::UnknownClip(clip.to_string())),
+        }
+    }
+
+    /// A plain snapshot of the project for the UI and renderer.
+    pub fn view(&self) -> ProjectView {
+        let meta = as_map(&self.doc.get_map("meta").get_deep_value());
+        let settings = ProjectSettings {
+            name: get_str(&meta, "name"),
+            fps_num: get_i64(&meta, "fps_num") as u32,
+            fps_den: get_i64(&meta, "fps_den") as u32,
+            width: get_i64(&meta, "width") as u32,
+            height: get_i64(&meta, "height") as u32,
+            sample_rate: get_i64(&meta, "sample_rate") as u32,
+        };
+
+        let mut media: Vec<(String, MediaInfo)> =
+            as_map(&self.doc.get_map("media").get_deep_value())
+                .into_iter()
+                .map(|(id, v)| {
+                    let m = as_map(&v);
+                    let info = MediaInfo {
+                        name: get_str(&m, "name"),
+                        fingerprint: get_str(&m, "fingerprint"),
+                        duration: Flicks(get_i64(&m, "duration")),
+                        has_video: get_bool(&m, "has_video"),
+                        has_audio: get_bool(&m, "has_audio"),
+                    };
+                    (id, info)
+                })
+                .collect();
+        media.sort_by(|a, b| a.0.cmp(&b.0));
+
+        let info = as_map(&self.doc.get_map("track_info").get_deep_value());
+        let mut by_track: HashMap<String, Vec<ClipView>> = HashMap::new();
+        for (id, v) in as_map(&self.doc.get_map("clips").get_deep_value()) {
+            let c = as_map(&v);
+            by_track
+                .entry(get_str(&c, "track"))
+                .or_default()
+                .push(ClipView {
+                    id,
+                    media: get_str(&c, "media"),
+                    start: Flicks(get_i64(&c, "start")),
+                    source_in: Flicks(get_i64(&c, "source_in")),
+                    duration: Flicks(get_i64(&c, "duration")),
+                });
+        }
+
+        let order = match self.doc.get_movable_list("tracks").get_deep_value() {
+            LoroValue::List(l) => l
+                .iter()
+                .filter_map(|v| v.as_string().map(|s| s.to_string()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let tracks = order
+            .into_iter()
+            .filter_map(|id: String| {
+                let t = as_map(info.get(&id)?);
+                let mut clips = by_track.remove(&id).unwrap_or_default();
+                clips.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.id.cmp(&b.id)));
+                Some(TrackView {
+                    kind: TrackKind::parse(&get_str(&t, "kind"))?,
+                    name: get_str(&t, "name"),
+                    clips,
+                    id,
+                })
+            })
+            .collect();
+
+        ProjectView {
+            settings,
+            media,
+            tracks,
+        }
+    }
+}
+
+// ---- checks ----------------------------------------------------------------
+
+fn check_kind(kind: TrackKind, info: &MediaInfo) -> Result<()> {
+    match kind {
+        TrackKind::Video if !info.has_video => {
+            Err(ProjectError::WrongTrackKind("audio-only", "video"))
+        }
+        TrackKind::Audio if !info.has_audio => Err(ProjectError::WrongTrackKind("silent", "audio")),
+        _ => Ok(()),
+    }
+}
+
+fn check_range(info: &MediaInfo, source_in: Flicks, duration: Flicks) -> Result<()> {
+    if duration <= Flicks::ZERO {
+        return Err(ProjectError::EmptyClip);
+    }
+    if source_in < Flicks::ZERO || source_in + duration > info.duration {
+        return Err(ProjectError::OutsideSource);
+    }
+    Ok(())
+}
+
+/// The span [start, start + duration) must not touch another clip's span.
+fn check_free(
+    track: &TrackView,
+    ignore: Option<&str>,
+    start: Flicks,
+    duration: Flicks,
+) -> Result<()> {
+    if start < Flicks::ZERO {
+        return Err(ProjectError::NegativeStart);
+    }
+    let end = start + duration;
+    for c in &track.clips {
+        if Some(c.id.as_str()) == ignore {
+            continue;
+        }
+        if start < c.end() && c.start < end {
+            return Err(ProjectError::Overlap(c.id.clone()));
+        }
+    }
+    Ok(())
+}
+
+// ---- value helpers -----------------------------------------------------------
+
+fn as_map(v: &LoroValue) -> HashMap<String, LoroValue> {
+    match v {
+        LoroValue::Map(m) => m.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        _ => HashMap::new(),
+    }
+}
+
+fn get_i64(m: &HashMap<String, LoroValue>, k: &str) -> i64 {
+    match m.get(k) {
+        Some(LoroValue::I64(v)) => *v,
+        _ => 0,
+    }
+}
+
+fn get_bool(m: &HashMap<String, LoroValue>, k: &str) -> bool {
+    matches!(m.get(k), Some(LoroValue::Bool(true)))
+}
+
+fn get_str(m: &HashMap<String, LoroValue>, k: &str) -> String {
+    match m.get(k) {
+        Some(LoroValue::String(s)) => s.to_string(),
+        _ => String::new(),
+    }
+}

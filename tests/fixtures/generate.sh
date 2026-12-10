@@ -52,7 +52,7 @@ generate_clip() {
 
   case "$vcodec" in
     libx264)
-      extra_args+=(-c:v libx264 -profile:v high -preset ultrafast -crf 18 -pix_fmt "$pix_fmt")
+      extra_args+=(-c:v libx264 -profile:v high -preset veryfast -bf 2 -crf 18 -pix_fmt "$pix_fmt")
       ;;
     libx265)
       extra_args+=(-c:v libx265 -preset ultrafast -crf 20 -pix_fmt "$pix_fmt"

@@ -5,6 +5,7 @@ members = [
     "crates/fw-render",
     "crates/fw-audio",
     "crates/fw-wasm",
+    "crates/fw-project",
 ]
 
 [workspace.package]

@@ -1,0 +1,125 @@
+//! Plain read-side types: what the UI and the renderer see of a project.
+
+use fw_core::Flicks;
+
+/// Sequence settings chosen when the project is created.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectSettings {
+    pub name: String,
+    pub fps_num: u32,
+    pub fps_den: u32,
+    pub width: u32,
+    pub height: u32,
+    pub sample_rate: u32,
+}
+
+impl Default for ProjectSettings {
+    fn default() -> Self {
+        Self {
+            name: "Untitled project".to_string(),
+            fps_num: 30,
+            fps_den: 1,
+            width: 1920,
+            height: 1080,
+            sample_rate: 48_000,
+        }
+    }
+}
+
+/// A source file the project refers to. The file itself stays where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaInfo {
+    /// Display name, usually the file name.
+    pub name: String,
+    /// Content fingerprint used to relink moved files (ADR-004).
+    pub fingerprint: String,
+    pub duration: Flicks,
+    pub has_video: bool,
+    pub has_audio: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TrackKind {
+    Video,
+    Audio,
+}
+
+impl TrackKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Audio => "audio",
+        }
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<Self> {
+        match s {
+            "video" => Some(Self::Video),
+            "audio" => Some(Self::Audio),
+            _ => None,
+        }
+    }
+}
+
+/// Which end of a clip a trim moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrimEdge {
+    /// The in point: start and source-in move together.
+    Head,
+    /// The out point: only the duration changes.
+    Tail,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipView {
+    pub id: String,
+    pub media: String,
+    /// Position on the timeline.
+    pub start: Flicks,
+    /// Where in the source file the clip begins.
+    pub source_in: Flicks,
+    pub duration: Flicks,
+}
+
+impl ClipView {
+    pub fn end(&self) -> Flicks {
+        self.start + self.duration
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrackView {
+    pub id: String,
+    pub kind: TrackKind,
+    pub name: String,
+    /// Sorted by start time.
+    pub clips: Vec<ClipView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectView {
+    pub settings: ProjectSettings,
+    /// Media by id, sorted by id.
+    pub media: Vec<(String, MediaInfo)>,
+    /// Tracks in display order.
+    pub tracks: Vec<TrackView>,
+}
+
+impl ProjectView {
+    pub fn track(&self, id: &str) -> Option<&TrackView> {
+        self.tracks.iter().find(|t| t.id == id)
+    }
+
+    pub fn clip(&self, id: &str) -> Option<(&TrackView, &ClipView)> {
+        self.tracks
+            .iter()
+            .find_map(|t| t.clips.iter().find(|c| c.id == id).map(|c| (t, c)))
+    }
+
+    pub fn media(&self, id: &str) -> Option<&MediaInfo> {
+        self.media
+            .iter()
+            .find(|(m, _)| m == id)
+            .map(|(_, info)| info)
+    }
+}
