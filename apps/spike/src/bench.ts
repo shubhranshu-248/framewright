@@ -131,109 +131,141 @@ function demuxMp4(data: ArrayBuffer): Promise<DemuxedTrack> {
 }
 
 // --- Decode ---
+//
+// Hardware decoders hand out frames from a small fixed pool (often about 10
+// surfaces). A frame that is not closed keeps its surface, so holding every
+// decoded frame stalls the decoder. Frames are therefore streamed: at most
+// MAX_IN_FLIGHT are open at once, each is closed as soon as its consumer is
+// done, and chunks are only fed while the decoder has room.
+
+const MAX_IN_FLIGHT = 4;
+const MAX_DECODE_QUEUE = 8;
 
 interface DecodeResult {
-  frames: VideoFrame[];
-  perFrameMs: number[];
+  frameCount: number;
   totalMs: number;
   codec: string;
   width: number;
   height: number;
 }
 
-async function decodeTrack(track: DemuxedTrack): Promise<DecodeResult> {
-  const frames: VideoFrame[] = [];
-  const perFrameMs: number[] = [];
+async function decodeStream(
+  track: DemuxedTrack,
+  onFrame: (frame: VideoFrame, index: number) => Promise<void> | void,
+): Promise<DecodeResult> {
+  const pending: VideoFrame[] = [];
+  let failure: unknown = null;
+  let wake: (() => void) | null = null;
+  const signal = () => { const w = wake; wake = null; w?.(); };
+
+  const decoder = new VideoDecoder({
+    output: (frame) => { pending.push(frame); signal(); },
+    error: (e) => { failure = e; signal(); },
+  });
+  decoder.addEventListener("dequeue", signal);
+  decoder.configure(track.config);
+
+  let index = 0;
+  let width = 0;
+  let height = 0;
+  const drainOne = async (): Promise<boolean> => {
+    const frame = pending.shift();
+    if (!frame) return false;
+    try {
+      width = frame.displayWidth;
+      height = frame.displayHeight;
+      await onFrame(frame, index++);
+    } finally {
+      frame.close();
+    }
+    return true;
+  };
+  const waitForEvent = () => new Promise<void>((r) => { wake = r; });
+
   const t0 = performance.now();
-
-  return new Promise<DecodeResult>((resolve, reject) => {
-    const decoder = new VideoDecoder({
-      output: (frame) => { frames.push(frame); },
-      error: (e) => reject(e),
-    });
-
-    decoder.configure(track.config);
-
+  try {
     for (const s of track.samples) {
-      const mark = performance.now();
+      while (pending.length >= MAX_IN_FLIGHT || decoder.decodeQueueSize >= MAX_DECODE_QUEUE) {
+        if (failure) throw failure;
+        if (!(await drainOne())) await waitForEvent();
+      }
+      if (failure) throw failure;
       decoder.decode(new EncodedVideoChunk({
         type: s.isSync ? "key" : "delta",
         timestamp: s.timestamp,
         duration: s.duration,
         data: s.data,
       }));
-      perFrameMs.push(performance.now() - mark);
     }
+    let flushed = false;
+    const flush = decoder.flush().then(() => { flushed = true; signal(); }, (e) => { failure = e; signal(); });
+    while (!flushed || pending.length > 0) {
+      if (failure) throw failure;
+      if (!(await drainOne())) await waitForEvent();
+    }
+    await flush;
+  } finally {
+    pending.forEach((f) => f.close());
+    pending.length = 0;
+    if (decoder.state !== "closed") decoder.close();
+  }
 
-    decoder.flush().then(() => {
-      decoder.close();
-      resolve({
-        frames,
-        perFrameMs,
-        totalMs: performance.now() - t0,
-        codec: track.config.codec,
-        width: track.config.codedWidth ?? 0,
-        height: track.config.codedHeight ?? 0,
-      });
-    });
-  });
+  return {
+    frameCount: index,
+    totalMs: performance.now() - t0,
+    codec: track.config.codec,
+    width: width || (track.config.codedWidth ?? 0),
+    height: height || (track.config.codedHeight ?? 0),
+  };
+}
+
+async function decodeTrack(track: DemuxedTrack): Promise<DecodeResult> {
+  return decodeStream(track, () => {});
 }
 
 // --- Frame upload (option C) ---
 
 async function measureUpload(
   device: GPUDevice,
-  frames: VideoFrame[],
+  track: DemuxedTrack,
   count: number,
 ): Promise<number[]> {
   const times: number[] = [];
-  const texture = device.createTexture({
-    size: { width: frames[0]!.displayWidth, height: frames[0]!.displayHeight },
-    format: "rgba8unorm",
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
+  const state: { texture?: GPUTexture } = {};
 
-  for (let i = 0; i < Math.min(count, frames.length); i++) {
+  await decodeStream(track, async (frame, i) => {
+    if (i >= count) return;
+    const texture = state.texture ??= device.createTexture({
+      size: { width: frame.displayWidth, height: frame.displayHeight },
+      format: "rgba8unorm",
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
     const t0 = performance.now();
     device.queue.copyExternalImageToTexture(
-      { source: frames[i]! },
+      { source: frame },
       { texture, colorSpace: "srgb", premultipliedAlpha: false },
-      { width: frames[i]!.displayWidth, height: frames[i]!.displayHeight },
+      { width: frame.displayWidth, height: frame.displayHeight },
     );
     await device.queue.onSubmittedWorkDone();
     times.push(performance.now() - t0);
-  }
+  });
 
-  texture.destroy();
+  state.texture?.destroy();
   return times;
 }
 
 // --- Composite timing ---
+//
+// Layer A holds the previous frame, layer B the current one; textures swap
+// each step so a frame is uploaded once and closed right after.
 
 async function measureComposite(
   device: GPUDevice,
-  frames: VideoFrame[],
+  track: DemuxedTrack,
   count: number,
 ): Promise<number[]> {
-  const w = frames[0]!.displayWidth;
-  const h = frames[0]!.displayHeight;
   const times: number[] = [];
 
-  // Create textures
-  const bgTex = device.createTexture({
-    size: { width: w, height: h }, format: "rgba8unorm",
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  const fgTex = device.createTexture({
-    size: { width: w, height: h }, format: "rgba8unorm",
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  const outTex = device.createTexture({
-    size: { width: w, height: h }, format: "rgba16float",
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-  });
-
-  // Simple blend shader (inline for the bench — no wgpu dependency here)
   const shaderCode = `
     @group(0) @binding(0) var bg: texture_2d<f32>;
     @group(0) @binding(1) var fg: texture_2d<f32>;
@@ -266,18 +298,35 @@ async function measureComposite(
   });
   const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
 
-  for (let i = 0; i < Math.min(count, frames.length - 1); i++) {
-    // Upload both frames
-    device.queue.copyExternalImageToTexture(
-      { source: frames[i]! }, { texture: bgTex }, { width: w, height: h });
-    device.queue.copyExternalImageToTexture(
-      { source: frames[Math.min(i + 1, frames.length - 1)]! }, { texture: fgTex }, { width: w, height: h });
+  const state: { layers?: [GPUTexture, GPUTexture]; out?: GPUTexture } = {};
+
+  await decodeStream(track, async (frame, i) => {
+    if (i > count) return;
+    const w = frame.displayWidth;
+    const h = frame.displayHeight;
+    if (!state.layers || !state.out) {
+      const make = () => device.createTexture({
+        size: { width: w, height: h }, format: "rgba8unorm",
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      state.layers = [make(), make()];
+      state.out = device.createTexture({
+        size: { width: w, height: h }, format: "rgba16float",
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      });
+    }
+    // Current frame goes into the layer that held the frame before last.
+    const layers = state.layers;
+    const outTex = state.out;
+    const [prev, cur] = i % 2 === 0 ? [layers[1], layers[0]] : [layers[0], layers[1]];
+    device.queue.copyExternalImageToTexture({ source: frame }, { texture: cur }, { width: w, height: h });
+    if (i === 0) return; // need two frames before the first composite
 
     const bg = device.createBindGroup({
       layout: bgl,
       entries: [
-        { binding: 0, resource: bgTex.createView() },
-        { binding: 1, resource: fgTex.createView() },
+        { binding: 0, resource: prev.createView() },
+        { binding: 1, resource: cur.createView() },
         { binding: 2, resource: sampler },
       ],
     });
@@ -297,9 +346,9 @@ async function measureComposite(
     device.queue.submit([enc.finish()]);
     await device.queue.onSubmittedWorkDone();
     times.push(performance.now() - t0);
-  }
+  });
 
-  bgTex.destroy(); fgTex.destroy(); outTex.destroy();
+  state.layers?.[0].destroy(); state.layers?.[1].destroy(); state.out?.destroy();
   return times;
 }
 
@@ -518,42 +567,35 @@ async function runBenchmarks(): Promise<BenchResult> {
       const result = await decodeTrack(track);
       if (run >= WARMUP) {
         decodeTimes.push(result.totalMs);
-        log(`  Run ${run - WARMUP + 1}: ${result.frames.length} frames in ${result.totalMs.toFixed(1)} ms`);
+        log(`  Run ${run - WARMUP + 1}: ${result.frameCount} frames in ${result.totalMs.toFixed(1)} ms`);
       } else {
-        log(`  Warmup: ${result.frames.length} frames in ${result.totalMs.toFixed(1)} ms`);
-      }
-      // Close frames from non-last runs
-      if (run < WARMUP + RUNS - 1) {
-        result.frames.forEach((f) => f.close());
-      } else {
-        // Keep last run's frames for upload/composite
-        log("\n--- Upload (Option C: copyExternalImageToTexture) ---");
-        const uploadTimes: number[] = [];
-        for (let u = 0; u < WARMUP + RUNS; u++) {
-          const times = await measureUpload(device, result.frames, 60);
-          if (u >= WARMUP) {
-            const avg = times.reduce((a, b) => a + b, 0) / times.length;
-            uploadTimes.push(avg);
-            log(`  Run ${u - WARMUP + 1}: avg ${avg.toFixed(2)} ms/frame (${times.length} frames)`);
-          }
-        }
-        upload1080p30 = { perRun: uploadTimes, ...stats(uploadTimes) };
-
-        log("\n--- Composite (2-layer screen blend) ---");
-        const compositeTimes: number[] = [];
-        for (let c = 0; c < WARMUP + RUNS; c++) {
-          const times = await measureComposite(device, result.frames, 60);
-          if (c >= WARMUP) {
-            const avg = times.reduce((a, b) => a + b, 0) / times.length;
-            compositeTimes.push(avg);
-            log(`  Run ${c - WARMUP + 1}: avg ${avg.toFixed(2)} ms/frame (${times.length} frames)`);
-          }
-        }
-        composite1080p30 = { perRun: compositeTimes, ...stats(compositeTimes) };
-
-        result.frames.forEach((f) => f.close());
+        log(`  Warmup: ${result.frameCount} frames in ${result.totalMs.toFixed(1)} ms`);
       }
     }
+
+    log("\n--- Upload (Option C: copyExternalImageToTexture) ---");
+    const uploadTimes: number[] = [];
+    for (let u = 0; u < WARMUP + RUNS; u++) {
+      const times = await measureUpload(device, track, 60);
+      if (u >= WARMUP) {
+        const avg = times.reduce((a, b) => a + b, 0) / times.length;
+        uploadTimes.push(avg);
+        log(`  Run ${u - WARMUP + 1}: avg ${avg.toFixed(2)} ms/frame (${times.length} frames)`);
+      }
+    }
+    upload1080p30 = { perRun: uploadTimes, ...stats(uploadTimes) };
+
+    log("\n--- Composite (2-layer screen blend) ---");
+    const compositeTimes: number[] = [];
+    for (let c = 0; c < WARMUP + RUNS; c++) {
+      const times = await measureComposite(device, track, 60);
+      if (c >= WARMUP) {
+        const avg = times.reduce((a, b) => a + b, 0) / times.length;
+        compositeTimes.push(avg);
+        log(`  Run ${c - WARMUP + 1}: avg ${avg.toFixed(2)} ms/frame (${times.length} frames)`);
+      }
+    }
+    composite1080p30 = { perRun: compositeTimes, ...stats(compositeTimes) };
     decode1080p30 = { perRun: decodeTimes, ...stats(decodeTimes) };
   } catch (e) {
     logFail(`Decode/upload/composite failed: ${e}`);
