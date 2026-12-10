@@ -18,8 +18,9 @@
   </head>
   <body>
     <h1>Framewright P1 Benchmark</h1>
-    <p class="sub">Measures T1-T5 from PHASE-01.md. Load fixtures first, then click Run.</p>
+    <p class="sub">Measures T1-T5 from PHASE-01.md. Generate fixtures first, then click Run. Add ?drift=60 for a short drift run (default 600 s).</p>
     <button id="run-btn" onclick="startBench()">Run All Benchmarks</button>
+    <canvas id="present" style="width: 480px; aspect-ratio: 16 / 9; background: #000; display: block; margin-bottom: 1rem;"></canvas>
     <div id="log">Ready. Waiting for start…\n</div>
     <script type="module" src="/src/bench.ts"></script>
   </body>

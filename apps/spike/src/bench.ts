@@ -15,6 +15,7 @@
  */
 
 import MP4Box from "mp4box";
+import { firstSeconds, measureAvDrift, measurePacedWallClock } from "./playback-bench.js";
 
 // --- Logging ---
 
@@ -496,8 +497,8 @@ interface BenchResult {
   upload1080p30: any;
   composite1080p30: any;
   export1080p30: any;
-  // T3 (drift) requires real playback over minutes — measured separately
-  driftNote: string;
+  playback4k60: any;
+  avDrift: any;
 }
 
 async function runBenchmarks(): Promise<BenchResult> {
@@ -632,10 +633,49 @@ async function runBenchmarks(): Promise<BenchResult> {
     logFail(`Export failed: ${e}`);
   }
 
-  log("\n--- Drift (T3) ---");
-  log("  10-minute drift requires real playback with AudioWorklet.");
-  log("  Run the spike page with the 10-min fixture for manual drift measurement.");
-  log("  (Automated drift test deferred to Playwright integration.)");
+  // T2: 4K60 paced playback against the wall clock
+  const canvas = document.getElementById("present") as HTMLCanvasElement;
+  log("\n--- Playback 4K60 (T2, wall clock, presented on vsync) ---");
+  let playback4k60: any = null;
+  try {
+    const track4k = await demuxMp4(await loadFixture("bars-4k60"));
+    log(`  Demuxed: ${track4k.nbSamples} samples, codec=${track4k.config.codec}`);
+    const dropsPerRun: number[] = [];
+    const runs: any[] = [];
+    for (let r = 0; r < WARMUP + RUNS; r++) {
+      const res = await measurePacedWallClock(device, canvas, track4k, decodeStream, 60);
+      if (r >= WARMUP) {
+        dropsPerRun.push(res.dropped);
+        runs.push(res);
+        log(`  Run ${r - WARMUP + 1}: ${res.presented} shown, ${res.dropped} dropped over ${res.mediaSecs.toFixed(1)} s`);
+      } else {
+        log(`  Warmup: ${res.presented} shown, ${res.dropped} dropped`);
+      }
+    }
+    playback4k60 = { runs, droppedStats: stats(dropsPerRun) };
+    if (Math.max(...dropsPerRun) === 0) logPass("4K60 real time: 0 dropped frames in every run");
+    else logFail(`4K60 dropped frames per run: ${dropsPerRun.join(", ")}`);
+  } catch (e) {
+    logFail(`4K60 playback failed: ${e}`);
+  }
+
+  // T3: A/V drift with the AudioWorklet clock as master
+  const driftSecs = Number(new URLSearchParams(location.search).get("drift") ?? "600");
+  log(`\n--- A/V drift (T3, audio clock master, ${driftSecs} s) ---`);
+  let avDrift: any = null;
+  try {
+    const longTrack = firstSeconds(await demuxMp4(await loadFixture("bars-1080p30-long")), driftSecs);
+    log(`  Playing ${longTrack.samples.length} frames; keep this tab in front.`);
+    const res = await measureAvDrift(device, canvas, longTrack, decodeStream, 30);
+    avDrift = res;
+    log(`  ${res.presented} shown, ${res.dropped} dropped over ${res.mediaSecs.toFixed(1)} s`);
+    log(`  Drift ms: max ${res.driftMs.max.toFixed(2)}, mean ${res.driftMs.mean.toFixed(2)}, p95 ${res.driftMs.p95.toFixed(2)} (frame = ${res.frameDurationMs.toFixed(2)})`);
+    log(`  Audio/wall ratio ${res.audioToWallRatio.toFixed(5)}, underrun ${res.underrunSecs.toFixed(3)} s, latency ${(res.outputLatencySecs * 1000).toFixed(1)} ms`);
+    if (res.driftMs.max < res.frameDurationMs) logPass("Drift stayed under one frame");
+    else logFail("Drift exceeded one frame");
+  } catch (e) {
+    logFail(`A/V drift test failed: ${e}`);
+  }
 
   // Build result
   const result: BenchResult = {
@@ -649,7 +689,8 @@ async function runBenchmarks(): Promise<BenchResult> {
     upload1080p30,
     composite1080p30,
     export1080p30,
-    driftNote: "10-min drift requires manual playback or Playwright with AudioWorklet; measured separately",
+    playback4k60,
+    avDrift,
   };
 
   log("\n=== DONE ===");
