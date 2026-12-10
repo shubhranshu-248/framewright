@@ -201,15 +201,15 @@ export async function downloadModel(
 export async function testModelDownload(
   onProgress?: (progress: ModelDownloadProgress) => void,
 ): Promise<ModelDownloadResult> {
-  // Use a small, permissively-licenced ONNX model for the test.
-  // squeeze1.1 is ~5 MB, MIT-licenced, hosted on Hugging Face.
+  // Use a small, permissively-licenced, public ONNX model for the test.
+  // all-MiniLM-L6-v2 (quantized) is ~23 MB, Apache-2.0, hosted on Hugging Face.
   return downloadModel(
     {
-      name: "COEP test model (SqueezeNet 1.1)",
-      url: "https://huggingface.co/onnx-community/squeezenet1.1/resolve/main/model.onnx",
-      expectedBytes: 5_000_000,
-      licence: "MIT",
-      opfsPath: "models/coep-test/squeezenet1.1.onnx",
+      name: "COEP test model (all-MiniLM-L6-v2, quantized)",
+      url: "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/onnx/model_quantized.onnx",
+      expectedBytes: 23_000_000,
+      licence: "Apache-2.0",
+      opfsPath: "models/coep-test/all-minilm-l6-v2-q.onnx",
     },
     onProgress,
   );
