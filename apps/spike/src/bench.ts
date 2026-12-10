@@ -435,7 +435,7 @@ async function measureModelDownload(): Promise<{
   success: boolean; hasCorp: boolean; blockedByCoep: boolean;
   bytesWritten: number; downloadMs: number; headers: Record<string, string>; error: string | null;
 }> {
-  const url = "https://huggingface.co/onnx-community/squeezenet1.1/resolve/main/model.onnx";
+  const url = "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/onnx/model_quantized.onnx";
   const headers: Record<string, string> = {};
   const t0 = performance.now();
 
@@ -550,6 +550,21 @@ async function runBenchmarks(): Promise<BenchResult> {
     logFail(`Failed: ${modelResult.error}`);
   }
   log(`  Headers: ${JSON.stringify(modelResult.headers)}`);
+
+  // ?only=model re-runs T5 alone (no GPU work), for a quick re-check.
+  if (new URLSearchParams(location.search).get("only") === "model") {
+    const partial = {
+      timestamp: new Date().toISOString(),
+      userAgent: navigator.userAgent,
+      adapter: { vendor: info.vendor, architecture: info.architecture, device: info.device },
+      crossOriginIsolated: !!self.crossOriginIsolated,
+      capabilities,
+      modelDownload: modelResult,
+    } as BenchResult;
+    log("\n=== DONE (model download only) ===");
+    console.log("FRAMEWRIGHT_BENCH_RESULT:" + JSON.stringify(partial));
+    return partial;
+  }
 
   // Load 1080p30 fixture
   log("\n--- Decode 1080p30 ---");
