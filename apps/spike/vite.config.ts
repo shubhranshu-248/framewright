@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { resolve } from "path";
+import { resolve, sep } from "path";
 
 export default defineConfig({
   server: {
@@ -35,21 +35,28 @@ export default defineConfig({
       name: "serve-fixtures",
       configureServer(server) {
         // Map /fixtures/* to tests/fixtures/generated/*
+        const base = resolve(__dirname, "../../tests/fixtures/generated");
         server.middlewares.use("/fixtures", (req, res, next) => {
-          if (req.url) {
-            const fsPath = resolve(__dirname, "../../tests/fixtures/generated", req.url);
-            res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-            import("fs").then((fs) => {
-              if (fs.existsSync(fsPath)) {
-                res.setHeader("Content-Type", "video/mp4");
-                fs.createReadStream(fsPath).pipe(res);
-              } else {
-                next();
-              }
-            });
-          } else {
+          // req.url is relative to the mount point ("/bars-1080p30.mp4?x=1").
+          // Strip the query and leading slashes: resolve() treats a leading
+          // slash as the filesystem root, which made every request miss.
+          const rel = decodeURIComponent((req.url ?? "").split("?")[0] ?? "").replace(/^\/+/, "");
+          const fsPath = resolve(base, rel);
+          if (!rel || !fsPath.startsWith(base + sep)) {
             next();
+            return;
           }
+          import("fs").then((fs) => {
+            if (!fs.existsSync(fsPath) || !fs.statSync(fsPath).isFile()) {
+              res.statusCode = 404;
+              res.end();
+              return;
+            }
+            res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+            res.setHeader("Content-Type", fsPath.endsWith(".json") ? "application/json" : "video/mp4");
+            res.setHeader("Content-Length", String(fs.statSync(fsPath).size));
+            fs.createReadStream(fsPath).pipe(res);
+          });
         });
       },
     },
