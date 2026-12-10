@@ -1,0 +1,142 @@
+/**
+ * Autosave and crash recovery (R14: never lose work).
+ *
+ * - Every change schedules a save; saves are coalesced so at most one runs
+ *   every `intervalMs`, and a pending save is flushed when the window is
+ *   hidden or closed.
+ * - Each save is a new numbered snapshot; the newest `keep` are kept, so a
+ *   damaged last write still leaves the one before it.
+ * - A session lock is written when a project opens and removed on a clean
+ *   close. Finding the lock on the next open means the app did not close
+ *   cleanly, and the snapshots are offered for recovery.
+ */
+
+import type { Dir } from "./dir";
+
+const LOCK = "session.lock";
+const SNAP = /^autosave-(\d{8})\.fwbin$/;
+
+export interface Snapshot {
+  name: string;
+  seq: number;
+  bytes: Uint8Array;
+}
+
+export interface OpenResult {
+  /** True when the previous session ended without a clean close. */
+  crashed: boolean;
+  /** Snapshots, newest first. */
+  snapshots: Snapshot[];
+}
+
+export interface AutosaveOptions {
+  intervalMs?: number;
+  keep?: number;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (id: unknown) => void;
+}
+
+export class Autosave {
+  private readonly intervalMs: number;
+  private readonly keep: number;
+  private readonly now: () => number;
+  private readonly setTimer: (fn: () => void, ms: number) => unknown;
+  private readonly clearTimer: (id: unknown) => void;
+  private seq = 0;
+  private timer: unknown = null;
+  private dirty = false;
+  private lastSave = -Infinity;
+  private inFlight: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly dir: Dir,
+    private readonly serialise: () => Uint8Array,
+    opts: AutosaveOptions = {},
+  ) {
+    this.intervalMs = opts.intervalMs ?? 2000;
+    this.keep = opts.keep ?? 5;
+    this.now = opts.now ?? (() => performance.now());
+    this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.clearTimer = opts.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
+  }
+
+  /** Call once when the project opens. */
+  async open(): Promise<OpenResult> {
+    const crashed = (await this.dir.read(LOCK)) !== null;
+    const snapshots = await this.snapshots();
+    this.seq = snapshots[0]?.seq ?? 0;
+    await this.dir.write(LOCK, new TextEncoder().encode(String(Date.now())));
+    this.lastSave = this.now();
+    return { crashed, snapshots };
+  }
+
+  /** Call after every committed edit. */
+  changed(): void {
+    this.dirty = true;
+    if (this.timer !== null) return;
+    const wait = Math.max(0, this.lastSave + this.intervalMs - this.now());
+    this.timer = this.setTimer(() => {
+      this.timer = null;
+      void this.flush();
+    }, wait);
+  }
+
+  /** Save now if anything changed (window hidden, before export, on close). */
+  flush(): Promise<void> {
+    if (this.timer !== null) {
+      this.clearTimer(this.timer);
+      this.timer = null;
+    }
+    if (!this.dirty) return this.inFlight;
+    this.dirty = false;
+    // Serialise on the caller's turn so the snapshot is exactly the
+    // state at this moment, then write in order behind earlier saves.
+    const bytes = this.serialise();
+    this.lastSave = this.now();
+    const seq = ++this.seq;
+    this.inFlight = this.inFlight.then(() => this.writeSnapshot(seq, bytes));
+    return this.inFlight;
+  }
+
+  /** Clean close: save, then drop the session lock. */
+  async close(): Promise<void> {
+    await this.flush();
+    await this.dir.remove(LOCK);
+  }
+
+  async snapshots(): Promise<Snapshot[]> {
+    const names = (await this.dir.list()).filter((n) => SNAP.test(n));
+    const snaps: Snapshot[] = [];
+    for (const name of names) {
+      const bytes = await this.dir.read(name);
+      if (bytes && bytes.length > 0) snaps.push({ name, seq: Number(SNAP.exec(name)![1]), bytes });
+    }
+    return snaps.sort((a, b) => b.seq - a.seq);
+  }
+
+  private async writeSnapshot(seq: number, bytes: Uint8Array) {
+    await this.dir.write(`autosave-${String(seq).padStart(8, "0")}.fwbin`, bytes);
+    const old = (await this.dir.list())
+      .map((n) => SNAP.exec(n))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => Number(m[1]))
+      .sort((a, b) => b - a)
+      .slice(this.keep);
+    for (const s of old) await this.dir.remove(`autosave-${String(s).padStart(8, "0")}.fwbin`);
+  }
+}
+
+/** Flush on hide and close, the moments a browser may kill the page. */
+export function flushOnHide(autosave: Autosave, target: Window = window): () => void {
+  const onHide = () => {
+    if (document.visibilityState === "hidden") void autosave.flush();
+  };
+  const onPageHide = () => void autosave.flush();
+  target.document.addEventListener("visibilitychange", onHide);
+  target.addEventListener("pagehide", onPageHide);
+  return () => {
+    target.document.removeEventListener("visibilitychange", onHide);
+    target.removeEventListener("pagehide", onPageHide);
+  };
+}

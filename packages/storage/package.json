@@ -1,0 +1,16 @@
+{
+  "name": "@framewright/storage",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Autosave, crash recovery and cache storage on OPFS for Framewright",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  }
+}
