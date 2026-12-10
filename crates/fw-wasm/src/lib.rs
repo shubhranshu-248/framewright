@@ -10,6 +10,8 @@
 
 use wasm_bindgen::prelude::*;
 
+pub mod project;
+
 /// Initialise panic hook and logger. Called once from the worker.
 #[wasm_bindgen(start)]
 pub fn wasm_entry() {
