@@ -1,0 +1,274 @@
+use fw_project::{Flicks, MediaInfo, Project, ProjectError, ProjectSettings, TrackKind, TrimEdge};
+use proptest::prelude::*;
+
+fn secs(s: i64) -> Flicks {
+    Flicks::ONE_SECOND * s
+}
+
+fn clip_media(name: &str, len: i64) -> MediaInfo {
+    MediaInfo {
+        name: name.to_string(),
+        fingerprint: format!("fp-{name}"),
+        duration: secs(len),
+        has_video: true,
+        has_audio: true,
+    }
+}
+
+/// A project with one 60 s clip file and one video track.
+fn setup() -> (Project, String, String) {
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p.add_media(&clip_media("interview.mp4", 60)).unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    (p, m, t)
+}
+
+#[test]
+fn inserts_and_reads_back_clips_in_time_order() {
+    let (mut p, m, t) = setup();
+    let b = p.insert_clip(&t, &m, secs(10), secs(0), secs(5)).unwrap();
+    let a = p.insert_clip(&t, &m, secs(0), secs(20), secs(4)).unwrap();
+    let v = p.view();
+    let ids: Vec<_> = v
+        .track(&t)
+        .unwrap()
+        .clips
+        .iter()
+        .map(|c| c.id.clone())
+        .collect();
+    assert_eq!(ids, vec![a, b]);
+    assert_eq!(v.settings, ProjectSettings::default());
+}
+
+#[test]
+fn refuses_overlaps_and_out_of_source_ranges() {
+    let (mut p, m, t) = setup();
+    let first = p.insert_clip(&t, &m, secs(0), secs(0), secs(10)).unwrap();
+    assert_eq!(
+        p.insert_clip(&t, &m, secs(9), secs(0), secs(5)),
+        Err(ProjectError::Overlap(first.clone()))
+    );
+    // Touching end to start is fine.
+    p.insert_clip(&t, &m, secs(10), secs(0), secs(5)).unwrap();
+    assert_eq!(
+        p.insert_clip(&t, &m, secs(30), secs(58), secs(5)),
+        Err(ProjectError::OutsideSource)
+    );
+    assert_eq!(
+        p.insert_clip(&t, &m, secs(30), secs(0), Flicks::ZERO),
+        Err(ProjectError::EmptyClip)
+    );
+    assert_eq!(
+        p.move_clip(&first, &t, Flicks(-1)),
+        Err(ProjectError::NegativeStart)
+    );
+}
+
+#[test]
+fn refuses_audio_only_media_on_a_video_track() {
+    let (mut p, _, t) = setup();
+    let mut music = clip_media("music.wav", 30);
+    music.has_video = false;
+    let m = p.add_media(&music).unwrap();
+    assert!(matches!(
+        p.insert_clip(&t, &m, secs(0), secs(0), secs(5)),
+        Err(ProjectError::WrongTrackKind(..))
+    ));
+    let a = p.add_track(TrackKind::Audio, "A1").unwrap();
+    p.insert_clip(&a, &m, secs(0), secs(0), secs(5)).unwrap();
+}
+
+#[test]
+fn head_trim_moves_start_and_source_together() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(5), secs(10), secs(10)).unwrap();
+    p.trim_clip(&c, TrimEdge::Head, secs(2)).unwrap();
+    let v = p.view();
+    let (_, clip) = v.clip(&c).unwrap();
+    assert_eq!(
+        (clip.start, clip.source_in, clip.duration),
+        (secs(7), secs(12), secs(8))
+    );
+    // The frame that was at 7 s on the timeline still shows source 12 s.
+    p.trim_clip(&c, TrimEdge::Tail, secs(-3)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.duration, secs(5));
+}
+
+#[test]
+fn ripple_delete_closes_the_gap_on_that_track_only() {
+    let (mut p, m, t) = setup();
+    let t2 = p.add_track(TrackKind::Video, "V2").unwrap();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(0), secs(6)).unwrap();
+    let other = p.insert_clip(&t2, &m, secs(20), secs(0), secs(2)).unwrap();
+    p.ripple_delete(&a).unwrap();
+    let v = p.view();
+    assert_eq!(v.clip(&b).unwrap().1.start, secs(0));
+    assert_eq!(v.clip(&other).unwrap().1.start, secs(20));
+}
+
+#[test]
+fn undo_and_redo_walk_the_named_history() {
+    let (mut p, m, t) = setup();
+    let base = p.view();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    p.move_clip(&c, &t, secs(3)).unwrap();
+    let edited = p.view();
+    assert_eq!(p.history().last().map(String::as_str), Some("Move clip"));
+
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Move clip"));
+    assert_eq!(p.view().clip(&c).unwrap().1.start, secs(0));
+    p.undo().unwrap();
+    // Back to just after setup (import and track are undoable too).
+    assert_eq!(p.view().tracks[0].clips.len(), base.tracks[0].clips.len());
+
+    p.redo().unwrap();
+    p.redo().unwrap();
+    assert_eq!(p.view(), edited);
+}
+
+#[test]
+fn saves_and_opens_projects_and_refuses_newer_or_foreign_files() {
+    let (mut p, m, t) = setup();
+    p.insert_clip(&t, &m, secs(1), secs(0), secs(4)).unwrap();
+    let bytes = p.to_bytes().unwrap();
+    let q = Project::from_bytes(&bytes).unwrap();
+    assert_eq!(q.view(), p.view());
+
+    let mut newer = bytes.clone();
+    newer[4..12].copy_from_slice(&99i64.to_le_bytes());
+    assert_eq!(
+        Project::from_bytes(&newer).err(),
+        Some(ProjectError::NewerSchema(99))
+    );
+    assert_eq!(
+        Project::from_bytes(b"PK\x03\x04 not ours").err(),
+        Some(ProjectError::NotAProject)
+    );
+}
+
+#[test]
+fn ids_stay_unique_after_reopening() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(1)).unwrap();
+    let mut q = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    let b = q.insert_clip(&t, &m, secs(2), secs(0), secs(1)).unwrap();
+    assert_ne!(a, b);
+    assert_eq!(q.view().track(&t).unwrap().clips.len(), 2);
+}
+
+// ---- properties ------------------------------------------------------------
+
+#[derive(Clone, Debug)]
+enum Op {
+    Insert {
+        track: usize,
+        start: i64,
+        source_in: i64,
+        len: i64,
+    },
+    Move {
+        clip: usize,
+        track: usize,
+        start: i64,
+    },
+    Trim {
+        clip: usize,
+        head: bool,
+        delta: i64,
+    },
+    Delete {
+        clip: usize,
+    },
+    Ripple {
+        clip: usize,
+    },
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    prop_oneof![
+        (0..2usize, 0..120i64, 0..60i64, 1..20i64).prop_map(|(track, start, source_in, len)| {
+            Op::Insert {
+                track,
+                start,
+                source_in,
+                len,
+            }
+        }),
+        (0..16usize, 0..2usize, 0..120i64).prop_map(|(clip, track, start)| Op::Move {
+            clip,
+            track,
+            start
+        }),
+        (0..16usize, any::<bool>(), -10..10i64).prop_map(|(clip, head, delta)| Op::Trim {
+            clip,
+            head,
+            delta
+        }),
+        (0..16usize).prop_map(|clip| Op::Delete { clip }),
+        (0..16usize).prop_map(|clip| Op::Ripple { clip }),
+    ]
+}
+
+fn check_invariants(p: &Project) {
+    let v = p.view();
+    for t in &v.tracks {
+        for pair in t.clips.windows(2) {
+            assert!(
+                pair[0].end() <= pair[1].start,
+                "overlap on {}: {:?}",
+                t.name,
+                pair
+            );
+        }
+        for c in &t.clips {
+            let m = v.media(&c.media).expect("clip media exists");
+            assert!(c.start >= Flicks::ZERO);
+            assert!(c.duration > Flicks::ZERO);
+            assert!(c.source_in >= Flicks::ZERO && c.source_in + c.duration <= m.duration);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+    /// Any sequence of edits (valid or refused) keeps the timeline legal,
+    /// undoing everything returns to the start, and redoing everything
+    /// returns to the end: undo(redo(x)) == x.
+    #[test]
+    fn edits_never_corrupt_the_timeline(ops in prop::collection::vec(op(), 1..40)) {
+        let (mut p, m, t1) = setup();
+        let t2 = p.add_track(TrackKind::Video, "V2").unwrap();
+        let tracks = [t1, t2];
+        let start_view = p.view();
+        let start_steps = p.history().len();
+
+        for o in ops {
+            let clips: Vec<String> = p.view().tracks.iter().flat_map(|t| t.clips.iter().map(|c| c.id.clone())).collect();
+            let pick = |i: usize| clips.get(i % clips.len().max(1)).cloned();
+            let _ = match o {
+                Op::Insert { track, start, source_in, len } =>
+                    p.insert_clip(&tracks[track], &m, secs(start), secs(source_in), secs(len)).map(|_| ()),
+                Op::Move { clip, track, start } => match pick(clip) {
+                    Some(c) => p.move_clip(&c, &tracks[track], secs(start)),
+                    None => Ok(()),
+                },
+                Op::Trim { clip, head, delta } => match pick(clip) {
+                    Some(c) => p.trim_clip(&c, if head { TrimEdge::Head } else { TrimEdge::Tail }, secs(delta)),
+                    None => Ok(()),
+                },
+                Op::Delete { clip } => match pick(clip) { Some(c) => p.delete_clip(&c), None => Ok(()) },
+                Op::Ripple { clip } => match pick(clip) { Some(c) => p.ripple_delete(&c), None => Ok(()) },
+            };
+            check_invariants(&p);
+        }
+
+        let end_view = p.view();
+        let steps = p.history().len() - start_steps;
+        for _ in 0..steps { p.undo().unwrap(); }
+        prop_assert_eq!(&p.view(), &start_view);
+        for _ in 0..steps { p.redo().unwrap(); }
+        prop_assert_eq!(&p.view(), &end_view);
+    }
+}

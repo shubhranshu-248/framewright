@@ -1,0 +1,22 @@
+//! fw-project: the Framewright project document.
+//!
+//! The project is a Loro CRDT document (ADR-004), so autosave, undo and,
+//! later, real-time collaboration all come from the same operation log.
+//! Every edit goes through [`Project`], which checks it first (no clip
+//! overlaps another on its track, no clip reaches outside its media) and
+//! then commits it as one named, undoable step. All times are integer
+//! [`Flicks`], so edits are exact for every frame and sample rate.
+//!
+//! The document never contains media, only references to it (P-4).
+
+#![deny(warnings)]
+
+mod model;
+mod store;
+
+pub use model::{
+    ClipView, MediaInfo, ProjectSettings, ProjectView, TrackKind, TrackView, TrimEdge,
+};
+pub use store::{Project, ProjectError, SCHEMA_VERSION};
+
+pub use fw_core::Flicks;
