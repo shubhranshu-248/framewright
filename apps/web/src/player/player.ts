@@ -302,6 +302,17 @@ export class Player {
     // The canvas is shared with any newer Player; a disposed one must not draw.
     if (this.disposed) return;
     this.compositor?.render(layers);
+    // Scopes copy the frame now, in the same task, while a WebGPU canvas
+    // still holds it.
+    if (this.compositor) for (const tap of this.taps) tap(this.canvas);
+  }
+
+  private readonly taps = new Set<(canvas: HTMLCanvasElement) => void>();
+
+  /** Called with the viewer canvas after each frame is drawn; returns an unsubscribe. */
+  onFrame(tap: (canvas: HTMLCanvasElement) => void): () => void {
+    this.taps.add(tap);
+    return () => this.taps.delete(tap);
   }
 
   private async drawStill(): Promise<void> {
