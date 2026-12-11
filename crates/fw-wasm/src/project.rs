@@ -4,7 +4,9 @@
 //! integer up to 2^53, which is over 140 days of flicks, so no precision is
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
-use fw_project::{Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind, TrimEdge};
+use fw_project::{
+    BlendMode, Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind, TrimEdge,
+};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -144,6 +146,20 @@ impl WasmProject {
         self.inner.ripple_delete(clip).map_err(err)
     }
 
+    /// `opacity` in thousandths, 0..=1000.
+    #[wasm_bindgen(js_name = setClipOpacity)]
+    pub fn set_clip_opacity(&mut self, clip: &str, opacity: u32) -> Result<(), JsError> {
+        self.inner.set_clip_opacity(clip, opacity).map_err(err)
+    }
+
+    /// `blend` is "normal", "screen", "multiply" or "add".
+    #[wasm_bindgen(js_name = setClipBlend)]
+    pub fn set_clip_blend(&mut self, clip: &str, blend: &str) -> Result<(), JsError> {
+        let mode = BlendMode::parse(blend)
+            .ok_or_else(|| JsError::new(&format!("unknown blend mode {blend}")))?;
+        self.inner.set_clip_blend(clip, mode).map_err(err)
+    }
+
     /// Label of the undone step, or undefined.
     pub fn undo(&mut self) -> Result<Option<String>, JsError> {
         self.inner.undo().map_err(err)
@@ -206,6 +222,8 @@ struct ClipDto<'a> {
     start: i64,
     source_in: i64,
     duration: i64,
+    opacity: u16,
+    blend: &'static str,
 }
 
 fn view_json(v: &ProjectView) -> String {
@@ -247,6 +265,8 @@ fn view_json(v: &ProjectView) -> String {
                         start: c.start.raw(),
                         source_in: c.source_in.raw(),
                         duration: c.duration.raw(),
+                        opacity: c.opacity,
+                        blend: c.blend.as_str(),
                     })
                     .collect(),
             })
@@ -279,5 +299,7 @@ mod tests {
         assert_eq!(json["tracks"][0]["clips"][0]["duration"], 705_600_000);
         assert_eq!(json["tracks"][0]["kind"], "video");
         assert_eq!(json["media"][0]["hasVideo"], true);
+        assert_eq!(json["tracks"][0]["clips"][0]["opacity"], 1000);
+        assert_eq!(json["tracks"][0]["clips"][0]["blend"], "normal");
     }
 }

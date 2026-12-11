@@ -6,7 +6,8 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    ClipView, MediaInfo, ProjectSettings, ProjectView, TrackKind, TrackView, TrimEdge,
+    BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TrackKind,
+    TrackView, TrimEdge,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -34,6 +35,8 @@ pub enum ProjectError {
     Overlap(String),
     #[error("{0} media cannot go on a {1} track")]
     WrongTrackKind(&'static str, &'static str),
+    #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
+    InvalidOpacity(u32),
     #[error("this file is not a Framewright project")]
     NotAProject,
     #[error(
@@ -237,6 +240,25 @@ impl Project {
         Ok(())
     }
 
+    /// Set a clip's opacity in thousandths (0 = invisible, 1000 = solid).
+    pub fn set_clip_opacity(&mut self, clip: &str, opacity: u32) -> Result<()> {
+        if opacity > u32::from(OPACITY_FULL) {
+            return Err(ProjectError::InvalidOpacity(opacity));
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("opacity", i64::from(opacity)).map_err(corrupt)?;
+        self.commit("Opacity");
+        Ok(())
+    }
+
+    /// Set how a clip blends with the layers below it.
+    pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
+        let m = self.clip_map(clip)?;
+        m.insert("blend", blend.as_str()).map_err(corrupt)?;
+        self.commit("Blend mode");
+        Ok(())
+    }
+
     /// Remove a clip and leave a gap.
     pub fn delete_clip(&mut self, clip: &str) -> Result<()> {
         if self.view().clip(clip).is_none() {
@@ -384,6 +406,11 @@ impl Project {
                     start: Flicks(get_i64(&c, "start")),
                     source_in: Flicks(get_i64(&c, "source_in")),
                     duration: Flicks(get_i64(&c, "duration")),
+                    opacity: match c.get("opacity") {
+                        Some(LoroValue::I64(v)) => (*v).clamp(0, i64::from(OPACITY_FULL)) as u16,
+                        _ => OPACITY_FULL,
+                    },
+                    blend: BlendMode::parse(&get_str(&c, "blend")).unwrap_or_default(),
                 });
         }
 

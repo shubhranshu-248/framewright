@@ -36,6 +36,16 @@ describe("ProjectSession over the real engine", () => {
     ]);
   });
 
+  it("appends to a chosen track and names new tracks in order", () => {
+    const { s, media } = withClip();
+    const v2 = s.addNextTrack("video");
+    s.appendToTimeline(media, "video", v2);
+    const tracks = s.view().tracks;
+    expect(tracks.map((t) => t.name)).toEqual(["V1", "V2"]);
+    expect(tracks[1]?.clips).toHaveLength(1);
+    expect(tracks[1]?.clips[0]?.start).toBe(0);
+  });
+
   it("keeps the same view object until something changes", () => {
     const { s, clip } = withClip();
     const a = s.view();
@@ -80,6 +90,17 @@ describe("ProjectSession over the real engine", () => {
     const bytes = s.toBytes();
     const t = ProjectSession.open(factory, bytes);
     expect(t.view()).toEqual(s.view());
+  });
+
+  it("sets opacity and blend mode, undoably", () => {
+    const { s, clip } = withClip();
+    expect(s.view().tracks[0]?.clips[0]).toMatchObject({ opacity: 1000, blend: "normal" });
+    s.setClipOpacity(clip, 450);
+    s.setClipBlend(clip, "screen");
+    expect(s.view().tracks[0]?.clips[0]).toMatchObject({ opacity: 450, blend: "screen" });
+    expect(() => s.setClipOpacity(clip, 1200)).toThrow(EditError);
+    expect(s.undo()).toBe("Blend mode");
+    expect(s.view().tracks[0]?.clips[0]?.blend).toBe("normal");
   });
 
   it("refuses edits after close", () => {

@@ -15,7 +15,8 @@ mod model;
 mod store;
 
 pub use model::{
-    ClipView, MediaInfo, ProjectSettings, ProjectView, TrackKind, TrackView, TrimEdge,
+    BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TrackKind,
+    TrackView, TrimEdge,
 };
 pub use store::{Project, ProjectError, SCHEMA_VERSION};
 
