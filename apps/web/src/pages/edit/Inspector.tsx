@@ -16,6 +16,7 @@ function formatDb(db: number): string {
 export function Inspector() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
+  const count = useSelection((s) => s.clips.length);
   let found: { trackKind: string; clip: NonNullable<typeof view>["tracks"][number]["clips"][number]; afterCut: boolean } | null = null;
   for (const t of view?.tracks ?? []) {
     const i = t.clips.findIndex((x) => x.id === selected);
@@ -90,6 +91,7 @@ export function Inspector() {
   return (
     <div className="inspector">
       <p className="inspector__name">{title ? "Title" : (media?.name ?? "Clip")}</p>
+      {count > 1 ? <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p> : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {isVideo ? (
         <>

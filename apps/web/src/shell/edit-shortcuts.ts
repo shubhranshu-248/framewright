@@ -143,6 +143,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       return;
     }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
+    if (!e.shiftKey && key === "a" && useProject.getState().session) {
+      e.preventDefault();
+      const ids = useProject.getState().session!.view().tracks.flatMap((t) => t.clips.map((c) => c.id));
+      useSelection.getState().selectMany(ids);
+      useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"}` });
+      return;
+    }
     if (!e.shiftKey && (key === "c" || key === "v" || key === "d") && useProject.getState().session) {
       // Leave copying selected page text alone.
       if (key === "c" && window.getSelection()?.toString()) return;

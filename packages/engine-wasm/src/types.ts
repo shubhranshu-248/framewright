@@ -232,6 +232,8 @@ export interface ProjectCore {
   deleteTransformKey(clip: string, at?: number): void;
   pasteClips(items: string): string;
   renameTrack(track: string, name: string): void;
+  moveClips(items: string): void;
+  deleteClips(ids: string): void;
   deleteTrack(track: string): void;
   moveTrack(track: string, to: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;

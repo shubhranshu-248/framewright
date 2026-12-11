@@ -60,6 +60,8 @@ export interface Scene {
   width: number;
   height: number;
   selected: string | null;
+  /** Every selected clip (multi-select), drawn like `selected`. */
+  also?: ReadonlySet<string>;
   target: string | null;
   names: ReadonlyMap<string, string>;
   ghost: Ghost | null;
@@ -156,7 +158,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         colour: clip.title ? theme.title : colour,
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
         badge: badge(clip.opacity, clip.blend, clip.speed ?? 1000),
-        selected: clip.id === scene.selected,
+        selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),

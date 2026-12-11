@@ -152,6 +152,16 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }
 
+  /** Move clips together, as one undo step. */
+  moveClips(items: { clip: string; track: string; start: Flicks }[]): void {
+    this.edit(() => this.core.moveClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start]))));
+  }
+
+  /** Remove clips together, as one undo step. */
+  deleteClips(ids: string[]): void {
+    this.edit(() => this.core.deleteClips(JSON.stringify(ids)));
+  }
+
   renameTrack(track: string, name: string): void {
     this.edit(() => this.core.renameTrack(track, name));
   }

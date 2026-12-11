@@ -747,6 +747,81 @@ impl Project {
         Ok(ids)
     }
 
+    /// Move several clips at once (each to its own track and start), as one
+    /// undo step. The moved clips may pass over each other's old places;
+    /// they must not overlap anything that stays, or each other.
+    pub fn move_clips(&mut self, items: &[(String, String, Flicks)]) -> Result<()> {
+        let view = self.view();
+        let moving: std::collections::HashSet<&str> =
+            items.iter().map(|(c, _, _)| c.as_str()).collect();
+        let mut planned: Vec<(String, Flicks, Flicks)> = Vec::new();
+        for (clip, track, start) in items {
+            let (_, c) = view
+                .clip(clip)
+                .ok_or_else(|| ProjectError::UnknownClip(clip.clone()))?;
+            let to = view
+                .track(track)
+                .ok_or_else(|| ProjectError::UnknownTrack(track.clone()))?;
+            if c.title.is_some() {
+                if to.kind != TrackKind::Video {
+                    return Err(ProjectError::TitleNeedsVideoTrack);
+                }
+            } else {
+                let info = view
+                    .media(&c.media)
+                    .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+                check_kind(to.kind, info)?;
+            }
+            if *start < Flicks::ZERO {
+                return Err(ProjectError::NegativeStart);
+            }
+            let end = *start + c.duration;
+            if let Some(o) = to
+                .clips
+                .iter()
+                .find(|o| !moving.contains(o.id.as_str()) && *start < o.end() && o.start < end)
+            {
+                return Err(ProjectError::Overlap(o.id.clone()));
+            }
+            if planned
+                .iter()
+                .any(|(t, s, e)| t == track && *start < *e && *s < end)
+            {
+                return Err(ProjectError::Overlap(clip.clone()));
+            }
+            planned.push((track.clone(), *start, end));
+        }
+        for (clip, track, start) in items {
+            let m = self.clip_map(clip)?;
+            m.insert("track", track.as_str()).map_err(corrupt)?;
+            m.insert("start", start.raw()).map_err(corrupt)?;
+        }
+        self.commit(if items.len() == 1 {
+            "Move clip"
+        } else {
+            "Move clips"
+        });
+        Ok(())
+    }
+
+    /// Remove several clips as one undo step.
+    pub fn delete_clips(&mut self, ids: &[String]) -> Result<()> {
+        let view = self.view();
+        if let Some(missing) = ids.iter().find(|id| view.clip(id).is_none()) {
+            return Err(ProjectError::UnknownClip(missing.clone()));
+        }
+        let clips = self.doc.get_map("clips");
+        for id in ids {
+            clips.delete(id).map_err(corrupt)?;
+        }
+        self.commit(if ids.len() == 1 {
+            "Delete clip"
+        } else {
+            "Delete clips"
+        });
+        Ok(())
+    }
+
     /// Rename a track.
     pub fn rename_track(&mut self, track: &str, name: &str) -> Result<()> {
         let name = name.trim();
