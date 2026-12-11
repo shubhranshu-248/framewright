@@ -903,3 +903,44 @@ fn tracks_rename_move_and_delete_with_their_clips() {
     assert!(p.view().clip(&c).is_some());
     assert_eq!(ids(&p), [a1, v1, v2]);
 }
+
+#[test]
+fn several_clips_move_and_delete_as_one_step() {
+    let (mut p, m, t) = setup();
+    let t2 = p.add_track(TrackKind::Video, "V2").unwrap();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(2)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(2), secs(0), secs(2)).unwrap();
+    let c = p.insert_clip(&t, &m, secs(10), secs(0), secs(2)).unwrap();
+    // a and b move 1 s right together: b passes over its own old place.
+    p.move_clips(&[
+        (a.clone(), t.clone(), secs(1)),
+        (b.clone(), t.clone(), secs(3)),
+    ])
+    .unwrap();
+    let v = p.view();
+    assert_eq!(v.clip(&a).unwrap().1.start, secs(1));
+    assert_eq!(v.clip(&b).unwrap().1.start, secs(3));
+    // Into c is refused, and nothing moves.
+    assert_eq!(
+        p.move_clips(&[
+            (a.clone(), t.clone(), secs(7)),
+            (b.clone(), t.clone(), secs(9))
+        ]),
+        Err(ProjectError::Overlap(c.clone()))
+    );
+    assert_eq!(p.view().clip(&a).unwrap().1.start, secs(1));
+    p.move_clips(&[(a.clone(), t2.clone(), secs(1))]).unwrap();
+    p.delete_clips(&[a.clone(), c.clone()]).unwrap();
+    assert_eq!(
+        p.view().tracks.iter().map(|t| t.clips.len()).sum::<usize>(),
+        1
+    );
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Delete clips"));
+    assert_eq!(
+        p.view().tracks.iter().map(|t| t.clips.len()).sum::<usize>(),
+        3
+    );
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Move clip"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Move clips"));
+    assert_eq!(p.view().clip(&b).unwrap().1.start, secs(2));
+}

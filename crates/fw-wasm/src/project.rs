@@ -287,6 +287,26 @@ impl WasmProject {
         serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
     }
 
+    /// Move clips together: JSON `[[clipId, trackId, startFlicks], ...]`.
+    #[wasm_bindgen(js_name = moveClips)]
+    pub fn move_clips(&mut self, items: &str) -> Result<(), JsError> {
+        let raw: Vec<(String, String, f64)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad move list: {e}")))?;
+        let mut list = Vec::with_capacity(raw.len());
+        for (c, t, s) in raw {
+            list.push((c, t, flicks(s, "start")?));
+        }
+        self.inner.move_clips(&list).map_err(err)
+    }
+
+    /// Remove clips together: JSON `[clipId, ...]`.
+    #[wasm_bindgen(js_name = deleteClips)]
+    pub fn delete_clips(&mut self, ids: &str) -> Result<(), JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(ids).map_err(|e| JsError::new(&format!("bad id list: {e}")))?;
+        self.inner.delete_clips(&ids).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = renameTrack)]
     pub fn rename_track(&mut self, track: &str, name: &str) -> Result<(), JsError> {
         self.inner.rename_track(track, name).map_err(err)

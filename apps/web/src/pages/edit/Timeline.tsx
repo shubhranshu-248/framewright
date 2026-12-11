@@ -72,6 +72,8 @@ const DRAG_START_PX = 3;
 export function Timeline() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
+  const selectedAll = useSelection((s) => s.clips);
+  const also = useMemo(() => new Set(selectedAll), [selectedAll]);
   const select = useSelection((s) => s.select);
   const target = useSelection((s) => s.track);
   const setTarget = useSelection((s) => s.target);
@@ -147,10 +149,10 @@ export function Timeline() {
       if (!ctx) return;
       theme.current ??= readTheme(el);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(ctx, { view, vp, width, height, selected, target, names, ghost, snapAt, ...pictures }, theme.current);
+      draw(ctx, { view, vp, width, height, selected, also, target, names, ghost, snapAt, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, target, names, ghost, snapAt, pictures]);
+  }, [view, vp, width, height, selected, also, target, names, ghost, snapAt, pictures]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {
@@ -239,7 +241,15 @@ export function Timeline() {
       return;
     }
     if (hit.kind !== "clip") return;
-    select(hit.clip.id);
+    // Shift or Ctrl+click on a clip's body adds it to the selection (or takes it out).
+    if (hit.part === "body" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+      useSelection.getState().toggle(hit.clip.id);
+      return;
+    }
+    // Grabbing one of several selected clips moves them all; otherwise select just this one.
+    const group = useSelection.getState().clips;
+    if (!(hit.part === "body" && group.length > 1 && group.includes(hit.clip.id))) select(hit.clip.id);
+    else useSelection.setState({ clip: hit.clip.id });
     e.currentTarget.setPointerCapture(e.pointerId);
     const c = hit.clip;
     const partner =
@@ -278,6 +288,16 @@ export function Timeline() {
       let start = toFrame(v, secsAt(vp, x) - d.grab);
       const shift = snapShift([start, start + len], targets, vp.pxPerSec);
       start += shift;
+      const group = groupOf(v, d.clip.id);
+      if (group.length > 1) {
+        // A group keeps its tracks and moves in time together.
+        const delta = Math.max(start, s.start - Math.min(...group.map((g) => span(g.clip).start))) - s.start;
+        const ok = groupFits(v, group, delta);
+        return {
+          ghost: { clipId: d.clip.id, trackId: d.track.id, start: s.start + delta, end: s.end + delta, ok },
+          snap: null,
+        };
+      }
       const row = rowAt(v, y);
       const track = row && row.track.kind === d.track.kind ? row.track : d.track;
       // The engine looks the track up again; use its latest clips.
@@ -366,7 +386,11 @@ export function Timeline() {
     try {
       if (d.mode === "move") {
         const start = secondsToFlicks(g.start);
-        if (start !== c.start || g.trackId !== d.track.id) session.moveClip(c.id, g.trackId, start);
+        const group = groupOf(view, c.id);
+        if (group.length > 1) {
+          const delta = start - c.start;
+          if (delta !== 0) session.moveClips(group.map((x) => ({ clip: x.clip.id, track: x.track, start: x.clip.start + delta })));
+        } else if (start !== c.start || g.trackId !== d.track.id) session.moveClip(c.id, g.trackId, start);
       } else if (d.mode === "head") {
         const delta = secondsToFlicks(g.start) - c.start;
         if (delta === 0) return;
@@ -388,7 +412,9 @@ export function Timeline() {
   function remove(ripple: boolean) {
     const s = useProject.getState().session;
     if (!s || !selected) return;
-    if (ripple) s.rippleDelete(selected);
+    const all = useSelection.getState().clips;
+    if (all.length > 1) s.deleteClips(all);
+    else if (ripple) s.rippleDelete(selected);
     else s.deleteClip(selected);
     select(null);
   }
@@ -686,4 +712,27 @@ function TrackMenu({ view, track, x, y, onClose, onRename }: { view: ProjectView
       </button>
     </div>
   );
+}
+
+/** The selected clips with their tracks, when `clipId` is one of several selected; else just it. */
+function groupOf(view: ProjectView, clipId: string): { clip: ClipView; track: string }[] {
+  const ids = useSelection.getState().clips;
+  const pick = ids.length > 1 && ids.includes(clipId) ? new Set(ids) : new Set([clipId]);
+  const out: { clip: ClipView; track: string }[] = [];
+  for (const t of view.tracks) for (const c of t.clips) if (pick.has(c.id)) out.push({ clip: c, track: t.id });
+  return out;
+}
+
+/** Would the group, moved by `delta` seconds, land clear of every clip that stays? */
+export function groupFits(view: ProjectView, group: { clip: ClipView; track: string }[], delta: number): boolean {
+  const moving = new Set(group.map((g) => g.clip.id));
+  const eps = 1e-9;
+  return group.every(({ clip, track }) => {
+    const s = span(clip);
+    const a = s.start + delta;
+    const b = s.end + delta;
+    if (a < -eps) return false;
+    const t = view.tracks.find((x) => x.id === track);
+    return !!t && t.clips.every((o) => moving.has(o.id) || b <= span(o).start + eps || a >= span(o).end - eps);
+  });
 }

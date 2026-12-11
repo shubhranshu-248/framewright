@@ -3,18 +3,40 @@ import { usePlayback } from "../player/playback-store";
 import { useProject } from "./project";
 import { useSelection } from "./selection";
 
-/** The clip last copied with Ctrl+C (its id; the clip itself stays in the project). */
-let copied: string | null = null;
+/** The clips last copied with Ctrl+C (ids; the clips themselves stay in the project). */
+let copied: string[] = [];
 
 export function copySelected(): boolean {
-  const id = useSelection.getState().clip;
-  if (!id) {
+  const ids = useSelection.getState().clips;
+  if (ids.length === 0) {
     useProject.setState({ notice: "Select a clip to copy" });
     return false;
   }
-  copied = id;
-  useProject.setState({ notice: "Copied the clip" });
+  copied = [...ids];
+  useProject.setState({ notice: ids.length > 1 ? `Copied ${ids.length} clips` : "Copied the clip" });
   return true;
+}
+
+/** Several clips: each on its own track, keeping their spacing, the earliest at `at`. */
+function placeMany(ids: string[], at: number): boolean {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  const view = session.view();
+  const found = view.tracks.flatMap((t) => t.clips.filter((c) => ids.includes(c.id)).map((c) => ({ c, track: t.id })));
+  if (found.length === 0) {
+    useProject.setState({ notice: "The copied clips are no longer in the project" });
+    return false;
+  }
+  const first = Math.min(...found.map((f) => f.c.start));
+  try {
+    const made = session.pasteClips(found.map((f) => ({ clip: f.c.id, track: f.track, start: at + (f.c.start - first) })));
+    useSelection.getState().selectMany(made);
+    useProject.setState({ notice: `Pasted ${made.length} clips` });
+    return true;
+  } catch {
+    useProject.setState({ notice: "No room for the clips there" });
+    return false;
+  }
 }
 
 /** Tracks to try for a clip, its own first, then others of the same kind (titles go on video). */
@@ -48,16 +70,22 @@ function place(clipId: string, start: number, label: string): boolean {
 
 /** Ctrl+V: the copied clip at the playhead. */
 export function pasteAtPlayhead(): boolean {
-  if (!copied) {
+  if (copied.length === 0) {
     useProject.setState({ notice: "Copy a clip first (Ctrl+C)" });
     return false;
   }
-  return place(copied, secondsToFlicks(usePlayback.getState().t), "Pasted the clip at the playhead");
+  const at = secondsToFlicks(usePlayback.getState().t);
+  return copied.length > 1 ? placeMany(copied, at) : place(copied[0]!, at, "Pasted the clip at the playhead");
 }
 
 /** Ctrl+D: a copy of the selected clip right after it. */
 export function duplicateSelected(): boolean {
   const session = useProject.getState().session;
+  const ids = useSelection.getState().clips;
+  if (session && ids.length > 1) {
+    const all = session.view().tracks.flatMap((t) => t.clips).filter((c) => ids.includes(c.id));
+    return placeMany(ids, Math.max(...all.map((c) => c.start + c.duration)));
+  }
   const id = useSelection.getState().clip;
   if (!session || !id) {
     useProject.setState({ notice: "Select a clip to duplicate" });
