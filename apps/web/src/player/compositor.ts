@@ -1,4 +1,4 @@
-import type { BlendMode } from "@framewright/engine-wasm";
+import type { BlendMode, Grade } from "@framewright/engine-wasm";
 
 /**
  * Program viewer compositor (P3-03). Each layer is uploaded once per frame
@@ -13,6 +13,34 @@ export interface Layer {
   /** 0..1 */
   opacity: number;
   blend: BlendMode;
+  /** Colour correction before blending; omitted or neutral changes nothing. */
+  grade?: Grade | undefined;
+}
+
+/**
+ * Grade values as the shader takes them: exposure (stops), contrast,
+ * saturation, temperature, tint, lift, gamma, gain, all as plain numbers.
+ */
+export function gradeUniform(g: Grade | undefined): Float32Array {
+  if (!g) return new Float32Array([0, 1, 1, 0, 0, 0, 1, 1]);
+  return new Float32Array([g.exposure, g.contrast, g.saturation, g.temperature, g.tint, g.lift, g.gamma, g.gain].map((v) => v / 1000));
+}
+
+/**
+ * The same correction on one linear-light RGB value, on the CPU. Used by
+ * tests to pin down the maths the shader implements.
+ */
+export function gradeLinear(rgb: readonly [number, number, number], g: Grade): [number, number, number] {
+  const [exposure, contrast, saturation, temperature, tint, lift, gamma, gain] = gradeUniform(g) as unknown as number[];
+  const k = 2 ** exposure!;
+  const wb = [1 + 0.25 * temperature!, 1 - 0.25 * tint!, 1 - 0.25 * temperature!];
+  let c = rgb.map((v, i) => Math.max(0, v * k * wb[i]!));
+  c = c.map((v) => 0.18 * Math.max(v / 0.18, 1e-6) ** contrast!);
+  c = c.map((v) => v * gain! + lift! * (1 - v));
+  c = c.map((v) => Math.max(v, 0) ** (1 / gamma!));
+  const l = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  c = c.map((v) => Math.max(0, l + (v - l) * saturation!));
+  return [c[0]!, c[1]!, c[2]!];
 }
 
 export interface Compositor {
@@ -24,7 +52,7 @@ export interface Compositor {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32 }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -45,10 +73,22 @@ fn to_srgb(c: vec3f) -> vec3f {
   return select(1.055 * pow(x, vec3f(1.0 / 2.4)) - 0.055, x * 12.92, x <= vec3f(0.0031308));
 }
 
+// g0 = exposure, contrast, saturation, temperature; g1 = tint, lift, gamma, gain.
+// Keep in step with gradeLinear() in this file.
+fn grade(c0: vec3f) -> vec3f {
+  let wb = vec3f(1.0 + 0.25 * p.g0.w, 1.0 - 0.25 * p.g1.x, 1.0 - 0.25 * p.g0.w);
+  var c = max(c0 * exp2(p.g0.x) * wb, vec3f(0));
+  c = 0.18 * pow(max(c / 0.18, vec3f(1e-6)), vec3f(p.g0.y));
+  c = c * p.g1.w + p.g1.y * (vec3f(1) - c);
+  c = pow(max(c, vec3f(0)), vec3f(1.0 / p.g1.z));
+  let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+  return max(vec3f(l) + (c - vec3f(l)) * p.g0.z, vec3f(0));
+}
+
 @fragment fn blend(v: V) -> @location(0) vec4f {
   let b = textureSample(bg, smp, v.uv).rgb;
   let f4 = textureSample(fg, smp, v.uv);
-  let f = to_linear(f4.rgb);
+  let f = grade(to_linear(f4.rgb));
   var m: vec3f;
   switch p.mode {
     case 1u: { m = vec3f(1) - (vec3f(1) - b) * (vec3f(1) - f); }
@@ -275,6 +315,7 @@ class GpuCompositor implements Compositor {
       const params = this.param(i);
       device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
       device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend]]));
+      device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -355,7 +396,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }
@@ -380,6 +421,16 @@ const COMPOSITE_OP: Record<BlendMode, GlobalCompositeOperation> = {
   add: "lighter",
 };
 
+/** A rough CSS-filter stand-in for the grade, for the 2D fallback viewer only. */
+function cssGrade(g: Grade | undefined): string {
+  if (!g) return "none";
+  const [exposure, contrast, saturation, temperature, , lift, gamma, gain] = gradeUniform(g) as unknown as number[];
+  const bright = 2 ** (exposure! / 2.2) * gain! * (1 + lift!) * gamma! ** 0.5;
+  const parts = [`brightness(${bright.toFixed(3)})`, `contrast(${contrast!.toFixed(3)})`, `saturate(${saturation!.toFixed(3)})`];
+  if (temperature! > 0) parts.push(`sepia(${(temperature! * 0.4).toFixed(3)})`);
+  return parts.join(" ");
+}
+
 class Canvas2dCompositor implements Compositor {
   readonly kind = "2d" as const;
   constructor(private readonly canvas: HTMLCanvasElement) {}
@@ -394,8 +445,10 @@ class Canvas2dCompositor implements Compositor {
     for (const l of layers) {
       ctx.globalAlpha = l.opacity;
       ctx.globalCompositeOperation = COMPOSITE_OP[l.blend];
+      ctx.filter = cssGrade(l.grade);
       ctx.drawImage(l.image, 0, 0, this.canvas.width, this.canvas.height);
     }
+    ctx.filter = "none";
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
   }

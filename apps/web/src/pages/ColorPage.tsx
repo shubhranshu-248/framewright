@@ -1,11 +1,227 @@
-import { Panel, Viewer } from "./Panel";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GRADE_RANGE, NEUTRAL_GRADE, flicksToSeconds, type ClipView, type Grade, type ProjectView } from "@framewright/engine-wasm";
+import { Panel } from "./Panel";
+import { ProgramViewer } from "./edit/ProgramViewer";
+import type { Player } from "../player/player";
+import { usePlayback } from "../player/playback-store";
+import { timecode } from "../player/resolve";
+import { useProject, useProjectView } from "../state/project";
+import { useMediaCache } from "../state/media-cache";
+
+interface Control {
+  key: keyof Grade;
+  label: string;
+  /** Shown value = stored / scale. */
+  scale: number;
+  unit: string;
+  step: number;
+}
+
+const CONTROLS: Control[] = [
+  { key: "exposure", label: "Exposure", scale: 1000, unit: " st", step: 50 },
+  { key: "contrast", label: "Contrast", scale: 1000, unit: "", step: 10 },
+  { key: "saturation", label: "Saturation", scale: 1000, unit: "", step: 10 },
+  { key: "temperature", label: "Temperature", scale: 1000, unit: "", step: 10 },
+  { key: "tint", label: "Tint", scale: 1000, unit: "", step: 10 },
+  { key: "lift", label: "Lift", scale: 1000, unit: "", step: 5 },
+  { key: "gamma", label: "Gamma", scale: 1000, unit: "", step: 10 },
+  { key: "gain", label: "Gain", scale: 1000, unit: "", step: 10 },
+];
+
+/** Video clips in timeline order (top track wins at equal times), titles left out. */
+export function gradableClips(view: ProjectView | null): { clip: ClipView; track: string }[] {
+  if (!view) return [];
+  const out: { clip: ClipView; track: string }[] = [];
+  view.tracks.forEach((t) => {
+    if (t.kind !== "video") return;
+    for (const c of t.clips) if (!c.title) out.push({ clip: c, track: t.name });
+  });
+  return out.sort((a, b) => a.clip.start - b.clip.start || b.track.localeCompare(a.track));
+}
+
+/** The clip being graded: the top video clip under the playhead, as in most grading tools. */
+export function clipUnderPlayhead(view: ProjectView | null, t: number): ClipView | null {
+  if (!view) return null;
+  for (let i = view.tracks.length - 1; i >= 0; i--) {
+    const track = view.tracks[i]!;
+    if (track.kind !== "video") continue;
+    for (const c of track.clips) {
+      const s = flicksToSeconds(c.start);
+      if (!c.title && t >= s && t < s + flicksToSeconds(c.duration)) return c;
+    }
+  }
+  return null;
+}
+
+function isNeutral(g: Grade | undefined): boolean {
+  return !g || (Object.keys(NEUTRAL_GRADE) as (keyof Grade)[]).every((k) => g[k] === NEUTRAL_GRADE[k]);
+}
 
 export default function ColorPage() {
+  const view = useProjectView();
+  const t = usePlayback((s) => s.t);
+  const clip = clipUnderPlayhead(view, t);
+  const player = useRef<Player | null>(null);
+  const onPlayer = useCallback((p: Player | null) => {
+    player.current = p;
+  }, []);
   return (
     <>
-      <Viewer title="Viewer" timecode="00:00:00:00" />
-      <Panel title="Nodes">Corrector 1</Panel>
-      <Panel className="area-wheels" title="Primaries" extra={<span>Scopes</span>}>Lift, gamma, gain, offset (P12).</Panel>
+      <ProgramViewer page="color" onPlayer={onPlayer} />
+      <Panel className="area-primaries" title="Primaries" extra={<span className="timecode">{clip ? nameOf(view, clip) : "No clip"}</span>}>
+        {clip ? <Primaries key={clip.id} clip={clip} player={player} /> : <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>}
+      </Panel>
+      <ClipStrip current={clip?.id ?? null} />
     </>
+  );
+}
+
+function nameOf(view: ProjectView | null, clip: ClipView): string {
+  return view?.media.find((m) => m.id === clip.media)?.name ?? "Clip";
+}
+
+function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<Player | null> }) {
+  const saved = clip.grade ?? NEUTRAL_GRADE;
+  const [draft, setDraft] = useState<Grade>(saved);
+  const savedKey = Object.values(saved).join(",");
+  useEffect(() => setDraft(clip.grade ?? NEUTRAL_GRADE), [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const commit = (g: Grade) => {
+    player.current?.previewGrade(null, null);
+    if (Object.values(g).join(",") === savedKey) return;
+    try {
+      useProject.getState().session?.setClipGrade(clip.id, g);
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const change = (k: keyof Grade, v: number) => {
+    const g = { ...draft, [k]: v };
+    setDraft(g);
+    player.current?.previewGrade(clip.id, g);
+  };
+
+  return (
+    <div className="grade">
+      {CONTROLS.map((c) => {
+        const [lo, hi] = GRADE_RANGE[c.key];
+        const v = draft[c.key];
+        return (
+          <label key={c.key} className="inspector__row grade__row">
+            <span>{c.label}</span>
+            <input
+              type="range"
+              min={lo}
+              max={hi}
+              step={c.step}
+              value={v}
+              onChange={(e) => change(c.key, Number(e.target.value))}
+              onPointerUp={() => commit(draft)}
+              onKeyUp={() => commit(draft)}
+              onDoubleClick={() => {
+                const g = { ...draft, [c.key]: NEUTRAL_GRADE[c.key] };
+                setDraft(g);
+                commit(g);
+              }}
+              title="Double-click to reset"
+            />
+            <output className="timecode">
+              {c.key === "exposure" && v > 0 ? "+" : ""}
+              {(v / c.scale).toFixed(2)}
+              {c.unit}
+            </output>
+          </label>
+        );
+      })}
+      <div className="grade__actions">
+        <button type="button" className="btn" disabled={isNeutral(draft)} onClick={() => commit({ ...NEUTRAL_GRADE })}>
+          Reset all
+        </button>
+        <CopyGrade grade={saved} />
+      </div>
+      <p className="inspector__hint">
+        Corrections work in linear light before the clip is blended, so they look the same in the viewer and the export. Double-click a slider to reset it.
+      </p>
+    </div>
+  );
+}
+
+/** Copy this clip's grade, paste it onto other clips (one undo step per clip). */
+let clipboard: Grade | null = null;
+function CopyGrade({ grade }: { grade: Grade }) {
+  const [, force] = useState(0);
+  const view = useProjectView();
+  const t = usePlayback((s) => s.t);
+  const target = clipUnderPlayhead(view, t);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          clipboard = { ...grade };
+          force((n) => n + 1);
+          useProject.setState({ notice: "Copied the grade" });
+        }}
+      >
+        Copy
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!clipboard || !target}
+        onClick={() => {
+          if (!clipboard || !target) return;
+          useProject.getState().session?.setClipGrade(target.id, clipboard);
+          useProject.setState({ notice: "Pasted the grade" });
+        }}
+      >
+        Paste
+      </button>
+    </>
+  );
+}
+
+/** Every gradable clip in order; click one to move the playhead onto it. */
+function ClipStrip({ current }: { current: string | null }) {
+  const view = useProjectView();
+  const thumbs = useMediaCache((s) => s.thumbs);
+  const clips = useMemo(() => gradableClips(view), [view]);
+  return (
+    <Panel className="area-clips" title="Clips" extra={<span>{clips.length}</span>}>
+      {clips.length === 0 ? (
+        <p className="pool__empty">Put video on the timeline in the Edit page to grade it here.</p>
+      ) : (
+        <ol className="clipstrip">
+          {clips.map(({ clip, track }) => {
+            const media = view?.media.find((m) => m.id === clip.media);
+            const thumb = media ? thumbs[media.fingerprint] : undefined;
+            return (
+              <li key={clip.id}>
+                <button
+                  type="button"
+                  className="clipstrip__item"
+                  aria-pressed={clip.id === current}
+                  onClick={() => {
+                    // A hair past the start so the clip is the one under the playhead.
+                    const p = (globalThis as { __fwPlayer?: Player }).__fwPlayer;
+                    void p?.seek(flicksToSeconds(clip.start) + 1e-3);
+                  }}
+                >
+                  <span className="clipstrip__thumb">{thumb ? <img src={thumb} alt="" /> : null}</span>
+                  <span className="clipstrip__label">
+                    {track} · {timecode(flicksToSeconds(clip.start), view?.fpsNum ?? 30, view?.fpsDen ?? 1)}
+                  </span>
+                  <span className="clipstrip__name">
+                    {media?.name ?? "Clip"}
+                    {isNeutral(clip.grade) ? "" : " ●"}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Panel>
   );
 }

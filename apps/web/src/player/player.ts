@@ -1,5 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
-import type { ProjectView } from "@framewright/engine-wasm";
+import type { Grade, ProjectView } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
@@ -221,6 +221,23 @@ export class Player {
     if (wasPlaying) this.play();
   }
 
+  private gradePreview: { clipId: string; grade: Grade } | null = null;
+
+  /**
+   * Show a clip with a colour grade that is not saved yet (a slider being
+   * dragged); null goes back to the project's own values.
+   */
+  previewGrade(clipId: string | null, grade: Grade | null): void {
+    this.gradePreview = clipId && grade ? { clipId, grade } : null;
+    if (!this.playing) void this.drawStill();
+  }
+
+  private layersAt(view: ProjectView, t: number): LayerHit[] {
+    const hits = videoLayersAt(view, t);
+    const g = this.gradePreview;
+    return g ? hits.map((h) => (h.clipId === g.clipId ? { ...h, grade: g.grade } : h)) : hits;
+  }
+
   /** Redraw after the project changed (edit, undo). */
   refresh(): void {
     if (!this.playing) void this.drawStill();
@@ -281,7 +298,7 @@ export class Player {
     const token = ++this.seekToken;
     await this.ready;
     const view = this.getView();
-    const hits = view ? videoLayersAt(view, this.t) : [];
+    const hits = view ? this.layersAt(view, this.t) : [];
     const srcs = await Promise.all(hits.map((h) => (h.title ? Promise.resolve(null) : this.source(h.mediaId))));
     if (token !== this.seekToken) return;
     const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(h.sourceSecs) ?? Promise.resolve(null)));
@@ -289,7 +306,7 @@ export class Player {
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
       const image = h.title ? renderTitle(h.title, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
-      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend });
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade });
     });
     this.compose(layers);
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !hits[i]!.title) });
@@ -297,17 +314,17 @@ export class Player {
 
   private async drawPlaying(view: ProjectView): Promise<void> {
     if (!this.compositor) return;
-    const hits = videoLayersAt(view, this.t);
+    const hits = this.layersAt(view, this.t);
     const live = new Set(hits.map((h) => h.clipId));
     void this.closeStreams(live);
     const layers: Layer[] = [];
     // Redraw when a layer appears, goes or fades, even if no new frame came.
-    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}`).join("|");
+    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}`).join("|");
     let changed = key !== this.lastLayerKey;
     this.lastLayerKey = key;
     for (const hit of hits) {
       if (hit.title) {
-        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend });
+        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
@@ -323,7 +340,7 @@ export class Player {
         s.shown = next;
         changed = true;
       }
-      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend });
+      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
       this.pump(s);
     }
     if (changed || layers.length === 0) {

@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { factoryFrom } from "./load";
 import { EditError, ProjectSession } from "./session";
-import { FLICKS_PER_SECOND as S } from "./types";
+import { FLICKS_PER_SECOND as S, NEUTRAL_GRADE } from "./types";
 
 // Single-threaded Node build of crates/fw-wasm (scripts/build-wasm.sh).
 const wasm = createRequire(import.meta.url)("../pkg-node/fw_wasm.js");
@@ -39,6 +39,16 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.setClipFades(clip, 6 * S, 6 * S)).toThrow(EditError);
     expect(s.undo()).toBe("Fades");
     expect(s.view().tracks[0]!.clips[0]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
+  });
+
+  it("sets a colour grade as an undoable edit", () => {
+    const { s, clip } = withClip();
+    expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);
+    s.setClipGrade(clip, { ...NEUTRAL_GRADE, exposure: 1000, saturation: 0 });
+    expect(s.view().tracks[0]!.clips[0]!.grade).toMatchObject({ exposure: 1000, saturation: 0, gamma: 1000 });
+    expect(() => s.setClipGrade(clip, { ...NEUTRAL_GRADE, gain: 9000 })).toThrow(EditError);
+    expect(s.undo()).toBe("Colour");
+    expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);
   });
 
   it("sets a dissolve as an undoable edit", () => {
