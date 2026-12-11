@@ -8,6 +8,8 @@ import {
   CanvasSource,
   Input,
   Mp4OutputFormat,
+  WavOutputFormat,
+  WebMOutputFormat,
   Output,
   QUALITY_HIGH,
   QUALITY_MEDIUM,
@@ -24,6 +26,7 @@ import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 import { drawnImage, isDrawn } from "../player/title";
 import { planLoudness } from "./loudness";
+import { formatInfo, type ExportFormat } from "./formats";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -36,6 +39,10 @@ export type ExportQuality = "medium" | "high" | "very-high";
 
 export interface ExportOptions {
   quality: ExportQuality;
+  /** Container and codecs; MP4 with H.264 when left out. */
+  format?: ExportFormat;
+  /** Frame size to write; the project's when left out. Both sides even. */
+  size?: { width: number; height: number };
   /** Only this part of the timeline, in seconds; the whole timeline when left out. */
   range?: { from: number; to: number };
   /** Write here (a file the user picked) instead of building a Blob. */
@@ -54,6 +61,9 @@ export interface ExportResult {
   /** Clips that had to use their proxy because the original was not open. */
   usedProxies: number;
   codec: string;
+  /** Frame size written. */
+  width: number;
+  height: number;
   audioCodec: string | null;
   /** The timeline has sound but this device has no audio encoder. */
   silent: boolean;
@@ -167,9 +177,17 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   if (frames === 0) throw new Error("the range is empty");
   const from = first / fps;
   const to = Math.min(end, (first + frames) / fps);
-  const { width, height } = view;
-  const codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
-  if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
+  const fmt = formatInfo(opts.format ?? "mp4-h264");
+  const { width, height } = opts.size ?? view;
+  let codec: string | null = null;
+  if (fmt.video === "avc") {
+    // The default keeps working on builds without H.264 by falling back to VP9.
+    codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
+    if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
+  } else if (fmt.video) {
+    codec = (await canEncodeVideo(fmt.video, { width, height })) ? fmt.video : null;
+    if (!codec) throw new Error(`this device has no ${fmt.label} encoder for ${width}×${height}`);
+  }
   const check = () => {
     if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
   };
@@ -179,25 +197,34 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const compositor: Compositor = await createCompositor(canvas);
+  const compositor: Compositor | null = codec ? await createCompositor(canvas) : null;
   const buffer = opts.writable ? null : new BufferTarget();
   const output = new Output({
-    format: new Mp4OutputFormat({ fastStart: opts.writable ? false : "in-memory" }),
+    format:
+      fmt.container === "wav"
+        ? new WavOutputFormat()
+        : fmt.container === "webm"
+          ? new WebMOutputFormat()
+          : new Mp4OutputFormat({ fastStart: opts.writable ? false : "in-memory" }),
     target: buffer ?? new StreamTarget(opts.writable!, { chunked: true }),
   });
-  const video = new CanvasSource(canvas, { codec, bitrate: QUALITY[opts.quality], keyFrameInterval: 2 });
-  output.addVideoTrack(video, { frameRate: fps });
+  const video = codec ? new CanvasSource(canvas, { codec: codec as "avc", bitrate: QUALITY[opts.quality], keyFrameInterval: 2 }) : null;
+  if (video) output.addVideoTrack(video, { frameRate: fps });
   const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
+  if (!codec && clips.length === 0) throw new Error("there is no sound in this range");
   // AAC plays everywhere; Chromium builds without it get Opus, which MP4 also carries.
-  const audioCodec =
-    clips.length === 0
-      ? null
-      : (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: 192_000 }))
-        ? "aac"
-        : (await canEncodeAudio("opus", { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: 160_000 }))
-          ? "opus"
-          : null;
-  const audio = audioCodec ? new AudioBufferSource({ codec: audioCodec, bitrate: audioCodec === "aac" ? 192_000 : 160_000 }) : null;
+  let audioCodec: "aac" | "opus" | "pcm-s24" | null = null;
+  if (clips.length > 0) {
+    for (const c of fmt.audio) {
+      if (c === "pcm-s24" || (await canEncodeAudio(c, { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: c === "aac" ? 192_000 : 160_000 }))) {
+        audioCodec = c;
+        break;
+      }
+    }
+  }
+  const audio = audioCodec
+    ? new AudioBufferSource(audioCodec === "pcm-s24" ? { codec: audioCodec } : { codec: audioCodec, bitrate: audioCodec === "aac" ? 192_000 : 160_000 })
+    : null;
   if (audio) output.addAudioTrack(audio);
 
   const walkers = new Map<string, Walker>();
@@ -215,7 +242,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       audio.close();
     }
 
-    for (let i = 0; i < frames; i++) {
+    for (let i = 0; video && compositor && i < frames; i++) {
       check();
       const t = (first + i) / fps;
       const hits = videoLayersAt(view, t);
@@ -239,17 +266,19 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       await video.add(i / fps, 1 / fps);
       if (i % 5 === 0) opts.onProgress?.(i / frames, `Frame ${i + 1} of ${frames}`);
     }
-    video.close();
+    video?.close();
     opts.onProgress?.(1, "Finishing the file");
     await output.finalize();
     let usedProxies = 0;
     for (const p of opened.values()) if ((await p)?.proxy) usedProxies++;
     return {
-      blob: buffer?.buffer ? new Blob([buffer.buffer], { type: "video/mp4" }) : null,
+      blob: buffer?.buffer ? new Blob([buffer.buffer], { type: fmt.mime }) : null,
       frames,
       seconds: to - from,
       usedProxies,
-      codec,
+      codec: codec ?? "none",
+      width,
+      height,
       audioCodec,
       silent: clips.length > 0 && !audioCodec,
       loudness,
@@ -259,7 +288,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     throw e;
   } finally {
     for (const w of walkers.values()) void w.it.return();
-    compositor.dispose();
+    compositor?.dispose();
     for (const p of opened.values()) void p.then((o) => o?.input.dispose());
   }
 }

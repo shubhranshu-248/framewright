@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { Panel } from "./Panel";
 import { ChaptersPanel } from "./edit/Markers";
@@ -8,6 +8,7 @@ import { timecode, timelineEnd } from "../player/resolve";
 import { usePlayback } from "../player/playback-store";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import type { ExportQuality, ExportResult } from "../export/render";
+import { FORMATS, SIZES, formatInfo, outputSize, withExtension, type ExportFormat, type SizeId } from "../export/formats";
 
 type Job =
   | { state: "idle" }
@@ -55,23 +56,28 @@ const LOUDNESS = [
   { id: "-23", label: "Broadcast EBU R128 (-23 LUFS)", lufs: -23 },
 ] as const;
 
-async function runExport(
-  quality: ExportQuality,
-  fileName: string,
-  range?: { from: number; to: number },
-  loudness?: number,
-): Promise<void> {
+interface Job0 {
+  quality: ExportQuality;
+  format: ExportFormat;
+  size: { width: number; height: number };
+  fileName: string;
+  range?: { from: number; to: number };
+  loudness?: number;
+}
+
+async function runExport({ quality, format, size, fileName, range, loudness }: Job0): Promise<void> {
   const session = useProject.getState().session;
   if (!session) return;
   const view = session.view();
-  const name = fileName.endsWith(".mp4") ? fileName : `${fileName}.mp4`;
+  const fmt = formatInfo(format);
+  const name = withExtension(fileName, format);
   // Stream to a file the user picks where the browser allows it (Chrome,
   // the desktop app); otherwise build in memory and offer a download.
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
   let writable: FileSystemWritableFileStream | undefined;
   if (picker) {
     try {
-      const handle = await picker({ suggestedName: name, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+      const handle = await picker({ suggestedName: name, types: [{ description: fmt.label, accept: { [fmt.mime]: [`.${fmt.ext}`] } }] });
       writable = await handle.createWritable();
     } catch (e) {
       if ((e as Error).name === "AbortError") return; // the user closed the dialog
@@ -85,6 +91,8 @@ async function runExport(
     const { exportTimeline } = await import("../export/render");
     const result = await exportTimeline(view, exportSource, {
       quality,
+      format,
+      size,
       ...(range ? { range } : {}),
       ...(loudness !== undefined ? { loudness } : {}),
       ...(writable ? { writable: writable as unknown as WritableStream } : {}),
@@ -116,6 +124,23 @@ export default function DeliverPage() {
   const { job, abort } = useJob();
   const [quality, setQuality] = useState<ExportQuality>("high");
   const [fileName, setFileName] = useState("");
+  const [format, setFormat] = useState<ExportFormat>("mp4-h264");
+  const [sizeId, setSizeId] = useState<SizeId>("project");
+  const size = view ? outputSize(view, sizeId) : { width: 1920, height: 1080 };
+  const fmt = formatInfo(format);
+  // Which video codecs this device can encode at the chosen size.
+  const [usable, setUsable] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let live = true;
+    void import("mediabunny").then(async ({ canEncodeVideo }) => {
+      const out: Record<string, boolean> = {};
+      for (const f of FORMATS) out[f.id] = f.video === null || f.video === "avc" || (await canEncodeVideo(f.video, size).catch(() => false));
+      if (live) setUsable(out);
+    });
+    return () => {
+      live = false;
+    };
+  }, [size.width, size.height]);
   const [level, setLevel] = useState<(typeof LOUDNESS)[number]["id"]>("mixed");
   const link = useRef<HTMLAnchorElement>(null);
   const end = view ? timelineEnd(view) : 0;
@@ -136,7 +161,15 @@ export default function DeliverPage() {
           className="deliver"
           onSubmit={(e) => {
             e.preventDefault();
-            void runExport(quality, fileName.trim() || defaultName, ranged ? { from, to: rangeTo } : undefined, LOUDNESS.find((l) => l.id === level)?.lufs);
+            const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
+            void runExport({
+              quality,
+              format,
+              size,
+              fileName: fileName.trim() || defaultName,
+              ...(ranged ? { range: { from, to: rangeTo } } : {}),
+              ...(lufs !== undefined ? { loudness: lufs } : {}),
+            });
           }}
         >
           <label className="deliver__row">
@@ -144,15 +177,41 @@ export default function DeliverPage() {
             <input value={fileName} placeholder={defaultName} onChange={(e) => setFileName(e.target.value)} disabled={busy} />
           </label>
           <label className="deliver__row">
-            <span>Quality</span>
-            <select value={quality} onChange={(e) => setQuality(e.target.value as ExportQuality)} disabled={busy}>
-              {QUALITIES.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.label}
+            <span>Format</span>
+            <select value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} disabled={busy}>
+              {FORMATS.map((f) => (
+                <option key={f.id} value={f.id} disabled={usable[f.id] === false}>
+                  {f.label}
+                  {usable[f.id] === false ? " (no encoder on this device)" : ""}
                 </option>
               ))}
             </select>
           </label>
+          {fmt.video ? (
+            <label className="deliver__row">
+              <span>Size</span>
+              <select value={sizeId} onChange={(e) => setSizeId(e.target.value as SizeId)} disabled={busy}>
+                {SIZES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                    {view ? ` · ${outputSize(view, s.id).width}×${outputSize(view, s.id).height}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {fmt.video ? (
+            <label className="deliver__row">
+              <span>Quality</span>
+              <select value={quality} onChange={(e) => setQuality(e.target.value as ExportQuality)} disabled={busy}>
+                {QUALITIES.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="deliver__row">
             <span>Loudness</span>
             <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} disabled={busy}>
@@ -186,7 +245,7 @@ export default function DeliverPage() {
           {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
           <p className="deliver__summary">
             {view
-              ? `MP4 (H.264 + AAC), ${view.width}×${view.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. Uses the hardware encoder when there is one; your media never leaves this device.`
+              ? `${fmt.label}${fmt.video ? `, ${size.width}×${size.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps` : ""}, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. ${fmt.note} Uses the hardware encoder when there is one; your media never leaves this device.`
               : "Loading the engine…"}
           </p>
           <div className="grade__actions">
@@ -218,7 +277,7 @@ export default function DeliverPage() {
           {job.state === "done" ? (
             <>
               <p className="deliver__ok">
-                Exported {job.name}: {job.result.frames} frames in {(job.ms / 1000).toFixed(1)} s (
+                Exported {job.name}: {job.result.codec === "none" ? `${job.result.seconds.toFixed(1)} s of sound` : `${job.result.frames} frames at ${job.result.width}×${job.result.height}`} in {(job.ms / 1000).toFixed(1)} s (
                 {speed(job.result.seconds, job.ms)}× real time).
               </p>
               {job.result.loudness ? (
