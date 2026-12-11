@@ -1,0 +1,40 @@
+import type { ExportFormat, SizeId } from "./formats";
+
+export type Shape = "landscape" | "vertical" | "square";
+
+/** One click settings for where the video is going. */
+export interface ExportPreset {
+  id: string;
+  label: string;
+  format: ExportFormat;
+  size: SizeId;
+  quality: "medium" | "high" | "very-high";
+  /** Loudness target id on the Deliver page ("mixed" leaves the mix alone). */
+  loudness: "mixed" | "-14" | "-16" | "-23";
+  /** Frame shapes the destination expects; empty means any. */
+  shapes: readonly Shape[];
+  note: string;
+}
+
+export const PRESETS: readonly ExportPreset[] = [
+  { id: "youtube-1080", label: "YouTube 1080p", format: "mp4-h264", size: "1080", quality: "high", loudness: "-14", shapes: ["landscape"], note: "H.264 1080p at -14 LUFS, what YouTube plays back at." },
+  { id: "youtube-4k", label: "YouTube 4K", format: "mp4-h264", size: "2160", quality: "very-high", loudness: "-14", shapes: ["landscape"], note: "4K uploads get YouTube's better encode, even when watched at 1080p." },
+  { id: "shorts", label: "Shorts, Reels, TikTok", format: "mp4-h264", size: "1080", quality: "high", loudness: "-14", shapes: ["vertical"], note: "Vertical 1080×1920, H.264, -14 LUFS." },
+  { id: "instagram-feed", label: "Instagram feed", format: "mp4-h264", size: "1080", quality: "high", loudness: "-14", shapes: ["square", "vertical"], note: "Square or 4:5 at 1080 wide." },
+  { id: "podcast", label: "Podcast audio", format: "wav", size: "project", quality: "high", loudness: "-16", shapes: [], note: "24-bit WAV at -16 LUFS, ready for any podcast host." },
+  { id: "master", label: "Archive master", format: "mp4-hevc", size: "project", quality: "very-high", loudness: "mixed", shapes: [], note: "Project size, HEVC at the highest quality, mix untouched." },
+];
+
+export function shapeOf(frame: { width: number; height: number }): Shape {
+  if (frame.width === frame.height) return "square";
+  return frame.width > frame.height ? "landscape" : "vertical";
+}
+
+/** Why the project's frame does not suit a preset, or null when it does. */
+export function shapeWarning(preset: ExportPreset, frame: { width: number; height: number }): string | null {
+  if (preset.shapes.length === 0 || preset.format === "wav") return null;
+  const shape = shapeOf(frame);
+  if (preset.shapes.includes(shape)) return null;
+  const want = preset.shapes.join(" or ");
+  return `${preset.label} expects a ${want} frame and this project is ${shape} (${frame.width}×${frame.height}). Change the frame size in Project settings, or the platform will add bars.`;
+}
