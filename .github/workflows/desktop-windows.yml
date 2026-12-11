@@ -5,10 +5,12 @@ name: desktop-windows
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "feat/desktop-shell"]
+    branches: ["main", "feat/desktop-shell", "feat/editor-wiring"]
     paths:
       - "apps/web/**"
       - "apps/desktop/**"
+      - "packages/**"
+      - "crates/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/desktop-windows.yml"
   pull_request:
@@ -38,7 +40,23 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri -> target
+          workspaces: |
+            . -> target
+            apps/desktop/src-tauri -> target
+
+      # The web app embeds the engine, built with the nightly toolchain
+      # pinned in the root rust-toolchain.toml.
+      - name: Engine toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" \
+            --component rust-src --target wasm32-unknown-unknown --profile minimal
+          v=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+
+      - name: Build the engine
+        shell: bash
+        run: ./scripts/build-wasm.sh
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

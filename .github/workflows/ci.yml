@@ -1,0 +1,62 @@
+name: ci
+
+# Engine, packages and web app on every push and pull request:
+# Rust format/lint/tests, the wasm build, and every package's tests.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs the toolchain pinned in rust-toolchain.toml (nightly, rust-src, wasm32).
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: wasm-bindgen CLI (must match Cargo.lock)
+        run: |
+          v=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+
+      - name: Rust format and lint
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --workspace
+
+      - name: Build the engine for the browser and for tests
+        run: ./scripts/build-wasm.sh
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Package and app tests
+        run: |
+          pnpm --filter @framewright/engine-wasm test
+          pnpm --filter @framewright/storage test
+          pnpm --filter @framewright/media-web test
+          pnpm --filter @framewright/web test
+
+      - name: Typecheck and build the web app
+        run: pnpm --filter @framewright/web build
