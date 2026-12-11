@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { MarkerList } from "./Markers";
@@ -329,6 +329,17 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <output className="timecode">{look.outline}px</output>
       </label>
       <label className="inspector__row">
+        <span>Animate</span>
+        <select value={style.animation ?? "none"} onChange={(e) => commit({ animation: e.target.value as TitleAnimation })}>
+          <option value="none">None</option>
+          <option value="fade">Fade on and off</option>
+          <option value="rise">Rise up</option>
+          <option value="pop">Pop</option>
+          <option value="type">Type on</option>
+        </select>
+        <span />
+      </label>
+      <label className="inspector__row">
         <span>Box</span>
         <input type="checkbox" checked={style.backdrop} onChange={(e) => commit({ backdrop: e.target.checked })} />
         <span />
@@ -342,7 +353,7 @@ const SPEED_PRESETS = [25, 50, 75, 100, 150, 200, 400, 800];
 /**
  * Clip speed in percent. The clip keeps the media it plays, so it gets
  * shorter or longer and later clips on its track move with it. Sound
- * changes pitch with the speed, like tape.
+ * keeps its pitch unless the clip asks for the tape effect.
  */
 function SpeedRow({ clipId, speed, onEdit }: { clipId: string; speed: number; onEdit: (fn: () => void) => void }) {
   const [text, setText] = useState(String(speed / 10));

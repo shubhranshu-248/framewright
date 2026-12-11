@@ -184,6 +184,9 @@ pub struct TitleStyle {
     pub align: String,
     /// Dark outline width in pixels of a 1080-line frame, 0 to 40.
     pub outline: u16,
+    /// How the title comes on and goes off: "none", "fade", "rise", "pop"
+    /// or "type" (letters appear one by one, then it fades off).
+    pub animation: String,
 }
 
 /// The kinds of dissolve a clip can start with.
@@ -192,6 +195,7 @@ pub const DISSOLVE_KINDS: [&str; 3] = ["cross", "black", "white"];
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];
     pub const ALIGNS: [&'static str; 3] = ["left", "center", "right"];
+    pub const ANIMATIONS: [&'static str; 5] = ["none", "fade", "rise", "pop", "type"];
 }
 
 impl Default for TitleStyle {
@@ -207,6 +211,7 @@ impl Default for TitleStyle {
             weight: 600,
             align: "center".into(),
             outline: 0,
+            animation: "none".into(),
         }
     }
 }

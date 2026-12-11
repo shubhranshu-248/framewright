@@ -1,6 +1,7 @@
 import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { levelAt, transformAt } from "./keyframes";
+import { animateTitle } from "./title-anim";
 
 export interface VideoHit {
   clipId: string;
@@ -152,6 +153,15 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = view.media.find((m) => m.id === c.media);
   if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
+  let transform = c.transformKeys?.length ? transformAt(c.transformKeys, sourceSecs) : c.transform;
+  let title = c.title ?? null;
+  if (title && title.animation && title.animation !== "none") {
+    const len = flicksToSeconds(c.duration);
+    const a = animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len);
+    opacity *= a.opacity;
+    transform = a.transform;
+    title = a.style;
+  }
   return {
     clipId: c.id,
     mediaId: c.media,
@@ -161,9 +171,9 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     speed: speedOf(c),
     opacity,
     blend: c.blend ?? "normal",
-    title: c.title ?? null,
+    title,
     grade: c.grade,
-    transform: c.transformKeys?.length ? transformAt(c.transformKeys, sourceSecs) : c.transform,
+    transform,
   };
 }
 

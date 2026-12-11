@@ -429,6 +429,7 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
         weight: 700,
         align: "left".into(),
         outline: 6,
+        animation: "rise".into(),
     };
     p.set_title(&c, &style).unwrap();
     assert_eq!(
@@ -456,6 +457,10 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
         },
         TitleStyle {
             outline: 41,
+            ..style.clone()
+        },
+        TitleStyle {
+            animation: "spin".into(),
             ..style.clone()
         },
     ] {
