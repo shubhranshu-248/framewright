@@ -321,3 +321,4 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .menu button:disabled { color: var(--fw-text-muted); cursor: default; }
 .menu .menu__danger { color: #e8697d; }
 .tl__rename { width: 100%; min-width: 0; font: inherit; font-size: 12px; background: var(--fw-bg, #16181b); color: var(--fw-text); border: 1px solid var(--fw-accent); border-radius: 3px; padding: 1px 4px; }
+.inspector__buttons button[aria-pressed="true"] { border-color: var(--fw-accent); color: var(--fw-accent); }

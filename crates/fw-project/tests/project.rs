@@ -425,6 +425,10 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
         x: 500,
         y: 500,
         backdrop: true,
+        font: "serif".into(),
+        weight: 700,
+        align: "left".into(),
+        outline: 6,
     };
     p.set_title(&c, &style).unwrap();
     assert_eq!(
@@ -437,6 +441,26 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
         ),
         Err(ProjectError::InvalidTitle)
     );
+    for bad in [
+        TitleStyle {
+            font: "comic".into(),
+            ..style.clone()
+        },
+        TitleStyle {
+            weight: 650,
+            ..style.clone()
+        },
+        TitleStyle {
+            align: "justify".into(),
+            ..style.clone()
+        },
+        TitleStyle {
+            outline: 41,
+            ..style.clone()
+        },
+    ] {
+        assert_eq!(p.set_title(&c, &bad), Err(ProjectError::InvalidTitle));
+    }
     assert_eq!(clip(&p).title.as_ref(), Some(&style));
 
     // Titles trim freely (no source), move only between video tracks, and split.

@@ -402,6 +402,10 @@ impl WasmProject {
             x: t.x,
             y: t.y,
             backdrop: t.backdrop,
+            font: t.font.into_owned(),
+            weight: t.weight,
+            align: t.align.into_owned(),
+            outline: t.outline,
         };
         self.inner.set_title(clip, &style).map_err(err)
     }
@@ -624,6 +628,24 @@ struct TitleDto<'a> {
     x: u16,
     y: u16,
     backdrop: bool,
+    #[serde(borrow, default = "default_font")]
+    font: std::borrow::Cow<'a, str>,
+    #[serde(default = "default_weight")]
+    weight: u16,
+    #[serde(borrow, default = "default_align")]
+    align: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    outline: u16,
+}
+
+fn default_font() -> std::borrow::Cow<'static, str> {
+    "sans".into()
+}
+fn default_weight() -> u16 {
+    600
+}
+fn default_align() -> std::borrow::Cow<'static, str> {
+    "center".into()
 }
 
 fn view_json(v: &ProjectView) -> String {
@@ -693,6 +715,10 @@ fn view_json(v: &ProjectView) -> String {
                             x: t.x,
                             y: t.y,
                             backdrop: t.backdrop,
+                            font: t.font.as_str().into(),
+                            weight: t.weight,
+                            align: t.align.as_str().into(),
+                            outline: t.outline,
                         }),
                     })
                     .collect(),
