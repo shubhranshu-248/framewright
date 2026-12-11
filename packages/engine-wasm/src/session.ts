@@ -322,6 +322,15 @@ export class ProjectSession {
     return this.edit(() => this.core.importSubtitles(name, JSON.stringify(cues), JSON.stringify(style)));
   }
 
+  /**
+   * Ramp a clip's speed: one part per value in `speeds` (thousandths, 100
+   * to 10000), each playing an equal share of the clip's media. One undo
+   * step; returns the parts' ids in order.
+   */
+  speedRamp(clip: string, speeds: readonly number[]): string[] {
+    return this.edit(() => this.core.speedRamp(clip, Uint32Array.from(speeds)));
+  }
+
   /** Clips that `at` falls strictly inside, on every track. */
   clipsAt(at: Flicks): { clip: string; track: string }[] {
     return this.view()

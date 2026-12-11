@@ -1416,3 +1416,50 @@ fn subtitles_import_onto_a_new_track_in_one_undo_step() {
     );
     assert_eq!(p.view().tracks.len(), before);
 }
+
+#[test]
+fn speed_ramp_cuts_a_clip_into_parts_that_play_its_media_in_order() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(8)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(9), secs(0), secs(2)).unwrap();
+    let ids = p.speed_ramp(&a, &[1000, 2000, 4000, 2000]).unwrap();
+    assert_eq!(ids.len(), 4);
+    assert_eq!(ids[0], a);
+    let view = p.view();
+    let track = view.track(&t).unwrap();
+    let parts: Vec<_> = ids
+        .iter()
+        .map(|id| track.clips.iter().find(|c| &c.id == id).unwrap())
+        .collect();
+    // Each part plays 2 s of the 8 s of media, from 10 s on, in order.
+    for (k, c) in parts.iter().enumerate() {
+        assert_eq!(c.source_in, secs(10 + 2 * k as i64));
+        assert_eq!(c.source_span(c.duration), secs(2));
+    }
+    assert_eq!(
+        parts.iter().map(|c| c.speed).collect::<Vec<_>>(),
+        vec![1000, 2000, 4000, 2000]
+    );
+    // 2 + 1 + 0.5 + 1 = 4.5 s on the timeline, back to back from 0.
+    assert_eq!(parts[0].start, secs(0));
+    for w in parts.windows(2) {
+        assert_eq!(w[1].start, w[0].end());
+    }
+    let ramp_end = parts[3].end();
+    assert_eq!(ramp_end, secs(9) / 2);
+    // The clip after moved earlier by the 3.5 s saved.
+    let later = track.clips.iter().find(|c| c.id == b).unwrap();
+    assert_eq!(later.start, secs(9) - (secs(8) - ramp_end));
+
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Speed ramp"));
+    let back = p.view();
+    let track = back.track(&t).unwrap();
+    assert_eq!(track.clips.len(), 2);
+    assert_eq!(track.clips[0].duration, secs(8));
+
+    assert_eq!(p.speed_ramp(&a, &[1000]), Err(ProjectError::InvalidSpeed));
+    assert_eq!(
+        p.speed_ramp(&a, &[1000, 50]),
+        Err(ProjectError::InvalidSpeed)
+    );
+}

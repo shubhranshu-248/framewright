@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
+import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
@@ -134,7 +135,28 @@ export function Inspector() {
           {media?.still ? "Picture" : "Freeze frame"}: holds one picture, without sound. Trim its end to hold it longer or shorter.
         </p>
       ) : title ? null : (
-        <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
+        <>
+          <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
+          <div className="inspector__row">
+            <span>Ramp</span>
+            <select
+              aria-label="Speed ramp"
+              value=""
+              title="Cuts the clip into short parts that change speed smoothly. Undo puts it back."
+              onChange={(e) => {
+                const ramp = RAMPS.find((r) => r.id === e.target.value);
+                if (ramp) tryEdit(() => useProject.getState().session?.speedRamp(clip.id, rampSpeeds(ramp, clip.speed ?? 1000)));
+              }}
+            >
+              <option value="">Add a speed ramp…</option>
+              {RAMPS.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
       )}
       {isVideo && !title && !clip.freeze ? (
         <div className="inspector__row">

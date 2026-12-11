@@ -7,9 +7,9 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES,
-    Level, LevelKey, LutInfo, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
-    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings,
+    ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind,
+    TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -933,6 +933,75 @@ impl Project {
         }
         self.commit("Speed");
         Ok(())
+    }
+
+    /// Ramp a clip's speed: it is cut into `speeds.len()` parts that each
+    /// play an equal share of its media at their own speed (thousandths),
+    /// so a run of speeds such as 1000, 2000, 4000, 2000, 1000 plays
+    /// normal, fast, normal. The clip keeps its start and its media; later
+    /// clips on its track move by the change in length. One undo step;
+    /// returns the parts' ids in order (the first is the clip's own id).
+    pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if !(2..=MAX_RAMP_STEPS).contains(&speeds.len())
+            || speeds.iter().any(|s| !(SPEED_MIN..=SPEED_MAX).contains(s))
+            || c.title.is_some()
+            || c.freeze
+        {
+            return Err(ProjectError::InvalidSpeed);
+        }
+        let n = speeds.len() as i64;
+        let span = c.source_span(c.duration);
+        let mut parts = Vec::with_capacity(speeds.len());
+        let mut start = c.start;
+        for (k, speed) in speeds.iter().enumerate() {
+            let k = k as i64;
+            let source_in = c.source_in + span * k / n;
+            let piece = c.source_in + span * (k + 1) / n - source_in;
+            let duration = piece * i64::from(SPEED_NORMAL) / i64::from(*speed);
+            if duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            parts.push((start, source_in, duration, *speed));
+            start = start + duration;
+        }
+        let shift = start - c.end();
+        let later: Vec<(String, Flicks)> = t
+            .clips
+            .iter()
+            .filter(|o| o.id != c.id && o.start >= c.end())
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
+        let end = c.end();
+        let first = c.start;
+        let mut ids = vec![clip.to_string()];
+        // Cut at equal timeline steps first (any point inside will do), then
+        // give every part its own media range, speed and place.
+        let step = (end - first) / n;
+        if step <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        for k in 1..n {
+            let right = self.split_uncommitted(ids.last().unwrap(), first + step * k)?;
+            ids.push(right);
+        }
+        for (id, (start, source_in, duration, speed)) in ids.iter().zip(parts) {
+            let m = self.clip_map(id)?;
+            m.insert("start", start.raw()).map_err(corrupt)?;
+            m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+            m.insert("duration", duration.raw()).map_err(corrupt)?;
+            m.insert("speed", i64::from(speed)).map_err(corrupt)?;
+        }
+        for (id, s) in later {
+            self.clip_map(&id)?
+                .insert("start", (s + shift).raw())
+                .map_err(corrupt)?;
+        }
+        self.commit("Speed ramp");
+        Ok(ids)
     }
 
     /// Add a transform keyframe at media time `at` (replacing one already
