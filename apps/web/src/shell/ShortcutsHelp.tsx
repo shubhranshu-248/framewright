@@ -1,0 +1,99 @@
+import { useEffect, useRef } from "react";
+import { create } from "zustand";
+
+/** Every keyboard shortcut, in one place, so the help can never drift from what exists. */
+export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
+  {
+    group: "Everywhere",
+    keys: [
+      ["Shift+2 … Shift+7", "Go to Media, Edit, Color, Audio, Motion, Deliver"],
+      ["Space", "Play or pause"],
+      ["Ctrl+Z / Ctrl+Shift+Z", "Undo / redo"],
+      ["?", "Show this list"],
+    ],
+  },
+  {
+    group: "Timeline",
+    keys: [
+      ["← / →", "Previous / next frame"],
+      ["Shift+← / Shift+→", "Back / forward one second"],
+      ["Home / End", "Start / end of the timeline"],
+      ["S or Ctrl+B", "Split at the playhead"],
+      ["T", "Add a title at the playhead"],
+      ["Delete", "Remove the selected clip"],
+      ["Shift+Delete", "Remove it and close the gap"],
+      ["+ / -", "Zoom in / out"],
+      ["\\", "Fit the whole timeline"],
+      ["Ctrl+wheel", "Zoom at the pointer"],
+      ["Shift+wheel", "Scroll in time"],
+    ],
+  },
+  {
+    group: "Source viewer",
+    keys: [
+      ["I / O", "Mark In / Out"],
+      ["Shift+I / Shift+O", "Clear In / Out"],
+      ["Space, ← / →", "Play, step frames"],
+    ],
+  },
+];
+
+export const useShortcutsHelp = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+  open: false,
+  set: (open) => set({ open }),
+}));
+
+export function ShortcutsHelp() {
+  const open = useShortcutsHelp((s) => s.open);
+  const setOpen = useShortcutsHelp((s) => s.set);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+      if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        useShortcutsHelp.getState().set(!useShortcutsHelp.getState().open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal?.();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <dialog ref={dialog} className="help" aria-labelledby="help-title" onClose={() => setOpen(false)}>
+      <div className="help__head">
+        <h2 id="help-title">Keyboard shortcuts</h2>
+        <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <div className="help__groups">
+        {SHORTCUTS.map((g) => (
+          <section key={g.group}>
+            <h3>{g.group}</h3>
+            <dl>
+              {g.keys.map(([k, what]) => (
+                <div key={k} className="help__row">
+                  <dt>
+                    <kbd>{k}</kbd>
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+      <p className="help__note">On a Mac, use Cmd where it says Ctrl.</p>
+    </dialog>
+  );
+}

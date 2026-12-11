@@ -5,6 +5,7 @@ import { installPageShortcuts } from "./shell/shortcuts";
 import { installEditShortcuts } from "./shell/edit-shortcuts";
 import { warmAllPages } from "./shell/preload";
 import { RecoveryBanner, StatusLine } from "./shell/RecoveryBanner";
+import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
@@ -16,6 +17,7 @@ export function App() {
       <RecoveryBanner />
       <PageHost />
       <StatusLine />
+      <ShortcutsHelp />
     </div>
   );
 }

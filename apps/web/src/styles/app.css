@@ -236,3 +236,16 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .source__range { position: absolute; top: 50%; height: 4px; margin-top: 4px; background: var(--fw-link); pointer-events: none; border-radius: 2px; }
 .transport { flex-wrap: wrap; }
 .pool__item[aria-pressed="true"] { background: var(--fw-raised); box-shadow: inset 2px 0 0 var(--fw-accent); }
+
+/* ---- Shortcuts help ---- */
+.help { width: min(720px, 92vw); max-height: 84vh; padding: var(--fw-space-4, 16px); border: 1px solid var(--fw-border); border-radius: 8px; background: var(--fw-raised); color: var(--fw-text); }
+.help::backdrop { background: rgba(0, 0, 0, 0.5); }
+.help__head { display: flex; justify-content: space-between; align-items: center; }
+.help__head h2 { margin: 0; font-size: var(--fw-size-md); }
+.help__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--fw-space-3); }
+.help h3 { margin: var(--fw-space-3) 0 var(--fw-space-1); font-size: var(--fw-size-sm); color: var(--fw-text-muted); }
+.help dl { margin: 0; display: grid; gap: 2px; }
+.help__row { display: grid; grid-template-columns: 150px 1fr; gap: var(--fw-space-2); }
+.help dd { margin: 0; }
+.help kbd { font-family: var(--fw-font-mono); font-size: var(--fw-size-xs); color: var(--fw-accent); }
+.help__note { margin: var(--fw-space-3) 0 0; color: var(--fw-text-muted); font-size: var(--fw-size-xs); }
