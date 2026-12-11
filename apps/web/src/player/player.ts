@@ -1,19 +1,23 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
+import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
+import { AudioEngine, audioClipsFrom } from "./audio";
 import type { ProjectView } from "@framewright/engine-wasm";
 import { timelineEnd, videoAt, type VideoHit } from "./resolve";
 
 /**
  * Program viewer playback, first cut (P3-01): the top video clip under the
  * playhead is decoded with WebCodecs (Mediabunny CanvasSink, proxy first)
- * and drawn on a 2D canvas, paced by the wall clock. The WebGPU compositor
- * (layers, effects) and the audio master clock replace the 2D draw and the
- * wall clock in the next cards; the public surface stays the same.
+ * and drawn on a 2D canvas. When the timeline has sound, the audio clock
+ * (what the listener hears, audio.ts) paces the video; a silent timeline
+ * uses the wall clock. The WebGPU compositor (layers, effects) replaces the
+ * 2D draw in the next card; the public surface stays the same.
  */
 export type SourceResolver = (mediaFingerprint: string) => Promise<{ blob: Blob; proxy: boolean } | null>;
 
 interface Source {
   input: Input;
-  sink: CanvasSink;
+  /** Null for audio-only files. */
+  sink: CanvasSink | null;
+  audio: AudioBufferSink | null;
   proxy: boolean;
 }
 
@@ -46,6 +50,8 @@ export class Player {
   private sources = new Map<string, Promise<Source | null>>();
   private seekToken = 0;
   private lastShownClip: string | null = null;
+  private readonly audio = new AudioEngine();
+  private audioClock = false;
   private state: PlayerState = { t: 0, playing: false, proxy: false, offline: false };
   private listeners = new Set<(s: PlayerState) => void>();
 
@@ -79,10 +85,17 @@ export class Player {
     this.startT = this.t;
     this.startWall = performance.now();
     this.stream = null;
+    const clips = audioClipsFrom(view, this.t);
+    this.audioClock = clips.length > 0;
+    if (this.audioClock) {
+      void this.audio.start(clips, this.t, async (id) => (await this.source(id))?.audio ?? null);
+    }
     this.emit({});
     const tick = () => {
       if (!this.playing) return;
-      this.t = this.startT + (performance.now() - this.startWall) / 1000;
+      // Audio is the master clock when the timeline has sound.
+      const heard = this.audioClock ? this.audio.heardTime() : null;
+      this.t = heard ?? this.startT + (performance.now() - this.startWall) / 1000;
       const v = this.getView();
       if (!v || this.t >= timelineEnd(v)) {
         this.t = v ? timelineEnd(v) : 0;
@@ -98,6 +111,7 @@ export class Player {
 
   pause(): void {
     this.playing = false;
+    this.audio.stop();
     cancelAnimationFrame(this.raf);
     void this.closeStream();
     this.emit({});
@@ -120,6 +134,7 @@ export class Player {
 
   dispose(): void {
     this.pause();
+    this.audio.dispose();
     for (const p of this.sources.values()) void p.then((s) => s?.input.dispose());
     this.sources.clear();
     this.listeners.clear();
@@ -139,10 +154,13 @@ export class Player {
         const src = await this.resolve(fp);
         if (!src) return null;
         const input = new Input({ source: new BlobSource(src.blob), formats: ALL_FORMATS });
-        const track = await input.getPrimaryVideoTrack();
-        if (!track) return null;
-        const sink = new CanvasSink(track, { width: this.canvas.width, height: this.canvas.height, fit: "contain", poolSize: QUEUE_MAX + 2 });
-        return { input, sink, proxy: src.proxy };
+        const [track, audioTrack] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
+        if (!track && !audioTrack) return null;
+        const sink = track
+          ? new CanvasSink(track, { width: this.canvas.width, height: this.canvas.height, fit: "contain", poolSize: QUEUE_MAX + 2 })
+          : null;
+        const audio = audioTrack && (await audioTrack.canDecode().catch(() => false)) ? new AudioBufferSink(audioTrack) : null;
+        return { input, sink, audio, proxy: src.proxy };
       })();
       this.sources.set(fp, p);
       // A proxy that appears later should be used: forget misses.
@@ -169,6 +187,7 @@ export class Player {
       this.emit({ offline: true });
       return;
     }
+    if (!src.sink) return;
     const frame = await src.sink.getCanvas(hit.sourceSecs);
     if (token !== this.seekToken || !frame) return;
     this.draw(frame);
@@ -202,9 +221,9 @@ export class Player {
     await this.closeStream();
     const src = await this.source(hit.mediaId);
     if (!this.playing) return;
-    if (!src) {
+    if (!src || !src.sink) {
       this.clear();
-      this.emit({ offline: true });
+      this.emit({ offline: !src });
       this.stream = { clipId: hit.clipId, it: (async function* () {})(), queue: [], done: true, pumping: false };
       return;
     }
