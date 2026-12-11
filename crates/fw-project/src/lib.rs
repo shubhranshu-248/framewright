@@ -15,9 +15,10 @@ mod model;
 mod store;
 
 pub use model::{
-    BlendMode, ClipView, DISSOLVE_KINDS, Grade, MarkerView, MediaInfo, OPACITY_FULL,
-    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
-    TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ClipView, DISSOLVE_KINDS, Grade, Level, LevelKey, MarkerView, MediaInfo,
+    OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
+    TrackFlags, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
+    VOLUME_MIN_MB,
 };
 pub use store::{Project, ProjectError, SCHEMA_VERSION};
 

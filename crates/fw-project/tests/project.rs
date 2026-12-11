@@ -1,5 +1,5 @@
 use fw_project::{
-    Flicks, Grade, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackKind,
+    Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackKind,
     Transform, TrimEdge,
 };
 use proptest::prelude::*;
@@ -853,6 +853,44 @@ fn transform_keys_follow_media_time_through_edits() {
         p.set_transform_key(&c, secs(-1), &small),
         Err(ProjectError::NegativeStart)
     );
+}
+
+#[test]
+fn level_keys_animate_opacity_and_volume() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(10)).unwrap();
+    p.set_level_key(&c, Level::Opacity, secs(0), 0).unwrap();
+    p.set_level_key(&c, Level::Opacity, secs(2), 1000).unwrap();
+    p.set_level_key(&c, Level::Volume, secs(5), -1200).unwrap();
+    let v = p.view();
+    let (_, clip) = v.clip(&c).unwrap();
+    assert_eq!(clip.opacity_keys.len(), 2);
+    assert_eq!(clip.volume_keys[0].value, -1200);
+    assert_eq!(
+        p.set_level_key(&c, Level::Opacity, secs(1), 1001),
+        Err(ProjectError::InvalidKeyValue(1001))
+    );
+    assert_eq!(
+        p.set_level_key(&c, Level::Volume, secs(1), -7000),
+        Err(ProjectError::InvalidKeyValue(-7000))
+    );
+    // Split and paste carry the keys.
+    let right = p.split_clip(&c, secs(4)).unwrap();
+    assert_eq!(
+        p.view().clip(&right).unwrap().1.volume_keys,
+        p.view().clip(&c).unwrap().1.volume_keys
+    );
+    let ids = p.paste_clips(&[(c.clone(), t.clone(), secs(20))]).unwrap();
+    assert_eq!(p.view().clip(&ids[0]).unwrap().1.opacity_keys.len(), 2);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.delete_level_key(&c, Level::Opacity, Some(secs(0)))
+        .unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.opacity_keys.len(), 1);
+    p.delete_level_key(&c, Level::Volume, None).unwrap();
+    assert!(p.view().clip(&c).unwrap().1.volume_keys.is_empty());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Delete keyframes"));
+    assert_eq!(Level::parse("volume"), Some(Level::Volume));
 }
 
 fn keys_after(p: &Project, clip: &str) -> Vec<fw_project::TransformKey> {

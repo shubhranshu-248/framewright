@@ -10,6 +10,7 @@ import type {
   TitleStyle,
   TrackView,
   TrackKind,
+  Level,
   Transform,
   TrimEdge,
 } from "./types";
@@ -189,6 +190,16 @@ export class ProjectSession {
   /** Add or replace a transform keyframe at media time `at`. */
   setTransformKey(clip: string, at: Flicks, transform: Transform): void {
     this.edit(() => this.core.setTransformKey(clip, at, JSON.stringify(transform)));
+  }
+
+  /** Add or replace an opacity (thousandths) or volume (millibels) keyframe at media time `at`. */
+  setLevelKey(clip: string, level: Level, at: Flicks, value: number): void {
+    this.edit(() => this.core.setLevelKey(clip, level, at, value));
+  }
+
+  /** Remove an opacity or volume keyframe at `at`, or all of that property's keys. */
+  deleteLevelKey(clip: string, level: Level, at?: Flicks): void {
+    this.edit(() => this.core.deleteLevelKey(clip, level, at));
   }
 
   /** Remove the keyframe at media time `at`, or every keyframe when `at` is left out. */

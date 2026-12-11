@@ -163,7 +163,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
         speed: (clip.speed ?? 1000) / 1000,
-        keysPx: (clip.transformKeys ?? []).map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
+        keysPx: [...(clip.transformKeys ?? []), ...(clip.opacityKeys ?? []), ...(clip.volumeKeys ?? [])].map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
         peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,

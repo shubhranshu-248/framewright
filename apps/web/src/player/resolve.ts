@@ -1,6 +1,6 @@
 import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
-import { transformAt } from "./keyframes";
+import { levelAt, transformAt } from "./keyframes";
 
 export interface VideoHit {
   clipId: string;
@@ -90,7 +90,7 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
       // (for a dip, only until the colour covers it, halfway).
       if (prev && dissolve > 0 && t < start + dissolve && (!dipping || f < 0.5)) {
         const pStart = flicksToSeconds(prev.start);
-        out.push(hitFor(view, prev, pStart, start + dissolve, t, (prev.opacity ?? 1000) / 1000));
+        out.push(hitFor(view, prev, pStart, start + dissolve, t, opacityAt(prev, t)));
       }
       if (dipping) {
         // The colour rises over the old picture, then the new picture rises over it.
@@ -107,7 +107,7 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
           start,
           end + tail,
           t,
-          ((c.opacity ?? 1000) / 1000) *
+          opacityAt(c, t) *
             ramp *
             fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
         ),
@@ -116,6 +116,14 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
     }
   }
   return out;
+}
+
+/** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */
+export function opacityAt(c: ClipView, t: number): number {
+  const keys = c.opacityKeys;
+  if (!keys?.length) return (c.opacity ?? 1000) / 1000;
+  const sourceSecs = flicksToSeconds(c.sourceIn) + (t - flicksToSeconds(c.start)) * speedOf(c);
+  return levelAt(keys, sourceSecs)! / 1000;
 }
 
 function solidHit(clipId: string, color: string, opacity: number, startSecs: number, endSecs: number): LayerHit {

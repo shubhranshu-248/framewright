@@ -263,6 +263,38 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Add or replace an opacity (thousandths) or volume (millibels)
+    /// keyframe at media time `at` (flicks). `level` is "opacity" or "volume".
+    #[wasm_bindgen(js_name = setLevelKey)]
+    pub fn set_level_key(
+        &mut self,
+        clip: &str,
+        level: &str,
+        at: f64,
+        value: i32,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_level_key(clip, parse_level(level)?, flicks(at, "at")?, value)
+            .map_err(err)
+    }
+
+    /// Remove the opacity or volume keyframe at `at`, or all of them when `at` is undefined.
+    #[wasm_bindgen(js_name = deleteLevelKey)]
+    pub fn delete_level_key(
+        &mut self,
+        clip: &str,
+        level: &str,
+        at: Option<f64>,
+    ) -> Result<(), JsError> {
+        let at = match at {
+            Some(a) => Some(flicks(a, "at")?),
+            None => None,
+        };
+        self.inner
+            .delete_level_key(clip, parse_level(level)?, at)
+            .map_err(err)
+    }
+
     /// Remove the keyframe at media time `at`, or all of them when `at` is undefined.
     #[wasm_bindgen(js_name = deleteTransformKey)]
     pub fn delete_transform_key(&mut self, clip: &str, at: Option<f64>) -> Result<(), JsError> {
@@ -520,7 +552,29 @@ struct ClipDto<'a> {
     transform: TransformDto,
     speed: u32,
     transform_keys: Vec<KeyDto>,
+    opacity_keys: Vec<LevelKeyDto>,
+    volume_keys: Vec<LevelKeyDto>,
     title: Option<TitleDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct LevelKeyDto {
+    at: i64,
+    value: i32,
+}
+
+fn level_dtos(keys: &[fw_project::LevelKey]) -> Vec<LevelKeyDto> {
+    keys.iter()
+        .map(|k| LevelKeyDto {
+            at: k.at.raw(),
+            value: k.value,
+        })
+        .collect()
+}
+
+fn parse_level(level: &str) -> Result<fw_project::Level, JsError> {
+    fw_project::Level::parse(level)
+        .ok_or_else(|| JsError::new(&format!("unknown keyframe property {level:?}")))
 }
 
 #[derive(Serialize)]
@@ -716,6 +770,8 @@ fn view_json(v: &ProjectView) -> String {
                                 transform: k.transform.into(),
                             })
                             .collect(),
+                        opacity_keys: level_dtos(&c.opacity_keys),
+                        volume_keys: level_dtos(&c.volume_keys),
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,

@@ -322,3 +322,6 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .menu .menu__danger { color: #e8697d; }
 .tl__rename { width: 100%; min-width: 0; font: inherit; font-size: 12px; background: var(--fw-bg, #16181b); color: var(--fw-text); border: 1px solid var(--fw-accent); border-radius: 3px; padding: 1px 4px; }
 .inspector__buttons button[aria-pressed="true"] { border-color: var(--fw-accent); color: var(--fw-accent); }
+.inspector__row:has(.level-keys) { grid-template-columns: 64px minmax(0, 1fr) 64px auto; }
+.level-keys { display: flex; gap: 2px; }
+.level-keys .btn { height: 24px; padding: 0 6px; font-size: var(--fw-size-xs); }

@@ -6,9 +6,10 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, DISSOLVE_KINDS, Grade, MarkerView, MediaInfo, OPACITY_FULL,
-    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
-    TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ClipView, DISSOLVE_KINDS, Grade, Level, LevelKey, MarkerView, MediaInfo,
+    OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
+    TrackFlags, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
+    VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -50,6 +51,8 @@ pub enum ProjectError {
     InvalidTrackName,
     #[error("a clip can have at most 512 keyframes")]
     TooManyKeys,
+    #[error("keyframe value {0} is out of range")]
+    InvalidKeyValue(i32),
     #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
     InvalidSpeed,
     #[error(
@@ -683,6 +686,66 @@ impl Project {
         Ok(())
     }
 
+    /// Add an opacity or volume keyframe at media time `at` (replacing one
+    /// already there). The first key turns animation on for that property.
+    pub fn set_level_key(
+        &mut self,
+        clip: &str,
+        level: Level,
+        at: Flicks,
+        value: i32,
+    ) -> Result<()> {
+        if !level.is_valid(value) {
+            return Err(ProjectError::InvalidKeyValue(value));
+        }
+        if at < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = level_keys(c, level).to_vec();
+        keys.retain(|k| k.at != at);
+        keys.push(LevelKey { at, value });
+        keys.sort_by_key(|k| k.at);
+        if keys.len() > MAX_KEYS {
+            return Err(ProjectError::TooManyKeys);
+        }
+        self.clip_map(clip)?
+            .insert(level.field(), encode_level_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Keyframe");
+        Ok(())
+    }
+
+    /// Remove the opacity or volume keyframe at media time `at`, or every one
+    /// when `at` is None.
+    pub fn delete_level_key(&mut self, clip: &str, level: Level, at: Option<Flicks>) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let before = level_keys(c, level);
+        let mut keys = before.to_vec();
+        match at {
+            Some(at) => keys.retain(|k| k.at != at),
+            None => keys.clear(),
+        }
+        if keys.len() == before.len() {
+            return Ok(());
+        }
+        self.clip_map(clip)?
+            .insert(level.field(), encode_level_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit(if at.is_some() {
+            "Delete keyframe"
+        } else {
+            "Delete keyframes"
+        });
+        Ok(())
+    }
+
     /// Remove the transform keyframe at media time `at`, or every one when
     /// `at` is None. With none left, the clip's fixed transform applies.
     pub fn delete_transform_key(&mut self, clip: &str, at: Option<Flicks>) -> Result<()> {
@@ -968,6 +1031,13 @@ impl Project {
             m.insert("tf_keys", encode_keys(&c.transform_keys).as_str())
                 .map_err(corrupt)?;
         }
+        for level in [Level::Opacity, Level::Volume] {
+            let keys = level_keys(&c, level);
+            if !keys.is_empty() {
+                m.insert(level.field(), encode_level_keys(keys).as_str())
+                    .map_err(corrupt)?;
+            }
+        }
         if let Some(title) = &c.title {
             write_title(&m, title)?;
             m.insert("source_in", 0i64).map_err(corrupt)?;
@@ -1176,6 +1246,8 @@ impl Project {
                     grade: read_grade(&c),
                     transform: read_transform(&c),
                     transform_keys: read_keys(&c),
+                    opacity_keys: read_level_keys(&c, Level::Opacity),
+                    volume_keys: read_level_keys(&c, Level::Volume),
                     speed: match c.get("speed") {
                         Some(LoroValue::I64(v)) => {
                             (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
@@ -1347,6 +1419,38 @@ fn read_keys(c: &HashMap<String, LoroValue>) -> Vec<TransformKey> {
             let arr: [i32; 8] = nums.try_into().ok()?;
             let transform = Transform::from_values(arr);
             (at >= Flicks::ZERO && transform.is_valid()).then_some(TransformKey { at, transform })
+        })
+        .collect();
+    keys.sort_by_key(|k| k.at);
+    keys.dedup_by_key(|k| k.at);
+    keys.truncate(MAX_KEYS);
+    keys
+}
+
+fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
+    match level {
+        Level::Opacity => &c.opacity_keys,
+        Level::Volume => &c.volume_keys,
+    }
+}
+
+/// Level keys as text: `at:value` joined by `;`.
+fn encode_level_keys(keys: &[LevelKey]) -> String {
+    keys.iter()
+        .map(|k| format!("{}:{}", k.at.raw(), k.value))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Level keys from text; a malformed or out-of-range key is dropped.
+fn read_level_keys(c: &HashMap<String, LoroValue>, level: Level) -> Vec<LevelKey> {
+    let mut keys: Vec<LevelKey> = get_str(c, level.field())
+        .split(';')
+        .filter_map(|part| {
+            let (at, v) = part.split_once(':')?;
+            let at = Flicks(at.trim().parse::<i64>().ok()?);
+            let value = v.trim().parse::<i32>().ok()?;
+            (at >= Flicks::ZERO && level.is_valid(value)).then_some(LevelKey { at, value })
         })
         .collect();
     keys.sort_by_key(|k| k.at);
