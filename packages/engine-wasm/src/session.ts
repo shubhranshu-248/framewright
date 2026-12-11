@@ -11,6 +11,7 @@ import type {
   ProjectSettings,
   ProjectView,
   TitleStyle,
+  SubtitleCue,
   TrackView,
   TrackKind,
   Level,
@@ -310,6 +311,15 @@ export class ProjectSession {
 
   setTitle(clip: string, style: TitleStyle): void {
     this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
+  }
+
+  /**
+   * Put subtitle cues, in time order and not overlapping, on a new video
+   * track at the top as title clips in `style`; one undo step. Returns the
+   * track id.
+   */
+  importSubtitles(name: string, cues: readonly SubtitleCue[], style: TitleStyle): string {
+    return this.edit(() => this.core.importSubtitles(name, JSON.stringify(cues), JSON.stringify(style)));
   }
 
   /** Clips that `at` falls strictly inside, on every track. */

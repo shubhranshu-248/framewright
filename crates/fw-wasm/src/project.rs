@@ -609,22 +609,31 @@ impl WasmProject {
     /// Change a title; `style` is JSON {text, size, color, x, y, backdrop}.
     #[wasm_bindgen(js_name = setTitle)]
     pub fn set_title(&mut self, clip: &str, style: &str) -> Result<(), JsError> {
-        let t: TitleDto = serde_json::from_str(style)
-            .map_err(|e| JsError::new(&format!("bad title style: {e}")))?;
-        let style = fw_project::TitleStyle {
-            text: t.text.into_owned(),
-            size: t.size,
-            color: t.color.into_owned(),
-            x: t.x,
-            y: t.y,
-            backdrop: t.backdrop,
-            font: t.font.into_owned(),
-            weight: t.weight,
-            align: t.align.into_owned(),
-            outline: t.outline,
-            animation: t.animation.into_owned(),
-        };
+        let style = parse_title(style)?;
         self.inner.set_title(clip, &style).map_err(err)
+    }
+
+    /// Put subtitle cues on a new video track named `name`, in one undo
+    /// step; returns the track id. `cues` is JSON
+    /// `[{"start": flicks, "duration": flicks, "text": "..."}]` and `style`
+    /// is a title style JSON (its text is ignored).
+    #[wasm_bindgen(js_name = importSubtitles)]
+    pub fn import_subtitles(
+        &mut self,
+        name: &str,
+        cues: &str,
+        style: &str,
+    ) -> Result<String, JsError> {
+        let parsed: Vec<CueDto> =
+            serde_json::from_str(cues).map_err(|e| JsError::new(&format!("bad cue list: {e}")))?;
+        let cues: Vec<(Flicks, Flicks, String)> = parsed
+            .into_iter()
+            .map(|c| (Flicks(c.start), Flicks(c.duration), c.text))
+            .collect();
+        let style = parse_title(style)?;
+        self.inner
+            .import_subtitles(name, &cues, &style)
+            .map_err(err)
     }
 
     #[wasm_bindgen(js_name = rippleDelete)]
@@ -893,6 +902,31 @@ impl From<GradeDto> for fw_project::Grade {
             gain: g.gain,
         }
     }
+}
+
+fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
+    let t: TitleDto =
+        serde_json::from_str(style).map_err(|e| JsError::new(&format!("bad title style: {e}")))?;
+    Ok(fw_project::TitleStyle {
+        text: t.text.into_owned(),
+        size: t.size,
+        color: t.color.into_owned(),
+        x: t.x,
+        y: t.y,
+        backdrop: t.backdrop,
+        font: t.font.into_owned(),
+        weight: t.weight,
+        align: t.align.into_owned(),
+        outline: t.outline,
+        animation: t.animation.into_owned(),
+    })
+}
+
+#[derive(serde::Deserialize)]
+struct CueDto {
+    start: i64,
+    duration: i64,
+    text: String,
 }
 
 #[derive(Serialize, serde::Deserialize)]

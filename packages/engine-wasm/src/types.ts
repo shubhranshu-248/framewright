@@ -49,6 +49,13 @@ export interface TitleStyle {
   animation?: TitleAnimation;
 }
 
+/** One subtitle line on the timeline. */
+export interface SubtitleCue {
+  start: Flicks;
+  duration: Flicks;
+  text: string;
+}
+
 export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type";
 
 /**
@@ -317,6 +324,7 @@ export interface ProjectCore {
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
+  importSubtitles(name: string, cuesJson: string, styleJson: string): string;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;

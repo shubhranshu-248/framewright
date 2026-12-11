@@ -30,6 +30,24 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.setTitle(t, { text: "x", size: 2, color: "#ff0000", x: 0, y: 0, backdrop: false })).toThrow(EditError);
   });
 
+  it("imports subtitle cues onto a new top track in one undo step", () => {
+    const { s } = withClip();
+    const style = { text: "", size: 54, color: "#ffffff", x: 500, y: 880, backdrop: false, outline: 4 };
+    const track = s.importSubtitles("Subtitles", [
+      { start: 1 * S, duration: 2 * S, text: "One" },
+      { start: 4 * S, duration: S / 2, text: "Two" },
+    ], style);
+    const v = s.view();
+    expect(v.tracks.at(-1)?.id).toBe(track);
+    expect(v.tracks.at(-1)?.clips.map((c) => [c.start, c.title?.text, c.title?.y])).toEqual([
+      [1 * S, "One", 880],
+      [4 * S, "Two", 880],
+    ]);
+    s.undo();
+    expect(s.view().tracks.some((t) => t.id === track)).toBe(false);
+    expect(() => s.importSubtitles("Subtitles", [], style)).toThrow(EditError);
+  });
+
   it("sets volume and fades as undoable edits", () => {
     const { s, clip } = withClip();
     s.setClipVolume(clip, -600);

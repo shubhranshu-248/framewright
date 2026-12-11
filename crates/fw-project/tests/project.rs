@@ -1352,3 +1352,66 @@ fn many_clips_level_keys_are_set_in_one_undo_step() {
     assert!(p.view().clip(&a).unwrap().1.volume_keys.is_empty());
     assert_eq!(p.view().clip(&b).unwrap().1.volume_keys.len(), 1);
 }
+
+#[test]
+fn subtitles_import_onto_a_new_track_in_one_undo_step() {
+    use fw_project::TitleStyle;
+    let (mut p, _, _) = setup();
+    let ms = |n: i64| Flicks::ONE_SECOND * n / 1000;
+    let style = TitleStyle {
+        size: 54,
+        y: 880,
+        outline: 4,
+        ..TitleStyle::default()
+    };
+    let cues = vec![
+        (ms(1000), ms(1500), "Hello there".to_string()),
+        (ms(2500), ms(2000), "Two\nlines".to_string()),
+    ];
+    let t = p.import_subtitles("Subtitles", &cues, &style).unwrap();
+    let view = p.view();
+    let track = view.track(&t).unwrap();
+    assert_eq!(track.kind, TrackKind::Video);
+    assert_eq!(track.name, "Subtitles");
+    assert_eq!(view.tracks.last().unwrap().id, t);
+    assert_eq!(track.clips.len(), 2);
+    let second = &track.clips[1];
+    assert_eq!(second.start, ms(2500));
+    assert_eq!(second.duration, ms(2000));
+    let title = second.title.clone().unwrap();
+    assert_eq!(title.text, "Two\nlines");
+    assert_eq!((title.size, title.y, title.outline), (54, 880, 4));
+
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Import subtitles"));
+    assert!(p.view().track(&t).is_none());
+
+    let overlapping = vec![
+        (ms(0), ms(2000), "a".to_string()),
+        (ms(1000), ms(500), "b".to_string()),
+    ];
+    assert_eq!(
+        p.import_subtitles("Subtitles", &overlapping, &style),
+        Err(ProjectError::CuesOverlap)
+    );
+    assert_eq!(
+        p.import_subtitles("Subtitles", &[], &style),
+        Err(ProjectError::NoCues)
+    );
+    assert_eq!(
+        p.import_subtitles(
+            "Subtitles",
+            &cues,
+            &TitleStyle {
+                size: 2,
+                ..style.clone()
+            }
+        ),
+        Err(ProjectError::InvalidTitle)
+    );
+    let before = p.view().tracks.len();
+    assert_eq!(
+        p.import_subtitles("Subtitles", &[(ms(0), ms(0), "x".into())], &style),
+        Err(ProjectError::EmptyClip)
+    );
+    assert_eq!(p.view().tracks.len(), before);
+}
