@@ -1,0 +1,150 @@
+---
+import Base from "../layouts/Base.astro";
+import { RELEASES, REPO, latest } from "../data/site";
+
+const win = latest.windows;
+const tiers = [
+  ["High", "RTX 3060 or RX 6700 class and up, 16 GB memory", "4K at 60 fps, full resolution", "Original files; proxies optional"],
+  ["Mid", "Recent integrated graphics (Intel UHD or Iris Xe, Radeon 680M), 16 GB", "1080p at 30 fps; 4K through proxies", "Proxies made automatically for 4K and long recordings"],
+  ["Low", "Older integrated graphics with WebGPU, 8 GB", "720p preview, half-resolution playback", "Proxies always; effects rendered to a cache"],
+];
+---
+<Base title="Download" description="Download Framewright for Windows and check whether your PC is ready.">
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero__eyebrow">Download</div>
+      <h1>Framewright for Windows</h1>
+      <p class="hero__lede">One installer, no admin rights, no account. Windows 10 and 11, 64-bit.</p>
+
+      <div class="grid" style="margin-top:40px">
+        <article class="card" id="windows">
+          <h3>Windows installer<span class={`pill ${win ? "pill--now" : "pill--next"}`}>{win ? latest.channel : "coming"}</span></h3>
+          {
+            win ? (
+              <>
+                <p>
+                  {win.file} · {win.sizeMb} MB · version {latest.version}
+                  {latest.date ? ` · ${latest.date}` : ""}
+                </p>
+                <p class="mono" style="word-break:break-all;margin-top:10px">SHA-256 {win.sha256}</p>
+                <p style="margin-top:18px">
+                  <a class="btn btn--primary" href={win.url}>
+                    Download {win.file}
+                  </a>
+                </p>
+                {!win.signed && (
+                  <p class="notice" style="margin-top:18px">
+                    <strong>Preview builds are not code-signed yet.</strong> Windows may say "Windows protected your PC". Choose More info, then Run anyway, after checking the SHA-256 above.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p>{latest.notes}</p>
+                <p style="margin-top:18px">
+                  <a class="btn" href={RELEASES}>
+                    Watch releases on GitHub
+                  </a>
+                </p>
+              </>
+            )
+          }
+        </article>
+        <article class="card">
+          <h3>Build it yourself<span class="pill pill--now">today</span></h3>
+          <p>The full source is on GitHub under the AGPL-3.0. The README explains how to run the editor in Chrome or Edge, and how to build the Windows app.</p>
+          <p style="margin-top:18px"><a class="btn" href={REPO}>Open the repository</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--surface" id="check">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">Will it run on my PC?</span>
+        <h2>Check this computer in a second.</h2>
+        <p>This runs the same graphics check the app runs on first start, in your browser. Nothing is sent anywhere. Open this page in Chrome or Edge on the PC you edit on.</p>
+      </div>
+      <div class="card">
+        <button class="btn btn--primary" type="button" id="run-check">Check this PC</button>
+        <div id="check-out" aria-live="polite" hidden>
+          <p class="verdict" id="verdict"></p>
+          <p class="muted" id="detail"></p>
+          <div class="check" id="rows"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="requirements">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">System requirements</span>
+        <h2>What each kind of PC gets.</h2>
+        <p>Framewright adapts the preview to your hardware. The export is always full quality on every tier; only its speed changes.</p>
+      </div>
+      <table>
+        <thead><tr><th>Tier</th><th>Typical machine</th><th>Live preview</th><th>How it works</th></tr></thead>
+        <tbody>
+          {
+            tiers.map((t) => (
+              <tr>
+                {t.map((c) => (
+                  <td>{c}</td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <p class="muted" style="margin-top:20px">Needs a graphics card with WebGPU support (most from 2017 on) and Windows 10 or 11, 64-bit. Very old graphics, some virtual machines and remote desktops are not supported; the check above tells you before you download.</p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { TIER_TEXT, runCheck } from "../scripts/will-it-run";
+
+  const button = document.getElementById("run-check") as HTMLButtonElement;
+  const out = document.getElementById("check-out")!;
+  const rows = document.getElementById("rows")!;
+
+  function row(level: "ok" | "warn" | "bad", label: string, value: string) {
+    const r = document.createElement("div");
+    r.className = "check__row";
+    const dot = document.createElement("span");
+    dot.className = `dot dot--${level}`;
+    dot.setAttribute("aria-hidden", "true");
+    const l = document.createElement("span");
+    l.textContent = label;
+    const v = document.createElement("span");
+    v.className = "mono";
+    v.textContent = value;
+    r.append(dot, l, v);
+    return r;
+  }
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Checking…";
+    const res = await runCheck();
+    const t = TIER_TEXT[res.tier.tier]!;
+    document.getElementById("verdict")!.textContent = t.verdict;
+    document.getElementById("detail")!.textContent = t.detail;
+    rows.replaceChildren(
+      row(res.signals.webgpu ? "ok" : "bad", "Graphics (WebGPU)", res.signals.webgpu ? res.gpuName || "available" : "not available"),
+      row(res.signals.webcodecs ? "ok" : "bad", "Video decoding (WebCodecs)", res.signals.webcodecs ? "available" : "not available"),
+      row(res.h264Encode ? "ok" : "warn", "H.264 export encoder", res.h264Encode === null ? "not available" : res.h264Encode ? "available" : "not in this browser"),
+      row(
+        res.signals.deviceMemoryGb === null || res.signals.deviceMemoryGb > 4 ? "ok" : "warn",
+        "Memory",
+        res.signals.deviceMemoryGb === null ? "not reported" : `${res.signals.deviceMemoryGb >= 8 ? "8 GB or more" : `${res.signals.deviceMemoryGb} GB`}`,
+      ),
+      row(res.os === "windows" ? "ok" : "warn", "Windows app", res.os === "windows" ? "this is a Windows PC" : "the installer is for Windows; other systems come later"),
+    );
+    out.hidden = false;
+    button.disabled = false;
+    button.textContent = "Check again";
+  });
+</script>

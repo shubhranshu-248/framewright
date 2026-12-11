@@ -1,0 +1,12 @@
+---
+/** The F mark, sliced (brand direction A). Decorative wherever a name is next to it. */
+const { label } = Astro.props as { label?: string };
+---
+<svg viewBox="10 6 46 52" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"}>
+  <defs>
+    <clipPath id="fw-l"><polygon points="0,0 33,0 25,64 0,64" /></clipPath>
+    <clipPath id="fw-r"><polygon points="36,0 64,0 64,64 28,64" /></clipPath>
+  </defs>
+  <path d="M14 10H50V18H22V29H42V36H22V54H14Z" fill="#E6E8EB" clip-path="url(#fw-l)" />
+  <path d="M14 10H50V18H22V29H42V36H22V54H14Z" fill="#F0A63A" clip-path="url(#fw-r)" transform="translate(1.5 3)" />
+</svg>

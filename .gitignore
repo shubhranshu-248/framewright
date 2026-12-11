@@ -47,3 +47,4 @@ tests/golden/diff/
 
 # WASM build intermediates
 crates/fw-wasm/pkg/
+apps/site/.astro/

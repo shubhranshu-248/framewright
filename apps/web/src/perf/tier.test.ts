@@ -25,6 +25,7 @@ describe("device tier (ADR-007)", () => {
     expect(tier({ deviceMemoryGb: 4 })).toBe("mid");
     expect(tier({ deviceMemoryGb: 2, adapter: { vendor: "intel", architecture: "gen-9", isFallback: false } })).toBe("low");
     expect(tier({ adapter: { vendor: "google", architecture: "swiftshader", isFallback: true } })).toBe("low");
+    expect(tier({ adapter: { vendor: "google", architecture: "swiftshader", isFallback: false } })).toBe("low");
   });
   it("puts touch devices on tablet or phone by screen size", () => {
     expect(tier({ touchPrimary: true, mobile: true, screenMinPx: 390 })).toBe("phone");

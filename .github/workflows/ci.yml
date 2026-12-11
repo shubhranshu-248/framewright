@@ -57,6 +57,10 @@ jobs:
           pnpm --filter @framewright/storage test
           pnpm --filter @framewright/media-web test
           pnpm --filter @framewright/web test
+          pnpm --filter @framewright/site test
+
+      - name: Product website builds
+        run: pnpm --filter @framewright/site build
 
       - name: Typecheck and build the web app
         run: pnpm --filter @framewright/web build
