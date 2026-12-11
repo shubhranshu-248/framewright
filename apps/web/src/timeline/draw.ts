@@ -112,6 +112,33 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
   }
   ctx.stroke();
 
+  // Markers: a flag on the ruler with its name.
+  const markers = view.markers ?? [];
+  markers.forEach((m, i) => {
+    const x = Math.round(xOf(vp, flicksToSeconds(m.at))) + 0.5;
+    const next = markers[i + 1];
+    const room = (next ? xOf(vp, flicksToSeconds(next.at)) : width) - x - 10;
+    if (x < -120 || x > width + 6) return;
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, RULER_H - 10);
+    ctx.lineTo(x + 5, RULER_H - 10);
+    ctx.lineTo(x, RULER_H - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(x - 0.5, RULER_H - 3, 1, 3);
+    // The name gets the room up to the next marker, cut off cleanly.
+    if (room > 16) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 6, 0, room, RULER_H);
+      ctx.clip();
+      ctx.fillText(m.name, x + 7, RULER_H - 12);
+      ctx.restore();
+    }
+    ctx.fillStyle = theme.muted;
+  });
+
   // Lanes and clips.
   for (const row of rows(view)) {
     ctx.fillStyle = row.track.id === scene.target ? theme.laneTarget : theme.lane;

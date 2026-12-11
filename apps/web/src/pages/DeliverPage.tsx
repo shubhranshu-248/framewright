@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { create } from "zustand";
 import { Panel } from "./Panel";
+import { ChaptersPanel } from "./edit/Markers";
 import { useProject, useProjectView } from "../state/project";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
@@ -111,6 +112,8 @@ export default function DeliverPage() {
             {end <= 0 ? "Add clips to export" : "Export"}
           </button>
         </form>
+        <h3 className="deliver__sub">YouTube chapters</h3>
+        <ChaptersPanel />
       </Panel>
       <Panel title="Render queue">
         <div className="deliver__job" aria-live="polite">

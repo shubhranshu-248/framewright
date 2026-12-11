@@ -584,3 +584,35 @@ fn track_switches_are_saved_and_undone() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Track volume"));
     assert_eq!(vol(&p), 0);
 }
+
+#[test]
+fn markers_are_sorted_edited_saved_and_undone() {
+    let mut p = Project::new(&ProjectSettings::default());
+    let b = p.add_marker(secs(30), "Setup").unwrap();
+    let a = p.add_marker(secs(0), "Intro").unwrap();
+    assert_eq!(
+        p.add_marker(secs(-1), "x"),
+        Err(ProjectError::NegativeStart)
+    );
+    let names = |p: &Project| {
+        p.view()
+            .markers
+            .iter()
+            .map(|m| m.name.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&p), ["Intro", "Setup"]);
+    p.set_marker(&b, secs(90), "Build").unwrap();
+    assert_eq!(p.view().markers[1].at, secs(90));
+    assert_eq!(
+        p.set_marker("nope", secs(1), "x"),
+        Err(ProjectError::UnknownMarker("nope".into()))
+    );
+    p.delete_marker(&a).unwrap();
+    assert_eq!(names(&p), ["Build"]);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Delete marker"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Edit marker"));
+    assert_eq!(names(&p), ["Intro", "Setup"]);
+}

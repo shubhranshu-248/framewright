@@ -294,6 +294,16 @@ pub struct ProjectView {
     pub media: Vec<(String, MediaInfo)>,
     /// Tracks in display order.
     pub tracks: Vec<TrackView>,
+    /// Timeline markers, by time then id.
+    pub markers: Vec<MarkerView>,
+}
+
+/// A named point on the timeline (chapters, notes, sync points).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarkerView {
+    pub id: String,
+    pub at: Flicks,
+    pub name: String,
 }
 
 impl ProjectView {
