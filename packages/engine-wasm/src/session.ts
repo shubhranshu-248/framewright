@@ -113,6 +113,19 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden));
   }
 
+  /** Add a marker; returns its id. */
+  addMarker(at: Flicks, name: string): string {
+    return this.edit(() => this.core.addMarker(at, name));
+  }
+
+  setMarker(id: string, at: Flicks, name: string): void {
+    this.edit(() => this.core.setMarker(id, at, name));
+  }
+
+  deleteMarker(id: string): void {
+    this.edit(() => this.core.deleteMarker(id));
+  }
+
   /** Track fader in millibels (-6000..1200). */
   setTrackVolume(track: string, millibels: number): void {
     this.edit(() => this.core.setTrackVolume(track, millibels));

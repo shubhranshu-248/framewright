@@ -120,6 +120,13 @@ export interface TrackView {
   clips: ClipView[];
 }
 
+/** A named point on the timeline. */
+export interface MarkerView {
+  id: string;
+  at: Flicks;
+  name: string;
+}
+
 export interface ProjectView {
   name: string;
   fpsNum: number;
@@ -129,6 +136,8 @@ export interface ProjectView {
   sampleRate: number;
   media: MediaView[];
   tracks: TrackView[];
+  /** Sorted by time. Older views may omit it. */
+  markers?: MarkerView[];
 }
 
 export interface ProjectSettings {
@@ -165,6 +174,9 @@ export interface ProjectCore {
   setClipGrade(clip: string, grade: string): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
+  addMarker(at: number, name: string): string;
+  setMarker(id: string, at: number, name: string): void;
+  deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;

@@ -6,8 +6,8 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, Grade, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TitleStyle,
-    TrackFlags, TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ClipView, Grade, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
+    TitleStyle, TrackFlags, TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -43,6 +43,8 @@ pub enum ProjectError {
     InvalidDissolve,
     #[error("a colour correction value is out of range")]
     InvalidGrade,
+    #[error("no marker with id {0}")]
+    UnknownMarker(String),
     #[error("titles go on video tracks")]
     TitleNeedsVideoTrack,
     #[error("this clip is not a title")]
@@ -184,6 +186,48 @@ impl Project {
         t.insert("solo", flags.solo).map_err(corrupt)?;
         t.insert("hidden", flags.hidden).map_err(corrupt)?;
         self.commit("Track switches");
+        Ok(())
+    }
+
+    /// Add a marker at `at`; returns its id.
+    pub fn add_marker(&mut self, at: Flicks, name: &str) -> Result<String> {
+        if at < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let id = self.new_id("k");
+        let m = self
+            .doc
+            .get_map("markers")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("at", at.raw()).map_err(corrupt)?;
+        m.insert("name", name).map_err(corrupt)?;
+        self.commit("Add marker");
+        Ok(id)
+    }
+
+    /// Move or rename a marker.
+    pub fn set_marker(&mut self, id: &str, at: Flicks, name: &str) -> Result<()> {
+        if at < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let m = match self.doc.get_map("markers").get(id) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => m,
+            _ => return Err(ProjectError::UnknownMarker(id.to_string())),
+        };
+        m.insert("at", at.raw()).map_err(corrupt)?;
+        m.insert("name", name).map_err(corrupt)?;
+        self.commit("Edit marker");
+        Ok(())
+    }
+
+    pub fn delete_marker(&mut self, id: &str) -> Result<()> {
+        let markers = self.doc.get_map("markers");
+        if markers.get(id).is_none() {
+            return Err(ProjectError::UnknownMarker(id.to_string()));
+        }
+        markers.delete(id).map_err(corrupt)?;
+        self.commit("Delete marker");
         Ok(())
     }
 
@@ -683,10 +727,24 @@ impl Project {
             })
             .collect();
 
+        let mut markers: Vec<MarkerView> = as_map(&self.doc.get_map("markers").get_deep_value())
+            .into_iter()
+            .map(|(id, v)| {
+                let m = as_map(&v);
+                MarkerView {
+                    id,
+                    at: Flicks(get_i64(&m, "at").max(0)),
+                    name: get_str(&m, "name"),
+                }
+            })
+            .collect();
+        markers.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
+
         ProjectView {
             settings,
             media,
             tracks,
+            markers,
         }
     }
 }

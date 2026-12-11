@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { FLICKS_PER_SECOND as S } from "@framewright/engine-wasm";
+import { chapterTime, neighbourMarker, youtubeChapters } from "./markers";
+
+const mk = (at: number, name: string) => ({ id: name, at: at * S, name });
+
+describe("markers", () => {
+  it("writes chapter times the way YouTube reads them", () => {
+    expect(chapterTime(0)).toBe("00:00");
+    expect(chapterTime(75.9)).toBe("01:15");
+    expect(chapterTime(3723)).toBe("1:02:03");
+  });
+  it("makes a chapter list and passes YouTube's rules", () => {
+    const r = youtubeChapters([mk(0, "Intro"), mk(30, "Setup"), mk(95, "Build")], 300);
+    expect(r.text).toBe("00:00 Intro\n00:30 Setup\n01:35 Build");
+    expect(r.problems).toEqual([]);
+  });
+  it("names what breaks the rules", () => {
+    const r = youtubeChapters([mk(5, "A"), mk(10, "B")], 100);
+    expect(r.problems).toEqual([
+      "The first chapter must start at 00:00: put a marker at the very start.",
+      "YouTube needs at least 3 chapters; there are 2.",
+      '"A" lasts under 10 seconds.',
+    ]);
+    expect(youtubeChapters([], 10).problems).toHaveLength(1);
+  });
+  it("finds the next and previous marker", () => {
+    const m = [mk(1, "a"), mk(5, "b"), mk(9, "c")];
+    expect(neighbourMarker(m, 5, 1)).toBe(9);
+    expect(neighbourMarker(m, 5, -1)).toBe(1);
+    expect(neighbourMarker(m, 9, 1)).toBeNull();
+    expect(neighbourMarker(m, 0.5, -1)).toBeNull();
+  });
+});
