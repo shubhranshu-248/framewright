@@ -191,6 +191,8 @@ export interface ClipView {
   lutMix?: number;
   /** Green/blue screen removal; absent when off. */
   key?: ChromaKey;
+  /** Blur, sharpen and vignette; NO_EFFECTS when never set. Older views may omit it. */
+  effects?: ClipEffects;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
@@ -281,6 +283,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
+  setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   addLut(name: string, size: number, data: Uint16Array): string;
@@ -336,3 +339,12 @@ export interface ChromaKey {
 
 /** A green screen with settings that suit most footage (same as the engine's ChromaKey::GREEN). */
 export const GREEN_KEY: ChromaKey = { color: 0x00b140, tolerance: 200, softness: 100, spill: 500 };
+
+/** Picture effects in thousandths (0 = off). Blur 1000 is 2% of the picture's width. */
+export interface ClipEffects {
+  blur: number;
+  sharpen: number;
+  vignette: number;
+}
+
+export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0 };

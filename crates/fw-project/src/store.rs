@@ -6,10 +6,10 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ChromaKey, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey,
-    LutInfo, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX,
-    SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform,
-    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES,
+    Level, LevelKey, LutInfo, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
+    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -65,6 +65,8 @@ pub enum ProjectError {
     InvalidLut,
     #[error("a chroma key needs a colour 0xRRGGBB and settings from 0 to 1000")]
     InvalidKey,
+    #[error("effect amounts must be from 0 to 1000")]
+    InvalidEffect,
     #[error("unknown LUT {0}")]
     UnknownLut(String),
     #[error("LUT {0} is still used by clips")]
@@ -302,6 +304,17 @@ impl Project {
         } else {
             "Remove chroma key"
         });
+        Ok(())
+    }
+
+    /// Set a clip's blur, sharpen and vignette.
+    pub fn set_clip_effects(&mut self, clip: &str, fx: ClipEffects) -> Result<()> {
+        if fx.blur > 1000 || fx.sharpen > 1000 || fx.vignette > 1000 {
+            return Err(ProjectError::InvalidEffect);
+        }
+        let m = self.clip_map(clip)?;
+        write_effects(&m, fx)?;
+        self.commit("Effects");
         Ok(())
     }
 
@@ -1351,6 +1364,9 @@ impl Project {
         if c.key.is_some() {
             write_key(&m, c.key)?;
         }
+        if c.effects != ClipEffects::default() {
+            write_effects(&m, c.effects)?;
+        }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
@@ -1600,6 +1616,11 @@ impl Project {
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     key: read_key(&c),
+                    effects: ClipEffects {
+                        blur: read_amount(&c, "fx_blur"),
+                        sharpen: read_amount(&c, "fx_sharp"),
+                        vignette: read_amount(&c, "fx_vig"),
+                    },
                     title: read_title(&c),
                 }));
         }
@@ -1962,14 +1983,33 @@ fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {
     Ok(())
 }
 
+fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
+    for (f, v) in [
+        ("fx_blur", fx.blur),
+        ("fx_sharp", fx.sharpen),
+        ("fx_vig", fx.vignette),
+    ] {
+        if v > 0 {
+            m.insert(f, i64::from(v)).map_err(corrupt)?;
+        } else if m.get(f).is_some() {
+            m.delete(f).map_err(corrupt)?;
+        }
+    }
+    Ok(())
+}
+
+fn read_amount(c: &HashMap<String, LoroValue>, f: &str) -> u16 {
+    match c.get(f) {
+        Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
+        _ => 0,
+    }
+}
+
 fn read_key(c: &HashMap<String, LoroValue>) -> Option<ChromaKey> {
     let Some(LoroValue::I64(color)) = c.get("key_color") else {
         return None;
     };
-    let part = |f: &str| match c.get(f) {
-        Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
-        _ => 0,
-    };
+    let part = |f: &str| read_amount(c, f);
     Some(ChromaKey {
         color: (*color).clamp(0, 0xFF_FF_FF) as u32,
         tolerance: part("key_tol"),

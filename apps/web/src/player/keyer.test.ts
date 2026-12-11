@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GREEN_KEY } from "@framewright/engine-wasm";
-import { keyPixel, keyUniform } from "./compositor";
+import { effectsUniform, keyPixel, keyUniform, vignetteAt } from "./compositor";
 
 describe("chroma keyer", () => {
   it("is off without a key", () => {
@@ -35,5 +35,22 @@ describe("chroma keyer", () => {
     grey.forEach((v) => expect(v).toBeCloseTo(0.5, 5));
     const none = keyPixel([0.6, 0.75, 0.55], { ...GREEN_KEY, spill: 0 }).rgb;
     expect(none[1]).toBeCloseTo(0.75, 5);
+  });
+});
+
+describe("clip effects", () => {
+  it("are off by default and scale to shader units", () => {
+    expect(Array.from(effectsUniform(undefined))).toEqual([0, 0, 0, 0]);
+    const u = effectsUniform({ blur: 1000, sharpen: 500, vignette: 250 });
+    expect(u[0]).toBeCloseTo(0.02);
+    expect(u[1]).toBeCloseTo(1);
+    expect(u[2]).toBeCloseTo(0.25);
+  });
+
+  it("vignette keeps the middle and darkens the corners", () => {
+    expect(vignetteAt([0.5, 0.5], 1)).toBe(1);
+    expect(vignetteAt([0, 0], 1)).toBeCloseTo(0);
+    expect(vignetteAt([0, 0], 0.5)).toBeCloseTo(0.5);
+    expect(vignetteAt([0.2, 0.5], 1)).toBeGreaterThan(vignetteAt([0.05, 0.05], 1));
   });
 });

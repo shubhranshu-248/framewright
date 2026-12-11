@@ -5,8 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, ChromaKey, Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind,
-    TrimEdge,
+    BlendMode, ChromaKey, ClipEffects, Flicks, MediaInfo, Project, ProjectSettings, ProjectView,
+    TrackKind, TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -308,6 +308,27 @@ impl WasmProject {
             spill,
         });
         self.inner.set_clip_key(clip, key).map_err(err)
+    }
+
+    /// Blur, sharpen and vignette for a clip, each in thousandths (0 = off).
+    #[wasm_bindgen(js_name = setClipEffects)]
+    pub fn set_clip_effects(
+        &mut self,
+        clip: &str,
+        blur: u16,
+        sharpen: u16,
+        vignette: u16,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_clip_effects(
+                clip,
+                ClipEffects {
+                    blur,
+                    sharpen,
+                    vignette,
+                },
+            )
+            .map_err(err)
     }
 
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
@@ -679,6 +700,7 @@ struct ClipDto<'a> {
     lut: &'a str,
     lut_mix: u16,
     key: Option<KeyerDto>,
+    effects: EffectsDto,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
@@ -709,6 +731,13 @@ fn parse_level(level: &str) -> Result<fw_project::Level, JsError> {
 struct KeyDto {
     at: i64,
     transform: TransformDto,
+}
+
+#[derive(Serialize)]
+struct EffectsDto {
+    blur: u16,
+    sharpen: u16,
+    vignette: u16,
 }
 
 #[derive(Serialize)]
@@ -910,6 +939,11 @@ fn view_json(v: &ProjectView) -> String {
                         freeze: c.freeze,
                         lut: c.lut.as_str(),
                         lut_mix: c.lut_mix,
+                        effects: EffectsDto {
+                            blur: c.effects.blur,
+                            sharpen: c.effects.sharpen,
+                            vignette: c.effects.vignette,
+                        },
                         key: c.key.map(|k| KeyerDto {
                             color: k.color,
                             tolerance: k.tolerance,
