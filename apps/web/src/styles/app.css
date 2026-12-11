@@ -186,3 +186,11 @@ button { font: inherit; color: inherit; }
 .tl__ruler { position: relative; cursor: text; border-bottom: 1px solid var(--fw-border); touch-action: none; user-select: none; }
 .tl__tick { position: absolute; bottom: 0; height: 5px; border-left: 1px solid var(--fw-border); pointer-events: none; }
 .tl__tick--major { height: 100%; padding-left: 3px; font-family: var(--fw-font-mono); font-size: 10px; color: var(--fw-text-muted); }
+.inspector { display: grid; gap: var(--fw-space-3); }
+.inspector__name { margin: 0; color: var(--fw-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector__row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; gap: var(--fw-space-2); }
+.inspector__row select { grid-column: 2 / -1; height: 28px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
+.inspector__row input[type="range"] { accent-color: var(--fw-accent); }
+button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+.tl__label[aria-pressed="true"] { color: var(--fw-accent); }
+.tl__add { font-size: var(--fw-size-xs); }

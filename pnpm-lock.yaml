@@ -56,6 +56,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@22.20.8))
+      '@webgpu/types':
+        specifier: ^0.1.74
+        version: 0.1.74
       jsdom:
         specifier: ^31.1.0
         version: 31.1.0

@@ -272,3 +272,38 @@ proptest! {
         prop_assert_eq!(&p.view(), &end_view);
     }
 }
+
+#[test]
+fn opacity_and_blend_are_undoable_and_saved() {
+    use fw_project::{BlendMode, OPACITY_FULL};
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p
+        .add_media(&MediaInfo {
+            name: "a.mp4".into(),
+            fingerprint: "v1:aa".into(),
+            duration: Flicks::ONE_SECOND * 5,
+            has_video: true,
+            has_audio: false,
+        })
+        .unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    let c = p
+        .insert_clip(&t, &m, Flicks::ZERO, Flicks::ZERO, Flicks::ONE_SECOND)
+        .unwrap();
+    let clip = |p: &Project| p.view().clip(&c).unwrap().1.clone();
+    assert_eq!(clip(&p).opacity, OPACITY_FULL);
+    assert_eq!(clip(&p).blend, BlendMode::Normal);
+
+    p.set_clip_opacity(&c, 400).unwrap();
+    p.set_clip_blend(&c, BlendMode::Screen).unwrap();
+    assert!(p.set_clip_opacity(&c, 1001).is_err());
+    assert_eq!((clip(&p).opacity, clip(&p).blend), (400, BlendMode::Screen));
+
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Blend mode"));
+    assert_eq!(clip(&p).blend, BlendMode::Normal);
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Opacity"));
+    assert_eq!(clip(&p).opacity, OPACITY_FULL);
+}

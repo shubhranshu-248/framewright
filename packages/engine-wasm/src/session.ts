@@ -1,4 +1,5 @@
 import type {
+  BlendMode,
   ClipView,
   Flicks,
   ProjectCore,
@@ -87,6 +88,15 @@ export class ProjectSession {
     this.edit(() => this.core.rippleDelete(clip));
   }
 
+  /** `opacity` in thousandths, 0..1000. */
+  setClipOpacity(clip: string, opacity: number): void {
+    this.edit(() => this.core.setClipOpacity(clip, Math.round(opacity)));
+  }
+
+  setClipBlend(clip: string, blend: BlendMode): void {
+    this.edit(() => this.core.setClipBlend(clip, blend));
+  }
+
   /** Returns the label of the undone step, or undefined if nothing to undo. */
   undo(): string | undefined {
     const label = this.core.undo();
@@ -101,18 +111,25 @@ export class ProjectSession {
   }
 
   /**
-   * Add a clip of `media` at the end of the first track of `kind`, creating
-   * the track if the project has none.
+   * Add a clip of `media` at the end of `trackId`, or of the first track of
+   * `kind` (created if the project has none).
    */
-  appendToTimeline(media: string, kind: TrackKind = "video"): string {
+  appendToTimeline(media: string, kind: TrackKind = "video", trackId?: string): string {
     const v = this.view();
     const m = v.media.find((x) => x.id === media);
     if (!m) throw new EditError(`unknown media ${media}`);
-    let track = v.tracks.find((t) => t.kind === kind);
-    const trackId = track?.id ?? this.addTrack(kind, kind === "video" ? "V1" : "A1");
-    track = this.view().tracks.find((t) => t.id === trackId);
+    let track = trackId ? v.tracks.find((t) => t.id === trackId && t.kind === kind) : undefined;
+    track ??= v.tracks.find((t) => t.kind === kind);
+    const id = track?.id ?? this.addTrack(kind, kind === "video" ? "V1" : "A1");
+    track = this.view().tracks.find((t) => t.id === id);
     const end = endOf(track?.clips ?? []);
-    return this.insertClip(trackId, media, end, 0, m.duration);
+    return this.insertClip(id, media, end, 0, m.duration);
+  }
+
+  /** Add a track named V2, V3... or A2, A3... after the existing ones. */
+  addNextTrack(kind: TrackKind): string {
+    const n = this.view().tracks.filter((t) => t.kind === kind).length + 1;
+    return this.addTrack(kind, `${kind === "video" ? "V" : "A"}${n}`);
   }
 
   close(): void {

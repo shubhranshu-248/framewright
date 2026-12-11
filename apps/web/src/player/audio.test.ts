@@ -34,10 +34,10 @@ describe("audio scheduling", () => {
       ],
       tracks: [
         { id: "t1", kind: "video", name: "V1", clips: [
-          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S },
-          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S },
+          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal" },
+          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal" },
         ] },
-        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S }] },
+        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S, opacity: 1000, blend: "normal" }] },
       ],
     };
     expect(audioClipsFrom(view, 0).map((c) => c.mediaId)).toEqual(["v", "a"]);

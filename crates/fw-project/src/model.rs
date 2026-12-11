@@ -70,6 +70,40 @@ pub enum TrimEdge {
     Tail,
 }
 
+/// How a video clip combines with what is below it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BlendMode {
+    #[default]
+    Normal,
+    Screen,
+    Multiply,
+    Add,
+}
+
+impl BlendMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Screen => "screen",
+            Self::Multiply => "multiply",
+            Self::Add => "add",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "normal" => Some(Self::Normal),
+            "screen" => Some(Self::Screen),
+            "multiply" => Some(Self::Multiply),
+            "add" => Some(Self::Add),
+            _ => None,
+        }
+    }
+}
+
+/// Full opacity, in thousandths (integers keep views comparable and exact).
+pub const OPACITY_FULL: u16 = 1000;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipView {
     pub id: String,
@@ -79,6 +113,9 @@ pub struct ClipView {
     /// Where in the source file the clip begins.
     pub source_in: Flicks,
     pub duration: Flicks,
+    /// 0..=1000 thousandths; 1000 when never set.
+    pub opacity: u16,
+    pub blend: BlendMode,
 }
 
 impl ClipView {

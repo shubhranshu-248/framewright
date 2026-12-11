@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
+import { useSelection } from "../../state/selection";
 import { formatDuration } from "./time";
 import { type ProxyState, useMediaCache } from "../../state/media-cache";
 
@@ -43,7 +44,7 @@ export function MediaPool() {
     const s = useProject.getState().session;
     if (!s) return;
     try {
-      s.appendToTimeline(id, hasVideo ? "video" : "audio");
+      s.appendToTimeline(id, hasVideo ? "video" : "audio", useSelection.getState().track ?? undefined);
     } catch (e) {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }

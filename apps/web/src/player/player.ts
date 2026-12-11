@@ -1,15 +1,16 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
-import { AudioEngine, audioClipsFrom } from "./audio";
 import type { ProjectView } from "@framewright/engine-wasm";
-import { timelineEnd, videoAt, type VideoHit } from "./resolve";
+import { AudioEngine, audioClipsFrom } from "./audio";
+import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
+import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
 
 /**
- * Program viewer playback, first cut (P3-01): the top video clip under the
- * playhead is decoded with WebCodecs (Mediabunny CanvasSink, proxy first)
- * and drawn on a 2D canvas. When the timeline has sound, the audio clock
- * (what the listener hears, audio.ts) paces the video; a silent timeline
- * uses the wall clock. The WebGPU compositor (layers, effects) replaces the
- * 2D draw in the next card; the public surface stays the same.
+ * Program viewer playback (P3-01..03). Every video clip under the playhead
+ * is decoded with WebCodecs (Mediabunny CanvasSink, proxy first) and the
+ * layers are blended by the compositor (WebGPU, 2D fallback) with each
+ * clip's opacity and blend mode. When the timeline has sound, the audio
+ * clock (what the listener hears, audio.ts) paces the picture; a silent
+ * timeline uses the wall clock.
  */
 export type SourceResolver = (mediaFingerprint: string) => Promise<{ blob: Blob; proxy: boolean } | null>;
 
@@ -21,10 +22,13 @@ interface Source {
   proxy: boolean;
 }
 
+/** Decoded frames of one clip, a few ahead of the playhead. */
 interface Stream {
   clipId: string;
   it: AsyncGenerator<WrappedCanvas, void, unknown>;
   queue: WrappedCanvas[];
+  /** Frame on screen for this layer. */
+  shown: WrappedCanvas | null;
   done: boolean;
   pumping: boolean;
 }
@@ -34,10 +38,12 @@ const QUEUE_MAX = 4;
 export interface PlayerState {
   t: number;
   playing: boolean;
-  /** True when the frame on screen came from a proxy. */
+  /** True when a frame on screen came from a proxy. */
   proxy: boolean;
-  /** Clip under the playhead has no file this session. */
+  /** A clip under the playhead has no file this session. */
   offline: boolean;
+  /** "webgpu" or "2d" once the viewer is ready. */
+  renderer: Compositor["kind"] | null;
 }
 
 export class Player {
@@ -46,21 +52,31 @@ export class Player {
   private startWall = 0;
   private startT = 0;
   private raf = 0;
-  private stream: Stream | null = null;
+  private streams = new Map<string, Stream>();
   private sources = new Map<string, Promise<Source | null>>();
   private seekToken = 0;
-  private lastShownClip: string | null = null;
   private readonly audio = new AudioEngine();
   private audioClock = false;
-  private state: PlayerState = { t: 0, playing: false, proxy: false, offline: false };
+  private compositor: Compositor | null = null;
+  private readonly ready: Promise<void>;
+  private state: PlayerState = { t: 0, playing: false, proxy: false, offline: false, renderer: null };
   private listeners = new Set<(s: PlayerState) => void>();
+
+  /** Frames composited while playing, and frames skipped because they were late. */
+  readonly stats = { drawn: 0, skipped: 0 };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly getView: () => ProjectView | null,
     private readonly resolve: SourceResolver,
     private readonly fingerprintOf: (mediaId: string) => string | null,
-  ) {}
+  ) {
+    this.ready = acquireCompositor(canvas).then((c) => {
+      this.compositor = c;
+      this.emit({ renderer: c.kind });
+      this.compose([]);
+    });
+  }
 
   subscribe(fn: (s: PlayerState) => void): () => void {
     this.listeners.add(fn);
@@ -84,7 +100,6 @@ export class Player {
     this.playing = true;
     this.startT = this.t;
     this.startWall = performance.now();
-    this.stream = null;
     const clips = audioClipsFrom(view, this.t);
     this.audioClock = clips.length > 0;
     if (this.audioClock) {
@@ -113,7 +128,7 @@ export class Player {
     this.playing = false;
     this.audio.stop();
     cancelAnimationFrame(this.raf);
-    void this.closeStream();
+    void this.closeStreams(new Set());
     this.emit({});
   }
 
@@ -132,12 +147,17 @@ export class Player {
     if (!this.playing) void this.drawStill();
   }
 
+  private disposed = false;
+
   dispose(): void {
+    this.disposed = true;
+    this.seekToken++;
     this.pause();
     this.audio.dispose();
     for (const p of this.sources.values()) void p.then((s) => s?.input.dispose());
     this.sources.clear();
     this.listeners.clear();
+    releaseCompositor(this.canvas);
   }
 
   private emit(patch: Partial<PlayerState>): void {
@@ -171,65 +191,81 @@ export class Player {
     return p;
   }
 
+  private compose(layers: Layer[]): void {
+    // The canvas is shared with any newer Player; a disposed one must not draw.
+    if (this.disposed) return;
+    this.compositor?.render(layers);
+  }
+
   private async drawStill(): Promise<void> {
     const token = ++this.seekToken;
+    await this.ready;
     const view = this.getView();
-    const hit = view ? videoAt(view, this.t) : null;
-    if (!hit) {
-      this.clear();
-      this.emit({ offline: false });
-      return;
-    }
-    const src = await this.source(hit.mediaId);
+    const hits = view ? videoLayersAt(view, this.t) : [];
+    const srcs = await Promise.all(hits.map((h) => this.source(h.mediaId)));
     if (token !== this.seekToken) return;
-    if (!src) {
-      this.clear();
-      this.emit({ offline: true });
-      return;
-    }
-    if (!src.sink) return;
-    const frame = await src.sink.getCanvas(hit.sourceSecs);
-    if (token !== this.seekToken || !frame) return;
-    this.draw(frame);
-    this.emit({ proxy: src.proxy, offline: false });
+    const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(h.sourceSecs) ?? Promise.resolve(null)));
+    if (token !== this.seekToken) return;
+    const layers: Layer[] = [];
+    hits.forEach((h, i) => {
+      const f = frames[i];
+      if (f) layers.push({ image: f.canvas, opacity: h.opacity, blend: h.blend });
+    });
+    this.compose(layers);
+    this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s) => s === null) });
   }
 
   private async drawPlaying(view: ProjectView): Promise<void> {
-    const hit = videoAt(view, this.t);
-    if (!hit) {
-      if (this.lastShownClip !== null) this.clear();
-      this.lastShownClip = null;
-      return;
+    if (!this.compositor) return;
+    const hits = videoLayersAt(view, this.t);
+    const live = new Set(hits.map((h) => h.clipId));
+    void this.closeStreams(live);
+    const layers: Layer[] = [];
+    let changed = false;
+    for (const hit of hits) {
+      const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
+      if (!this.playing) return;
+      if (!s) continue;
+      // Drop frames that are already over, keep the newest one that is due.
+      let next: WrappedCanvas | null = null;
+      while (s.queue.length > 0 && s.queue[0]!.timestamp <= hit.sourceSecs + 1e-4) {
+        if (next) this.stats.skipped++;
+        next = s.queue.shift()!;
+      }
+      if (next) {
+        s.shown = next;
+        changed = true;
+      }
+      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend });
+      this.pump(s);
     }
-    if (!this.stream || this.stream.clipId !== hit.clipId) await this.openStream(hit);
-    const s = this.stream;
-    if (!s || s.clipId !== hit.clipId) return;
-    // Drop frames that are already over, draw the newest one that is due.
-    let show: WrappedCanvas | null = null;
-    while (s.queue.length > 0 && s.queue[0]!.timestamp <= hit.sourceSecs + 1e-4) {
-      if (show) this.stats.skipped++;
-      show = s.queue.shift()!;
+    if (changed || layers.length === 0) {
+      this.compose(layers);
+      if (changed) this.stats.drawn++;
     }
-    if (show) {
-      this.draw(show);
-      this.lastShownClip = hit.clipId;
-    }
-    this.pump(s);
   }
 
-  private async openStream(hit: VideoHit): Promise<void> {
-    await this.closeStream();
+  private async openStream(hit: LayerHit): Promise<Stream | null> {
     const src = await this.source(hit.mediaId);
-    if (!this.playing) return;
-    if (!src || !src.sink) {
-      this.clear();
+    if (!this.playing) return null;
+    if (!src?.sink) {
       this.emit({ offline: !src });
-      this.stream = { clipId: hit.clipId, it: (async function* () {})(), queue: [], done: true, pumping: false };
-      return;
+      return null;
     }
+    const existing = this.streams.get(hit.clipId);
+    if (existing) return existing;
     const endSource = hit.sourceSecs + (hit.clipEndSecs - this.t);
-    this.stream = { clipId: hit.clipId, it: src.sink.canvases(hit.sourceSecs, endSource), queue: [], done: false, pumping: false };
+    const s: Stream = {
+      clipId: hit.clipId,
+      it: src.sink.canvases(hit.sourceSecs, endSource),
+      queue: [],
+      shown: null,
+      done: false,
+      pumping: false,
+    };
+    this.streams.set(hit.clipId, s);
     this.emit({ proxy: src.proxy, offline: false });
+    return s;
   }
 
   private pump(s: Stream): void {
@@ -237,7 +273,7 @@ export class Player {
     s.pumping = true;
     void (async () => {
       try {
-        while (!s.done && s.queue.length < QUEUE_MAX && this.stream === s) {
+        while (!s.done && s.queue.length < QUEUE_MAX && this.streams.get(s.clipId) === s) {
           const r = await s.it.next();
           if (r.done) s.done = true;
           else s.queue.push(r.value);
@@ -248,28 +284,12 @@ export class Player {
     })();
   }
 
-  private async closeStream(): Promise<void> {
-    const s = this.stream;
-    this.stream = null;
-    if (s) await s.it.return(undefined).catch(() => {});
-  }
-
-  /** Frames drawn while playing, and frames skipped because they were late. */
-  readonly stats = { drawn: 0, skipped: 0 };
-
-  private draw(w: WrappedCanvas): void {
-    if (this.playing) this.stats.drawn++;
-    const ctx = this.canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(w.canvas, 0, 0, this.canvas.width, this.canvas.height);
-  }
-
-  private clear(): void {
-    const ctx = this.canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+  /** Close every stream whose clip is not in `keep`. */
+  private async closeStreams(keep: Set<string>): Promise<void> {
+    for (const [id, s] of this.streams) {
+      if (keep.has(id)) continue;
+      this.streams.delete(id);
+      await s.it.return(undefined).catch(() => {});
+    }
   }
 }

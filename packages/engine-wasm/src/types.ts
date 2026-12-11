@@ -13,6 +13,10 @@ export function flicksToSeconds(f: Flicks): number {
 
 export type TrackKind = "video" | "audio";
 export type TrimEdge = "head" | "tail";
+export type BlendMode = "normal" | "screen" | "multiply" | "add";
+export const BLEND_MODES: readonly BlendMode[] = ["normal", "screen", "multiply", "add"];
+/** Full opacity in thousandths. */
+export const OPACITY_FULL = 1000;
 
 export interface MediaView {
   id: string;
@@ -29,6 +33,9 @@ export interface ClipView {
   start: Flicks;
   sourceIn: Flicks;
   duration: Flicks;
+  /** 0..1000 thousandths. */
+  opacity: number;
+  blend: BlendMode;
 }
 
 export interface TrackView {
@@ -76,6 +83,8 @@ export interface ProjectCore {
   trimClip(clip: string, edge: string, delta: number): void;
   deleteClip(clip: string): void;
   rippleDelete(clip: string): void;
+  setClipOpacity(clip: string, opacity: number): void;
+  setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;
   redo(): string | undefined;
   history(): string[];
