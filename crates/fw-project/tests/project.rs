@@ -872,3 +872,34 @@ fn paste_copies_every_setting_in_one_undo_step() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Paste clip"));
     assert_eq!(p.view().tracks[0].clips.len(), 1);
 }
+
+#[test]
+fn tracks_rename_move_and_delete_with_their_clips() {
+    let (mut p, m, v1) = setup();
+    let v2 = p.add_track(TrackKind::Video, "V2").unwrap();
+    let a1 = p.add_track(TrackKind::Audio, "A1").unwrap();
+    let c = p.insert_clip(&v2, &m, secs(0), secs(0), secs(2)).unwrap();
+    p.rename_track(&v2, "  B-roll ").unwrap();
+    assert_eq!(p.view().track(&v2).unwrap().name, "B-roll");
+    assert_eq!(
+        p.rename_track(&v2, " "),
+        Err(ProjectError::InvalidTrackName)
+    );
+    p.move_track(&a1, 0).unwrap();
+    let ids = |p: &Project| {
+        p.view()
+            .tracks
+            .iter()
+            .map(|t| t.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&p), [a1.clone(), v1.clone(), v2.clone()]);
+    p.delete_track(&v2).unwrap();
+    assert_eq!(ids(&p), [a1.clone(), v1.clone()]);
+    assert!(p.view().clip(&c).is_none());
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Delete track"));
+    assert!(p.view().clip(&c).is_some());
+    assert_eq!(ids(&p), [a1, v1, v2]);
+}

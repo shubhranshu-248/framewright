@@ -231,6 +231,9 @@ export interface ProjectCore {
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
   pasteClips(items: string): string;
+  renameTrack(track: string, name: string): void;
+  deleteTrack(track: string): void;
+  moveTrack(track: string, to: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
