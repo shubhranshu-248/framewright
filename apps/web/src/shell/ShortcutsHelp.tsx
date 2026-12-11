@@ -8,6 +8,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
     keys: [
       ["Shift+2 … Shift+7", "Go to Media, Edit, Color, Audio, Motion, Deliver"],
       ["Space", "Play or pause"],
+      ["J / K / L", "Play backwards / stop / play; press again for 2×, 4×, 8×"],
       ["Ctrl+Z / Ctrl+Shift+Z", "Undo / redo"],
       ["?", "Show this list"],
     ],

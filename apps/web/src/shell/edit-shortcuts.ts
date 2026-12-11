@@ -1,5 +1,6 @@
 import { useProject } from "../state/project";
 import { player, usePlayback } from "../player/playback-store";
+import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
 import { secondsToFlicks } from "@framewright/engine-wasm";
 
@@ -24,7 +25,7 @@ function isTyping(el: EventTarget | null): boolean {
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
 }
 
-/** Space play/pause; S or Ctrl/Cmd+B split; Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo. */
+/** Space play/pause; J/K/L shuttle; S or Ctrl/Cmd+B split; Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo. */
 export function installEditShortcuts(target: Window = window): () => void {
   const onKey = (e: KeyboardEvent) => {
     // Space plays and pauses, as in every editor.
@@ -39,6 +40,15 @@ export function installEditShortcuts(target: Window = window): () => void {
       return;
     }
     const key = e.key.toLowerCase();
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    if (plain && (key === "j" || key === "k" || key === "l") && !isTyping(e.target)) {
+      const p = player();
+      if (p) {
+        e.preventDefault();
+        p.shuttle(nextShuttleRate(p.rate, key));
+      }
+      return;
+    }
     const plainS = key === "s" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     const ctrlB = key === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
     if (key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
