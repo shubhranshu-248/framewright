@@ -1,0 +1,134 @@
+---
+import Base from "../layouts/Base.astro";
+import { DESCRIPTOR, REPO, TAGLINE, latest } from "../data/site";
+
+const features = [
+  {
+    page: "Edit",
+    now: true,
+    text: "A GPU timeline that snaps, trims and splits the way your hands expect.",
+    items: [
+      "Source viewer with In and Out marks, insert and append",
+      "J, K and L shuttle up to 8x, frame-accurate stepping",
+      "Titles in any script, Hindi included",
+      "Cross-dissolves, fades, per-clip volume",
+      "Mute, solo and hide on every track",
+    ],
+  },
+  {
+    page: "Color",
+    now: true,
+    text: "Primary correction in linear light, so the viewer and the export match.",
+    items: ["Exposure, contrast, saturation", "Temperature and tint", "Lift, gamma, gain", "Copy a grade, paste it on the next shot"],
+  },
+  {
+    page: "Deliver",
+    now: true,
+    text: "Every frame rendered from your originals, encoded on your graphics card.",
+    items: ["H.264 MP4 with AAC sound", "Progress, cancel, save straight to a folder", "Nothing is uploaded, ever"],
+  },
+  {
+    page: "Media",
+    now: true,
+    text: "Import from anywhere on your disk. Framewright keeps a link, never a copy.",
+    items: ["Lightweight proxies made in the background", "Film strips and waveforms on the timeline", "Relink moved files, checked by fingerprint"],
+  },
+  { page: "Audio", now: false, text: "A mixer with buses, meters and loudness targets for YouTube and broadcast.", items: [] },
+  { page: "Captions and AI", now: false, text: "Captions, silence removal and background removal, running on your own machine.", items: [] },
+];
+---
+<Base title="Framewright">
+  <section class="hero">
+    <div class="cut-line" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="hero__eyebrow">Free and open source video editor</div>
+      <h1>{TAGLINE}</h1>
+      <p class="hero__lede">{DESCRIPTOR} A real timeline, real colour and real export, built for Windows and running on the graphics card you already have.</p>
+      <div class="hero__cta">
+        <a class="btn btn--primary" href="/download">Download for Windows <small>{latest.version ?? "preview soon"}</small></a>
+        <a class="btn" href={REPO}>View the source</a>
+      </div>
+      <p class="hero__note">No account. No watermark. No subscription.</p>
+      <figure class="hero__shot">
+        <img
+          src="/screens/edit.jpg"
+          width="2880"
+          height="1720"
+          alt="The Framewright Edit page: media pool, source and program viewers, inspector, and a timeline with a title, two video clips joined by a dissolve, and music."
+          fetchpriority="high"
+        />
+      </figure>
+    </div>
+  </section>
+
+  <section class="band band--surface" id="features">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">What it does today</span>
+        <h2>One app, page by page.</h2>
+        <p>Framewright is built in the open, one working feature at a time. Everything marked "in the app" works in the current build; the rest is on the roadmap and labelled that way.</p>
+      </div>
+      <div class="grid">
+        {
+          features.map((f) => (
+            <article class="card">
+              <h3>
+                {f.page}
+                <span class={`pill ${f.now ? "pill--now" : "pill--next"}`}>{f.now ? "in the app" : "next"}</span>
+              </h3>
+              <p>{f.text}</p>
+              {f.items.length > 0 && (
+                <ul>
+                  {f.items.map((i) => (
+                    <li>{i}</li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap split">
+      <div>
+        <span class="kicker">Color</span>
+        <h2>Grade every shot, see it exactly.</h2>
+        <p class="muted">Corrections run on the graphics card in linear light before clips are blended, with the same maths in the viewer and the export. Move the playhead and the page follows the shot you are on.</p>
+      </div>
+      <img src="/screens/color.jpg" width="2880" height="1720" loading="lazy" alt="The Color page with exposure, contrast, saturation, temperature, tint, lift, gamma and gain sliders, and a strip of the timeline's clips." />
+    </div>
+  </section>
+
+  <section class="band band--surface">
+    <div class="wrap split">
+      <img src="/screens/deliver.jpg" width="2880" height="1720" loading="lazy" alt="The Deliver page with export name, quality and a render button." />
+      <div>
+        <span class="kicker">Deliver</span>
+        <h2>Export at the speed of your hardware.</h2>
+        <p class="muted">Framewright renders from your original files and uses the hardware video encoder when there is one. Long talks and lessons export without a render farm or a cloud queue.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band privacy">
+    <div class="wrap">
+      <span class="kicker">Privacy</span>
+      <h2>Your media never leaves your computer.</h2>
+      <p>Framewright has no account and no upload step. Projects, footage and exports stay on your disk. Crash reports, when they arrive, stay off until you switch them on.</p>
+    </div>
+  </section>
+
+  <section class="band band--surface">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">Latest build</span>
+        <h2>{latest.version ? `Framewright ${latest.version}` : "First preview on the way"}</h2>
+        <p>{latest.notes}</p>
+      </div>
+      <a class="btn" href="/download">Check if your PC is ready</a>
+    </div>
+  </section>
+</Base>

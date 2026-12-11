@@ -42,7 +42,9 @@ export function classify(s: TierSignals): TierResult {
   }
   const a = s.adapter;
   if (!a) return { tier: "mid", reason: "no adapter details" };
-  if (a.isFallback) return { tier: "low", reason: "software GPU" };
+  // SwiftShader (Chrome's software renderer, common in VMs and remote desktops)
+  // does not always say it is a fallback adapter.
+  if (a.isFallback || /swiftshader/i.test(a.architecture) || /swiftshader/i.test(a.vendor)) return { tier: "low", reason: "software GPU" };
 
   const vendor = a.vendor.toLowerCase();
   let tier: Tier;

@@ -1,0 +1,60 @@
+---
+import "../styles/site.css";
+import Mark from "../components/Mark.astro";
+import { DESCRIPTOR, REPO } from "../data/site";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = DESCRIPTOR } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const nav = [
+  { href: "/#features", label: "Features" },
+  { href: "/download", label: "Download" },
+  { href: REPO, label: "GitHub" },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === "Framewright" ? `Framewright · ${DESCRIPTOR}` : `${title} · Framewright`}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#16181b" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top__in">
+        <a class="brand" href="/" aria-label="Framewright home"><Mark /> Framewright</a>
+        <nav class="nav" aria-label="Main">
+          {nav.map((n) => <a href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</a>)}
+          <a class="btn btn--primary btn--small" href="/download">Download</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <div class="wrap foot__in">
+        <div>
+          <div class="brand"><Mark /> Framewright</div>
+          <p style="margin-top:12px">{DESCRIPTOR}<br />Free software under the <a href={`${REPO}/blob/main/LICENSE`}>AGPL-3.0</a>.</p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/download">Download</a>
+          <a href="/download#requirements">System requirements</a>
+          <a href={REPO}>Source code</a>
+          <a href={`${REPO}/issues`}>Report a problem</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
