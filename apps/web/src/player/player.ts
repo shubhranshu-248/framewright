@@ -1,5 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
-import type { Grade, ProjectView } from "@framewright/engine-wasm";
+import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
@@ -242,10 +242,23 @@ export class Player {
     if (!this.playing) void this.drawStill();
   }
 
+  private transformPreview: { clipId: string; transform: Transform } | null = null;
+
+  /** Show a clip with a position, size, rotation or crop that is not saved yet. */
+  previewTransform(clipId: string | null, transform: Transform | null): void {
+    this.transformPreview = clipId && transform ? { clipId, transform } : null;
+    if (!this.playing) void this.drawStill();
+  }
+
   private layersAt(view: ProjectView, t: number): LayerHit[] {
     const hits = videoLayersAt(view, t);
     const g = this.gradePreview;
-    return g ? hits.map((h) => (h.clipId === g.clipId ? { ...h, grade: g.grade } : h)) : hits;
+    const tf = this.transformPreview;
+    return hits.map((h) => ({
+      ...h,
+      ...(g && h.clipId === g.clipId ? { grade: g.grade } : {}),
+      ...(tf && h.clipId === tf.clipId ? { transform: tf.transform } : {}),
+    }));
   }
 
   /** Redraw after the project changed (edit, undo). */
@@ -327,7 +340,7 @@ export class Player {
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
       const image = h.title ? renderTitle(h.title, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
-      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade });
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform });
     });
     this.compose(layers);
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !hits[i]!.title) });
@@ -340,12 +353,12 @@ export class Player {
     void this.closeStreams(live);
     const layers: Layer[] = [];
     // Redraw when a layer appears, goes or fades, even if no new frame came.
-    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}`).join("|");
+    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}:${h.transform ? Object.values(h.transform).join(",") : ""}`).join("|");
     let changed = key !== this.lastLayerKey;
     this.lastLayerKey = key;
     for (const hit of hits) {
       if (hit.title) {
-        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
+        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
@@ -361,7 +374,7 @@ export class Player {
         s.shown = next;
         changed = true;
       }
-      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
+      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
       this.pump(s);
     }
     if (changed || layers.length === 0) {

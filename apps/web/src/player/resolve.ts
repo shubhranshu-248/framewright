@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 export interface VideoHit {
   clipId: string;
@@ -42,6 +42,7 @@ export interface LayerHit extends VideoHit {
   /** Title clips are drawn, not decoded. */
   title: TitleStyle | null;
   grade: Grade | undefined;
+  transform: Transform | undefined;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -115,6 +116,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     blend: c.blend ?? "normal",
     title: c.title ?? null,
     grade: c.grade,
+    transform: c.transform,
   };
 }
 

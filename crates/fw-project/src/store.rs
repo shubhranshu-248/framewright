@@ -7,7 +7,8 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BlendMode, ClipView, Grade, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    TitleStyle, TrackFlags, TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    TitleStyle, TrackFlags, TrackKind, TrackView, Transform, TrimEdge, VOLUME_MAX_MB,
+    VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -43,6 +44,8 @@ pub enum ProjectError {
     InvalidDissolve,
     #[error("a colour correction value is out of range")]
     InvalidGrade,
+    #[error("a position, size, rotation or crop value is out of range")]
+    InvalidTransform,
     #[error("there is no clip right after this one to roll into")]
     NoCut,
     #[error("no marker with id {0}")]
@@ -567,6 +570,20 @@ impl Project {
         Ok(())
     }
 
+    /// Set where a clip's picture sits in the frame (`Transform::default()`
+    /// resets it).
+    pub fn set_clip_transform(&mut self, clip: &str, t: &Transform) -> Result<()> {
+        if !t.is_valid() {
+            return Err(ProjectError::InvalidTransform);
+        }
+        if self.view().clip(clip).is_none() {
+            return Err(ProjectError::UnknownClip(clip.to_string()));
+        }
+        write_transform(&self.clip_map(clip)?, t)?;
+        self.commit("Transform");
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -613,6 +630,9 @@ impl Project {
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
             write_grade(&m, &c.grade)?;
+        }
+        if !c.transform.is_identity() {
+            write_transform(&m, &c.transform)?;
         }
         if let Some(title) = &c.title {
             write_title(&m, title)?;
@@ -784,6 +804,7 @@ impl Project {
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
                     grade: read_grade(&c),
+                    transform: read_transform(&c),
                     title: read_title(&c),
                 }));
         }
@@ -912,6 +933,33 @@ fn read_grade(c: &HashMap<String, LoroValue>) -> Grade {
         }
     }
     Grade::from_values(v)
+}
+
+fn write_transform(m: &LoroMap, t: &Transform) -> Result<()> {
+    for (v, (key, _, _)) in t.values().into_iter().zip(Transform::FIELDS) {
+        m.insert(key, i64::from(v)).map_err(corrupt)?;
+    }
+    Ok(())
+}
+
+/// Position, size, rotation and crop; a missing or out-of-range value reads
+/// as unchanged or the nearest allowed value, and a crop that would leave
+/// nothing reads as no crop on that axis.
+fn read_transform(c: &HashMap<String, LoroValue>) -> Transform {
+    let mut v = Transform::default().values();
+    for (i, (key, lo, hi)) in Transform::FIELDS.into_iter().enumerate() {
+        if let Some(LoroValue::I64(x)) = c.get(key) {
+            v[i] = (*x).clamp(i64::from(lo), i64::from(hi)) as i32;
+        }
+    }
+    let mut t = Transform::from_values(v);
+    if t.crop_left + t.crop_right >= 1000 {
+        (t.crop_left, t.crop_right) = (0, 0);
+    }
+    if t.crop_top + t.crop_bottom >= 1000 {
+        (t.crop_top, t.crop_bottom) = (0, 0);
+    }
+    t
 }
 
 /// Title fields, present only on clips without media.

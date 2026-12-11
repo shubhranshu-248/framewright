@@ -1,4 +1,4 @@
-import type { BlendMode, Grade } from "@framewright/engine-wasm";
+import type { BlendMode, Grade, Transform } from "@framewright/engine-wasm";
 
 /**
  * Program viewer compositor (P3-03). Each layer is uploaded once per frame
@@ -15,6 +15,43 @@ export interface Layer {
   blend: BlendMode;
   /** Colour correction before blending; omitted or neutral changes nothing. */
   grade?: Grade | undefined;
+  /** Position, size, rotation and crop; omitted or identity fills the frame as before. */
+  transform?: Transform | undefined;
+}
+
+/**
+ * Transform values as the shader takes them: x and y in frame fractions (y
+ * up), scale, rotation in radians (anticlockwise), then crop left, right,
+ * top, bottom as fractions of the picture.
+ */
+export function transformUniform(t: Transform | undefined): Float32Array {
+  if (!t) return new Float32Array([0, 0, 1, 0, 0, 0, 0, 0]);
+  return new Float32Array([
+    t.x / 1000,
+    t.y / 1000,
+    t.scale / 1000,
+    ((t.rotation / 10) * Math.PI) / 180,
+    t.cropLeft / 1000,
+    t.cropRight / 1000,
+    t.cropTop / 1000,
+    t.cropBottom / 1000,
+  ]);
+}
+
+/**
+ * Where output point `uv` (0..1, y down) samples the layer picture, or null
+ * where the picture is cropped away or does not reach. The CPU twin of
+ * src_uv() in the shader, for tests and hit-testing.
+ */
+export function sourceUv(uv: readonly [number, number], t: Transform | undefined, size: readonly [number, number]): [number, number] | null {
+  const [x, y, scale, rot, l, r, top, b] = transformUniform(t) as unknown as number[];
+  const qx = (uv[0] - 0.5 - x!) * size[0];
+  const qy = (uv[1] - 0.5 + y!) * size[1];
+  const c = Math.cos(rot!);
+  const sn = Math.sin(rot!);
+  const u = (c * qx - sn * qy) / scale! / size[0] + 0.5;
+  const v = (sn * qx + c * qy) / scale! / size[1] + 0.5;
+  return u >= l! && u <= 1 - r! && v >= top! && v <= 1 - b! ? [u, v] : null;
 }
 
 /**
@@ -52,7 +89,7 @@ export interface Compositor {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -85,9 +122,22 @@ fn grade(c0: vec3f) -> vec3f {
   return max(vec3f(l) + (c - vec3f(l)) * p.g0.z, vec3f(0));
 }
 
+// t0 = x, y (frame fractions, y up), scale, rotation (radians, anticlockwise);
+// t1 = crop left, right, top, bottom. Keep in step with sourceUv() in this file.
+fn src_uv(uv: vec2f) -> vec2f {
+  let size = vec2f(textureDimensions(fg));
+  let q = (uv - vec2f(0.5) - vec2f(p.t0.x, -p.t0.y)) * size;
+  let c = cos(p.t0.w);
+  let s = sin(p.t0.w);
+  return vec2f(c * q.x - s * q.y, s * q.x + c * q.y) / p.t0.z / size + vec2f(0.5);
+}
+
 @fragment fn blend(v: V) -> @location(0) vec4f {
   let b = textureSample(bg, smp, v.uv).rgb;
-  let f4 = textureSample(fg, smp, v.uv);
+  let su = src_uv(v.uv);
+  let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
+  var f4 = textureSample(fg, smp, su);
+  f4.a = select(0.0, f4.a, inside);
   let f = grade(to_linear(f4.rgb));
   var m: vec3f;
   switch p.mode {
@@ -316,6 +366,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
       device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend]]));
       device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
+      device.queue.writeBuffer(params, 48, transformUniform(layer.transform));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -396,7 +447,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }
@@ -431,6 +482,24 @@ function cssGrade(g: Grade | undefined): string {
   return parts.join(" ");
 }
 
+/** 2D-canvas version of the shader's transform: crop, scale and rotate about the centre, move. */
+function drawTransformed(ctx: CanvasRenderingContext2D, image: CanvasImageSource, t: Transform | undefined, w: number, h: number): void {
+  if (!t) {
+    ctx.drawImage(image, 0, 0, w, h);
+    return;
+  }
+  const [x, y, scale, rot, l, r, top, b] = transformUniform(t) as unknown as number[];
+  ctx.save();
+  ctx.translate(w * (0.5 + x!), h * (0.5 - y!));
+  ctx.rotate(-rot!);
+  ctx.scale(scale!, scale!);
+  ctx.beginPath();
+  ctx.rect(-w / 2 + l! * w, -h / 2 + top! * h, w * (1 - l! - r!), h * (1 - top! - b!));
+  ctx.clip();
+  ctx.drawImage(image, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
 class Canvas2dCompositor implements Compositor {
   readonly kind = "2d" as const;
   constructor(private readonly canvas: HTMLCanvasElement) {}
@@ -446,7 +515,7 @@ class Canvas2dCompositor implements Compositor {
       ctx.globalAlpha = l.opacity;
       ctx.globalCompositeOperation = COMPOSITE_OP[l.blend];
       ctx.filter = cssGrade(l.grade);
-      ctx.drawImage(l.image, 0, 0, this.canvas.width, this.canvas.height);
+      drawTransformed(ctx, l.image, l.transform, this.canvas.width, this.canvas.height);
     }
     ctx.filter = "none";
     ctx.globalAlpha = 1;

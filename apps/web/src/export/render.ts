@@ -164,11 +164,11 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       const layers: Layer[] = [];
       for (const hit of hits) {
         if (hit.title) {
-          layers.push({ image: renderTitle(hit.title, width, height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
+          layers.push({ image: renderTitle(hit.title, width, height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade });
+        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
       }
       compositor.render(layers);
       await video.add(t, 1 / fps);

@@ -135,6 +135,9 @@ pub struct ClipView {
     pub dissolve: Flicks,
     /// Primary colour correction; neutral when never set.
     pub grade: Grade,
+    /// Position, size, rotation and crop of the picture in the frame;
+    /// unchanged when never set.
+    pub transform: Transform,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }
@@ -254,6 +257,97 @@ impl Grade {
     }
 
     pub fn is_neutral(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Where a clip's picture sits in the frame. Integers so documents compare
+/// exactly; `Transform::default()` leaves the picture as it is. Crop is
+/// applied first, then scale and rotation about the frame centre, then the
+/// move.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Transform {
+    /// Move right, in thousandths of the frame width, -2000..=2000.
+    pub x: i32,
+    /// Move up, in thousandths of the frame height, -2000..=2000.
+    pub y: i32,
+    /// Size in thousandths, 10..=8000; 1000 is unchanged.
+    pub scale: i32,
+    /// Anticlockwise, in tenths of a degree, -3600..=3600.
+    pub rotation: i32,
+    /// Crop from each side in thousandths of the picture, 0..=1000; left and
+    /// right together (and top and bottom together) must leave some picture.
+    pub crop_left: i32,
+    pub crop_right: i32,
+    pub crop_top: i32,
+    pub crop_bottom: i32,
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self {
+            x: 0,
+            y: 0,
+            scale: 1000,
+            rotation: 0,
+            crop_left: 0,
+            crop_right: 0,
+            crop_top: 0,
+            crop_bottom: 0,
+        }
+    }
+}
+
+impl Transform {
+    /// Allowed range of each field, in declaration order, with its key in
+    /// the document.
+    pub const FIELDS: [(&'static str, i32, i32); 8] = [
+        ("tf_x", -2000, 2000),
+        ("tf_y", -2000, 2000),
+        ("tf_scale", 10, 8000),
+        ("tf_rotation", -3600, 3600),
+        ("tf_crop_left", 0, 1000),
+        ("tf_crop_right", 0, 1000),
+        ("tf_crop_top", 0, 1000),
+        ("tf_crop_bottom", 0, 1000),
+    ];
+
+    pub fn values(&self) -> [i32; 8] {
+        [
+            self.x,
+            self.y,
+            self.scale,
+            self.rotation,
+            self.crop_left,
+            self.crop_right,
+            self.crop_top,
+            self.crop_bottom,
+        ]
+    }
+
+    pub fn from_values(v: [i32; 8]) -> Self {
+        Self {
+            x: v[0],
+            y: v[1],
+            scale: v[2],
+            rotation: v[3],
+            crop_left: v[4],
+            crop_right: v[5],
+            crop_top: v[6],
+            crop_bottom: v[7],
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.values()
+            .iter()
+            .zip(Self::FIELDS)
+            .all(|(v, (_, lo, hi))| (lo..=hi).contains(v))
+            && self.crop_left + self.crop_right < 1000
+            && self.crop_top + self.crop_bottom < 1000
+    }
+
+    pub fn is_identity(&self) -> bool {
         *self == Self::default()
     }
 }
