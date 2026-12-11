@@ -88,6 +88,9 @@ function attach(session: ProjectSession, notice: string | null, saveNow: boolean
   };
   useProject.setState({ status: "ready", session, snapshots: [], error: null, notice });
   prev?.close();
+  // Reopen the project's files from last time where the browser allows it.
+  const fps = session.view().media.map((m) => m.fingerprint);
+  if (fps.length > 0) void import("./file-links").then((l) => l.restoreLinks(fps));
   // A restored or new project is saved straight away, so the next open
   // finds it rather than older snapshots.
   if (saveNow) autosave?.changed();

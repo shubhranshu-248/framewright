@@ -205,3 +205,11 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .deliver__job progress { width: 100%; max-width: 420px; accent-color: var(--fw-accent); }
 .deliver__ok { color: var(--fw-success); }
 .deliver__warn { color: var(--fw-warning); }
+
+/* ---- Media links (P3-06) ---- */
+.pool__bar { display: flex; gap: var(--fw-space-2); flex-wrap: wrap; }
+.pool__row { display: grid; gap: 2px; }
+.pool__relink {
+  justify-self: end; margin-top: -2px; padding: 0 var(--fw-space-2); border: 1px solid var(--fw-warning); border-radius: 3px;
+  background: none; color: var(--fw-warning); font-size: var(--fw-size-xs); cursor: pointer;
+}
