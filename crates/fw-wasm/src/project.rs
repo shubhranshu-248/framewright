@@ -324,6 +324,12 @@ impl WasmProject {
         self.inner.move_track(track, to as usize).map_err(err)
     }
 
+    /// "cross", "black" or "white".
+    #[wasm_bindgen(js_name = setDissolveKind)]
+    pub fn set_dissolve_kind(&mut self, clip: &str, kind: &str) -> Result<(), JsError> {
+        self.inner.set_dissolve_kind(clip, kind).map_err(err)
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
@@ -509,6 +515,7 @@ struct ClipDto<'a> {
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
+    dissolve_kind: &'a str,
     grade: GradeDto,
     transform: TransformDto,
     speed: u32,
@@ -697,6 +704,7 @@ fn view_json(v: &ProjectView) -> String {
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),
+                        dissolve_kind: c.dissolve_kind.as_str(),
                         grade: c.grade.into(),
                         transform: c.transform.into(),
                         speed: c.speed,

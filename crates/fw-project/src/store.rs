@@ -6,9 +6,9 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, Grade, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackKind, TrackView, Transform,
-    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ClipView, DISSOLVE_KINDS, Grade, MarkerView, MediaInfo, OPACITY_FULL,
+    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
+    TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -576,6 +576,21 @@ impl Project {
         } else {
             "Dissolve"
         });
+        Ok(())
+    }
+
+    /// Choose how a clip's dissolve looks: "cross", "black" or "white".
+    pub fn set_dissolve_kind(&mut self, clip: &str, kind: &str) -> Result<()> {
+        if !DISSOLVE_KINDS.contains(&kind) {
+            return Err(ProjectError::InvalidDissolve);
+        }
+        if self.view().clip(clip).is_none() {
+            return Err(ProjectError::UnknownClip(clip.to_string()));
+        }
+        self.clip_map(clip)?
+            .insert("dissolve_kind", kind)
+            .map_err(corrupt)?;
+        self.commit("Transition");
         Ok(())
     }
 
@@ -1154,6 +1169,10 @@ impl Project {
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
+                    dissolve_kind: match get_str(&c, "dissolve_kind") {
+                        k if DISSOLVE_KINDS.contains(&k.as_str()) => k,
+                        _ => "cross".to_string(),
+                    },
                     grade: read_grade(&c),
                     transform: read_transform(&c),
                     transform_keys: read_keys(&c),

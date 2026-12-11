@@ -45,6 +45,38 @@ export function renderTitle(style: TitleStyle, width: number, height: number): H
   return canvas;
 }
 
+const solids = new Map<string, HTMLCanvasElement>();
+
+/** A frame-sized canvas of one colour (for dips to black or white). */
+export function renderSolid(color: string, width: number, height: number): HTMLCanvasElement {
+  const key = `${width}x${height}|${color}`;
+  let c = solids.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = width;
+    c.height = height;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, height);
+    }
+    if (solids.size > 8) solids.clear();
+    solids.set(key, c);
+  }
+  return c;
+}
+
+/** Layers the app draws itself (titles, solid colours) rather than decodes. */
+export function drawnImage(hit: { title: TitleStyle | null; solid?: string | undefined }, width: number, height: number): HTMLCanvasElement | null {
+  if (hit.title) return renderTitle(hit.title, width, height);
+  if (hit.solid) return renderSolid(hit.solid, width, height);
+  return null;
+}
+
+export function isDrawn(hit: { title: TitleStyle | null; solid?: string | undefined }): boolean {
+  return !!hit.title || !!hit.solid;
+}
+
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
   ctx.clearRect(0, 0, width, height);
   const lines = style.text.split("\n");

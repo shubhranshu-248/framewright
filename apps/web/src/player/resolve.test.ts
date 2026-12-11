@@ -84,3 +84,26 @@ describe("clip speed in the viewer", () => {
     expect(hit!.speed).toBe(2.5);
   });
 });
+
+describe("dip transitions", () => {
+  it("covers the old picture with the colour, then raises the new one over it", async () => {
+    const { videoLayersAt } = await import("./resolve");
+    const S = 705_600_000;
+    const base = { opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+    const view = {
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: false }],
+      tracks: [{ id: "t", kind: "video", name: "V1", clips: [
+        { id: "a", media: "m", start: 0, sourceIn: 0, duration: 4 * S, ...base, dissolve: 0 },
+        { id: "b", media: "m", start: 4 * S, sourceIn: 0, duration: 4 * S, ...base, dissolve: 2 * S, dissolveKind: "black" },
+      ] }],
+    } as unknown as import("@framewright/engine-wasm").ProjectView;
+    const early = videoLayersAt(view, 4.5);
+    expect(early.map((h) => h.solid ?? h.clipId)).toEqual(["a", "#000000"]);
+    expect(early[1]!.opacity).toBeCloseTo(0.5);
+    const late = videoLayersAt(view, 5.5);
+    expect(late.map((h) => h.solid ?? h.clipId)).toEqual(["#000000", "b"]);
+    expect(late[1]!.opacity).toBeCloseTo(0.5);
+    expect(videoLayersAt(view, 6.5).map((h) => h.clipId)).toEqual(["b"]);
+  });
+});

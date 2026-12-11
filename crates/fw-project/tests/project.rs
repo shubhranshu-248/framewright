@@ -968,3 +968,19 @@ fn several_clips_move_and_delete_as_one_step() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Move clips"));
     assert_eq!(p.view().clip(&b).unwrap().1.start, secs(2));
 }
+
+#[test]
+fn dissolve_kind_is_checked_and_saved() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.dissolve_kind, "cross");
+    p.set_dissolve_kind(&a, "black").unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.dissolve_kind, "black");
+    assert_eq!(
+        p.set_dissolve_kind(&a, "wipe"),
+        Err(ProjectError::InvalidDissolve)
+    );
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Transition"));
+}

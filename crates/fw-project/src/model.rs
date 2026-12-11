@@ -133,6 +133,9 @@ pub struct ClipView {
     /// clip fades up over it. Zero for a straight cut. Never longer than the
     /// clip.
     pub dissolve: Flicks,
+    /// How the dissolve looks: "cross" (blend), "black" or "white" (dip
+    /// through a colour). "cross" when never set.
+    pub dissolve_kind: String,
     /// Primary colour correction; neutral when never set.
     pub grade: Grade,
     /// Position, size, rotation and crop of the picture in the frame;
@@ -173,6 +176,9 @@ pub struct TitleStyle {
     /// Dark outline width in pixels of a 1080-line frame, 0 to 40.
     pub outline: u16,
 }
+
+/// The kinds of dissolve a clip can start with.
+pub const DISSOLVE_KINDS: [&str; 3] = ["cross", "black", "white"];
 
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];

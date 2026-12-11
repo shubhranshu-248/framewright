@@ -176,6 +176,11 @@ export class ProjectSession {
     this.edit(() => this.core.moveTrack(track, to));
   }
 
+  /** How a clip's dissolve looks. */
+  setDissolveKind(clip: string, kind: "cross" | "black" | "white"): void {
+    this.edit(() => this.core.setDissolveKind(clip, kind));
+  }
+
   /** Copy clips (all settings) to new tracks and starts in one undo step; returns the new ids. */
   pasteClips(items: { clip: string; track: string; start: Flicks }[]): string[] {
     return this.edit(() => JSON.parse(this.core.pasteClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])))) as string[]);

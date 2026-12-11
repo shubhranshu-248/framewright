@@ -22,7 +22,7 @@ import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
 import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player/audio";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
-import { renderTitle } from "../player/title";
+import { drawnImage, isDrawn } from "../player/title";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -131,8 +131,8 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
     const layers: Layer[] = [];
     for (const hit of videoLayersAt(view, t)) {
       const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform };
-      if (hit.title) {
-        layers.push({ image: renderTitle(hit.title, width, height), ...base });
+      if (isDrawn(hit)) {
+        layers.push({ image: drawnImage(hit, width, height)!, ...base });
         continue;
       }
       const o = await open(hit.mediaId);
@@ -220,8 +220,8 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       }
       const layers: Layer[] = [];
       for (const hit of hits) {
-        if (hit.title) {
-          layers.push({ image: renderTitle(hit.title, width, height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
+        if (isDrawn(hit)) {
+          layers.push({ image: drawnImage(hit, width, height)!, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);

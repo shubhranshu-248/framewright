@@ -51,6 +51,8 @@ export interface LayerHit extends VideoHit {
   blend: BlendMode;
   /** Title clips are drawn, not decoded. */
   title: TitleStyle | null;
+  /** A plain colour layer ("#000000"), for dips; no media. */
+  solid?: string;
   grade: Grade | undefined;
   transform: Transform | undefined;
 }
@@ -81,14 +83,23 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
       if (t < start || t >= end) continue;
       const prev = i > 0 ? clips[i - 1]! : null;
       const dissolve = prev && prev.start + prev.duration === c.start ? flicksToSeconds(c.dissolve ?? 0) : 0;
-      // Inside a dissolve the clip before the cut carries on underneath.
-      if (prev && dissolve > 0 && t < start + dissolve) {
+      const kind = c.dissolveKind ?? "cross";
+      const f = dissolve > 0 ? Math.min(1, (t - start) / dissolve) : 1;
+      const dipping = dissolve > 0 && kind !== "cross" && f < 1;
+      // Inside a dissolve the clip before the cut carries on underneath
+      // (for a dip, only until the colour covers it, halfway).
+      if (prev && dissolve > 0 && t < start + dissolve && (!dipping || f < 0.5)) {
         const pStart = flicksToSeconds(prev.start);
         out.push(hitFor(view, prev, pStart, start + dissolve, t, (prev.opacity ?? 1000) / 1000));
       }
+      if (dipping) {
+        // The colour rises over the old picture, then the new picture rises over it.
+        out.push(solidHit(c.id, kind === "white" ? "#ffffff" : "#000000", f < 0.5 ? 2 * f : 1, start, start + dissolve));
+        if (f < 0.5) break;
+      }
       const next = clips[i + 1];
       const tail = next && c.start + c.duration === next.start ? flicksToSeconds(next.dissolve ?? 0) : 0;
-      const ramp = dissolve > 0 ? Math.min(1, (t - start) / dissolve) : 1;
+      const ramp = dissolve > 0 ? (dipping ? Math.max(0, 2 * f - 1) : f) : 1;
       out.push(
         hitFor(
           view,
@@ -105,6 +116,23 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
     }
   }
   return out;
+}
+
+function solidHit(clipId: string, color: string, opacity: number, startSecs: number, endSecs: number): LayerHit {
+  return {
+    clipId: `${clipId}:dip`,
+    mediaId: "",
+    sourceSecs: 0,
+    clipStartSecs: startSecs,
+    clipEndSecs: endSecs,
+    speed: 1,
+    opacity,
+    blend: "normal",
+    title: null,
+    solid: color,
+    grade: undefined,
+    transform: undefined,
+  };
 }
 
 /**
