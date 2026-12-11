@@ -58,6 +58,8 @@ jobs:
           pnpm --filter @framewright/media-web test
           pnpm --filter @framewright/web test
           pnpm --filter @framewright/site test
+          pnpm --filter @framewright/console test
+          pnpm --filter @framewright/console typecheck
 
       - name: Product website builds
         run: pnpm --filter @framewright/site build

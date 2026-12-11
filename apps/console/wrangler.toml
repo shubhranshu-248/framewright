@@ -1,0 +1,26 @@
+# Framewright Console (plan card C1). Owner-only admin on Cloudflare's free
+# tier: Workers + D1 + static assets, behind Cloudflare Access. Not deployed
+# from CI; deploying needs the owner's Cloudflare account (see README).
+name = "framewright-console"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+send_metrics = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "framewright-console"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+# Cloudflare Access team domain and application audience tag (from the Access app settings).
+ACCESS_TEAM_DOMAIN = "REPLACE.cloudflareaccess.com"
+ACCESS_AUD = "REPLACE_WITH_ACCESS_AUD"
+# Comma-separated emails with the Owner role; MODERATOR_EMAILS get reviews and website text only (C3).
+OWNER_EMAILS = ""
+MODERATOR_EMAILS = ""
+GITHUB_REPO = "shubhranshu-248/framewright"
