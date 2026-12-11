@@ -3,6 +3,7 @@ import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
 import { useSelection } from "../../state/selection";
+import { useSource } from "../../state/source";
 import { formatDuration } from "./time";
 import { type ProxyState, useMediaCache } from "../../state/media-cache";
 import { useLinkedFiles } from "../../state/media-files";
@@ -29,6 +30,7 @@ export function MediaPool() {
   const thumbs = useMediaCache((s) => s.thumbs);
   const proxies = useMediaCache((s) => s.proxies);
   const linked = useLinkedFiles((s) => s.linked);
+  const sourceMedia = useSource((s) => s.media);
   const waiting = useFileLinks((s) => s.waiting);
   const input = useRef<HTMLInputElement>(null);
   const relinkInput = useRef<HTMLInputElement>(null);
@@ -123,6 +125,8 @@ export function MediaPool() {
                 type="button"
                 className="pool__item"
                 title="Double-click or press Enter to add to the timeline"
+                aria-pressed={sourceMedia === m.id}
+                onClick={() => useSource.getState().show(m.id)}
                 onDoubleClick={() => append(m.id, m.hasVideo)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") append(m.id, m.hasVideo);

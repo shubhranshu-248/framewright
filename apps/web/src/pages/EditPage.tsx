@@ -1,4 +1,5 @@
-import { Panel, Viewer } from "./Panel";
+import { Panel } from "./Panel";
+import { SourceViewer } from "./edit/SourceViewer";
 import { MediaPool } from "./edit/MediaPool";
 import { Timeline } from "./edit/Timeline";
 import { ProgramViewer, TimelineTimecode } from "./edit/ProgramViewer";
@@ -10,7 +11,7 @@ export default function EditPage() {
       <Panel title="Media" extra={<span>Effects</span>}>
         <MediaPool />
       </Panel>
-      <Viewer className="area-source" title="Source" timecode="00:00:00:00" />
+      <SourceViewer />
       <ProgramViewer />
       <Panel title="Inspector">
         <Inspector />
