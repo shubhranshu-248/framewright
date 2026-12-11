@@ -3,6 +3,8 @@ import { PAGES, preloadPage, type PageId } from "../pages/registry";
 import { useView } from "../state/view";
 import { markSwitchStart } from "../perf/switch-timer";
 import markUrl from "./mark.svg";
+import { useShortcutsHelp } from "./ShortcutsHelp";
+import { useProjectView } from "../state/project";
 
 export function goToPage(page: PageId, startedAt?: number): void {
   const view = useView.getState();
@@ -16,6 +18,7 @@ export function TopBar() {
   const mode = useView((s) => s.mode);
   const setMode = useView((s) => s.setMode);
   const tabRefs = useRef(new Map<PageId, HTMLButtonElement>());
+  const projectName = useProjectView()?.name ?? "Untitled project";
 
   // Switch on pointer-down, not on click: it saves the 50-150 ms between
   // pressing and releasing the mouse button.
@@ -40,7 +43,7 @@ export function TopBar() {
     <header className="topbar">
       <div className="topbar__project">
         <img className="topbar__mark" src={markUrl} alt="Framewright" />
-        <span className="topbar__name">Untitled project</span>
+        <span className="topbar__name">{projectName}</span>
         <span className="topbar__saved">Saved</span>
       </div>
 
@@ -84,6 +87,9 @@ export function TopBar() {
             Pro
           </button>
         </div>
+        <button type="button" className="btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => useShortcutsHelp.getState().set(true)}>
+          ?
+        </button>
         <button type="button" className="btn-accent" onPointerDown={(e) => e.button === 0 && goToPage("deliver", e.timeStamp)}>
           Export
         </button>

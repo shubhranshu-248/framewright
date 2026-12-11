@@ -82,7 +82,8 @@ describe("edit page", () => {
     act(() => {
       session().addMedia(clipMedia);
     });
-    const item = await screen.findByRole("button", { name: /beach\.mp4/ });
+    // The Edit page loads lazily; cold Windows CI runners can take over a second.
+    const item = await screen.findByRole("button", { name: /beach\.mp4/ }, { timeout: 5000 });
     expect(item.textContent).toContain("0:04");
 
     fireEvent.doubleClick(item);
