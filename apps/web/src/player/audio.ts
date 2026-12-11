@@ -3,6 +3,7 @@ import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { timelineAt } from "./keyframes";
 import { keepPitch, type Block } from "./stretch";
 import { fadeLevel, speedOf } from "./resolve";
+import { CLEAN, cleanNode, loadClean } from "./clean";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
@@ -75,7 +76,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
-        trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor },
+        trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
@@ -202,14 +203,23 @@ export function peakDb(samples: Float32Array): number {
 export interface TrackFx {
   eq: [number, number, number];
   compressor: boolean;
+  /** Rumble cut and noise gate (see clean.ts). */
+  clean?: boolean;
 }
 
 /** EQ band corner and centre frequencies, Hz. */
 export const EQ_BANDS = { low: 120, mid: 1000, high: 8000 } as const;
 
-/** Track processing: three EQ bands then a compressor, all in the bus before its fader. */
+/**
+ * Track processing, all in the bus before its fader: clean-up (rumble cut,
+ * then the noise gate when its worklet is loaded), three EQ bands, then a
+ * compressor. Switched-off stages pass sound unchanged, so switching one on
+ * while playing needs no rewiring.
+ */
 interface Fx {
   input: AudioNode;
+  rumble: BiquadFilterNode;
+  gate: AudioWorkletNode | null;
   bands: [BiquadFilterNode, BiquadFilterNode, BiquadFilterNode];
   comp: DynamicsCompressorNode;
 }
@@ -225,11 +235,19 @@ function makeFx(ctx: BaseAudioContext, to: AudioNode, fx: TrackFx | undefined): 
     return b;
   }) as Fx["bands"];
   const comp = ctx.createDynamicsCompressor();
+  const rumble = ctx.createBiquadFilter();
+  rumble.type = "highpass";
+  rumble.Q.value = 0.7;
+  const gate = cleanNode(ctx);
+  if (gate) {
+    rumble.connect(gate);
+    gate.connect(bands[0]);
+  } else rumble.connect(bands[0]);
   bands[0].connect(bands[1]);
   bands[1].connect(bands[2]);
   bands[2].connect(comp);
   comp.connect(to);
-  const out = { input: bands[0], bands, comp };
+  const out = { input: rumble, rumble, gate, bands, comp };
   applyFx(out, fx, null);
   return out;
 }
@@ -239,12 +257,16 @@ function applyFx(f: Fx, fx: TrackFx | undefined, ctx: BaseAudioContext | null): 
   const eq = fx?.eq ?? [0, 0, 0];
   const set = (p: AudioParam, v: number) => (ctx ? p.setTargetAtTime(v, ctx.currentTime, 0.02) : (p.value = v));
   f.bands.forEach((b, i) => set(b.gain, eq[i]! / 100));
+  // Off, the high-pass sits at 5 Hz, below anything heard.
+  set(f.rumble.frequency, fx?.clean ? CLEAN.rumbleHz : 5);
+  const on = f.gate?.parameters.get("on");
+  if (on) on.value = fx?.clean ? 1 : 0;
   // Off is ratio 1 above a 0 dB threshold: the signal passes unchanged (and every
   // track keeps the same small look-ahead delay, so tracks stay in sync).
-  const on = !!fx?.compressor;
-  set(f.comp.threshold, on ? -24 : 0);
-  set(f.comp.ratio, on ? 4 : 1);
-  set(f.comp.knee, on ? 6 : 0);
+  const comp = !!fx?.compressor;
+  set(f.comp.threshold, comp ? -24 : 0);
+  set(f.comp.ratio, comp ? 4 : 1);
+  set(f.comp.knee, comp ? 6 : 0);
   f.comp.attack.value = 0.005;
   f.comp.release.value = 0.2;
 }
@@ -314,6 +336,7 @@ export class AudioEngine {
     this.ctxStart = Number.POSITIVE_INFINITY;
     this.ctx ??= new AudioContext({ latencyHint: "interactive" });
     if (this.ctx.state === "suspended") await this.ctx.resume();
+    await loadClean(this.ctx);
     if (!this.gain) {
       this.master = makeBus(this.ctx, this.ctx.destination, 1, true) as Bus;
       this.gain = this.master.gain;

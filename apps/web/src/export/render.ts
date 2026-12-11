@@ -23,6 +23,7 @@ import {
 import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
 import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player/audio";
+import { loadClean } from "../player/clean";
 import { keepPitch } from "../player/stretch";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 import { drawnImage, isDrawn } from "../player/title";
@@ -362,6 +363,7 @@ async function mixAudio(
 ): Promise<AudioBuffer> {
   const rate = view.sampleRate;
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * rate)), rate);
+  if (clips.some((c) => c.trackFx?.clean)) await loadClean(ctx);
   const buses = trackBuses(ctx, ctx.destination, clips);
   for (const clip of clips) {
     const o = await open(clip.mediaId);

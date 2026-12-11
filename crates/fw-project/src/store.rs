@@ -462,6 +462,7 @@ impl Project {
         t.insert("eq_high", i64::from(fx.eq_high))
             .map_err(corrupt)?;
         t.insert("comp", fx.compressor).map_err(corrupt)?;
+        t.insert("clean", fx.clean).map_err(corrupt)?;
         self.commit("Track EQ");
         Ok(())
     }
@@ -1769,6 +1770,7 @@ impl Project {
                         eq_mid: eq_band(&t, "eq_mid"),
                         eq_high: eq_band(&t, "eq_high"),
                         compressor: matches!(t.get("comp"), Some(LoroValue::Bool(true))),
+                        clean: matches!(t.get("clean"), Some(LoroValue::Bool(true))),
                     },
                     id,
                 })
