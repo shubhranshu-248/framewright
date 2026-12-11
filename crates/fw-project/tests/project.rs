@@ -844,6 +844,9 @@ fn transform_keys_follow_media_time_through_edits() {
     assert_eq!(small.lerp(&big, 0.5).scale, 1000);
     let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.view(), p.view());
+    p.move_transform_key(&c, secs(10), secs(11)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.transform_keys[0].at, secs(11));
+    p.undo().unwrap();
     p.delete_transform_key(&c, Some(secs(10))).unwrap();
     assert_eq!(p.view().clip(&c).unwrap().1.transform_keys.len(), 1);
     p.delete_transform_key(&c, None).unwrap();
@@ -918,6 +921,22 @@ fn level_keys_animate_opacity_and_volume() {
     assert!(p.view().clip(&c).unwrap().1.volume_keys.is_empty());
     assert_eq!(p.undo().unwrap().as_deref(), Some("Delete keyframes"));
     assert_eq!(Level::parse("volume"), Some(Level::Volume));
+    // Moving a key keeps its value and lands on the new time, replacing one there.
+    p.set_level_key(&c, Level::Volume, secs(1), -600).unwrap();
+    p.set_level_key(&c, Level::Volume, secs(3), 0).unwrap();
+    p.move_level_key(&c, Level::Volume, secs(1), secs(3))
+        .unwrap();
+    let v = p.view().clip(&c).unwrap().1.volume_keys.clone();
+    // The undo above brought back the key at 5 s.
+    assert_eq!(
+        v.iter().map(|k| (k.at, k.value)).collect::<Vec<_>>(),
+        [(secs(3), -600), (secs(5), -1200)]
+    );
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Move keyframe"));
+    assert_eq!(
+        p.move_level_key(&c, Level::Volume, secs(9), secs(2)),
+        Err(ProjectError::NoKey)
+    );
 }
 
 fn keys_after(p: &Project, clip: &str) -> Vec<fw_project::TransformKey> {

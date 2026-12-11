@@ -289,6 +289,20 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Move a keyframe from media time `from` to `to` (flicks). `prop` is
+    /// "transform", "opacity" or "volume".
+    #[wasm_bindgen(js_name = moveKey)]
+    pub fn move_key(&mut self, clip: &str, prop: &str, from: f64, to: f64) -> Result<(), JsError> {
+        let (from, to) = (flicks(from, "from")?, flicks(to, "to")?);
+        if prop == "transform" {
+            self.inner.move_transform_key(clip, from, to).map_err(err)
+        } else {
+            self.inner
+                .move_level_key(clip, parse_level(prop)?, from, to)
+                .map_err(err)
+        }
+    }
+
     /// Remove the opacity or volume keyframe at `at`, or all of them when `at` is undefined.
     #[wasm_bindgen(js_name = deleteLevelKey)]
     pub fn delete_level_key(

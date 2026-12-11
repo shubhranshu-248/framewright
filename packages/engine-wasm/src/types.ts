@@ -256,6 +256,7 @@ export interface ProjectCore {
   deleteTransformKey(clip: string, at?: number): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;
   removeMedia(media: string): void;
+  moveKey(clip: string, prop: string, from: number, to: number): void;
   renameMedia(media: string, name: string): void;
   deleteLevelKey(clip: string, level: string, at?: number): void;
   pasteClips(items: string): string;
