@@ -12,7 +12,7 @@
  *       per 128-sample render quantum) and includes output latency.
  *       Drift is measured at the moment each frame is handed to the
  *       compositor, and its growth over time is fitted by least squares.
- *       GO: max < 20.8 ms (1024 samples at 48 kHz) and slope within
+ *       GO: max < 20.8 ms (PHASE-01.md 3.1) and slope within
  *       +-1 ms per 10 minutes.
  *
  * Both reuse the bench's streaming decoder, so no more than a few frames
@@ -206,7 +206,7 @@ export interface DriftResult extends PacedResult {
   outputLatencySecs: number;
   /** Which clock drove presentation. */
   clockSource: "outputTimestamp" | "samplesPlayed";
-  /** Pass rule used: one audio frame (1024 samples) at this sample rate, ms. */
+  /** Pass rule used, ms (PHASE-01.md 3.1). */
   limitMs: number;
 }
 
@@ -273,7 +273,8 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
       sampleRate,
       outputLatencySecs: latency,
       clockSource: useTs ? "outputTimestamp" : "samplesPlayed",
-      limitMs: (1024 / sampleRate) * 1000,
+      // PHASE-01.md 3.1: "< 20.8 ms at 48 kHz" (one audio frame).
+      limitMs: 20.8,
     };
   } finally {
     clearInterval(feeder);
