@@ -7,7 +7,8 @@ import { useProject, useProjectView } from "../state/project";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
 import { usePlayback } from "../player/playback-store";
-import { flicksToSeconds } from "@framewright/engine-wasm";
+import { flicksToSeconds, secondsToFlicks } from "@framewright/engine-wasm";
+import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } from "../export/subtitles";
 import type { ExportQuality, ExportResult } from "../export/render";
 import { FORMATS, SIZES, formatInfo, outputSize, withExtension, type ExportFormat, type SizeId } from "../export/formats";
 
@@ -48,6 +49,50 @@ async function saveStill(fileName: string): Promise<void> {
   } catch (e) {
     useProject.setState({ notice: `Could not save the frame: ${e instanceof Error ? e.message : String(e)}` });
   }
+}
+
+/** Save the titles of one track as a .srt or .vtt file, lined up with the export range. */
+function SubtitlesPanel({ name, from, to }: { name: string; from: number; to: number }) {
+  const view = useProjectView();
+  const [track, setTrack] = useState<string | null>(null);
+  if (!view) return null;
+  const tracks = titleTracks(view);
+  const chosen = tracks.some((t) => t.id === track) ? track! : defaultTitleTrack(view);
+  if (!chosen) return <p className="inspector__hint">Titles on a track can be saved as a subtitle file. Import a .srt or add titles first.</p>;
+  const save = (format: SubtitleFormat) => {
+    const text = subtitleFile(view, chosen, format, secondsToFlicks(from), secondsToFlicks(to));
+    const file = `${name}.${format}`;
+    const url = URL.createObjectURL(new Blob([text], { type: format === "srt" ? "application/x-subrip" : "text/vtt" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    useProject.setState({ notice: `Saved ${file}` });
+  };
+  return (
+    <div className="chapters">
+      <p className="inspector__hint">Titles also show in the exported video. Save them as a file for YouTube captions or players that switch subtitles on and off.</p>
+      <label className="deliver__row">
+        <span>Track</span>
+        <select value={chosen} onChange={(e) => setTrack(e.target.value)} aria-label="Subtitle track">
+          {tracks.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} ({t.count} title{t.count === 1 ? "" : "s"})
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grade__actions">
+        <button type="button" className="btn" onClick={() => save("srt")}>
+          Save .srt
+        </button>
+        <button type="button" className="btn" onClick={() => save("vtt")}>
+          Save .vtt
+        </button>
+      </div>
+    </div>
+  );
 }
 
 const LOUDNESS = [
@@ -294,6 +339,8 @@ export default function DeliverPage() {
         </form>
         <h3 className="deliver__sub">YouTube chapters</h3>
         <ChaptersPanel />
+        <h3 className="deliver__sub">Subtitles</h3>
+        <SubtitlesPanel name={fileName.trim() || defaultName} from={from} to={rangeTo} />
       </Panel>
       <Panel title="Render queue">
         <div className="deliver__job" aria-live="polite">
