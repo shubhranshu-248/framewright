@@ -562,4 +562,25 @@ fn track_switches_are_saved_and_undone() {
     assert_eq!(reopened.view(), p.view());
     assert_eq!(p.undo().unwrap().as_deref(), Some("Track switches"));
     assert!(!flags(&p, &a).solo);
+
+    // The fader is checked, saved and undoable too.
+    let vol = |p: &Project| {
+        p.view()
+            .tracks
+            .iter()
+            .find(|t| t.id == a)
+            .unwrap()
+            .volume_mb
+    };
+    assert_eq!(vol(&p), 0);
+    assert_eq!(
+        p.set_track_volume(&a, 1300),
+        Err(ProjectError::InvalidVolume(1300))
+    );
+    p.set_track_volume(&a, -1200).unwrap();
+    assert_eq!(vol(&p), -1200);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Track volume"));
+    assert_eq!(vol(&p), 0);
 }

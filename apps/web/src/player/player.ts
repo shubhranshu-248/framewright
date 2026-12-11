@@ -221,6 +221,16 @@ export class Player {
     if (wasPlaying) this.play();
   }
 
+  /** Peak meters of the master and each track (dBFS), for the Audio page. */
+  meters() {
+    return this.audio.meters();
+  }
+
+  /** Move a track fader while playing; the project value is set separately. */
+  setTrackGain(trackId: string, level: number): void {
+    this.audio.setTrackGain(trackId, level);
+  }
+
   private gradePreview: { clipId: string; grade: Grade } | null = null;
 
   /**

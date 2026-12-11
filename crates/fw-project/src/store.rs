@@ -187,6 +187,21 @@ impl Project {
         Ok(())
     }
 
+    /// Set a track's fader in millibels (-6000..=1200), applied after clip volumes.
+    pub fn set_track_volume(&mut self, track: &str, millibels: i32) -> Result<()> {
+        if !(VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&millibels) {
+            return Err(ProjectError::InvalidVolume(millibels));
+        }
+        let info = self.doc.get_map("track_info");
+        let t = match info.get(track) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => m,
+            _ => return Err(ProjectError::UnknownTrack(track.to_string())),
+        };
+        t.insert("volume", i64::from(millibels)).map_err(corrupt)?;
+        self.commit("Track volume");
+        Ok(())
+    }
+
     /// Place `duration` of `media`, starting `source_in` into the file, at
     /// `start` on `track`.
     pub fn insert_clip(
@@ -660,6 +675,9 @@ impl Project {
                         solo: matches!(t.get("solo"), Some(LoroValue::Bool(true))),
                         hidden: matches!(t.get("hidden"), Some(LoroValue::Bool(true))),
                     },
+                    volume_mb: get_i64(&t, "volume")
+                        .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+                        as i32,
                     id,
                 })
             })

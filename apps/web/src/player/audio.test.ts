@@ -3,7 +3,7 @@ import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wa
 import { audioClipsFrom, automateClipGain, dbToGain, slotFor } from "./audio";
 import { fadeLevel } from "./resolve";
 
-const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0 };
+const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0, trackId: "t", trackGain: 1 };
 
 describe("volume and fades", () => {
   it("converts decibels and treats -60 dB as silence", () => {
@@ -80,5 +80,25 @@ describe("track switches", () => {
     expect(trackHeard({}, true)).toBe(false);
     expect(trackHeard({ solo: true }, true)).toBe(true);
     expect(trackHeard({ solo: true, muted: true }, true)).toBe(false);
+  });
+});
+
+describe("track faders and meters", () => {
+  it("carries each track's fader with its clips", async () => {
+    const { audioClipsFrom: from } = await import("./audio");
+    const view = {
+      name: "t", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000,
+      media: [{ id: "a", name: "a", fingerprint: "a", duration: 10 * S, hasVideo: false, hasAudio: true }],
+      tracks: [{ id: "a1", kind: "audio" as const, name: "A1", volumeMb: -600, clips: [{ id: "1", media: "a", start: 0, sourceIn: 0, duration: 2 * S, opacity: 1000, blend: "normal" as const, volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 }] }],
+    };
+    const [c] = from(view, 0);
+    expect(c).toMatchObject({ trackId: "a1" });
+    expect(c!.trackGain).toBeCloseTo(0.501, 3);
+  });
+  it("measures peaks in dBFS", async () => {
+    const { peakDb } = await import("./audio");
+    expect(peakDb(new Float32Array([0, 0.5, -1]))).toBeCloseTo(0);
+    expect(peakDb(new Float32Array([0.1, -0.05]))).toBeCloseTo(-20);
+    expect(peakDb(new Float32Array(4))).toBe(Number.NEGATIVE_INFINITY);
   });
 });
