@@ -1,0 +1,283 @@
+//! The project document as seen from JavaScript.
+//!
+//! Times cross the boundary as numbers of flicks. A JS number holds every
+//! integer up to 2^53, which is over 140 days of flicks, so no precision is
+//! lost; non-integers and out-of-range values are rejected, never rounded.
+
+use fw_project::{Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind, TrimEdge};
+use serde::Serialize;
+use wasm_bindgen::prelude::*;
+
+const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+
+fn flicks(v: f64, what: &str) -> Result<Flicks, JsError> {
+    if v.fract() != 0.0 || v.abs() > MAX_SAFE {
+        return Err(JsError::new(&format!(
+            "{what} must be a whole number of flicks"
+        )));
+    }
+    Ok(Flicks(v as i64))
+}
+
+fn err(e: fw_project::ProjectError) -> JsError {
+    JsError::new(&e.to_string())
+}
+
+#[wasm_bindgen(js_name = Project)]
+pub struct WasmProject {
+    inner: Project,
+}
+
+#[wasm_bindgen(js_class = Project)]
+impl WasmProject {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        name: &str,
+        fps_num: u32,
+        fps_den: u32,
+        width: u32,
+        height: u32,
+        sample_rate: u32,
+    ) -> WasmProject {
+        WasmProject {
+            inner: Project::new(&ProjectSettings {
+                name: name.to_string(),
+                fps_num,
+                fps_den,
+                width,
+                height,
+                sample_rate,
+            }),
+        }
+    }
+
+    /// Open a project saved with `toBytes`.
+    #[wasm_bindgen(js_name = fromBytes)]
+    pub fn from_bytes(bytes: &[u8]) -> Result<WasmProject, JsError> {
+        Ok(WasmProject {
+            inner: Project::from_bytes(bytes).map_err(err)?,
+        })
+    }
+
+    #[wasm_bindgen(js_name = toBytes)]
+    pub fn to_bytes(&self) -> Result<Vec<u8>, JsError> {
+        self.inner.to_bytes().map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = addMedia)]
+    pub fn add_media(
+        &mut self,
+        name: &str,
+        fingerprint: &str,
+        duration: f64,
+        has_video: bool,
+        has_audio: bool,
+    ) -> Result<String, JsError> {
+        let info = MediaInfo {
+            name: name.to_string(),
+            fingerprint: fingerprint.to_string(),
+            duration: flicks(duration, "duration")?,
+            has_video,
+            has_audio,
+        };
+        self.inner.add_media(&info).map_err(err)
+    }
+
+    /// `kind` is "video" or "audio".
+    #[wasm_bindgen(js_name = addTrack)]
+    pub fn add_track(&mut self, kind: &str, name: &str) -> Result<String, JsError> {
+        let kind = match kind {
+            "video" => TrackKind::Video,
+            "audio" => TrackKind::Audio,
+            _ => return Err(JsError::new("track kind must be \"video\" or \"audio\"")),
+        };
+        self.inner.add_track(kind, name).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = insertClip)]
+    pub fn insert_clip(
+        &mut self,
+        track: &str,
+        media: &str,
+        start: f64,
+        source_in: f64,
+        duration: f64,
+    ) -> Result<String, JsError> {
+        self.inner
+            .insert_clip(
+                track,
+                media,
+                flicks(start, "start")?,
+                flicks(source_in, "sourceIn")?,
+                flicks(duration, "duration")?,
+            )
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = moveClip)]
+    pub fn move_clip(&mut self, clip: &str, track: &str, start: f64) -> Result<(), JsError> {
+        self.inner
+            .move_clip(clip, track, flicks(start, "start")?)
+            .map_err(err)
+    }
+
+    /// `edge` is "head" or "tail".
+    #[wasm_bindgen(js_name = trimClip)]
+    pub fn trim_clip(&mut self, clip: &str, edge: &str, delta: f64) -> Result<(), JsError> {
+        let edge = match edge {
+            "head" => TrimEdge::Head,
+            "tail" => TrimEdge::Tail,
+            _ => return Err(JsError::new("trim edge must be \"head\" or \"tail\"")),
+        };
+        self.inner
+            .trim_clip(clip, edge, flicks(delta, "delta")?)
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = deleteClip)]
+    pub fn delete_clip(&mut self, clip: &str) -> Result<(), JsError> {
+        self.inner.delete_clip(clip).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = rippleDelete)]
+    pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
+        self.inner.ripple_delete(clip).map_err(err)
+    }
+
+    /// Label of the undone step, or undefined.
+    pub fn undo(&mut self) -> Result<Option<String>, JsError> {
+        self.inner.undo().map_err(err)
+    }
+
+    pub fn redo(&mut self) -> Result<Option<String>, JsError> {
+        self.inner.redo().map_err(err)
+    }
+
+    /// History labels, oldest first.
+    pub fn history(&self) -> Vec<String> {
+        self.inner.history().to_vec()
+    }
+
+    /// The whole project as JSON (see `ViewDto`).
+    #[wasm_bindgen(js_name = viewJson)]
+    pub fn view_json(&self) -> String {
+        view_json(&self.inner.view())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ViewDto<'a> {
+    name: &'a str,
+    fps_num: u32,
+    fps_den: u32,
+    width: u32,
+    height: u32,
+    sample_rate: u32,
+    media: Vec<MediaDto<'a>>,
+    tracks: Vec<TrackDto<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaDto<'a> {
+    id: &'a str,
+    name: &'a str,
+    fingerprint: &'a str,
+    duration: i64,
+    has_video: bool,
+    has_audio: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TrackDto<'a> {
+    id: &'a str,
+    kind: &'static str,
+    name: &'a str,
+    clips: Vec<ClipDto<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClipDto<'a> {
+    id: &'a str,
+    media: &'a str,
+    start: i64,
+    source_in: i64,
+    duration: i64,
+}
+
+fn view_json(v: &ProjectView) -> String {
+    let dto = ViewDto {
+        name: &v.settings.name,
+        fps_num: v.settings.fps_num,
+        fps_den: v.settings.fps_den,
+        width: v.settings.width,
+        height: v.settings.height,
+        sample_rate: v.settings.sample_rate,
+        media: v
+            .media
+            .iter()
+            .map(|(id, m)| MediaDto {
+                id,
+                name: &m.name,
+                fingerprint: &m.fingerprint,
+                duration: m.duration.raw(),
+                has_video: m.has_video,
+                has_audio: m.has_audio,
+            })
+            .collect(),
+        tracks: v
+            .tracks
+            .iter()
+            .map(|t| TrackDto {
+                id: &t.id,
+                kind: match t.kind {
+                    TrackKind::Video => "video",
+                    TrackKind::Audio => "audio",
+                },
+                name: &t.name,
+                clips: t
+                    .clips
+                    .iter()
+                    .map(|c| ClipDto {
+                        id: &c.id,
+                        media: &c.media,
+                        start: c.start.raw(),
+                        source_in: c.source_in.raw(),
+                        duration: c.duration.raw(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    };
+    serde_json::to_string(&dto).expect("view serialises")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_json_uses_camel_case_and_integer_flicks() {
+        let mut p = Project::new(&ProjectSettings::default());
+        let m = p
+            .add_media(&MediaInfo {
+                name: "a.mp4".into(),
+                fingerprint: "v1:00".into(),
+                duration: Flicks::ONE_SECOND * 10,
+                has_video: true,
+                has_audio: false,
+            })
+            .unwrap();
+        let t = p.add_track(TrackKind::Video, "V1").unwrap();
+        p.insert_clip(&t, &m, Flicks::ZERO, Flicks::ZERO, Flicks::ONE_SECOND)
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_str(&view_json(&p.view())).unwrap();
+        assert_eq!(json["fpsNum"], 30);
+        assert_eq!(json["tracks"][0]["clips"][0]["duration"], 705_600_000);
+        assert_eq!(json["tracks"][0]["kind"], "video");
+        assert_eq!(json["media"][0]["hasVideo"], true);
+    }
+}

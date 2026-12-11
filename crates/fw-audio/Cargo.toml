@@ -1,0 +1,9 @@
+[package]
+name = "fw-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sample-accurate audio mixer and master clock for Framewright"
+
+[dependencies]
+fw-core = { path = "../fw-core" }

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Framewright — Engine Spike (P1)</title>
+    <style>
+      :root {
+        --bg: #1a1a1a;
+        --fg: #e0e0e0;
+        --accent: #d4a24e;
+        --pass: #4caf50;
+        --fail: #f44336;
+        --mono: "SF Mono", "Cascadia Code", "Fira Code", monospace;
+      }
+      * { margin: 0; box-sizing: border-box; }
+      body {
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        padding: 2rem;
+        line-height: 1.6;
+      }
+      h1 { color: var(--accent); margin-bottom: 0.5rem; font-size: 1.5rem; }
+      .subtitle { color: #888; margin-bottom: 2rem; font-size: 0.875rem; }
+      .probe { margin-bottom: 2rem; }
+      .probe h2 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent); }
+      table { border-collapse: collapse; width: 100%; max-width: 600px; }
+      th, td {
+        text-align: left;
+        padding: 0.5rem 1rem;
+        border-bottom: 1px solid #333;
+        font-family: var(--mono);
+        font-size: 0.875rem;
+      }
+      th { color: #999; font-weight: normal; }
+      .pass { color: var(--pass); }
+      .fail { color: var(--fail); }
+      #json-output {
+        margin-top: 2rem;
+        padding: 1rem;
+        background: #111;
+        border: 1px solid #333;
+        border-radius: 4px;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-width: 600px;
+      }
+      #thread-status, #wasm-status {
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        background: #111;
+        border: 1px solid #333;
+        border-radius: 4px;
+        font-family: var(--mono);
+        font-size: 0.875rem;
+        max-width: 600px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Framewright Engine Spike</h1>
+    <p class="subtitle">P1 — proving the hardest part first</p>
+
+    <div class="probe">
+      <h2>Platform Capabilities</h2>
+      <table>
+        <tr>
+          <th>Feature</th>
+          <th>Status</th>
+        </tr>
+        <tr>
+          <td>crossOriginIsolated</td>
+          <td id="coi">checking…</td>
+        </tr>
+        <tr>
+          <td>SharedArrayBuffer</td>
+          <td id="sab">checking…</td>
+        </tr>
+        <tr>
+          <td>WebGPU (navigator.gpu)</td>
+          <td id="webgpu">checking…</td>
+        </tr>
+        <tr>
+          <td>WebCodecs (VideoDecoder)</td>
+          <td id="webcodecs">checking…</td>
+        </tr>
+        <tr>
+          <td>GPU Adapter</td>
+          <td id="gpu-adapter">checking…</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="probe">
+      <h2>WASM Engine</h2>
+      <div id="wasm-status">Loading WASM module…</div>
+    </div>
+
+    <div class="probe">
+      <h2>Thread Test</h2>
+      <div id="thread-status">Waiting for WASM…</div>
+    </div>
+
+    <div id="json-output">Collecting capability JSON…</div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

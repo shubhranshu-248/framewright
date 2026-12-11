@@ -1,0 +1,35 @@
+# Auto-detect text files and normalise line endings.
+* text=auto
+
+# Rust
+*.rs text diff=rust
+*.toml text
+
+# Web
+*.ts text diff=typescript
+*.tsx text diff=typescript
+*.js text
+*.json text
+*.html text diff=html
+*.css text diff=css
+*.svg text
+
+# WGSL shaders
+*.wgsl text
+
+# Binary
+*.wasm binary
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.mkv binary
+*.mp3 binary
+*.wav binary
+*.flac binary
+*.ogg binary
+
+# Lock files — exact
+Cargo.lock text -diff
+pnpm-lock.yaml text -diff

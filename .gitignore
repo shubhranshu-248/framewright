@@ -1,0 +1,49 @@
+# Build outputs
+/target/
+dist/
+node_modules/
+*.wasm
+pkg/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agent / AI tool files — never in this repo (R11b)
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.antigravity/
+.copilot/
+.github/copilot/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test artifacts
+tests/golden/actual/
+tests/golden/diff/
+
+# Turborepo
+.turbo/
+
+# Rust
+**/*.rs.bk
+
+# WASM build intermediates
+crates/fw-wasm/pkg/

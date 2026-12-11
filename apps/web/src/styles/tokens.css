@@ -1,0 +1,78 @@
+/* Design tokens from claude-outputs/design/tokens.json (brand direction A, Cut). */
+:root,
+[data-theme="dark"] {
+  --fw-bg: #16181b;
+  --fw-surface: #23262b;
+  --fw-raised: #2c3036;
+  --fw-border: #3a3f46;
+  --fw-text: #e6e8eb;
+  --fw-text-muted: #9ba1aa;
+  --fw-text-disabled: #6b717a;
+  --fw-accent: #f0a63a;
+  --fw-accent-on: #16181b;
+  --fw-focus-ring: #f0a63a;
+  --fw-link: #5fb4d6;
+  --fw-viewer-surround: #2b2b2b;
+  --fw-error: #f4676c;
+  --fw-success: #45c486;
+  --fw-warning: #e8cf52;
+  --fw-elev-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --fw-elev-2: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="light"] {
+  --fw-bg: #f3f4f6;
+  --fw-surface: #ffffff;
+  --fw-raised: #e9ebee;
+  --fw-border: #d3d7dc;
+  --fw-text: #1a1d21;
+  --fw-text-muted: #5b626c;
+  --fw-text-disabled: #8c939c;
+  --fw-accent: #9a5600;
+  --fw-accent-on: #16181b;
+  --fw-focus-ring: #9a5600;
+  --fw-link: #1a6f93;
+  --fw-viewer-surround: #2b2b2b;
+  --fw-error: #c8282e;
+  --fw-success: #1c7f4e;
+  --fw-warning: #806500;
+  --fw-elev-1: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --fw-elev-2: 0 8px 24px -12px rgba(16, 24, 40, 0.18);
+}
+
+:root {
+  --fw-track-video: #5fb4d6;
+  --fw-track-audio: #6fc593;
+  --fw-track-title: #b793e6;
+  --fw-track-caption: #e8cf52;
+
+  --fw-font-ui: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+  --fw-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --fw-size-2xs: 11px;
+  --fw-size-xs: 12px;
+  --fw-size-sm: 13px;
+  --fw-size-md: 15px;
+
+  --fw-space-1: 4px;
+  --fw-space-2: 8px;
+  --fw-space-3: 12px;
+  --fw-space-4: 16px;
+
+  --fw-control-md: 28px;
+  --fw-titlebar: 36px;
+  --fw-radius-control: 4px;
+  --fw-radius-panel: 8px;
+
+  /* Motion rules: anything dragged or scrubbed is instant; a page switch is
+     a hard cut, never a slide. */
+  --fw-dur-fast: 90ms;
+  --fw-dur-base: 160ms;
+  --fw-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fw-dur-fast: 0ms;
+    --fw-dur-base: 0ms;
+  }
+}
