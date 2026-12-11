@@ -346,3 +346,6 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .media-info__uses .btn { width: 100%; justify-content: flex-start; text-align: left; }
 .inspector__check { grid-column: 2 / -1; display: flex; align-items: center; gap: var(--fw-space-2); color: var(--fw-text); }
 .inspector__row > .btn { grid-column: 2 / -1; }
+.lut { display: grid; gap: var(--fw-space-2); margin-top: var(--fw-space-3); }
+.lut__row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.lut__row select { grid-column: 2; }

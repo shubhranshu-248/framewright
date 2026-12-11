@@ -8,6 +8,7 @@ import { timecode } from "../player/resolve";
 import { useProject, useProjectView } from "../state/project";
 import { useMediaCache } from "../state/media-cache";
 import { Scopes } from "../color/Scopes";
+import { LutControls } from "../color/LutControls";
 
 interface Control {
   key: keyof Grade;
@@ -72,7 +73,14 @@ export default function ColorPage() {
     <>
       <ProgramViewer page="color" onPlayer={onPlayer} />
       <Panel className="area-primaries" title="Primaries" extra={<span className="timecode">{clip ? nameOf(view, clip) : "No clip"}</span>}>
-        {clip ? <Primaries key={clip.id} clip={clip} player={player} /> : <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>}
+        {clip ? (
+          <>
+            <Primaries key={clip.id} clip={clip} player={player} />
+            <LutControls clip={clip} />
+          </>
+        ) : (
+          <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>
+        )}
       </Panel>
       <ClipStrip current={clip?.id ?? null} />
       <Scopes player={live} />

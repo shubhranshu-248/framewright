@@ -57,6 +57,8 @@ export interface LayerHit extends VideoHit {
   solid?: string;
   grade: Grade | undefined;
   transform: Transform | undefined;
+  /** A LUT after the grade: its id and how much of it (0..1). */
+  lut?: { id: string; mix: number } | undefined;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -175,6 +177,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     title,
     grade: c.grade,
     transform,
+    lut: c.lut ? { id: c.lut, mix: (c.lutMix ?? 1000) / 1000 } : undefined,
   };
 }
 

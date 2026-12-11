@@ -151,6 +151,10 @@ pub struct ClipView {
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,
+    /// Id of a LUT applied after the grade, or empty.
+    pub lut: String,
+    /// How much of the LUT, in thousandths (1000 = all of it).
+    pub lut_mix: u16,
     /// Animated transform: keyframes at times in the clip's media (source
     /// time), sorted. Empty means the fixed `transform` applies. Keyed to
     /// media time so trims, splits and speed changes leave them on the same
@@ -512,7 +516,22 @@ pub struct ProjectView {
     pub tracks: Vec<TrackView>,
     /// Timeline markers, by time then id.
     pub markers: Vec<MarkerView>,
+    /// Colour look-up tables stored in the project, by id (data not included;
+    /// read it with `Project::lut_data`).
+    pub luts: Vec<LutInfo>,
 }
+
+/// A 3D colour look-up table kept in the project.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LutInfo {
+    pub id: String,
+    pub name: String,
+    /// Points per side (2 to 65).
+    pub size: u16,
+}
+
+/// Points per side a LUT may have.
+pub const LUT_SIZES: std::ops::RangeInclusive<u16> = 2..=65;
 
 /// A named point on the timeline (chapters, notes, sync points).
 #[derive(Clone, Debug, PartialEq, Eq)]

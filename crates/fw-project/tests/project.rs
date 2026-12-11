@@ -908,6 +908,46 @@ fn freeze_frame_holds_a_frame_and_moves_the_rest_later() {
 }
 
 #[test]
+fn luts_are_stored_in_the_project_and_applied_per_clip() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(5)).unwrap();
+    // Identity 2-point LUT.
+    let mut data = Vec::new();
+    for b in 0..2u16 {
+        for g in 0..2u16 {
+            for r in 0..2u16 {
+                data.extend([r * 65535, g * 65535, b * 65535]);
+            }
+        }
+    }
+    assert_eq!(
+        p.add_lut("Bad", 2, &data[..9]),
+        Err(ProjectError::InvalidLut)
+    );
+    let id = p.add_lut(" Film look ", 2, &data).unwrap();
+    assert_eq!(p.view().luts[0].name, "Film look");
+    assert_eq!(p.lut_data(&id), Some((2, data.clone())));
+    p.set_clip_lut(&c, Some(&id), 600).unwrap();
+    let v = p.view();
+    let clip = v.clip(&c).unwrap().1;
+    assert_eq!((clip.lut.as_str(), clip.lut_mix), (id.as_str(), 600));
+    assert!(matches!(p.remove_lut(&id), Err(ProjectError::LutInUse(_))));
+    let right = p.split_clip(&c, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&right).unwrap().1.lut, id);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(reopened.lut_data(&id), Some((2, data)));
+    p.undo().unwrap();
+    p.set_clip_lut(&c, None, 1000).unwrap();
+    p.remove_lut(&id).unwrap();
+    assert!(p.view().luts.is_empty());
+    assert_eq!(
+        p.set_clip_lut(&c, Some("nope"), 1000),
+        Err(ProjectError::UnknownLut("nope".into()))
+    );
+}
+
+#[test]
 fn media_can_be_renamed_and_removed_when_unused() {
     let (mut p, m, t) = setup();
     let other = p.add_media(&clip_media("b-roll", 30)).unwrap();
