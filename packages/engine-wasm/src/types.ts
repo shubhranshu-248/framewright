@@ -175,6 +175,8 @@ export interface ClipView {
   speed?: number;
   /** Keep the sound's pitch at speeds other than normal; true when never set. Older views may omit it. */
   keepPitch?: boolean;
+  /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
+  freeze?: boolean;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
@@ -259,6 +261,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
+  freezeFrame(clip: string, at: number, hold: number): string;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;

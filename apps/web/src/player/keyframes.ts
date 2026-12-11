@@ -54,16 +54,19 @@ interface Timing {
   start: number;
   sourceIn: number;
   speed?: number;
+  freeze?: boolean;
 }
 
 /** Media time (flicks) shown at timeline time `t` (seconds) in the clip. */
 export function sourceAt(c: Timing, tSecs: number): number {
+  if (c.freeze) return c.sourceIn;
   const speed = (c.speed ?? 1000) / 1000;
   return c.sourceIn + Math.round((tSecs * 705_600_000 - c.start) * speed);
 }
 
 /** Timeline time (seconds) where the clip shows media time `at` (flicks). */
 export function timelineAt(c: Timing, at: number): number {
+  if (c.freeze) return flicksToSeconds(c.start);
   const speed = (c.speed ?? 1000) / 1000;
   return flicksToSeconds(c.start + (at - c.sourceIn) / speed);
 }

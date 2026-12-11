@@ -148,6 +148,9 @@ pub struct ClipView {
     /// At speeds other than normal, keep the sound's pitch (time-stretch)
     /// rather than letting it rise and fall like tape. True when never set.
     pub keep_pitch: bool,
+    /// A held frame: shows the picture at `source_in` for its whole length,
+    /// silently.
+    pub freeze: bool,
     /// Animated transform: keyframes at times in the clip's media (source
     /// time), sorted. Empty means the fixed `transform` applies. Keyed to
     /// media time so trims, splits and speed changes leave them on the same
@@ -470,6 +473,9 @@ impl ClipView {
 
     /// How much media `timeline` of this clip plays through, at its speed.
     pub fn source_span(&self, timeline: Flicks) -> Flicks {
+        if self.freeze {
+            return Flicks::ZERO;
+        }
         timeline * i64::from(self.speed) / i64::from(SPEED_NORMAL)
     }
 }

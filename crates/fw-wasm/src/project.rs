@@ -252,6 +252,14 @@ impl WasmProject {
         self.inner.set_clip_transform(clip, &t.into()).map_err(err)
     }
 
+    /// Hold the frame at timeline time `at` (flicks) for `hold` flicks; returns the still's id.
+    #[wasm_bindgen(js_name = freezeFrame)]
+    pub fn freeze_frame(&mut self, clip: &str, at: f64, hold: f64) -> Result<String, JsError> {
+        self.inner
+            .freeze_frame(clip, flicks(at, "at")?, flicks(hold, "hold")?)
+            .map_err(err)
+    }
+
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
     #[wasm_bindgen(js_name = setClipKeepPitch)]
     pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<(), JsError> {
@@ -584,6 +592,7 @@ struct ClipDto<'a> {
     transform: TransformDto,
     speed: u32,
     keep_pitch: bool,
+    freeze: bool,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
@@ -802,6 +811,7 @@ fn view_json(v: &ProjectView) -> String {
                         transform: c.transform.into(),
                         speed: c.speed,
                         keep_pitch: c.keep_pitch,
+                        freeze: c.freeze,
                         transform_keys: c
                             .transform_keys
                             .iter()

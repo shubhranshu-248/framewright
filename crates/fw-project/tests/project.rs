@@ -868,6 +868,46 @@ fn transform_keys_follow_media_time_through_edits() {
 }
 
 #[test]
+fn freeze_frame_holds_a_frame_and_moves_the_rest_later() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(6)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(8), secs(0), secs(2)).unwrap();
+    p.set_clip_speed(&a, 2000).unwrap(); // 0..3 s on the timeline, media 10..16 s
+    let b_start = p.view().clip(&b).unwrap().1.start;
+    let f = p.freeze_frame(&a, secs(1), secs(2)).unwrap();
+    let v = p.view();
+    let (_, still) = v.clip(&f).unwrap();
+    assert!(still.freeze);
+    assert_eq!((still.start, still.duration), (secs(1), secs(2)));
+    // One second in at 2x is media 12 s.
+    assert_eq!(still.source_in, secs(12));
+    assert_eq!(still.source_span(still.duration), Flicks::ZERO);
+    let (_, left) = v.clip(&a).unwrap();
+    assert_eq!(left.duration, secs(1));
+    let track = v.track(&t).unwrap();
+    let right = track
+        .clips
+        .iter()
+        .find(|c| c.id != a && c.id != f && c.id != b)
+        .unwrap();
+    assert_eq!((right.start, right.source_in), (secs(3), secs(12)));
+    assert_eq!(v.clip(&b).unwrap().1.start, b_start + secs(2));
+    assert_eq!(p.set_clip_speed(&f, 500), Err(ProjectError::InvalidSpeed));
+    assert_eq!(
+        p.freeze_frame(&f, secs(2), secs(1)),
+        Err(ProjectError::CannotFreeze)
+    );
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Freeze frame"));
+    assert_eq!(p.view().track(&t).unwrap().clips.len(), 2);
+    // At the clip's first frame it holds without cutting.
+    let f2 = p.freeze_frame(&a, secs(0), secs(1)).unwrap();
+    assert_eq!(p.view().clip(&f2).unwrap().1.source_in, secs(10));
+    assert_eq!(p.view().clip(&a).unwrap().1.start, secs(1));
+}
+
+#[test]
 fn media_can_be_renamed_and_removed_when_unused() {
     let (mut p, m, t) = setup();
     let other = p.add_media(&clip_media("b-roll", 30)).unwrap();
