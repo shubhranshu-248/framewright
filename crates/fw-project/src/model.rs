@@ -142,6 +142,11 @@ pub struct ClipView {
     /// never set. A clip of `duration` on the timeline plays
     /// `source_span(duration)` of its media.
     pub speed: u32,
+    /// Animated transform: keyframes at times in the clip's media (source
+    /// time), sorted. Empty means the fixed `transform` applies. Keyed to
+    /// media time so trims, splits and speed changes leave them on the same
+    /// moments of the picture.
+    pub transform_keys: Vec<TransformKey>,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }
@@ -287,6 +292,13 @@ pub struct Transform {
     pub crop_bottom: i32,
 }
 
+/// One transform keyframe, at a time in the clip's media.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransformKey {
+    pub at: Flicks,
+    pub transform: Transform,
+}
+
 impl Default for Transform {
     fn default() -> Self {
         Self {
@@ -353,6 +365,17 @@ impl Transform {
 
     pub fn is_identity(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Straight-line blend from `self` (f = 0) to `to` (f = 1), rounded.
+    pub fn lerp(&self, to: &Transform, f: f64) -> Transform {
+        let a = self.values();
+        let b = to.values();
+        let mut v = [0; 8];
+        for i in 0..8 {
+            v[i] = (f64::from(a[i]) + (f64::from(b[i]) - f64::from(a[i])) * f).round() as i32;
+        }
+        Transform::from_values(v)
     }
 }
 

@@ -101,6 +101,12 @@ export interface Transform {
   cropBottom: number;
 }
 
+/** A transform keyframe at a time in the clip's media (flicks). */
+export interface TransformKey {
+  at: Flicks;
+  transform: Transform;
+}
+
 export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
   x: 0,
   y: 0,
@@ -145,6 +151,8 @@ export interface ClipView {
   transform?: Transform;
   /** Playback speed in thousandths (100..10000); 1000 when never set. Older views may omit it. */
   speed?: number;
+  /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
+  transformKeys?: TransformKey[];
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -220,6 +228,8 @@ export interface ProjectCore {
   setClipGrade(clip: string, grade: string): void;
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
+  setTransformKey(clip: string, at: number, transform: string): void;
+  deleteTransformKey(clip: string, at?: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;

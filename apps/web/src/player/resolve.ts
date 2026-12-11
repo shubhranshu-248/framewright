@@ -1,5 +1,7 @@
 import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
+import { transformAt } from "./keyframes";
+
 export interface VideoHit {
   clipId: string;
   mediaId: string;
@@ -125,7 +127,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     blend: c.blend ?? "normal",
     title: c.title ?? null,
     grade: c.grade,
-    transform: c.transform,
+    transform: c.transformKeys?.length ? transformAt(c.transformKeys, sourceSecs) : c.transform,
   };
 }
 

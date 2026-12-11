@@ -152,6 +152,16 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }
 
+  /** Add or replace a transform keyframe at media time `at`. */
+  setTransformKey(clip: string, at: Flicks, transform: Transform): void {
+    this.edit(() => this.core.setTransformKey(clip, at, JSON.stringify(transform)));
+  }
+
+  /** Remove the keyframe at media time `at`, or every keyframe when `at` is left out. */
+  deleteTransformKey(clip: string, at?: Flicks): void {
+    this.edit(() => this.core.deleteTransformKey(clip, at));
+  }
+
   /** Position, size, rotation and crop; pass IDENTITY_TRANSFORM to reset. */
   setClipTransform(clip: string, transform: Transform): void {
     this.edit(() => this.core.setClipTransform(clip, JSON.stringify(transform)));

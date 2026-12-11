@@ -161,6 +161,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
         speed: (clip.speed ?? 1000) / 1000,
+        keysPx: (clip.transformKeys ?? []).map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
         peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
@@ -222,6 +223,8 @@ interface ClipBox {
   sourceIn: number;
   /** Source seconds per timeline second. */
   speed: number;
+  /** Where the clip's keyframes sit, in canvas x. */
+  keysPx: number[];
   pxPerSec: number;
   strip?: Filmstrip | undefined;
   peaks?: Uint8Array | undefined;
@@ -276,6 +279,24 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
       if (w > bw + ctx.measureText(b.label).width + 24) ctx.fillText(b.badge, x + w - bw - 6, textY);
     }
     ctx.restore();
+  }
+  // Keyframes: small diamonds along the bottom edge, inside the clip only.
+  if (b.keysPx.length) {
+    ctx.fillStyle = b.accent;
+    ctx.strokeStyle = "rgba(22,24,27,0.9)";
+    ctx.lineWidth = 1;
+    const ky = y + h - 6;
+    for (const kx of b.keysPx) {
+      if (kx < b.x0 - 0.5 || kx > b.x1 + 0.5 || kx < -6 || kx > b.width + 6) continue;
+      ctx.beginPath();
+      ctx.moveTo(kx, ky - 4);
+      ctx.lineTo(kx + 4, ky);
+      ctx.lineTo(kx, ky + 4);
+      ctx.lineTo(kx - 4, ky);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }

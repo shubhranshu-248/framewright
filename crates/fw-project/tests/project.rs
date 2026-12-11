@@ -786,3 +786,51 @@ fn speed_changes_length_moves_later_clips_and_scales_edits() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Speed"));
     assert_eq!(p.view().clip(&b).unwrap().1.start, secs(8));
 }
+
+#[test]
+fn transform_keys_follow_media_time_through_edits() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(10), secs(8)).unwrap();
+    let small = Transform {
+        scale: 500,
+        ..Transform::default()
+    };
+    let big = Transform {
+        scale: 1500,
+        x: 100,
+        ..Transform::default()
+    };
+    p.set_transform_key(&c, secs(16), &big).unwrap();
+    p.set_transform_key(&c, secs(10), &small).unwrap();
+    let keys = p.view().clip(&c).unwrap().1.transform_keys.clone();
+    assert_eq!(
+        keys.iter().map(|k| k.at).collect::<Vec<_>>(),
+        [secs(10), secs(16)]
+    );
+    // Replacing a key keeps one per time.
+    p.set_transform_key(&c, secs(16), &small).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.transform_keys.len(), 2);
+    // Split and speed leave keys on the same media moments.
+    let right = p.split_clip(&c, secs(3)).unwrap();
+    p.set_clip_speed(&right, 2000).unwrap();
+    assert_eq!(
+        p.view().clip(&right).unwrap().1.transform_keys,
+        keys_after(&p, &c)
+    );
+    assert_eq!(small.lerp(&big, 0.5).scale, 1000);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.delete_transform_key(&c, Some(secs(10))).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.transform_keys.len(), 1);
+    p.delete_transform_key(&c, None).unwrap();
+    assert!(p.view().clip(&c).unwrap().1.transform_keys.is_empty());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Delete keyframes"));
+    assert_eq!(
+        p.set_transform_key(&c, secs(-1), &small),
+        Err(ProjectError::NegativeStart)
+    );
+}
+
+fn keys_after(p: &Project, clip: &str) -> Vec<fw_project::TransformKey> {
+    p.view().clip(clip).unwrap().1.transform_keys.clone()
+}
