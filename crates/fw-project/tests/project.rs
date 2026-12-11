@@ -1,6 +1,6 @@
 use fw_project::{
-    Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackKind,
-    Transform, TrimEdge,
+    Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackFx,
+    TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -945,6 +945,28 @@ fn luts_are_stored_in_the_project_and_applied_per_clip() {
         p.set_clip_lut(&c, Some("nope"), 1000),
         Err(ProjectError::UnknownLut("nope".into()))
     );
+}
+
+#[test]
+fn track_eq_and_compressor_are_saved_and_undone() {
+    let (mut p, _m, t) = setup();
+    assert_eq!(p.view().track(&t).unwrap().fx, TrackFx::default());
+    let fx = TrackFx {
+        eq_low: -300,
+        eq_mid: 200,
+        eq_high: 600,
+        compressor: true,
+    };
+    p.set_track_fx(&t, &fx).unwrap();
+    assert_eq!(p.view().track(&t).unwrap().fx, fx);
+    assert_eq!(
+        p.set_track_fx(&t, &TrackFx { eq_low: 1600, ..fx }),
+        Err(ProjectError::InvalidEq)
+    );
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Track EQ"));
+    assert_eq!(p.view().track(&t).unwrap().fx, TrackFx::default());
 }
 
 #[test]

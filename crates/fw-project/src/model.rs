@@ -495,7 +495,22 @@ pub struct TrackView {
     pub flags: TrackFlags,
     /// Fader level in millibels (VOLUME_MIN_MB..=VOLUME_MAX_MB); 0 is unchanged.
     pub volume_mb: i32,
+    /// Sound processing before the fader; flat and off for a new track.
+    pub fx: TrackFx,
 }
+
+/// A track's EQ (low shelf, mid bell, high shelf; millibels of boost or
+/// cut, EQ_RANGE_MB each) and a voice compressor switch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrackFx {
+    pub eq_low: i32,
+    pub eq_mid: i32,
+    pub eq_high: i32,
+    pub compressor: bool,
+}
+
+/// Most boost or cut each EQ band allows, millibels.
+pub const EQ_RANGE_MB: i32 = 1500;
 
 /// How a track plays. `muted` silences its sound (a video track's too),
 /// `solo` plays only soloed tracks' sound while any track is soloed, and

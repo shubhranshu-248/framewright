@@ -23,6 +23,8 @@ export interface AudioClip {
   /** The track it plays on, and that track's fader as linear gain. */
   trackId: string;
   trackGain: number;
+  /** The track's EQ (millibels: low shelf, mid, high shelf) and compressor. */
+  trackFx?: TrackFx;
   /** Source seconds per timeline second. */
   speed: number;
   /** Time-stretch so the pitch stays put; otherwise the pitch follows the speed, like tape. */
@@ -73,6 +75,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
+        trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
@@ -196,13 +199,65 @@ export function peakDb(samples: Float32Array): number {
   return m > 0 ? 20 * Math.log10(m) : Number.NEGATIVE_INFINITY;
 }
 
-/** A gain stage with a stereo meter tapped after it. */
+export interface TrackFx {
+  eq: [number, number, number];
+  compressor: boolean;
+}
+
+/** EQ band corner and centre frequencies, Hz. */
+export const EQ_BANDS = { low: 120, mid: 1000, high: 8000 } as const;
+
+/** Track processing: three EQ bands then a compressor, all in the bus before its fader. */
+interface Fx {
+  input: AudioNode;
+  bands: [BiquadFilterNode, BiquadFilterNode, BiquadFilterNode];
+  comp: DynamicsCompressorNode;
+}
+
+function makeFx(ctx: BaseAudioContext, to: AudioNode, fx: TrackFx | undefined): Fx {
+  const kinds: BiquadFilterType[] = ["lowshelf", "peaking", "highshelf"];
+  const freqs = [EQ_BANDS.low, EQ_BANDS.mid, EQ_BANDS.high];
+  const bands = kinds.map((type, i) => {
+    const b = ctx.createBiquadFilter();
+    b.type = type;
+    b.frequency.value = freqs[i]!;
+    if (type === "peaking") b.Q.value = 0.9;
+    return b;
+  }) as Fx["bands"];
+  const comp = ctx.createDynamicsCompressor();
+  bands[0].connect(bands[1]);
+  bands[1].connect(bands[2]);
+  bands[2].connect(comp);
+  comp.connect(to);
+  const out = { input: bands[0], bands, comp };
+  applyFx(out, fx, null);
+  return out;
+}
+
+/** Set EQ gains and the compressor; with `ctx`, glide so a change while playing does not click. */
+function applyFx(f: Fx, fx: TrackFx | undefined, ctx: BaseAudioContext | null): void {
+  const eq = fx?.eq ?? [0, 0, 0];
+  const set = (p: AudioParam, v: number) => (ctx ? p.setTargetAtTime(v, ctx.currentTime, 0.02) : (p.value = v));
+  f.bands.forEach((b, i) => set(b.gain, eq[i]! / 100));
+  // Off is ratio 1 above a 0 dB threshold: the signal passes unchanged (and every
+  // track keeps the same small look-ahead delay, so tracks stay in sync).
+  const on = !!fx?.compressor;
+  set(f.comp.threshold, on ? -24 : 0);
+  set(f.comp.ratio, on ? 4 : 1);
+  set(f.comp.knee, on ? 6 : 0);
+  f.comp.attack.value = 0.005;
+  f.comp.release.value = 0.2;
+}
+
+/** A gain stage with a stereo meter tapped after it, fed through the track's processing. */
 interface Bus {
+  input: AudioNode;
+  fx: Fx | null;
   gain: GainNode;
   meters: [AnalyserNode, AnalyserNode];
 }
 
-function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: boolean): Bus | GainNode {
+function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: boolean, fx?: TrackFx): Bus | { input: AudioNode; gain: GainNode } {
   const gain = ctx.createGain();
   // Mono sources sound in both ears and show on both meters.
   gain.channelCount = 2;
@@ -210,7 +265,9 @@ function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: b
   gain.channelInterpretation = "speakers";
   gain.gain.value = level;
   gain.connect(to);
-  if (!metered) return gain;
+  const chain = fx ? makeFx(ctx, gain, fx) : null;
+  const input = chain?.input ?? gain;
+  if (!metered) return { input, gain };
   const split = ctx.createChannelSplitter(2);
   gain.connect(split);
   const meters = [0, 1].map((ch) => {
@@ -219,7 +276,7 @@ function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: b
     split.connect(a, ch);
     return a;
   }) as [AnalyserNode, AnalyserNode];
-  return { gain, meters };
+  return { input, fx: chain, gain, meters };
 }
 
 function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
@@ -229,10 +286,10 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
   }) as StereoPeak;
 }
 
-/** Route each clip through its track's fader into `to` (offline export mix). */
-export function trackBuses(ctx: BaseAudioContext, to: AudioNode, clips: readonly AudioClip[]): Map<string, GainNode> {
-  const buses = new Map<string, GainNode>();
-  for (const c of clips) if (!buses.has(c.trackId)) buses.set(c.trackId, makeBus(ctx, to, c.trackGain, false) as GainNode);
+/** Route each clip through its track's EQ, compressor and fader into `to` (offline export mix). */
+export function trackBuses(ctx: BaseAudioContext, to: AudioNode, clips: readonly AudioClip[]): Map<string, AudioNode> {
+  const buses = new Map<string, AudioNode>();
+  for (const c of clips) if (!buses.has(c.trackId)) buses.set(c.trackId, makeBus(ctx, to, c.trackGain, false, c.trackFx ?? { eq: [0, 0, 0], compressor: false }).input);
   return buses;
 }
 
@@ -261,7 +318,7 @@ export class AudioEngine {
       this.master = makeBus(this.ctx, this.ctx.destination, 1, true) as Bus;
       this.gain = this.master.gain;
     }
-    for (const c of clips) this.bus(c.trackId, c.trackGain);
+    for (const c of clips) this.bus(c.trackId, c.trackGain, c.trackFx);
     if (run !== this.run) return;
     this.ctxStart = this.ctx.currentTime + PREROLL_SECS;
     for (const clip of clips) void this.feed(run, clip, sinkFor);
@@ -308,15 +365,22 @@ export class AudioEngine {
     this.buses.clear();
   }
 
-  private bus(trackId: string, level: number): Bus {
+  private bus(trackId: string, level: number, fx?: TrackFx): Bus {
     let b = this.buses.get(trackId);
     if (!b) {
-      b = makeBus(this.ctx!, this.gain!, level, true) as Bus;
+      b = makeBus(this.ctx!, this.gain!, level, true, fx ?? { eq: [0, 0, 0], compressor: false }) as Bus;
       this.buses.set(trackId, b);
     } else {
       b.gain.gain.value = level;
+      if (b.fx && fx) applyFx(b.fx, fx, null);
     }
     return b;
+  }
+
+  /** Change a track's EQ or compressor while playing. */
+  setTrackFx(trackId: string, fx: TrackFx): void {
+    const b = this.buses.get(trackId);
+    if (b?.fx && this.ctx) applyFx(b.fx, fx, this.ctx);
   }
 
   /** Move a track's fader while playing (linear gain), with a short ramp so it does not click. */
@@ -341,7 +405,7 @@ export class AudioEngine {
     if (!sink || run !== this.run) return;
     // Volume and fades ride on one gain node per clip.
     const clipGain = ctx.createGain();
-    clipGain.connect(this.bus(clip.trackId, clip.trackGain).gain);
+    clipGain.connect(this.bus(clip.trackId, clip.trackGain, clip.trackFx).input);
     this.clipGains.add(clipGain);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
