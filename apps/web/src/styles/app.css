@@ -32,7 +32,8 @@ button { font: inherit; color: inherit; }
 }
 .topbar__project { display: flex; align-items: center; gap: var(--fw-space-2); min-width: 0; }
 .topbar__mark { width: 18px; height: 20px; flex: none; }
-.topbar__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar__name { font: inherit; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; color: inherit; padding: 2px 4px; border-radius: 4px; cursor: pointer; max-width: 28vw; }
+.topbar__name:hover, .topbar__name:focus-visible { background: var(--fw-raised); }
 .topbar__saved { color: var(--fw-text-muted); font-size: var(--fw-size-xs); white-space: nowrap; }
 .topbar__saved::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fw-success); margin-right: 6px; vertical-align: 1px; }
 .topbar__actions { display: flex; justify-content: flex-end; gap: var(--fw-space-2); }
@@ -306,3 +307,7 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .markers__row input { background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: 4px; padding: 3px 6px; font: inherit; }
 .transform { display: grid; gap: var(--fw-space-2); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); padding: var(--fw-space-2) var(--fw-space-3) var(--fw-space-3); margin: 0; min-width: 0; }
 .transform legend { padding: 0 var(--fw-space-1); color: var(--fw-text-muted); font-size: 12px; }
+.settings { width: min(520px, 92vw); }
+.settings__grid { display: grid; gap: var(--fw-space-2); margin: var(--fw-space-3) 0; }
+.settings .inspector__row { grid-template-columns: 120px minmax(0, 1fr); }
+.settings .settings__size { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }

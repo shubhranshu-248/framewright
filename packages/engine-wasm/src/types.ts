@@ -217,6 +217,7 @@ export interface ProjectCore {
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
   setClipTransform(clip: string, transform: string): void;
+  setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   addMarker(at: number, name: string): string;

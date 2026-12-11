@@ -705,3 +705,48 @@ fn transform_is_checked_saved_split_and_undone() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Transform"));
     assert!(p.view().clip(&c).unwrap().1.transform.is_identity());
 }
+
+#[test]
+fn settings_change_frame_size_and_rate_in_one_undo_step() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(2), secs(0), secs(4)).unwrap();
+    let vertical = ProjectSettings {
+        name: "  Shorts cut ".into(),
+        width: 1080,
+        height: 1920,
+        fps_num: 60000,
+        fps_den: 1001,
+        ..ProjectSettings::default()
+    };
+    p.set_settings(&vertical).unwrap();
+    let v = p.view();
+    assert_eq!((v.settings.width, v.settings.height), (1080, 1920));
+    assert_eq!((v.settings.fps_num, v.settings.fps_den), (60000, 1001));
+    assert_eq!(v.settings.name, "Shorts cut");
+    assert_eq!(v.clip(&c).unwrap().1.start, secs(2));
+    for bad in [
+        ProjectSettings {
+            width: 1081,
+            ..vertical.clone()
+        },
+        ProjectSettings {
+            height: 0,
+            ..vertical.clone()
+        },
+        ProjectSettings {
+            fps_num: 500,
+            fps_den: 1,
+            ..vertical.clone()
+        },
+        ProjectSettings {
+            name: " ".into(),
+            ..vertical.clone()
+        },
+    ] {
+        assert_eq!(p.set_settings(&bad), Err(ProjectError::InvalidSettings));
+    }
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Project settings"));
+    assert_eq!(p.view().settings.width, 1920);
+}
