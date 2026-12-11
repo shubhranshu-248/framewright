@@ -8,7 +8,7 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 use crate::model::{
     BlendMode, ClipView, Grade, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
     SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackKind, TrackView, Transform,
-    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -46,6 +46,8 @@ pub enum ProjectError {
     InvalidGrade,
     #[error("a position, size, rotation or crop value is out of range")]
     InvalidTransform,
+    #[error("a clip can have at most 512 keyframes")]
+    TooManyKeys,
     #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
     InvalidSpeed,
     #[error(
@@ -629,6 +631,59 @@ impl Project {
         Ok(())
     }
 
+    /// Add a transform keyframe at media time `at` (replacing one already
+    /// there). The first key turns animation on for the clip.
+    pub fn set_transform_key(&mut self, clip: &str, at: Flicks, t: &Transform) -> Result<()> {
+        if !t.is_valid() {
+            return Err(ProjectError::InvalidTransform);
+        }
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if at < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let mut keys = c.transform_keys.clone();
+        keys.retain(|k| k.at != at);
+        keys.push(TransformKey { at, transform: *t });
+        keys.sort_by_key(|k| k.at);
+        if keys.len() > MAX_KEYS {
+            return Err(ProjectError::TooManyKeys);
+        }
+        self.clip_map(clip)?
+            .insert("tf_keys", encode_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Keyframe");
+        Ok(())
+    }
+
+    /// Remove the transform keyframe at media time `at`, or every one when
+    /// `at` is None. With none left, the clip's fixed transform applies.
+    pub fn delete_transform_key(&mut self, clip: &str, at: Option<Flicks>) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = c.transform_keys.clone();
+        match at {
+            Some(at) => keys.retain(|k| k.at != at),
+            None => keys.clear(),
+        }
+        if keys.len() == c.transform_keys.len() {
+            return Ok(());
+        }
+        self.clip_map(clip)?
+            .insert("tf_keys", encode_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit(if at.is_some() {
+            "Delete keyframe"
+        } else {
+            "Delete keyframes"
+        });
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -681,6 +736,11 @@ impl Project {
         }
         if !c.transform.is_identity() {
             write_transform(&m, &c.transform)?;
+        }
+        // Keys are in media time, so both halves keep the same motion.
+        if !c.transform_keys.is_empty() {
+            m.insert("tf_keys", encode_keys(&c.transform_keys).as_str())
+                .map_err(corrupt)?;
         }
         if let Some(title) = &c.title {
             write_title(&m, title)?;
@@ -885,6 +945,7 @@ impl Project {
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
                     grade: read_grade(&c),
                     transform: read_transform(&c),
+                    transform_keys: read_keys(&c),
                     speed: match c.get("speed") {
                         Some(LoroValue::I64(v)) => {
                             (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
@@ -1019,6 +1080,43 @@ fn read_grade(c: &HashMap<String, LoroValue>) -> Grade {
         }
     }
     Grade::from_values(v)
+}
+
+/// Most keyframes on one clip.
+const MAX_KEYS: usize = 512;
+
+/// Keys as text: `at:x,y,scale,rotation,cl,cr,ct,cb` joined by `;`.
+fn encode_keys(keys: &[TransformKey]) -> String {
+    keys.iter()
+        .map(|k| {
+            let v = k.transform.values().map(|n| n.to_string()).join(",");
+            format!("{}:{v}", k.at.raw())
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Keys from text; a malformed or out-of-range key is dropped.
+fn read_keys(c: &HashMap<String, LoroValue>) -> Vec<TransformKey> {
+    let mut keys: Vec<TransformKey> = get_str(c, "tf_keys")
+        .split(';')
+        .filter_map(|part| {
+            let (at, vals) = part.split_once(':')?;
+            let at = Flicks(at.trim().parse::<i64>().ok()?);
+            let nums: Vec<i32> = vals
+                .split(',')
+                .map(|n| n.trim().parse::<i32>())
+                .collect::<std::result::Result<_, _>>()
+                .ok()?;
+            let arr: [i32; 8] = nums.try_into().ok()?;
+            let transform = Transform::from_values(arr);
+            (at >= Flicks::ZERO && transform.is_valid()).then_some(TransformKey { at, transform })
+        })
+        .collect();
+    keys.sort_by_key(|k| k.at);
+    keys.dedup_by_key(|k| k.at);
+    keys.truncate(MAX_KEYS);
+    keys
 }
 
 fn write_transform(m: &LoroMap, t: &Transform) -> Result<()> {

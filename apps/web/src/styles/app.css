@@ -312,3 +312,5 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .settings .inspector__row { grid-template-columns: 120px minmax(0, 1fr); }
 .settings .settings__size { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }
 .inspector__row--speed { grid-template-columns: 64px minmax(0, 1fr) 64px; }
+.transform__keys { display: flex; gap: var(--fw-space-1); flex-wrap: wrap; }
+.transform__key--on { color: var(--fw-accent); border-color: var(--fw-accent); }

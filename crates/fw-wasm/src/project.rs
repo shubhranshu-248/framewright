@@ -247,6 +247,32 @@ impl WasmProject {
         self.inner.set_clip_speed(clip, speed).map_err(err)
     }
 
+    /// Add or replace a transform keyframe at media time `at` (flicks); the
+    /// transform is JSON as for `setClipTransform`.
+    #[wasm_bindgen(js_name = setTransformKey)]
+    pub fn set_transform_key(
+        &mut self,
+        clip: &str,
+        at: f64,
+        transform: &str,
+    ) -> Result<(), JsError> {
+        let t: TransformDto = serde_json::from_str(transform)
+            .map_err(|e| JsError::new(&format!("bad transform values: {e}")))?;
+        self.inner
+            .set_transform_key(clip, flicks(at, "at")?, &t.into())
+            .map_err(err)
+    }
+
+    /// Remove the keyframe at media time `at`, or all of them when `at` is undefined.
+    #[wasm_bindgen(js_name = deleteTransformKey)]
+    pub fn delete_transform_key(&mut self, clip: &str, at: Option<f64>) -> Result<(), JsError> {
+        let at = match at {
+            Some(a) => Some(flicks(a, "at")?),
+            None => None,
+        };
+        self.inner.delete_transform_key(clip, at).map_err(err)
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
@@ -431,7 +457,14 @@ struct ClipDto<'a> {
     grade: GradeDto,
     transform: TransformDto,
     speed: u32,
+    transform_keys: Vec<KeyDto>,
     title: Option<TitleDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct KeyDto {
+    at: i64,
+    transform: TransformDto,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -594,6 +627,14 @@ fn view_json(v: &ProjectView) -> String {
                         grade: c.grade.into(),
                         transform: c.transform.into(),
                         speed: c.speed,
+                        transform_keys: c
+                            .transform_keys
+                            .iter()
+                            .map(|k| KeyDto {
+                                at: k.at.raw(),
+                                transform: k.transform.into(),
+                            })
+                            .collect(),
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,

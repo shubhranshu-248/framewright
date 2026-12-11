@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IDENTITY_TRANSFORM, type ClipView, type Transform } from "@framewright/engine-wasm";
-import { player } from "../../player/playback-store";
-import { useProject } from "../../state/project";
+import { player, usePlayback } from "../../player/playback-store";
+import { sourceAt, timelineAt, transformAt } from "../../player/keyframes";
+import { useProject, useProjectView } from "../../state/project";
 
 interface Control {
   key: keyof Transform;
@@ -36,24 +37,78 @@ function same(a: Transform, b: Transform): boolean {
  * viewer; releasing saves one undo step. Double-click a slider to reset it.
  */
 export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn: () => void) => void }) {
-  const saved = clip.transform ?? IDENTITY_TRANSFORM;
+  const t = usePlayback((s) => s.t);
+  const keys = clip.transformKeys ?? [];
+  const animated = keys.length > 0;
+  const view = useProjectView();
+  const fps = view ? view.fpsNum / view.fpsDen : 30;
+  const inside = t >= clip.start / 705_600_000 && t < (clip.start + clip.duration) / 705_600_000;
+  // The media time under the playhead, snapped onto a key within half a frame.
+  const rawAt = sourceAt(clip, t);
+  const halfFrame = (705_600_000 / fps / 2) * ((clip.speed ?? 1000) / 1000);
+  const keyHere = keys.find((k) => Math.abs(k.at - rawAt) <= halfFrame) ?? null;
+  const at = keyHere ? keyHere.at : rawAt;
+  const saved = animated ? (transformAt(keys, at / 705_600_000) ?? IDENTITY_TRANSFORM) : (clip.transform ?? IDENTITY_TRANSFORM);
   const [draft, setDraft] = useState<Transform>(saved);
-  useEffect(() => setDraft(clip.transform ?? IDENTITY_TRANSFORM), [clip.id, clip.transform]);
+  const dragging = useRef(false);
+  const savedKey = Object.values(saved).join(",");
+  useEffect(() => {
+    if (!dragging.current) setDraft(saved);
+  }, [clip.id, savedKey]);
   useEffect(() => () => player()?.previewTransform(null, null), [clip.id]);
 
+  const session = () => useProject.getState().session;
   const change = (next: Transform) => {
+    dragging.current = true;
     setDraft(next);
     player()?.previewTransform(clip.id, next);
   };
   const commit = (next: Transform = draft) => {
+    dragging.current = false;
     player()?.previewTransform(null, null);
     if (same(next, saved)) return;
-    onEdit(() => useProject.getState().session?.setClipTransform(clip.id, next));
+    if (animated) {
+      if (!inside) {
+        useProject.setState({ notice: "Move the playhead onto the clip to set a keyframe" });
+        setDraft(saved);
+        return;
+      }
+      onEdit(() => session()?.setTransformKey(clip.id, at, next));
+    } else onEdit(() => session()?.setClipTransform(clip.id, next));
+  };
+  const jump = (dir: 1 | -1) => {
+    const times = keys.map((k) => timelineAt(clip, k.at));
+    const target = dir > 0 ? times.find((x) => x > t + 1e-6) : [...times].reverse().find((x) => x < t - 1e-6);
+    if (target !== undefined) void player()?.seek(target);
   };
 
   return (
     <fieldset className="transform">
-      <legend>Transform</legend>
+      <legend>Transform{animated ? ` · ${keys.length} keyframe${keys.length > 1 ? "s" : ""}` : ""}</legend>
+      <div className="transform__keys">
+        <button type="button" className="btn" aria-label="Previous keyframe" disabled={!animated} onClick={() => jump(-1)}>
+          ◀
+        </button>
+        <button
+          type="button"
+          className={`btn transform__key${keyHere ? " transform__key--on" : ""}`}
+          disabled={!inside}
+          title={keyHere ? "Remove the keyframe at the playhead" : "Add a keyframe at the playhead with these values"}
+          onClick={() =>
+            onEdit(() => (keyHere ? session()?.deleteTransformKey(clip.id, keyHere.at) : session()?.setTransformKey(clip.id, at, draft)))
+          }
+        >
+          ◆ {keyHere ? "Remove keyframe" : "Keyframe"}
+        </button>
+        <button type="button" className="btn" aria-label="Next keyframe" disabled={!animated} onClick={() => jump(1)}>
+          ▶
+        </button>
+        {animated ? (
+          <button type="button" className="btn" title="Remove all keyframes; the clip keeps its fixed transform" onClick={() => onEdit(() => session()?.deleteTransformKey(clip.id))}>
+            Clear
+          </button>
+        ) : null}
+      </div>
       {TRANSFORM_CONTROLS.map((c) => (
         <label key={c.key} className="inspector__row">
           <span>{c.label}</span>
