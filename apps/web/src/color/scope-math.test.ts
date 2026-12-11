@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VECTOR_SIZE, WAVE_ROWS, cellLevel, luma709, parade, vectorPoint, vectorscope, waveform } from "./scopes";
+import { VECTOR_SIZE, WAVE_ROWS, cellLevel, luma709, parade, vectorPoint, vectorscope, waveform } from "./scope-math";
 
 /** A w×h frame filled with one colour. */
 function flat(w: number, h: number, rgb: [number, number, number]): Uint8ClampedArray {
