@@ -230,6 +230,7 @@ export interface ProjectCore {
   setClipSpeed(clip: string, speed: number): void;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
+  pasteClips(items: string): string;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;

@@ -834,3 +834,41 @@ fn transform_keys_follow_media_time_through_edits() {
 fn keys_after(p: &Project, clip: &str) -> Vec<fw_project::TransformKey> {
     p.view().clip(clip).unwrap().1.transform_keys.clone()
 }
+
+#[test]
+fn paste_copies_every_setting_in_one_undo_step() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(5), secs(4)).unwrap();
+    p.set_clip_volume(&a, -600).unwrap();
+    p.set_clip_speed(&a, 2000).unwrap();
+    let pip = Transform {
+        scale: 400,
+        ..Transform::default()
+    };
+    p.set_transform_key(&a, secs(6), &pip).unwrap();
+    let ids = p.paste_clips(&[(a.clone(), t.clone(), secs(10))]).unwrap();
+    let v = p.view();
+    let (_, src) = v.clip(&a).unwrap();
+    let (_, copy) = v.clip(&ids[0]).unwrap();
+    assert_eq!(copy.start, secs(10));
+    assert_eq!(
+        (copy.source_in, copy.duration, copy.volume_mb, copy.speed),
+        (src.source_in, src.duration, src.volume_mb, src.speed)
+    );
+    assert_eq!(copy.transform_keys, src.transform_keys);
+    // Overlaps are refused, including between the pasted clips.
+    assert_eq!(
+        p.paste_clips(&[(a.clone(), t.clone(), secs(1))]),
+        Err(ProjectError::Overlap(a.clone()))
+    );
+    assert!(
+        p.paste_clips(&[
+            (a.clone(), t.clone(), secs(20)),
+            (a.clone(), t.clone(), secs(21))
+        ])
+        .is_err()
+    );
+    assert_eq!(p.view().tracks[0].clips.len(), 2);
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Paste clip"));
+    assert_eq!(p.view().tracks[0].clips.len(), 1);
+}

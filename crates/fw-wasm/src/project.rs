@@ -273,6 +273,20 @@ impl WasmProject {
         self.inner.delete_transform_key(clip, at).map_err(err)
     }
 
+    /// Copy clips to new places as one step. `items` is JSON
+    /// `[[clipId, trackId, startFlicks], ...]`; returns the new ids as JSON.
+    #[wasm_bindgen(js_name = pasteClips)]
+    pub fn paste_clips(&mut self, items: &str) -> Result<String, JsError> {
+        let raw: Vec<(String, String, f64)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad paste list: {e}")))?;
+        let mut list = Vec::with_capacity(raw.len());
+        for (c, t, s) in raw {
+            list.push((c, t, flicks(s, "start")?));
+        }
+        let ids = self.inner.paste_clips(&list).map_err(err)?;
+        serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
