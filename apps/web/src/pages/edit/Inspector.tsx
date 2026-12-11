@@ -14,10 +14,12 @@ function formatDb(db: number): string {
 export function Inspector() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
-  let found: { trackKind: string; clip: NonNullable<typeof view>["tracks"][number]["clips"][number] } | null = null;
+  let found: { trackKind: string; clip: NonNullable<typeof view>["tracks"][number]["clips"][number]; afterCut: boolean } | null = null;
   for (const t of view?.tracks ?? []) {
-    const c = t.clips.find((x) => x.id === selected);
-    if (c) found = { trackKind: t.kind, clip: c };
+    const i = t.clips.findIndex((x) => x.id === selected);
+    const c = t.clips[i];
+    const prev = t.clips[i - 1];
+    if (c) found = { trackKind: t.kind, clip: c, afterCut: !!prev && prev.start + prev.duration === c.start };
   }
   const clip = found?.clip ?? null;
   const media = view?.media.find((m) => m.id === clip?.media) ?? null;
@@ -25,6 +27,8 @@ export function Inspector() {
   const [db, setDb] = useState(0);
   const [fadeIn, setFadeIn] = useState("0");
   const [fadeOut, setFadeOut] = useState("0");
+  const [dissolve, setDissolve] = useState("0");
+  useEffect(() => setDissolve(flicksToSeconds(clip?.dissolve ?? 0).toFixed(2)), [clip?.id, clip?.dissolve]);
   useEffect(() => setOpacity(Math.round((clip?.opacity ?? 1000) / 10)), [clip?.id, clip?.opacity]);
   useEffect(() => setDb((clip?.volumeMb ?? 0) / 100), [clip?.id, clip?.volumeMb]);
   useEffect(() => {
@@ -60,6 +64,16 @@ export function Inspector() {
       return;
     }
     tryEdit(() => session()?.setClipFades(clip.id, inF, outF));
+  };
+  const commitDissolve = () => {
+    const d = secondsToFlicks(Math.max(0, Number(dissolve) || 0));
+    if (d === (clip.dissolve ?? 0)) return;
+    if (d > clip.duration) {
+      useProject.setState({ notice: "A dissolve cannot be longer than the clip" });
+      setDissolve(flicksToSeconds(clip.dissolve ?? 0).toFixed(2));
+      return;
+    }
+    tryEdit(() => session()?.setClipDissolve(clip.id, d));
   };
   const isVideo = found.trackKind === "video";
   const title = clip.title ?? null;
@@ -146,8 +160,25 @@ export function Inspector() {
           />
         </label>
       </div>
+      {isVideo ? (
+        <label className="inspector__row">
+          <span>Dissolve</span>
+          <input
+            type="number"
+            min={0}
+            step={0.1}
+            value={dissolve}
+            disabled={!found.afterCut}
+            onChange={(e) => setDissolve(e.target.value)}
+            onBlur={commitDissolve}
+            onKeyDown={(e) => e.key === "Enter" && commitDissolve()}
+            title={found.afterCut ? "Seconds of cross-dissolve from the clip before" : "Needs a clip right before this one on the track"}
+          />
+        </label>
+      ) : null}
       <p className="inspector__hint">
-        Fades are in seconds.
+        Fades and dissolves are in seconds.
+        {isVideo ? " A dissolve blends in from the clip just before this one." : ""}
         {isVideo ? " Picture fades through black, or into the track below." : ""}
         {hasSound ? " Sound fades with it." : ""}
       </p>

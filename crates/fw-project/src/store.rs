@@ -39,6 +39,8 @@ pub enum ProjectError {
     InvalidVolume(i32),
     #[error("fades cannot be negative or longer than the clip together")]
     InvalidFade,
+    #[error("a dissolve cannot be negative or longer than the clip")]
+    InvalidDissolve,
     #[error("titles go on video tracks")]
     TitleNeedsVideoTrack,
     #[error("this clip is not a title")]
@@ -366,6 +368,26 @@ impl Project {
         Ok(())
     }
 
+    /// Set the cross-dissolve into a clip from the one before it (zero for a
+    /// straight cut).
+    pub fn set_clip_dissolve(&mut self, clip: &str, length: Flicks) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if length < Flicks::ZERO || length > c.duration {
+            return Err(ProjectError::InvalidDissolve);
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("dissolve", length.raw()).map_err(corrupt)?;
+        self.commit(if length == Flicks::ZERO {
+            "Remove dissolve"
+        } else {
+            "Dissolve"
+        });
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -578,6 +600,7 @@ impl Project {
                         as i32,
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
+                    dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
                     title: read_title(&c),
                 }));
         }
@@ -694,6 +717,7 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
 fn fit_fades(mut c: ClipView) -> ClipView {
     c.fade_in = c.fade_in.min(c.duration);
     c.fade_out = c.fade_out.min(c.duration - c.fade_in);
+    c.dissolve = c.dissolve.min(c.duration);
     c
 }
 

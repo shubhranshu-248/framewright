@@ -33,7 +33,7 @@ export function SourceViewer() {
   // A one-clip timeline holding the whole file.
   const sourceView = useMemo<ProjectView | null>(() => {
     if (!view || !media) return null;
-    const clip = { id: "source", media: media.id, start: 0, sourceIn: 0, duration: media.duration, opacity: 1000, blend: "normal" as const, volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+    const clip = { id: "source", media: media.id, start: 0, sourceIn: 0, duration: media.duration, opacity: 1000, blend: "normal" as const, volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 };
     return {
       ...view,
       tracks: [

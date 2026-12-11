@@ -104,6 +104,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
   }
 
+  /** Cross-dissolve from the clip before; 0 makes it a straight cut again. */
+  setClipDissolve(clip: string, length: Flicks): void {
+    this.edit(() => this.core.setClipDissolve(clip, length));
+  }
+
   /**
    * Add a title at `at` lasting `duration`: on `trackId` when given and
    * free there, else on the highest video track with room, else on a new

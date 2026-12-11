@@ -117,8 +117,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     ctx.fillStyle = row.track.id === scene.target ? theme.laneTarget : theme.lane;
     ctx.fillRect(0, row.y, width, row.h);
     const colour = row.track.kind === "video" ? theme.video : theme.audio;
-    for (const clip of row.track.clips) {
+    row.track.clips.forEach((clip, i) => {
       const moving = scene.ghost?.clipId === clip.id;
+      const prev = i > 0 ? row.track.clips[i - 1]! : null;
+      const dissolves = row.track.kind === "video" && !!prev && prev.start + prev.duration === clip.start;
       const s = span(clip);
       drawClip(ctx, theme, {
         x0: xOf(vp, s.start),
@@ -137,8 +139,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         fadeInPx: flicksToSeconds(clip.fadeIn ?? 0) * vp.pxPerSec,
         fadeOutPx: flicksToSeconds(clip.fadeOut ?? 0) * vp.pxPerSec,
         gainDb: (clip.volumeMb ?? 0) / 100,
+        dissolvePx: dissolves ? flicksToSeconds(clip.dissolve ?? 0) * vp.pxPerSec : 0,
+        accent: theme.accent,
       });
-    }
+    });
   }
 
   // Where a dragged clip would land.
@@ -192,6 +196,9 @@ interface ClipBox {
   fadeInPx: number;
   fadeOutPx: number;
   gainDb: number;
+  /** Width of the dissolve into this clip, 0 for a straight cut. */
+  dissolvePx: number;
+  accent: string;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {

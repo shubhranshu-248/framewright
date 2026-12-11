@@ -7,11 +7,11 @@ const view: ProjectView = {
   media: [],
   tracks: [
     { id: "v1", kind: "video", name: "V1", clips: [
-      { id: "a", media: "m1", start: 0, sourceIn: 2 * S, duration: 5 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
-      { id: "b", media: "m2", start: 5 * S, sourceIn: 0, duration: 3 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
+      { id: "a", media: "m1", start: 0, sourceIn: 2 * S, duration: 5 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 },
+      { id: "b", media: "m2", start: 5 * S, sourceIn: 0, duration: 3 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 },
     ] },
-    { id: "a1", kind: "audio", name: "A1", clips: [{ id: "x", media: "m3", start: 0, sourceIn: 0, duration: 12 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
-    { id: "v2", kind: "video", name: "V2", clips: [{ id: "c", media: "m4", start: 6 * S, sourceIn: S, duration: S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
+    { id: "a1", kind: "audio", name: "A1", clips: [{ id: "x", media: "m3", start: 0, sourceIn: 0, duration: 12 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 }] },
+    { id: "v2", kind: "video", name: "V2", clips: [{ id: "c", media: "m4", start: 6 * S, sourceIn: S, duration: S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 }] },
   ],
 };
 
@@ -37,5 +37,25 @@ describe("timeline lookup", () => {
     expect(timecode(0, 30, 1)).toBe("00:00:00:00");
     expect(timecode(61.5, 30, 1)).toBe("00:01:01:15");
     expect(timecode(3600 + 1 / 30, 30, 1)).toBe("01:00:00:01");
+  });
+  it("dissolves from the clip before the cut", () => {
+    const v1 = view.tracks[0]!;
+    const withDissolve: ProjectView = {
+      ...view,
+      media: [{ id: "m1", name: "a", fingerprint: "a", duration: 7.5 * S, hasVideo: true, hasAudio: false }] as ProjectView["media"],
+      tracks: [{ ...v1, clips: [v1.clips[0]!, { ...v1.clips[1]!, dissolve: 2 * S }] }],
+    };
+    // Before the cut, the outgoing clip's decoder is told to run on past it.
+    expect(videoLayersAt(withDissolve, 4)[0]).toMatchObject({ clipId: "a", clipEndSecs: 7 });
+    // Halfway: the outgoing clip underneath at full strength, the new one at half.
+    const mid = videoLayersAt(withDissolve, 6);
+    expect(mid.map((l) => [l.clipId, l.opacity])).toEqual([["a", 1], ["b", 0.5]]);
+    // Source time carries on past the out point but holds at the end of the media.
+    expect(mid[0]!.sourceSecs).toBeCloseTo(7.5 - 1e-3);
+    expect(videoLayersAt(withDissolve, 5.5)[0]!.sourceSecs).toBeCloseTo(7.5);
+    expect(videoLayersAt(withDissolve, 7).map((l) => l.clipId)).toEqual(["b"]);
+    // A gap before the clip means there is nothing to dissolve from.
+    const gapped: ProjectView = { ...withDissolve, tracks: [{ ...v1, clips: [v1.clips[0]!, { ...v1.clips[1]!, start: 6 * S, dissolve: 2 * S }] }] };
+    expect(videoLayersAt(gapped, 6.5).map((l) => [l.clipId, l.opacity])).toEqual([["b", 1]]);
   });
 });

@@ -127,6 +127,12 @@ pub struct ClipView {
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
     pub fade_out: Flicks,
+    /// Cross-dissolve from the clip just before this one on the same track:
+    /// over this long from the clip's start, the picture before the cut
+    /// carries on underneath (from its media past the out point) while this
+    /// clip fades up over it. Zero for a straight cut. Never longer than the
+    /// clip.
+    pub dissolve: Flicks,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }

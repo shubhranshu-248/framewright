@@ -51,6 +51,8 @@ export interface ClipView {
   volumeMb: number;
   fadeIn: Flicks;
   fadeOut: Flicks;
+  /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
+  dissolve: Flicks;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -103,6 +105,7 @@ export interface ProjectCore {
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
+  setClipDissolve(clip: string, length: number): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;
