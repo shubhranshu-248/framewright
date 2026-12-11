@@ -6,10 +6,10 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, DISSOLVE_KINDS, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MarkerView,
-    MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL,
-    TitleStyle, TrackFlags, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
-    VOLUME_MIN_MB,
+    BlendMode, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo,
+    MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN,
+    SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -59,6 +59,8 @@ pub enum ProjectError {
         "a freeze frame needs a video or audio clip (not a title or another freeze) and a time inside it"
     )]
     CannotFreeze,
+    #[error("each EQ band must be between -15 dB and +15 dB")]
+    InvalidEq,
     #[error("a LUT needs a name, 2 to 65 points per side and size³ × 3 values")]
     InvalidLut,
     #[error("unknown LUT {0}")]
@@ -406,6 +408,22 @@ impl Project {
         };
         t.insert("volume", i64::from(millibels)).map_err(corrupt)?;
         self.commit("Track volume");
+        Ok(())
+    }
+
+    /// Set a track's EQ and compressor (one undo step).
+    pub fn set_track_fx(&mut self, track: &str, fx: &TrackFx) -> Result<()> {
+        let ok = |v: i32| (-EQ_RANGE_MB..=EQ_RANGE_MB).contains(&v);
+        if !ok(fx.eq_low) || !ok(fx.eq_mid) || !ok(fx.eq_high) {
+            return Err(ProjectError::InvalidEq);
+        }
+        let t = self.track_map(track)?;
+        t.insert("eq_low", i64::from(fx.eq_low)).map_err(corrupt)?;
+        t.insert("eq_mid", i64::from(fx.eq_mid)).map_err(corrupt)?;
+        t.insert("eq_high", i64::from(fx.eq_high))
+            .map_err(corrupt)?;
+        t.insert("comp", fx.compressor).map_err(corrupt)?;
+        self.commit("Track EQ");
         Ok(())
     }
 
@@ -1588,6 +1606,12 @@ impl Project {
                     volume_mb: get_i64(&t, "volume")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
+                    fx: TrackFx {
+                        eq_low: eq_band(&t, "eq_low"),
+                        eq_mid: eq_band(&t, "eq_mid"),
+                        eq_high: eq_band(&t, "eq_high"),
+                        compressor: matches!(t.get("comp"), Some(LoroValue::Bool(true))),
+                    },
                     id,
                 })
             })
@@ -1685,6 +1709,10 @@ fn check_free(
         }
     }
     Ok(())
+}
+
+fn eq_band(t: &HashMap<String, LoroValue>, key: &str) -> i32 {
+    get_i64(t, key).clamp(i64::from(-EQ_RANGE_MB), i64::from(EQ_RANGE_MB)) as i32
 }
 
 fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {

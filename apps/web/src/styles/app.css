@@ -349,3 +349,9 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .lut { display: grid; gap: var(--fw-space-2); margin-top: var(--fw-space-3); }
 .lut__row { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .lut__row select { grid-column: 2; }
+.strip { grid-template-rows: auto auto auto auto auto; min-width: 112px; }
+.eq { display: grid; gap: 4px; width: 100%; border-top: 1px solid var(--fw-border); padding-top: 6px; }
+.eq__band { display: grid; grid-template-columns: 30px 1fr; align-items: center; font-size: var(--fw-size-xs); color: var(--fw-text-muted); }
+.eq__band input { width: 100%; min-width: 0; accent-color: var(--fw-accent); }
+.eq__band output { grid-column: 2; text-align: right; font-size: 10px; }
+.eq__comp { width: auto; padding: 0 8px; justify-self: center; }

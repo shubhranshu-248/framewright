@@ -213,6 +213,10 @@ export interface TrackView {
   hidden?: boolean;
   /** Fader in millibels, -6000..1200; 0 = unchanged. */
   volumeMb?: number;
+  /** EQ low shelf, mid bell, high shelf in millibels (-1500..1500). Older views may omit it. */
+  eq?: [number, number, number];
+  /** Voice compressor on. */
+  compressor?: boolean;
   clips: ClipView[];
 }
 
@@ -297,6 +301,7 @@ export interface ProjectCore {
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
+  setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean): void;
   addMarker(at: number, name: string): string;
   setMarker(id: string, at: number, name: string): void;
   deleteMarker(id: string): void;

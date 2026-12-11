@@ -3,7 +3,7 @@ import type { ProjectView, TrackView } from "@framewright/engine-wasm";
 import { Panel } from "./Panel";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
-import { dbToGain, type StereoPeak } from "../player/audio";
+import { EQ_BANDS, dbToGain, type StereoPeak } from "../player/audio";
 import { useProject, useProjectView } from "../state/project";
 import { useView } from "../state/view";
 
@@ -158,6 +158,80 @@ function Strip({ track, meterRef, player }: { track: TrackView; meterRef: (el: H
           S
         </button>
       </div>
+      <TrackEq track={track} player={player} />
+    </div>
+  );
+}
+
+const BANDS = [
+  { label: "Low", hint: `Low shelf at ${EQ_BANDS.low} Hz: body and rumble` },
+  { label: "Mid", hint: `Bell at ${EQ_BANDS.mid / 1000} kHz: presence, honk` },
+  { label: "High", hint: `High shelf at ${EQ_BANDS.high / 1000} kHz: air and hiss` },
+] as const;
+
+/** Three EQ bands and a voice compressor for one track; changes are heard while playing and saved on release. */
+function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<Player | null> }) {
+  const saved = track.eq ?? [0, 0, 0];
+  const [eq, setEq] = useState<[number, number, number]>(saved);
+  const key = saved.join(",");
+  useEffect(() => setEq(track.eq ?? [0, 0, 0]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comp = !!track.compressor;
+  const commit = (next: [number, number, number], compressor: boolean) => {
+    if (next.join(",") === key && compressor === comp) return;
+    try {
+      useProject.getState().session?.setTrackFx(track.id, next, compressor);
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const change = (i: number, v: number) => {
+    const next = [...eq] as [number, number, number];
+    next[i] = v;
+    setEq(next);
+    player.current?.setTrackFx(track.id, { eq: next, compressor: comp });
+  };
+  return (
+    <div className="eq" role="group" aria-label={`${track.name} EQ`}>
+      {BANDS.map((b, i) => (
+        <label key={b.label} className="eq__band" title={`${b.hint}. Double-click to reset.`}>
+          <span>{b.label}</span>
+          <input
+            type="range"
+            min={-1500}
+            max={1500}
+            step={50}
+            value={eq[i]}
+            aria-label={`${track.name} ${b.label} EQ`}
+            onChange={(e) => change(i, Number(e.target.value))}
+            onPointerUp={() => commit(eq, comp)}
+            onKeyUp={() => commit(eq, comp)}
+            onDoubleClick={() => {
+              const next = [...eq] as [number, number, number];
+              next[i] = 0;
+              setEq(next);
+              player.current?.setTrackFx(track.id, { eq: next, compressor: comp });
+              commit(next, comp);
+            }}
+          />
+          <output className="timecode">
+            {eq[i]! > 0 ? "+" : ""}
+            {(eq[i]! / 100).toFixed(1)}
+          </output>
+        </label>
+      ))}
+      <button
+        type="button"
+        className="tl__switch eq__comp"
+        aria-pressed={comp}
+        aria-label={`${track.name} voice compressor`}
+        title="Voice compressor: evens out loud and quiet words (4:1 above -24 dB)"
+        onClick={() => {
+          player.current?.setTrackFx(track.id, { eq, compressor: !comp });
+          commit(eq, !comp);
+        }}
+      >
+        Comp
+      </button>
     </div>
   );
 }

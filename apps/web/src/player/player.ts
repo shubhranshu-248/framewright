@@ -1,6 +1,6 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
 import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
-import { AudioEngine, audioClipsFrom } from "./audio";
+import { AudioEngine, audioClipsFrom, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
 import { drawnImage, isDrawn } from "./title";
@@ -224,6 +224,11 @@ export class Player {
   /** Peak meters of the master and each track (dBFS), for the Audio page. */
   meters() {
     return this.audio.meters();
+  }
+
+  /** Change a track's EQ or compressor while playing; the project value is set separately. */
+  setTrackFx(trackId: string, fx: TrackFx): void {
+    this.audio.setTrackFx(trackId, fx);
   }
 
   /** Move a track fader while playing; the project value is set separately. */

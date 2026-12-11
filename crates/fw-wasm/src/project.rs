@@ -452,6 +452,29 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Track EQ (millibels per band, -1500..=1500) and voice compressor.
+    #[wasm_bindgen(js_name = setTrackFx)]
+    pub fn set_track_fx(
+        &mut self,
+        track: &str,
+        eq_low: i32,
+        eq_mid: i32,
+        eq_high: i32,
+        compressor: bool,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_track_fx(
+                track,
+                &fw_project::TrackFx {
+                    eq_low,
+                    eq_mid,
+                    eq_high,
+                    compressor,
+                },
+            )
+            .map_err(err)
+    }
+
     /// Track fader in millibels (-6000..=1200).
     #[wasm_bindgen(js_name = setTrackVolume)]
     pub fn set_track_volume(&mut self, track: &str, millibels: i32) -> Result<(), JsError> {
@@ -608,6 +631,8 @@ struct TrackDto<'a> {
     solo: bool,
     hidden: bool,
     volume_mb: i32,
+    eq: [i32; 3],
+    compressor: bool,
     clips: Vec<ClipDto<'a>>,
 }
 
@@ -831,6 +856,8 @@ fn view_json(v: &ProjectView) -> String {
                 solo: t.flags.solo,
                 hidden: t.flags.hidden,
                 volume_mb: t.volume_mb,
+                eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
+                compressor: t.fx.compressor,
                 clips: t
                     .clips
                     .iter()
