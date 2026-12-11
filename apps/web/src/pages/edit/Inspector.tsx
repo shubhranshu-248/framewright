@@ -129,8 +129,20 @@ export function Inspector() {
           <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />
         </>
       ) : null}
-      {title ? null : <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />}
-      {hasSound && (clip.speed ?? 1000) !== 1000 ? (
+      {clip.freeze ? (
+        <p className="inspector__hint">Freeze frame: holds one picture, without sound. Trim its end to hold it longer or shorter.</p>
+      ) : title ? null : (
+        <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
+      )}
+      {isVideo && !title && !clip.freeze ? (
+        <div className="inspector__row">
+          <span />
+          <button type="button" className="btn" title="Hold the picture at the playhead for 2 seconds (Shift+F)" onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.freezeAtPlayhead())}>
+            Freeze frame at playhead
+          </button>
+        </div>
+      ) : null}
+      {hasSound && !clip.freeze && (clip.speed ?? 1000) !== 1000 ? (
         <div className="inspector__row">
           <span>Pitch</span>
           <label className="inspector__check">

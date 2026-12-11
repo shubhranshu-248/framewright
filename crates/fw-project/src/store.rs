@@ -55,6 +55,10 @@ pub enum ProjectError {
     MediaInUse(String),
     #[error("a media name must be 1 to 200 characters")]
     InvalidMediaName,
+    #[error(
+        "a freeze frame needs a video or audio clip (not a title or another freeze) and a time inside it"
+    )]
+    CannotFreeze,
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -686,7 +690,7 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        if !(SPEED_MIN..=SPEED_MAX).contains(&speed) || c.title.is_some() {
+        if !(SPEED_MIN..=SPEED_MAX).contains(&speed) || c.title.is_some() || c.freeze {
             return Err(ProjectError::InvalidSpeed);
         }
         let span = c.source_span(c.duration);
@@ -1099,6 +1103,82 @@ impl Project {
     /// inside it. The left part keeps the clip's id; the right part is a new
     /// clip with the same media, opacity and blend. Returns the new id.
     pub fn split_clip(&mut self, clip: &str, at: Flicks) -> Result<String> {
+        let id = self.split_uncommitted(clip, at)?;
+        self.commit("Split clip");
+        Ok(id)
+    }
+
+    /// Hold the frame of `clip` at timeline time `at` for `hold`: the clip is
+    /// cut there, a still of that frame goes in, and the rest of the track
+    /// moves later by `hold`. One undo step. Returns the still's id.
+    pub fn freeze_frame(&mut self, clip: &str, at: Flicks, hold: Flicks) -> Result<String> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if c.title.is_some()
+            || c.freeze
+            || t.kind != TrackKind::Video
+            || at < c.start
+            || at >= c.end()
+        {
+            return Err(ProjectError::CannotFreeze);
+        }
+        if hold <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        let track = t.id.clone();
+        let c = c.clone();
+        let later: Vec<(String, Flicks)> = t
+            .clips
+            .iter()
+            .filter(|o| o.id != c.id && o.start >= at)
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
+        // The part from `at` on, which moves later with the rest.
+        let right = if at > c.start {
+            self.split_uncommitted(clip, at)?
+        } else {
+            clip.to_string()
+        };
+        for (id, s) in later.into_iter().chain([(right, at)]) {
+            self.clip_map(&id)?
+                .insert("start", (s + hold).raw())
+                .map_err(corrupt)?;
+        }
+        let id = self.new_id("c");
+        let m = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("track", track.as_str()).map_err(corrupt)?;
+        m.insert("media", c.media.as_str()).map_err(corrupt)?;
+        m.insert("start", at.raw()).map_err(corrupt)?;
+        m.insert(
+            "source_in",
+            (c.source_in + c.source_span(at - c.start)).raw(),
+        )
+        .map_err(corrupt)?;
+        m.insert("duration", hold.raw()).map_err(corrupt)?;
+        m.insert("freeze", true).map_err(corrupt)?;
+        m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
+        m.insert("blend", c.blend.as_str()).map_err(corrupt)?;
+        if !c.grade.is_neutral() {
+            write_grade(&m, &c.grade)?;
+        }
+        if !c.transform.is_identity() {
+            write_transform(&m, &c.transform)?;
+        }
+        if !c.transform_keys.is_empty() {
+            m.insert("tf_keys", encode_keys(&c.transform_keys).as_str())
+                .map_err(corrupt)?;
+        }
+        self.commit("Freeze frame");
+        Ok(id)
+    }
+
+    fn split_uncommitted(&mut self, clip: &str, at: Flicks) -> Result<String> {
         let view = self.view();
         let (t, c) = view
             .clip(clip)
@@ -1128,6 +1208,9 @@ impl Project {
         }
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
+        }
+        if c.freeze {
+            m.insert("freeze", true).map_err(corrupt)?;
         }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
@@ -1162,7 +1245,6 @@ impl Project {
         self.clip_map(clip)?
             .insert("fade_out", 0i64)
             .map_err(corrupt)?;
-        self.commit("Split clip");
         Ok(id)
     }
 
@@ -1371,6 +1453,7 @@ impl Project {
                         }
                         _ => SPEED_NORMAL,
                     },
+                    freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     title: read_title(&c),
                 }));

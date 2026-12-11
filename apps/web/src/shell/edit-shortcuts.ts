@@ -78,6 +78,38 @@ export function rippleToPlayhead(edge: "head" | "tail"): boolean {
   return true;
 }
 
+/** Seconds a freeze frame holds by default. */
+export const FREEZE_SECS = 2;
+
+/**
+ * Hold the picture under the playhead for two seconds (Shift+F): the
+ * selected clip if the playhead is on it, else the top video clip there.
+ */
+export function freezeAtPlayhead(): boolean {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  const at = secondsToFlicks(usePlayback.getState().t);
+  const view = session.view();
+  const selected = useSelection.getState().clip;
+  const under = view.tracks
+    .filter((t) => t.kind === "video")
+    .flatMap((t) => t.clips.filter((c) => !c.title && !c.freeze && c.start <= at && at < c.start + c.duration));
+  const c = under.find((u) => u.id === selected) ?? under[0];
+  if (!c) {
+    useProject.setState({ notice: "No video clip under the playhead to freeze" });
+    return false;
+  }
+  try {
+    const id = session.freezeFrame(c.id, at, secondsToFlicks(FREEZE_SECS));
+    useSelection.getState().select(id);
+    useProject.setState({ notice: `Froze the frame for ${FREEZE_SECS} s; trim the still to change how long it holds` });
+    return true;
+  } catch (err) {
+    useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
+}
+
 function isTyping(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null;
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
@@ -130,6 +162,11 @@ export function installEditShortcuts(target: Window = window): () => void {
     if ((key === "q" || key === "w") && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       rippleToPlayhead(key === "q" ? "head" : "tail");
+      return;
+    }
+    if (key === "f" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      freezeAtPlayhead();
       return;
     }
     if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {

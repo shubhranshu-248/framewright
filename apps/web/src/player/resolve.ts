@@ -16,7 +16,8 @@ export interface VideoHit {
 }
 
 /** A clip's speed as a plain factor (1 = normal). */
-export function speedOf(c: { speed?: number }): number {
+export function speedOf(c: { speed?: number; freeze?: boolean }): number {
+  if (c.freeze) return 0;
   return (c.speed ?? 1000) / 1000;
 }
 

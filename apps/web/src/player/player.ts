@@ -392,7 +392,8 @@ export class Player {
     }
     const existing = this.streams.get(hit.clipId);
     if (existing) return existing;
-    const endSource = hit.sourceSecs + (hit.clipEndSecs - this.t) * hit.speed;
+    // A held frame (speed 0) still needs its one picture decoded.
+    const endSource = hit.sourceSecs + Math.max((hit.clipEndSecs - this.t) * hit.speed, hit.speed === 0 ? 0.1 : 0);
     const s: Stream = {
       clipId: hit.clipId,
       it: src.sink.canvases(hit.sourceSecs, endSource),

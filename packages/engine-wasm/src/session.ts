@@ -159,6 +159,11 @@ export class ProjectSession {
   }
 
   /** Speed in thousandths (1000 = normal). The clip's length changes and later clips move. */
+  /** Hold the frame at timeline time `at` for `hold`; later clips on the track move. Returns the still's id. */
+  freezeFrame(clip: string, at: Flicks, hold: Flicks): string {
+    return this.edit(() => this.core.freezeFrame(clip, at, hold));
+  }
+
   /** Keep the pitch (time-stretch) or let it follow the speed like tape. */
   setClipKeepPitch(clip: string, keep: boolean): void {
     this.edit(() => this.core.setClipKeepPitch(clip, keep));
