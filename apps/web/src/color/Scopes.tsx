@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "../pages/Panel";
 import type { Player } from "../player/player";
-import { computeScope, drawScope, type ScopeKind } from "./scopes";
+import { computeScope, drawScope, type ScopeKind } from "./scope-math";
 
 /** Size of the frame copy the scopes read: enough detail, cheap to count. */
 const SAMPLE_W = 256;
