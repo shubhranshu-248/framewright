@@ -152,6 +152,20 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }
 
+  renameTrack(track: string, name: string): void {
+    this.edit(() => this.core.renameTrack(track, name));
+  }
+
+  /** Remove a track and its clips (one undo step). */
+  deleteTrack(track: string): void {
+    this.edit(() => this.core.deleteTrack(track));
+  }
+
+  /** Move a track to index `to` in the track order (bottom first). */
+  moveTrack(track: string, to: number): void {
+    this.edit(() => this.core.moveTrack(track, to));
+  }
+
   /** Copy clips (all settings) to new tracks and starts in one undo step; returns the new ids. */
   pasteClips(items: { clip: string; track: string; start: Flicks }[]): string[] {
     return this.edit(() => JSON.parse(this.core.pasteClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])))) as string[]);

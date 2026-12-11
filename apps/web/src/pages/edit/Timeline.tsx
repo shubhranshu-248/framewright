@@ -84,6 +84,8 @@ export function Timeline() {
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
+  const [menu, setMenu] = useState<{ track: string; x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
   const tm = useTimelineMedia();
@@ -475,16 +477,46 @@ export function Timeline() {
           </button>
         </div>
         {ordered.map((r) => (
-          <div key={r.track.id} className={`tl__head tl__head--${r.track.kind} tl__track-head`} style={{ top: r.y, height: r.h }}>
-            <button
-              type="button"
-              className="tl__label"
-              aria-pressed={target === r.track.id}
-              title="Target track: double-clicked media goes here"
-              onClick={() => setTarget(target === r.track.id ? null : r.track.id)}
-            >
-              {r.track.name}
-            </button>
+          <div
+            key={r.track.id}
+            className={`tl__head tl__head--${r.track.kind} tl__track-head`}
+            style={{ top: r.y, height: r.h }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu({ track: r.track.id, x: e.clientX, y: e.clientY });
+            }}
+          >
+            {renaming === r.track.id ? (
+              <input
+                className="tl__rename"
+                aria-label="Track name"
+                defaultValue={r.track.name}
+                maxLength={60}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") setRenaming(null);
+                }}
+                onBlur={(e) => {
+                  const name = e.currentTarget.value.trim();
+                  setRenaming(null);
+                  if (name && name !== r.track.name) trackEdit((s) => s.renameTrack(r.track.id, name));
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="tl__label"
+                aria-pressed={target === r.track.id}
+                title={`${r.track.name}. Target track: double-clicked media goes here. Double-click to rename, right-click for more.`}
+                onClick={() => setTarget(target === r.track.id ? null : r.track.id)}
+                onDoubleClick={() => setRenaming(r.track.id)}
+              >
+                {r.track.name}
+              </button>
+            )}
             <span className="tl__switches">
               {r.track.kind === "video" ? (
                 <TrackSwitch track={r.track.id} name={r.track.name} flag="hidden" on={!!r.track.hidden} label="Hide picture" text="◐" />
@@ -495,6 +527,19 @@ export function Timeline() {
           </div>
         ))}
       </div>
+      {menu ? (
+        <TrackMenu
+          view={view}
+          track={menu.track}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          onRename={() => {
+            setRenaming(menu.track);
+            setMenu(null);
+          }}
+        />
+      ) : null}
       <div className="tl__view" ref={box} style={{ height }}>
         <canvas
           ref={canvas}
@@ -574,5 +619,71 @@ function TrackSwitch({ track, name, flag, on, label, text }: { track: string; na
     >
       {text}
     </button>
+  );
+}
+
+function trackEdit(fn: (s: NonNullable<ReturnType<typeof useProject.getState>["session"]>) => void): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    fn(s);
+  } catch (e) {
+    useProject.setState({ notice: `Could not do that: ${e instanceof Error ? e.message : String(e)}` });
+  }
+}
+
+/**
+ * The neighbour a track swaps with to move up or down on screen. Video
+ * tracks are drawn last-on-top, audio first-on-top.
+ */
+export function trackNeighbour(view: ProjectView, trackId: string, dir: "up" | "down"): number | null {
+  const i = view.tracks.findIndex((t) => t.id === trackId);
+  const t = view.tracks[i];
+  if (!t) return null;
+  const later = (t.kind === "video") === (dir === "up");
+  const step = later ? 1 : -1;
+  for (let j = i + step; j >= 0 && j < view.tracks.length; j += step) if (view.tracks[j]!.kind === t.kind) return j;
+  return null;
+}
+
+function TrackMenu({ view, track, x, y, onClose, onRename }: { view: ProjectView; track: string; x: number; y: number; onClose: () => void; onRename: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector("button")?.focus();
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, []);
+  const t = view.tracks.find((x) => x.id === track);
+  if (!t) return null;
+  const up = trackNeighbour(view, track, "up");
+  const down = trackNeighbour(view, track, "down");
+  const act = (fn: Parameters<typeof trackEdit>[0]) => {
+    trackEdit(fn);
+    onClose();
+  };
+  return (
+    <div ref={ref} className="menu" role="menu" style={{ left: x, top: y }} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <button type="button" role="menuitem" onClick={onRename}>
+        Rename…
+      </button>
+      <button type="button" role="menuitem" disabled={up === null} onClick={() => act((s) => s.moveTrack(track, up!))}>
+        Move up
+      </button>
+      <button type="button" role="menuitem" disabled={down === null} onClick={() => act((s) => s.moveTrack(track, down!))}>
+        Move down
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="menu__danger"
+        onClick={() => act((s) => s.deleteTrack(track))}
+        title={t.clips.length ? `Removes its ${t.clips.length} clip${t.clips.length > 1 ? "s" : ""} too (Ctrl+Z brings them back)` : ""}
+      >
+        Delete track{t.clips.length ? ` and ${t.clips.length} clip${t.clips.length > 1 ? "s" : ""}` : ""}
+      </button>
+    </div>
   );
 }

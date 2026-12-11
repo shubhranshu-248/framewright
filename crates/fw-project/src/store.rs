@@ -46,6 +46,8 @@ pub enum ProjectError {
     InvalidGrade,
     #[error("a position, size, rotation or crop value is out of range")]
     InvalidTransform,
+    #[error("a track name must be 1 to 60 characters")]
+    InvalidTrackName,
     #[error("a clip can have at most 512 keyframes")]
     TooManyKeys,
     #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
@@ -743,6 +745,71 @@ impl Project {
             "Paste clips"
         });
         Ok(ids)
+    }
+
+    /// Rename a track.
+    pub fn rename_track(&mut self, track: &str, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 60 {
+            return Err(ProjectError::InvalidTrackName);
+        }
+        let info = self.track_map(track)?;
+        info.insert("name", name).map_err(corrupt)?;
+        self.commit("Rename track");
+        Ok(())
+    }
+
+    /// Remove a track and every clip on it, as one undo step.
+    pub fn delete_track(&mut self, track: &str) -> Result<()> {
+        let view = self.view();
+        let t = view
+            .track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        let clips = self.doc.get_map("clips");
+        for c in &t.clips {
+            clips.delete(&c.id).map_err(corrupt)?;
+        }
+        let order: LoroMovableList = self.doc.get_movable_list("tracks");
+        if let Some(i) = self.track_index(track) {
+            order.delete(i, 1).map_err(corrupt)?;
+        }
+        self.doc
+            .get_map("track_info")
+            .delete(track)
+            .map_err(corrupt)?;
+        self.commit("Delete track");
+        Ok(())
+    }
+
+    /// Move a track to position `to` in the track order (0 = first).
+    pub fn move_track(&mut self, track: &str, to: usize) -> Result<()> {
+        let from = self
+            .track_index(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        let order: LoroMovableList = self.doc.get_movable_list("tracks");
+        let to = to.min(order.len().saturating_sub(1));
+        if from == to {
+            return Ok(());
+        }
+        order.mov(from, to).map_err(corrupt)?;
+        self.commit("Move track");
+        Ok(())
+    }
+
+    fn track_index(&self, track: &str) -> Option<usize> {
+        match self.doc.get_movable_list("tracks").get_deep_value() {
+            LoroValue::List(l) => l
+                .iter()
+                .position(|v| v.as_string().is_some_and(|s| s.as_str() == track)),
+            _ => None,
+        }
+    }
+
+    fn track_map(&self, track: &str) -> Result<LoroMap> {
+        match self.doc.get_map("track_info").get(track) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Ok(m),
+            _ => Err(ProjectError::UnknownTrack(track.to_string())),
+        }
     }
 
     /// Set how a clip blends with the layers below it.

@@ -287,6 +287,23 @@ impl WasmProject {
         serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
     }
 
+    #[wasm_bindgen(js_name = renameTrack)]
+    pub fn rename_track(&mut self, track: &str, name: &str) -> Result<(), JsError> {
+        self.inner.rename_track(track, name).map_err(err)
+    }
+
+    /// Remove a track with its clips.
+    #[wasm_bindgen(js_name = deleteTrack)]
+    pub fn delete_track(&mut self, track: &str) -> Result<(), JsError> {
+        self.inner.delete_track(track).map_err(err)
+    }
+
+    /// Move a track to `to` in the track order (0 = first).
+    #[wasm_bindgen(js_name = moveTrack)]
+    pub fn move_track(&mut self, track: &str, to: u32) -> Result<(), JsError> {
+        self.inner.move_track(track, to as usize).map_err(err)
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(

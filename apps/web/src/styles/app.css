@@ -155,7 +155,7 @@ button { font: inherit; color: inherit; }
 }
 .pool__item:hover { background: var(--fw-raised); }
 .pool__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl__label { display: flex; align-items: center; font-family: var(--fw-font-mono); color: var(--fw-text-muted); }
+.tl__label { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font-family: var(--fw-font-mono); color: var(--fw-text-muted); }
 /* Fixed rows, so the layout is the same whether or not the banner shows. */
 .app > .topbar { grid-row: 1; }
 .app > .banner { grid-row: 2; }
@@ -315,3 +315,9 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .transform__keys { display: flex; gap: var(--fw-space-1); flex-wrap: wrap; }
 .transform__key--on { color: var(--fw-accent); border-color: var(--fw-accent); }
 .deliver__range { grid-template-columns: 96px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.menu { position: fixed; z-index: 50; display: grid; min-width: 180px; padding: 4px; background: var(--fw-raised); border: 1px solid var(--fw-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.menu button { text-align: left; background: none; border: 0; color: var(--fw-text); padding: 6px 10px; border-radius: 4px; font: inherit; cursor: pointer; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--fw-border); }
+.menu button:disabled { color: var(--fw-text-muted); cursor: default; }
+.menu .menu__danger { color: #e8697d; }
+.tl__rename { width: 100%; min-width: 0; font: inherit; font-size: 12px; background: var(--fw-bg, #16181b); color: var(--fw-text); border: 1px solid var(--fw-accent); border-radius: 3px; padding: 1px 4px; }
