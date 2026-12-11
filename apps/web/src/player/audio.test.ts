@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wasm";
-import { audioClipsFrom, automateClipGain, dbToGain, slotFor } from "./audio";
+import { audioClipsFrom, automateClipGain, dbToGain, slotFor, type AudioClip } from "./audio";
 import { fadeLevel } from "./resolve";
 
 const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0, trackId: "t", trackGain: 1 };
@@ -100,5 +100,46 @@ describe("track faders and meters", () => {
     expect(peakDb(new Float32Array([0, 0.5, -1]))).toBeCloseTo(0);
     expect(peakDb(new Float32Array([0.1, -0.05]))).toBeCloseTo(-20);
     expect(peakDb(new Float32Array(4))).toBe(Number.NEGATIVE_INFINITY);
+  });
+});
+
+describe("audio under a dissolve", () => {
+  const base = { opacity: 1000, blend: "normal" as const, volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+  const viewWith = (mediaSecs: number, dissolve: number): ProjectView => ({
+    name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000,
+    media: [
+      { id: "x", name: "x", fingerprint: "x", duration: mediaSecs * S, hasVideo: true, hasAudio: true },
+      { id: "y", name: "y", fingerprint: "y", duration: 9 * S, hasVideo: true, hasAudio: true },
+    ],
+    tracks: [
+      { id: "t1", kind: "video", name: "V1", clips: [
+        { id: "2", media: "y", start: 4 * S, sourceIn: 0, duration: 4 * S, ...base, dissolve: dissolve * S },
+        { id: "1", media: "x", start: 0, sourceIn: 0, duration: 4 * S, ...base, dissolve: 0 },
+      ] },
+    ],
+  } as ProjectView);
+
+  it("crossfades: the outgoing clip runs on and fades out while the next fades in", () => {
+    const [a, b] = audioClipsFrom(viewWith(9, 1), 0) as [AudioClip, AudioClip];
+    expect(a.mediaId).toBe("x");
+    expect(a.durationSecs).toBeCloseTo(5);
+    expect(a.fadeOutSecs).toBeCloseTo(1);
+    expect(b.fadeInSecs).toBeCloseTo(1);
+    // Halfway through the dissolve both sit at half level.
+    expect(fadeLevel(a.startSecs, a.durationSecs, a.fadeInSecs, a.fadeOutSecs, 4.5)).toBeCloseTo(0.5);
+    expect(fadeLevel(b.startSecs, b.durationSecs, b.fadeInSecs, b.fadeOutSecs, 4.5)).toBeCloseTo(0.5);
+  });
+
+  it("fades out before the cut when the outgoing media has nothing left", () => {
+    const [a] = audioClipsFrom(viewWith(4, 1), 0) as [AudioClip];
+    expect(a.durationSecs).toBeCloseTo(4);
+    expect(a.fadeOutSecs).toBeCloseTo(1);
+  });
+
+  it("leaves a plain cut alone", () => {
+    const [a, b] = audioClipsFrom(viewWith(9, 0), 0) as [AudioClip, AudioClip];
+    expect(a.durationSecs).toBeCloseTo(4);
+    expect(a.fadeOutSecs).toBe(0);
+    expect(b.fadeInSecs).toBe(0);
   });
 });
