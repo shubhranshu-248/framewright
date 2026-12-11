@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
 import { timelineEnd } from "../../player/resolve";
+import { useSelection } from "../../state/selection";
 
 const PX_PER_SEC = 24;
 
@@ -12,7 +12,10 @@ const PX_PER_SEC = 24;
  */
 export function Timeline() {
   const view = useProjectView();
-  const [selected, setSelected] = useState<string | null>(null);
+  const selected = useSelection((s) => s.clip);
+  const setSelected = useSelection((s) => s.select);
+  const targetTrack = useSelection((s) => s.track);
+  const setTarget = useSelection((s) => s.target);
   const t = usePlayback((s) => s.t);
   if (!view) return <p className="pool__empty">Loading the engine…</p>;
   if (view.tracks.length === 0) return <p className="pool__empty">Double-click a clip in Media to add it here.</p>;
@@ -45,7 +48,18 @@ export function Timeline() {
       }}
     >
       <div className="tl__track tl__track--ruler">
-        <span className="tl__label" />
+        <button
+          type="button"
+          className="tl__label tl__add"
+          title="Add a video track"
+          aria-label="Add a video track"
+          onClick={() => {
+            const id = useProject.getState().session?.addNextTrack("video");
+            if (id) setTarget(id);
+          }}
+        >
+          +V
+        </button>
         <div
           className="tl__ruler"
           aria-label="Timeline ruler: click or drag to move the playhead"
@@ -67,7 +81,15 @@ export function Timeline() {
       </div>
       {view.tracks.map((track) => (
         <div key={track.id} className={`tl__track tl__track--${track.kind}`}>
-          <span className="tl__label">{track.name}</span>
+          <button
+            type="button"
+            className="tl__label"
+            aria-pressed={targetTrack === track.id}
+            title="Target track: double-clicked media goes here"
+            onClick={() => setTarget(targetTrack === track.id ? null : track.id)}
+          >
+            {track.name}
+          </button>
           <div
             className="tl__lane"
             onPointerDown={(e) => {

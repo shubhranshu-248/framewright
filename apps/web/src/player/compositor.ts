@@ -1,0 +1,404 @@
+import type { BlendMode } from "@framewright/engine-wasm";
+
+/**
+ * Program viewer compositor (P3-03). Each layer is uploaded once per frame
+ * (copyExternalImageToTexture, ADR-003 option C, as measured in P1) and
+ * blended over the layers below it in linear light in rgba16float, then
+ * encoded back to sRGB for the screen. Where WebGPU is missing, a 2D
+ * canvas does the same blends in display space (slower, close enough for
+ * preview); export always uses the GPU path.
+ */
+export interface Layer {
+  image: HTMLCanvasElement | OffscreenCanvas;
+  /** 0..1 */
+  opacity: number;
+  blend: BlendMode;
+}
+
+export interface Compositor {
+  readonly kind: "webgpu" | "2d";
+  render(layers: readonly Layer[]): void;
+  dispose(): void;
+}
+
+const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
+
+const SHADER = /* wgsl */ `
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32 }
+@group(0) @binding(0) var bg: texture_2d<f32>;
+@group(0) @binding(1) var fg: texture_2d<f32>;
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var<uniform> p: Params;
+
+struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> V {
+  var pos = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  var uv = array<vec2f, 3>(vec2f(0, 1), vec2f(2, 1), vec2f(0, -1));
+  var o: V; o.pos = vec4f(pos[i], 0, 1); o.uv = uv[i]; return o;
+}
+
+fn to_linear(c: vec3f) -> vec3f {
+  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+fn to_srgb(c: vec3f) -> vec3f {
+  let x = clamp(c, vec3f(0), vec3f(1));
+  return select(1.055 * pow(x, vec3f(1.0 / 2.4)) - 0.055, x * 12.92, x <= vec3f(0.0031308));
+}
+
+@fragment fn blend(v: V) -> @location(0) vec4f {
+  let b = textureSample(bg, smp, v.uv).rgb;
+  let f4 = textureSample(fg, smp, v.uv);
+  let f = to_linear(f4.rgb);
+  var m: vec3f;
+  switch p.mode {
+    case 1u: { m = vec3f(1) - (vec3f(1) - b) * (vec3f(1) - f); }
+    case 2u: { m = b * f; }
+    case 3u: { m = b + f; }
+    default: { m = f; }
+  }
+  return vec4f(mix(b, m, f4.a * p.opacity), 1);
+}
+
+@fragment fn present(v: V) -> @location(0) vec4f {
+  return vec4f(to_srgb(textureSample(bg, smp, v.uv).rgb), 1);
+}
+`;
+
+export async function createCompositor(canvas: HTMLCanvasElement): Promise<Compositor> {
+  const gpu = await GpuCompositor.create(canvas).catch(() => null);
+  return gpu ? new RecoveringCompositor(canvas, gpu) : new Canvas2dCompositor(canvas);
+}
+
+/**
+ * Browsers can take a GPU device away at any time (driver update, GPU
+ * process crash, a laptop switching GPUs). The canvas already holds a WebGPU
+ * context, so the 2D path is no longer an option: get a new device, then
+ * draw the last frame again so the viewer never stays black.
+ */
+class RecoveringCompositor implements Compositor {
+  readonly kind = "webgpu" as const;
+  private last: readonly Layer[] = [];
+  private rebuilding = false;
+  private disposed = false;
+  /** Times the device was replaced, for diagnostics. */
+  recoveries = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private inner: GpuCompositor | null,
+  ) {
+    this.watch(inner);
+  }
+
+  get current(): GpuCompositor | null {
+    return this.inner;
+  }
+
+  render(layers: readonly Layer[]): void {
+    this.last = layers;
+    try {
+      this.inner?.render(layers);
+    } catch (e) {
+      // A device lost mid-frame; the lost handler brings a new one.
+      console.warn("framewright: frame dropped", e);
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.inner?.dispose();
+    this.inner = null;
+  }
+
+  private losses: number[] = [];
+
+  private watch(c: GpuCompositor | null): void {
+    void c?.lost.then(() => {
+      if (this.disposed || this.inner !== c) return;
+      this.inner = null;
+      // A device that keeps dying (broken driver, blocklisted GPU) is not
+      // worth chasing forever: give up after 5 losses in 30 s.
+      const now = performance.now();
+      this.losses = [...this.losses.filter((t) => now - t < 30_000), now];
+      if (this.losses.length > 5) {
+        console.error("framewright: the GPU keeps resetting; reload the page to try again");
+        return;
+      }
+      void this.rebuild();
+    });
+  }
+
+  private async rebuild(): Promise<void> {
+    if (this.rebuilding) return;
+    this.rebuilding = true;
+    for (let attempt = 0; attempt < 5 && !this.disposed; attempt++) {
+      const c = await GpuCompositor.create(this.canvas).catch(() => null);
+      if (c) {
+        if (this.disposed) {
+          c.dispose();
+          break;
+        }
+        this.inner = c;
+        this.recoveries++;
+        this.watch(c);
+        c.render(this.last);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
+    }
+    this.rebuilding = false;
+  }
+}
+
+/**
+ * One compositor per canvas element, shared by every Player that draws on
+ * it. A canvas keeps the first context it hands out, so a Player made after
+ * a remount (React StrictMode, a resolution change) must reuse it; letting
+ * the old Player destroy its device would blank the new one. Released after
+ * the last user lets go, one task later so a quick remount keeps it.
+ */
+const shared = new WeakMap<HTMLCanvasElement, { c: Promise<Compositor>; users: number }>();
+
+export function acquireCompositor(canvas: HTMLCanvasElement): Promise<Compositor> {
+  let entry = shared.get(canvas);
+  if (!entry) {
+    entry = { c: createCompositor(canvas), users: 0 };
+    shared.set(canvas, entry);
+  }
+  entry.users++;
+  return entry.c;
+}
+
+export function releaseCompositor(canvas: HTMLCanvasElement): void {
+  const entry = shared.get(canvas);
+  if (!entry) return;
+  entry.users--;
+  setTimeout(() => {
+    if (entry.users > 0 || shared.get(canvas) !== entry) return;
+    shared.delete(canvas);
+    void entry.c.then((c) => c.dispose());
+  }, 0);
+}
+
+class GpuCompositor implements Compositor {
+  readonly kind = "webgpu" as const;
+  private layerTex: GPUTexture[] = [];
+  private params: GPUBuffer[] = [];
+  private acc: [GPUTexture, GPUTexture];
+  private size: [number, number];
+
+  private constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly device: GPUDevice,
+    private readonly ctx: GPUCanvasContext,
+    private readonly blendPipe: GPURenderPipeline,
+    private readonly presentPipe: GPURenderPipeline,
+    private readonly sampler: GPUSampler,
+    /**
+     * Held for the device's lifetime: Chrome can lose a device whose adapter
+     * was garbage collected ("A valid external Instance reference no longer
+     * exists"), seen in headless runs.
+     */
+    readonly adapter: GPUAdapter,
+  ) {
+    let mine = false;
+    this.lost = device.lost.then(() => {
+      if (!mine) console.warn("framewright: GPU device lost, recovering");
+    });
+    this.disposeMine = () => {
+      mine = true;
+    };
+    this.size = [canvas.width, canvas.height];
+    this.acc = [this.accTex(), this.accTex()];
+  }
+
+  private accTex(): GPUTexture {
+    return this.device.createTexture({
+      size: this.size,
+      format: "rgba16float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+    });
+  }
+
+  /** The viewer canvas changes size with the project resolution. */
+  private fitCanvas(): void {
+    const { width, height } = this.canvas;
+    if (width === this.size[0] && height === this.size[1]) return;
+    for (const t of [...this.layerTex, ...this.acc]) t.destroy();
+    this.layerTex = [];
+    this.size = [width, height];
+    this.acc = [this.accTex(), this.accTex()];
+  }
+
+  static async create(canvas: HTMLCanvasElement): Promise<GpuCompositor | null> {
+    const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+    if (!gpu) return null;
+    const adapter = await gpu.requestAdapter();
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    const ctx = canvas.getContext("webgpu");
+    if (!ctx) return null;
+    const format = gpu.getPreferredCanvasFormat();
+    ctx.configure({ device, format, alphaMode: "opaque" });
+    const module = device.createShaderModule({ code: SHADER });
+    const layout = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+        { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+        { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+      ],
+    });
+    const pipeLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+    const pipe = (entryPoint: string, target: GPUTextureFormat) =>
+      device.createRenderPipeline({
+        layout: pipeLayout,
+        vertex: { module, entryPoint: "vs" },
+        fragment: { module, entryPoint, targets: [{ format: target }] },
+      });
+    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+    return new GpuCompositor(canvas, device, ctx, pipe("blend", "rgba16float"), pipe("present", format), sampler, adapter);
+  }
+
+  render(layers: readonly Layer[]): void {
+    const { device } = this;
+    this.fitCanvas();
+    const enc = device.createCommandEncoder();
+    // Start from black.
+    enc.beginRenderPass({
+      colorAttachments: [{ view: this.acc[0].createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
+    }).end();
+    let src = 0;
+    layers.forEach((layer, i) => {
+      const tex = this.layer(i);
+      this.upload(layer.image, tex);
+      const params = this.param(i);
+      device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
+      device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend]]));
+      const dst = 1 - src;
+      const pass = enc.beginRenderPass({
+        colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
+      });
+      pass.setPipeline(this.blendPipe);
+      pass.setBindGroup(0, this.bind(this.blendPipe, this.acc[src]!, tex, params));
+      pass.draw(3);
+      pass.end();
+      src = dst;
+    });
+    const pass = enc.beginRenderPass({
+      colorAttachments: [{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
+    });
+    pass.setPipeline(this.presentPipe);
+    pass.setBindGroup(0, this.bind(this.presentPipe, this.acc[src]!, this.acc[src]!, this.param(0)));
+    pass.draw(3);
+    pass.end();
+    device.queue.submit([enc.finish()]);
+  }
+
+  /**
+   * Copy a decoded frame into a layer texture on the GPU. Some GPU and
+   * driver pairs refuse copies from canvases holding decoded video (seen on
+   * SwiftShader, the software GPU used in CI and VMs). After the first
+   * refusal the frame's pixels are read back and written with writeTexture:
+   * slower, but it works everywhere.
+   */
+  private upload(image: HTMLCanvasElement | OffscreenCanvas, tex: GPUTexture): void {
+    const w = Math.min(this.canvas.width, image.width);
+    const h = Math.min(this.canvas.height, image.height);
+    if (w === 0 || h === 0) return;
+    if (!this.cpuUpload) {
+      try {
+        this.device.queue.copyExternalImageToTexture({ source: image }, { texture: tex }, [w, h]);
+        return;
+      } catch {
+        this.cpuUpload = true;
+        console.warn("framewright: GPU frame copy refused, using the CPU upload path");
+      }
+    }
+    const ctx = (image as HTMLCanvasElement).getContext("2d") as CanvasRenderingContext2D | null;
+    if (!ctx) return;
+    const px = ctx.getImageData(0, 0, w, h);
+    this.device.queue.writeTexture({ texture: tex }, px.data, { bytesPerRow: w * 4 }, [w, h]);
+  }
+
+  /** True after the first refused GPU copy (see upload). */
+  private cpuUpload = false;
+
+  /** Settles when the device is gone, for any reason. */
+  readonly lost: Promise<void>;
+  private readonly disposeMine: () => void;
+
+  get uploadPath(): "gpu" | "cpu" {
+    return this.cpuUpload ? "cpu" : "gpu";
+  }
+
+  dispose(): void {
+    this.disposeMine();
+    for (const t of [...this.layerTex, ...this.acc]) t.destroy();
+    for (const b of this.params) b.destroy();
+    this.ctx.unconfigure();
+    this.device.destroy();
+  }
+
+  private layer(i: number): GPUTexture {
+    while (this.layerTex.length <= i) {
+      this.layerTex.push(
+        this.device.createTexture({
+          size: this.size,
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+        }),
+      );
+    }
+    return this.layerTex[i]!;
+  }
+
+  private param(i: number): GPUBuffer {
+    while (this.params.length <= i) {
+      this.params.push(this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+    }
+    return this.params[i]!;
+  }
+
+  private bind(pipe: GPURenderPipeline, bg: GPUTexture, fg: GPUTexture, params: GPUBuffer): GPUBindGroup {
+    return this.device.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: bg.createView() },
+        { binding: 1, resource: fg.createView() },
+        { binding: 2, resource: this.sampler },
+        { binding: 3, resource: { buffer: params } },
+      ],
+    });
+  }
+}
+
+const COMPOSITE_OP: Record<BlendMode, GlobalCompositeOperation> = {
+  normal: "source-over",
+  screen: "screen",
+  multiply: "multiply",
+  add: "lighter",
+};
+
+class Canvas2dCompositor implements Compositor {
+  readonly kind = "2d" as const;
+  constructor(private readonly canvas: HTMLCanvasElement) {}
+
+  render(layers: readonly Layer[]): void {
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    for (const l of layers) {
+      ctx.globalAlpha = l.opacity;
+      ctx.globalCompositeOperation = COMPOSITE_OP[l.blend];
+      ctx.drawImage(l.image, 0, 0, this.canvas.width, this.canvas.height);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  dispose(): void {}
+}

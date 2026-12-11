@@ -1,4 +1,4 @@
-import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ProjectView } from "@framewright/engine-wasm";
 
 export interface VideoHit {
   clipId: string;
@@ -33,6 +33,37 @@ export function videoAt(view: ProjectView, t: number): VideoHit | null {
     }
   }
   return null;
+}
+
+export interface LayerHit extends VideoHit {
+  /** 0..1 */
+  opacity: number;
+  blend: BlendMode;
+}
+
+/** Every video clip under `t`, bottom track first, as compositor layers. */
+export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
+  const out: LayerHit[] = [];
+  for (const track of view.tracks) {
+    if (track.kind !== "video") continue;
+    for (const c of track.clips) {
+      const start = flicksToSeconds(c.start);
+      const end = start + flicksToSeconds(c.duration);
+      if (t >= start && t < end) {
+        out.push({
+          clipId: c.id,
+          mediaId: c.media,
+          sourceSecs: flicksToSeconds(c.sourceIn) + (t - start),
+          clipStartSecs: start,
+          clipEndSecs: end,
+          opacity: (c.opacity ?? 1000) / 1000,
+          blend: c.blend ?? "normal",
+        });
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /** End of the last clip on any track, seconds. */
