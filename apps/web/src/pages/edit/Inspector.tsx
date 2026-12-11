@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
+import { MarkerList } from "./Markers";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -36,7 +37,13 @@ export function Inspector() {
     setFadeOut(flicksToSeconds(clip?.fadeOut ?? 0).toFixed(2));
   }, [clip?.id, clip?.fadeIn, clip?.fadeOut]);
 
-  if (!clip || !found) return <p className="pool__empty">Select a clip to see its settings.</p>;
+  if (!clip || !found)
+    return (
+      <>
+        <p className="pool__empty">Select a clip to see its settings.</p>
+        <MarkerList />
+      </>
+    );
   const session = () => useProject.getState().session;
   const tryEdit = (fn: () => void) => {
     try {

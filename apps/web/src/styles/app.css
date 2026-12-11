@@ -284,3 +284,16 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .strip__db { font-size: 11px; }
 .strip__switches { display: flex; gap: 4px; }
 .muted { color: var(--fw-text-muted); }
+
+/* Markers and chapters */
+.markers { margin-top: var(--fw-space-3); display: grid; gap: var(--fw-space-2); }
+.markers__head { display: flex; justify-content: space-between; align-items: center; }
+.markers__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.markers__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.markers__row input { min-width: 0; }
+.markers__time { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fw-accent); }
+.chapters { display: grid; gap: var(--fw-space-2); }
+.chapters__text { font-family: var(--fw-font-mono); font-size: 12px; width: 100%; resize: vertical; }
+.chapters__problems { margin: 0; padding-left: 1.2em; color: var(--fw-warning); font-size: 12px; }
+.deliver__sub { font-size: 13px; margin: var(--fw-space-4) 0 var(--fw-space-2); }
+.markers__row input { background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: 4px; padding: 3px 6px; font: inherit; }

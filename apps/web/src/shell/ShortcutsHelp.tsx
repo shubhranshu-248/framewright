@@ -22,6 +22,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["S or Ctrl+B", "Split at the playhead"],
       ["T", "Add a title at the playhead"],
       ["D", "Add or remove a dissolve at the nearest cut"],
+      ["M", "Add a marker at the playhead"],
+      ["Shift+M / Ctrl+Shift+M", "Next / previous marker"],
       ["◐ / M / S on a track", "Hide its picture / mute / solo"],
       ["Delete", "Remove the selected clip"],
       ["Shift+Delete", "Remove it and close the gap"],

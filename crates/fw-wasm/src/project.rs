@@ -215,6 +215,26 @@ impl WasmProject {
         self.inner.set_track_volume(track, millibels).map_err(err)
     }
 
+    /// Add a marker at `at` flicks; returns its id.
+    #[wasm_bindgen(js_name = addMarker)]
+    pub fn add_marker(&mut self, at: f64, name: &str) -> Result<String, JsError> {
+        self.inner
+            .add_marker(flicks(at, "marker time")?, name)
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = setMarker)]
+    pub fn set_marker(&mut self, id: &str, at: f64, name: &str) -> Result<(), JsError> {
+        self.inner
+            .set_marker(id, flicks(at, "marker time")?, name)
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = deleteMarker)]
+    pub fn delete_marker(&mut self, id: &str) -> Result<(), JsError> {
+        self.inner.delete_marker(id).map_err(err)
+    }
+
     /// Add a title clip on a video track; returns its id.
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
@@ -301,6 +321,14 @@ struct ViewDto<'a> {
     sample_rate: u32,
     media: Vec<MediaDto<'a>>,
     tracks: Vec<TrackDto<'a>>,
+    markers: Vec<MarkerDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct MarkerDto<'a> {
+    id: &'a str,
+    at: i64,
+    name: &'a str,
 }
 
 #[derive(Serialize)]
@@ -460,6 +488,15 @@ fn view_json(v: &ProjectView) -> String {
                         }),
                     })
                     .collect(),
+            })
+            .collect(),
+        markers: v
+            .markers
+            .iter()
+            .map(|m| MarkerDto {
+                id: &m.id,
+                at: m.at.raw(),
+                name: &m.name,
             })
             .collect(),
     };

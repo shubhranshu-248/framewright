@@ -55,6 +55,18 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.setTrackVolume(id, 5000)).toThrow(EditError);
   });
 
+  it("adds, edits and deletes markers", () => {
+    const { s } = withClip();
+    const id = s.addMarker(2 * S, "Intro");
+    expect(s.view().markers).toEqual([{ id, at: 2 * S, name: "Intro" }]);
+    s.setMarker(id, 3 * S, "Start");
+    expect(s.view().markers![0]).toMatchObject({ at: 3 * S, name: "Start" });
+    s.deleteMarker(id);
+    expect(s.view().markers).toEqual([]);
+    expect(s.undo()).toBe("Delete marker");
+    expect(() => s.deleteMarker("nope")).toThrow(EditError);
+  });
+
   it("sets a colour grade as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);

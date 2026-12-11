@@ -90,6 +90,19 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());
       return;
     }
+    if (key === "m" && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      if (plain) {
+        e.preventDefault();
+        void import("../state/markers").then((m) => m.addMarkerAtPlayhead());
+        return;
+      }
+      if (e.shiftKey) {
+        e.preventDefault();
+        const dir = e.ctrlKey || e.metaKey ? -1 : 1;
+        void import("../state/markers").then((m) => m.jumpToMarker(dir));
+        return;
+      }
+    }
     if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       toggleDissolveAtPlayhead();
