@@ -48,7 +48,19 @@ async function saveStill(fileName: string): Promise<void> {
   }
 }
 
-async function runExport(quality: ExportQuality, fileName: string, range?: { from: number; to: number }): Promise<void> {
+const LOUDNESS = [
+  { id: "mixed", label: "As mixed", lufs: undefined },
+  { id: "-14", label: "YouTube and streaming (-14 LUFS)", lufs: -14 },
+  { id: "-16", label: "Podcast (-16 LUFS)", lufs: -16 },
+  { id: "-23", label: "Broadcast EBU R128 (-23 LUFS)", lufs: -23 },
+] as const;
+
+async function runExport(
+  quality: ExportQuality,
+  fileName: string,
+  range?: { from: number; to: number },
+  loudness?: number,
+): Promise<void> {
   const session = useProject.getState().session;
   if (!session) return;
   const view = session.view();
@@ -74,6 +86,7 @@ async function runExport(quality: ExportQuality, fileName: string, range?: { fro
     const result = await exportTimeline(view, exportSource, {
       quality,
       ...(range ? { range } : {}),
+      ...(loudness !== undefined ? { loudness } : {}),
       ...(writable ? { writable: writable as unknown as WritableStream } : {}),
       signal: abort.signal,
       onProgress: (progress, note) => useJob.setState({ job: { state: "running", progress, note, started } }),
@@ -89,6 +102,10 @@ async function runExport(quality: ExportQuality, fileName: string, range?: { fro
   }
 }
 
+function lufs(v: number): string {
+  return Number.isFinite(v) ? `${v.toFixed(1)} LUFS` : "silence";
+}
+
 function speed(seconds: number, ms: number): string {
   const x = seconds / (ms / 1000);
   return x >= 1 ? x.toFixed(1) : x.toFixed(2);
@@ -99,6 +116,7 @@ export default function DeliverPage() {
   const { job, abort } = useJob();
   const [quality, setQuality] = useState<ExportQuality>("high");
   const [fileName, setFileName] = useState("");
+  const [level, setLevel] = useState<(typeof LOUDNESS)[number]["id"]>("mixed");
   const link = useRef<HTMLAnchorElement>(null);
   const end = view ? timelineEnd(view) : 0;
   const defaultName = (view?.name ?? "Untitled project").replace(/[\\/:*?"<>|]+/g, "-");
@@ -118,7 +136,7 @@ export default function DeliverPage() {
           className="deliver"
           onSubmit={(e) => {
             e.preventDefault();
-            void runExport(quality, fileName.trim() || defaultName, ranged ? { from, to: rangeTo } : undefined);
+            void runExport(quality, fileName.trim() || defaultName, ranged ? { from, to: rangeTo } : undefined, LOUDNESS.find((l) => l.id === level)?.lufs);
           }}
         >
           <label className="deliver__row">
@@ -131,6 +149,16 @@ export default function DeliverPage() {
               {QUALITIES.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="deliver__row">
+            <span>Loudness</span>
+            <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} disabled={busy}>
+              {LOUDNESS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
                 </option>
               ))}
             </select>
@@ -193,6 +221,12 @@ export default function DeliverPage() {
                 Exported {job.name}: {job.result.frames} frames in {(job.ms / 1000).toFixed(1)} s (
                 {speed(job.result.seconds, job.ms)}× real time).
               </p>
+              {job.result.loudness ? (
+                <p>
+                  Sound measured {lufs(job.result.loudness.measured)}, delivered at {lufs(job.result.loudness.result)}
+                  {job.result.loudness.limitedByPeak ? " (held back so peaks stay under -1 dB)" : ""}.
+                </p>
+              ) : null}
               {job.result.silent ? (
                 <p className="deliver__warn">This device has no audio encoder, so the file has no sound.</p>
               ) : null}

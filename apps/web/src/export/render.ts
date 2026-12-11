@@ -23,6 +23,7 @@ import { createCompositor, type Compositor, type Layer } from "../player/composi
 import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player/audio";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 import { drawnImage, isDrawn } from "../player/title";
+import { planLoudness } from "./loudness";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -39,6 +40,8 @@ export interface ExportOptions {
   range?: { from: number; to: number };
   /** Write here (a file the user picked) instead of building a Blob. */
   writable?: WritableStream<StreamTargetChunk>;
+  /** Bring the mix to this integrated loudness (LUFS); left as mixed when absent. */
+  loudness?: number;
   /** 0..1 */
   onProgress?: (fraction: number, note: string) => void;
   signal?: AbortSignal;
@@ -54,6 +57,8 @@ export interface ExportResult {
   audioCodec: string | null;
   /** The timeline has sound but this device has no audio encoder. */
   silent: boolean;
+  /** What loudness normalisation did, when it was asked for and there was sound. */
+  loudness: { measured: number; result: number; limitedByPeak: boolean } | null;
 }
 
 export type ExportSource = (fingerprint: string) => Promise<{ blob: Blob; proxy: boolean } | null>;
@@ -196,6 +201,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   if (audio) output.addAudioTrack(audio);
 
   const walkers = new Map<string, Walker>();
+  let loudness: ExportResult["loudness"] = null;
   try {
     await output.start();
 
@@ -203,7 +209,9 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     if (audio) {
       opts.onProgress?.(0, "Mixing sound");
       const mixed = await mixAudio(view, clips, to, open, check);
-      await audio.add(from > 0 ? sliceAudio(mixed, from, to) : mixed);
+      const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
+      if (opts.loudness !== undefined) loudness = normalise(part, opts.loudness);
+      await audio.add(part);
       audio.close();
     }
 
@@ -244,6 +252,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       codec,
       audioCodec,
       silent: clips.length > 0 && !audioCodec,
+      loudness,
     };
   } catch (e) {
     await output.cancel().catch(() => {});
@@ -286,6 +295,16 @@ async function frameFor(
     }
     return w.current;
   }
+}
+
+/** Scale a buffer in place to the target loudness, keeping peaks under -1 dBFS. */
+function normalise(buf: AudioBuffer, target: number): NonNullable<ExportResult["loudness"]> {
+  const channels = Array.from({ length: buf.numberOfChannels }, (_, ch) => buf.getChannelData(ch));
+  const plan = planLoudness(channels, buf.sampleRate, target);
+  if (plan.gain !== 1) {
+    for (const data of channels) for (let i = 0; i < data.length; i++) data[i]! *= plan.gain;
+  }
+  return { measured: plan.measured, result: plan.result, limitedByPeak: plan.limitedByPeak };
 }
 
 /** Part of a mixed buffer, from `from` to `to` seconds. */
