@@ -35,6 +35,8 @@ export type ExportQuality = "medium" | "high" | "very-high";
 
 export interface ExportOptions {
   quality: ExportQuality;
+  /** Only this part of the timeline, in seconds; the whole timeline when left out. */
+  range?: { from: number; to: number };
   /** Write here (a file the user picked) instead of building a Blob. */
   writable?: WritableStream<StreamTargetChunk>;
   /** 0..1 */
@@ -77,19 +79,17 @@ interface Walker {
   done: boolean;
 }
 
-export async function exportTimeline(view: ProjectView, source: ExportSource, opts: ExportOptions): Promise<ExportResult> {
-  const fps = view.fpsNum / view.fpsDen;
-  const end = timelineEnd(view);
-  if (!(end > 0)) throw new Error("the timeline is empty");
-  const frames = Math.ceil(end * fps - 1e-6);
-  const { width, height } = view;
-  const codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
-  if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
-  const check = () => {
-    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
-  };
+/** The frames to export: first frame index and count, from an optional range. */
+export function frameSpan(end: number, fps: number, range?: { from: number; to: number }): { first: number; count: number } {
+  const from = Math.max(0, Math.min(range?.from ?? 0, end));
+  const to = Math.max(from, Math.min(range?.to ?? end, end));
+  const first = Math.floor(from * fps + 1e-6);
+  const last = Math.ceil(to * fps - 1e-6);
+  return { first, count: Math.max(0, last - first) };
+}
 
-  // Open each file once.
+/** Open each media file once, on first use. */
+function opener(view: ProjectView, source: ExportSource): { open: (mediaId: string) => Promise<Opened | null>; opened: Map<string, Promise<Opened | null>> } {
   const opened = new Map<string, Promise<Opened | null>>();
   const fpOf = new Map(view.media.map((m) => [m.id, m.fingerprint]));
   const open = (mediaId: string) => {
@@ -113,6 +113,63 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     }
     return p;
   };
+  return { open, opened };
+}
+
+/**
+ * One frame of the timeline at full project size, as a PNG: what the export
+ * would write at time `t`.
+ */
+export async function exportStill(view: ProjectView, source: ExportSource, t: number): Promise<Blob> {
+  const { width, height } = view;
+  const { open, opened } = opener(view, source);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const compositor: Compositor = await createCompositor(canvas);
+  try {
+    const layers: Layer[] = [];
+    for (const hit of videoLayersAt(view, t)) {
+      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform };
+      if (hit.title) {
+        layers.push({ image: renderTitle(hit.title, width, height), ...base });
+        continue;
+      }
+      const o = await open(hit.mediaId);
+      if (!o?.video?.track) continue;
+      const sink = new CanvasSink(o.video.track, { width, height, fit: "contain" });
+      const frame = await sink.getCanvas(hit.sourceSecs);
+      if (frame) layers.push({ image: frame.canvas, ...base });
+    }
+    compositor.render(layers);
+    // A WebGPU canvas is only readable in the task that drew it: copy it now.
+    const copy = document.createElement("canvas");
+    copy.width = width;
+    copy.height = height;
+    copy.getContext("2d")!.drawImage(canvas, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => copy.toBlob((b) => (b ? resolve(b) : reject(new Error("could not encode the PNG"))), "image/png"));
+  } finally {
+    compositor.dispose();
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
+export async function exportTimeline(view: ProjectView, source: ExportSource, opts: ExportOptions): Promise<ExportResult> {
+  const fps = view.fpsNum / view.fpsDen;
+  const end = timelineEnd(view);
+  if (!(end > 0)) throw new Error("the timeline is empty");
+  const { first, count: frames } = frameSpan(end, fps, opts.range);
+  if (frames === 0) throw new Error("the range is empty");
+  const from = first / fps;
+  const to = Math.min(end, (first + frames) / fps);
+  const { width, height } = view;
+  const codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
+  if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
+  const check = () => {
+    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
+  };
+
+  const { open, opened } = opener(view, source);
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -125,7 +182,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   });
   const video = new CanvasSource(canvas, { codec, bitrate: QUALITY[opts.quality], keyFrameInterval: 2 });
   output.addVideoTrack(video, { frameRate: fps });
-  const clips = audioClipsFrom(view, 0);
+  const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
   // AAC plays everywhere; Chromium builds without it get Opus, which MP4 also carries.
   const audioCodec =
     clips.length === 0
@@ -145,14 +202,14 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     // Sound first: it is quick, and a failure there should not waste a long video encode.
     if (audio) {
       opts.onProgress?.(0, "Mixing sound");
-      const mixed = await mixAudio(view, clips, end, open, check);
-      await audio.add(mixed);
+      const mixed = await mixAudio(view, clips, to, open, check);
+      await audio.add(from > 0 ? sliceAudio(mixed, from, to) : mixed);
       audio.close();
     }
 
     for (let i = 0; i < frames; i++) {
       check();
-      const t = i / fps;
+      const t = (first + i) / fps;
       const hits = videoLayersAt(view, t);
       const live = new Set(hits.map((h) => h.clipId));
       for (const [id, w] of walkers) {
@@ -171,7 +228,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
         if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
       }
       compositor.render(layers);
-      await video.add(t, 1 / fps);
+      await video.add(i / fps, 1 / fps);
       if (i % 5 === 0) opts.onProgress?.(i / frames, `Frame ${i + 1} of ${frames}`);
     }
     video.close();
@@ -182,7 +239,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     return {
       blob: buffer?.buffer ? new Blob([buffer.buffer], { type: "video/mp4" }) : null,
       frames,
-      seconds: end,
+      seconds: to - from,
       usedProxies,
       codec,
       audioCodec,
@@ -229,6 +286,16 @@ async function frameFor(
     }
     return w.current;
   }
+}
+
+/** Part of a mixed buffer, from `from` to `to` seconds. */
+function sliceAudio(buf: AudioBuffer, from: number, to: number): AudioBuffer {
+  const rate = buf.sampleRate;
+  const a = Math.min(buf.length, Math.round(from * rate));
+  const b = Math.min(buf.length, Math.max(a + 1, Math.round(to * rate)));
+  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: b - a, sampleRate: rate });
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) out.copyToChannel(buf.getChannelData(ch).subarray(a, b), ch);
+  return out;
 }
 
 /** Mix every clip's sound into one stereo buffer at the project rate. */
