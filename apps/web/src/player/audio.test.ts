@@ -1,8 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wasm";
-import { audioClipsFrom, slotFor } from "./audio";
+import { audioClipsFrom, automateClipGain, dbToGain, slotFor } from "./audio";
+import { fadeLevel } from "./resolve";
 
-const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5 };
+const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0 };
+
+describe("volume and fades", () => {
+  it("converts decibels and treats -60 dB as silence", () => {
+    expect(dbToGain(0)).toBe(1);
+    expect(dbToGain(-6)).toBeCloseTo(0.501, 3);
+    expect(dbToGain(-60)).toBe(0);
+  });
+  it("ramps in and out linearly", () => {
+    expect(fadeLevel(10, 5, 1, 2, 10)).toBe(0);
+    expect(fadeLevel(10, 5, 1, 2, 10.5)).toBeCloseTo(0.5);
+    expect(fadeLevel(10, 5, 1, 2, 12)).toBe(1);
+    expect(fadeLevel(10, 5, 1, 2, 14)).toBeCloseTo(0.5);
+    expect(fadeLevel(10, 5, 0, 0, 10)).toBe(1);
+  });
+  it("writes gain automation from the playhead on", () => {
+    const calls: string[] = [];
+    const param = {
+      setValueAtTime: (v: number, t: number) => calls.push(`set ${v.toFixed(2)}@${t}`),
+      linearRampToValueAtTime: (v: number, t: number) => calls.push(`ramp ${v.toFixed(2)}@${t}`),
+    } as unknown as AudioParam;
+    const c = { ...clip, gain: 0.5, fadeInSecs: 1, fadeOutSecs: 2 };
+    // Playback from timeline 10.5 s mapped to context 100 s.
+    automateClipGain(param, c, (t) => 100 + (t - 10.5), 10.5);
+    expect(calls).toEqual(["set 0.25@100", "ramp 0.50@100.5", "set 0.50@102.5", "ramp 0.00@104.5"]);
+  });
+});
 
 describe("audio scheduling", () => {
   it("places a block at its timeline time relative to the start", () => {
@@ -34,10 +61,10 @@ describe("audio scheduling", () => {
       ],
       tracks: [
         { id: "t1", kind: "video", name: "V1", clips: [
-          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal" },
-          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal" },
+          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
+          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
         ] },
-        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S, opacity: 1000, blend: "normal" }] },
+        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
       ],
     };
     expect(audioClipsFrom(view, 0).map((c) => c.mediaId)).toEqual(["v", "a"]);

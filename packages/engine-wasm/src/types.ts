@@ -36,6 +36,10 @@ export interface ClipView {
   /** 0..1000 thousandths. */
   opacity: number;
   blend: BlendMode;
+  /** Gain in millibels (hundredths of a dB), -6000..1200; 0 = unchanged. */
+  volumeMb: number;
+  fadeIn: Flicks;
+  fadeOut: Flicks;
 }
 
 export interface TrackView {
@@ -84,6 +88,8 @@ export interface ProjectCore {
   deleteClip(clip: string): void;
   rippleDelete(clip: string): void;
   splitClip(clip: string, at: number): string;
+  setClipVolume(clip: string, millibels: number): void;
+  setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;

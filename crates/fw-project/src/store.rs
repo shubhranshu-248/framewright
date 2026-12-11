@@ -7,7 +7,7 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TrackKind,
-    TrackView, TrimEdge,
+    TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -35,6 +35,10 @@ pub enum ProjectError {
     Overlap(String),
     #[error("{0} media cannot go on a {1} track")]
     WrongTrackKind(&'static str, &'static str),
+    #[error("volume must be between -60 dB and +12 dB, got {0} millibels")]
+    InvalidVolume(i32),
+    #[error("fades cannot be negative or longer than the clip together")]
+    InvalidFade,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
@@ -253,6 +257,33 @@ impl Project {
         Ok(())
     }
 
+    /// Set a clip's gain in millibels (-6000..=1200).
+    pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<()> {
+        if !(VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&millibels) {
+            return Err(ProjectError::InvalidVolume(millibels));
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("volume", i64::from(millibels)).map_err(corrupt)?;
+        self.commit("Volume");
+        Ok(())
+    }
+
+    /// Set a clip's fade-in and fade-out lengths.
+    pub fn set_clip_fades(&mut self, clip: &str, fade_in: Flicks, fade_out: Flicks) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if fade_in < Flicks::ZERO || fade_out < Flicks::ZERO || fade_in + fade_out > c.duration {
+            return Err(ProjectError::InvalidFade);
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("fade_in", fade_in.raw()).map_err(corrupt)?;
+        m.insert("fade_out", fade_out.raw()).map_err(corrupt)?;
+        self.commit("Fades");
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -293,6 +324,13 @@ impl Project {
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
         m.insert("blend", c.blend.as_str()).map_err(corrupt)?;
+        m.insert("volume", i64::from(c.volume_mb))
+            .map_err(corrupt)?;
+        // The fade-in stays on the left part, the fade-out moves to the right.
+        m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
+        self.clip_map(clip)?
+            .insert("fade_out", 0i64)
+            .map_err(corrupt)?;
         self.commit("Split clip");
         Ok(id)
     }
@@ -438,7 +476,7 @@ impl Project {
             by_track
                 .entry(get_str(&c, "track"))
                 .or_default()
-                .push(ClipView {
+                .push(fit_fades(ClipView {
                     id,
                     media: get_str(&c, "media"),
                     start: Flicks(get_i64(&c, "start")),
@@ -449,7 +487,12 @@ impl Project {
                         _ => OPACITY_FULL,
                     },
                     blend: BlendMode::parse(&get_str(&c, "blend")).unwrap_or_default(),
-                });
+                    volume_mb: get_i64(&c, "volume")
+                        .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+                        as i32,
+                    fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
+                    fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
+                }));
         }
 
         let order = match self.doc.get_movable_list("tracks").get_deep_value() {
@@ -524,6 +567,14 @@ fn check_free(
         }
     }
     Ok(())
+}
+
+/// A trim can leave fades longer than the clip; shorten them to fit, the
+/// fade-in first, so what plays always matches what the inspector shows.
+fn fit_fades(mut c: ClipView) -> ClipView {
+    c.fade_in = c.fade_in.min(c.duration);
+    c.fade_out = c.fade_out.min(c.duration - c.fade_in);
+    c
 }
 
 // ---- value helpers -----------------------------------------------------------

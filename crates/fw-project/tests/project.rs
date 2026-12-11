@@ -343,3 +343,59 @@ fn split_cuts_at_the_playhead_and_undoes_in_one_step() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
     assert_eq!(p.view(), before);
 }
+
+#[test]
+fn volume_and_fades_validate_split_and_survive_trims() {
+    use fw_project::{TrimEdge, VOLUME_MAX_MB};
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p
+        .add_media(&MediaInfo {
+            name: "a.mp4".into(),
+            fingerprint: "v1:aa".into(),
+            duration: Flicks::ONE_SECOND * 10,
+            has_video: true,
+            has_audio: true,
+        })
+        .unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    let s = Flicks::ONE_SECOND;
+    let c = p
+        .insert_clip(&t, &m, Flicks::ZERO, Flicks::ZERO, s * 4)
+        .unwrap();
+    let clip = |p: &Project, id: &str| p.view().clip(id).unwrap().1.clone();
+    assert_eq!(clip(&p, &c).volume_mb, 0);
+
+    assert_eq!(
+        p.set_clip_volume(&c, VOLUME_MAX_MB + 1),
+        Err(ProjectError::InvalidVolume(1201))
+    );
+    p.set_clip_volume(&c, -600).unwrap();
+    assert_eq!(
+        p.set_clip_fades(&c, s * 3, s * 2),
+        Err(ProjectError::InvalidFade)
+    );
+    p.set_clip_fades(&c, s, s * 2).unwrap();
+
+    // Split at 2 s: the fade-in stays left, the fade-out goes right.
+    let r = p.split_clip(&c, s * 2).unwrap();
+    assert_eq!(
+        (clip(&p, &c).fade_in, clip(&p, &c).fade_out),
+        (s, Flicks::ZERO)
+    );
+    assert_eq!(
+        (
+            clip(&p, &r).fade_in,
+            clip(&p, &r).fade_out,
+            clip(&p, &r).volume_mb
+        ),
+        (Flicks::ZERO, s * 2, -600)
+    );
+
+    // Trimming the right part shorter than its fade shortens the fade.
+    p.trim_clip(&r, TrimEdge::Tail, -(s + s / 2)).unwrap();
+    assert_eq!(clip(&p, &r).duration, s / 2);
+    assert_eq!(clip(&p, &r).fade_out, s / 2);
+
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+}

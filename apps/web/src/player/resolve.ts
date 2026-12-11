@@ -42,6 +42,19 @@ export interface LayerHit extends VideoHit {
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
+/**
+ * Fade level of a clip at timeline time `t`: 0 at the clip's edges, 1 once
+ * its fade-in is over and until its fade-out begins (linear, like a dissolve).
+ */
+export function fadeLevel(startSecs: number, durationSecs: number, fadeInSecs: number, fadeOutSecs: number, t: number): number {
+  const into = t - startSecs;
+  const left = startSecs + durationSecs - t;
+  let g = 1;
+  if (fadeInSecs > 0 && into < fadeInSecs) g = Math.min(g, Math.max(0, into / fadeInSecs));
+  if (fadeOutSecs > 0 && left < fadeOutSecs) g = Math.min(g, Math.max(0, left / fadeOutSecs));
+  return g;
+}
+
 export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
   const out: LayerHit[] = [];
   for (const track of view.tracks) {
@@ -56,7 +69,9 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
           sourceSecs: flicksToSeconds(c.sourceIn) + (t - start),
           clipStartSecs: start,
           clipEndSecs: end,
-          opacity: (c.opacity ?? 1000) / 1000,
+          opacity:
+            ((c.opacity ?? 1000) / 1000) *
+            fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
           blend: c.blend ?? "normal",
         });
         break;

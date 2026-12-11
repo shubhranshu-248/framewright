@@ -93,6 +93,15 @@ export class ProjectSession {
     return this.edit(() => this.core.splitClip(clip, at));
   }
 
+  /** Clip gain in millibels (-6000..1200, i.e. -60 dB..+12 dB). */
+  setClipVolume(clip: string, millibels: number): void {
+    this.edit(() => this.core.setClipVolume(clip, Math.round(millibels)));
+  }
+
+  setClipFades(clip: string, fadeIn: Flicks, fadeOut: Flicks): void {
+    this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
+  }
+
   /** Clips that `at` falls strictly inside, on every track. */
   clipsAt(at: Flicks): { clip: string; track: string }[] {
     return this.view()

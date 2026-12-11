@@ -20,7 +20,7 @@ import {
 } from "mediabunny";
 import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
-import { audioClipsFrom, slotFor } from "../player/audio";
+import { audioClipsFrom, automateClipGain, slotFor } from "../player/audio";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 
 /**
@@ -239,13 +239,16 @@ async function mixAudio(
   for (const clip of clips) {
     const o = await open(clip.mediaId);
     if (!o?.audio) continue;
+    const gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    automateClipGain(gain.gain, clip, (t) => t, 0);
     for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs)) {
       check();
       const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
       if (!slot) continue;
       const node = ctx.createBufferSource();
       node.buffer = block.buffer;
-      node.connect(ctx.destination);
+      node.connect(gain);
       node.start(slot.when, slot.offset, slot.duration);
     }
   }

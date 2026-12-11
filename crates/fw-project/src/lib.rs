@@ -16,7 +16,7 @@ mod store;
 
 pub use model::{
     BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TrackKind,
-    TrackView, TrimEdge,
+    TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 pub use store::{Project, ProjectError, SCHEMA_VERSION};
 

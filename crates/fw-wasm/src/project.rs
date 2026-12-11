@@ -147,6 +147,29 @@ impl WasmProject {
         self.inner.split_clip(clip, flicks(at, "at")?).map_err(err)
     }
 
+    /// Clip gain in millibels (-6000..=1200).
+    #[wasm_bindgen(js_name = setClipVolume)]
+    pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<(), JsError> {
+        self.inner.set_clip_volume(clip, millibels).map_err(err)
+    }
+
+    /// Fade-in and fade-out lengths in flicks.
+    #[wasm_bindgen(js_name = setClipFades)]
+    pub fn set_clip_fades(
+        &mut self,
+        clip: &str,
+        fade_in: f64,
+        fade_out: f64,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_clip_fades(
+                clip,
+                flicks(fade_in, "fade in")?,
+                flicks(fade_out, "fade out")?,
+            )
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = rippleDelete)]
     pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.ripple_delete(clip).map_err(err)
@@ -230,6 +253,9 @@ struct ClipDto<'a> {
     duration: i64,
     opacity: u16,
     blend: &'static str,
+    volume_mb: i32,
+    fade_in: i64,
+    fade_out: i64,
 }
 
 fn view_json(v: &ProjectView) -> String {
@@ -273,6 +299,9 @@ fn view_json(v: &ProjectView) -> String {
                         duration: c.duration.raw(),
                         opacity: c.opacity,
                         blend: c.blend.as_str(),
+                        volume_mb: c.volume_mb,
+                        fade_in: c.fade_in.raw(),
+                        fade_out: c.fade_out.raw(),
                     })
                     .collect(),
             })
@@ -307,5 +336,7 @@ mod tests {
         assert_eq!(json["media"][0]["hasVideo"], true);
         assert_eq!(json["tracks"][0]["clips"][0]["opacity"], 1000);
         assert_eq!(json["tracks"][0]["clips"][0]["blend"], "normal");
+        assert_eq!(json["tracks"][0]["clips"][0]["volumeMb"], 0);
+        assert_eq!(json["tracks"][0]["clips"][0]["fadeIn"], 0);
     }
 }

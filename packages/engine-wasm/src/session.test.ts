@@ -16,6 +16,17 @@ function withClip() {
 }
 
 describe("ProjectSession over the real engine", () => {
+  it("sets volume and fades as undoable edits", () => {
+    const { s, clip } = withClip();
+    s.setClipVolume(clip, -600);
+    s.setClipFades(clip, S, 2 * S);
+    expect(s.view().tracks[0]!.clips[0]).toMatchObject({ volumeMb: -600, fadeIn: S, fadeOut: 2 * S });
+    expect(() => s.setClipVolume(clip, 2000)).toThrow(EditError);
+    expect(() => s.setClipFades(clip, 6 * S, 6 * S)).toThrow(EditError);
+    expect(s.undo()).toBe("Fades");
+    expect(s.view().tracks[0]!.clips[0]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
+  });
+
   it("splits a clip at a time and finds clips under the playhead", () => {
     const { s, clip } = withClip();
     expect(s.clipsAt(4 * S)).toEqual([{ clip, track: s.view().tracks[0]!.id }]);
