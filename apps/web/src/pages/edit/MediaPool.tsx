@@ -3,9 +3,28 @@ import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
 import { formatDuration } from "./time";
+import { type ProxyState, useMediaCache } from "../../state/media-cache";
+
+function proxyLabel(p: ProxyState | undefined): string | null {
+  if (!p) return null;
+  switch (p.state) {
+    case "queued":
+      return "Proxy queued";
+    case "building":
+      return `Proxy ${Math.round(p.progress * 100)}%`;
+    case "ready":
+      return "Proxy";
+    case "failed":
+      return "Proxy failed";
+    default:
+      return null;
+  }
+}
 
 export function MediaPool() {
   const view = useProjectView();
+  const thumbs = useMediaCache((s) => s.thumbs);
+  const proxies = useMediaCache((s) => s.proxies);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -67,7 +86,18 @@ export function MediaPool() {
                   if (e.key === "Enter") append(m.id, m.hasVideo);
                 }}
               >
+                <span className="pool__thumb" aria-hidden="true">
+                  {thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
+                </span>
                 <span className="pool__name">{m.name}</span>
+                {proxyLabel(proxies[m.fingerprint]) ? (
+                  <span
+                    className={`pool__badge pool__badge--${proxies[m.fingerprint]?.state}`}
+                    title={proxies[m.fingerprint]?.state === "failed" ? (proxies[m.fingerprint] as { reason: string }).reason : undefined}
+                  >
+                    {proxyLabel(proxies[m.fingerprint])}
+                  </span>
+                ) : null}
                 <span className="timecode">{formatDuration(flicksToSeconds(m.duration))}</span>
               </button>
             </li>

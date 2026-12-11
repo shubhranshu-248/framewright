@@ -1,5 +1,6 @@
 import { secondsToFlicks } from "@framewright/engine-wasm";
 import { useProject } from "./project";
+import { ensureProxy, ensureThumbnail } from "./media-cache";
 
 export interface ImportOutcome {
   added: string[];
@@ -20,6 +21,9 @@ export async function importFiles(files: Iterable<File>): Promise<ImportOutcome>
   const jobs = [...files].map(async (file) => {
     try {
       const [probe, fingerprint] = await Promise.all([probeMedia(file, file.name), fingerprintMedia(file)]);
+      // Thumbnails and proxies build in the background; import returns now.
+      void ensureThumbnail(fingerprint, file).catch(() => {});
+      ensureProxy(fingerprint, file, probe);
       const known = session.view().media.find((m) => m.fingerprint === fingerprint);
       if (known) return known.id;
       return session.addMedia({
