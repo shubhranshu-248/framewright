@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Framewright Console</title>
+    <link rel="stylesheet" href="/console.css" />
+  </head>
+  <body>
+    <header class="top">
+      <strong>Framewright Console</strong>
+      <nav aria-label="Sections">
+        <a href="#dashboard">Dashboard</a>
+        <a href="#releases">Releases</a>
+        <a href="#audit">Audit log</a>
+      </nav>
+      <span id="me" class="muted"></span>
+    </header>
+    <main>
+      <p id="status" role="status" class="status" hidden></p>
+
+      <section id="dashboard">
+        <h2>Dashboard</h2>
+        <div class="tiles">
+          <div class="tile"><span class="muted">Releases</span><b id="t-releases">-</b></div>
+          <div class="tile"><span class="muted">Live</span><b id="t-live">-</b></div>
+          <div class="tile"><span class="muted">Installer downloads</span><b id="t-downloads">-</b></div>
+        </div>
+        <table>
+          <thead><tr><th>GitHub release</th><th>Published</th><th>Downloads</th></tr></thead>
+          <tbody id="downloads"></tbody>
+        </table>
+      </section>
+
+      <section id="releases">
+        <h2>Releases and update channels</h2>
+        <form id="import" class="row">
+          <label>GitHub tag <input name="tag" placeholder="v0.1.0" required pattern="v?\d+\.\d+\.\d+.*" /></label>
+          <button type="submit" class="owner-only">Import as Nightly</button>
+        </form>
+        <p class="muted">Builds come from the release workflow on GitHub, already signed for the updater. Nightly, Beta and Stable each serve the newest live release on that channel or a more stable one. Pausing a release makes the feed fall back to the previous one.</p>
+        <table>
+          <thead><tr><th>Version</th><th>Channel</th><th>Rollout</th><th>State</th><th>Size</th><th></th></tr></thead>
+          <tbody id="release-rows"></tbody>
+        </table>
+        <p class="muted">Feeds: <a href="/feed/stable.json">stable</a> · <a href="/feed/beta.json">beta</a> · <a href="/feed/nightly.json">nightly</a></p>
+      </section>
+
+      <section id="audit">
+        <h2>Audit log</h2>
+        <table>
+          <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+          <tbody id="audit-rows"></tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module" src="/console.js"></script>
+  </body>
+</html>
