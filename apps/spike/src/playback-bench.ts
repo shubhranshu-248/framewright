@@ -3,10 +3,17 @@
  *
  *   T2  4K60 single-layer playback against the wall clock: every frame is
  *       decoded, uploaded to a WebGPU canvas and presented on its vsync.
- *       GO on the high tier: no dropped frames.
- *   T3  A/V drift with the AudioWorklet as master clock: video frames are
- *       presented when the audio clock (samplesPlayed) reaches them, over
- *       the 10-minute fixture. GO: drift stays under one frame.
+ *       GO on the high tier: no dropped frames after a 1 s warm-up
+ *       (PHASE-01-DONE.md condition C1). Every drop is logged with its
+ *       media time so start-up drops can be told from steady-state ones.
+ *   T3  A/V drift over the 10-minute fixture (condition C2). The clock is
+ *       the position the listener hears now, from getOutputTimestamp()
+ *       interpolated to performance.now(), so it is smooth (not stepped
+ *       per 128-sample render quantum) and includes output latency.
+ *       Drift is measured at the moment each frame is handed to the
+ *       compositor, and its growth over time is fitted by least squares.
+ *       GO: max < 20.8 ms (PHASE-01.md 3.1) and slope within
+ *       +-1 ms per 10 minutes.
  *
  * Both reuse the bench's streaming decoder, so no more than a few frames
  * are ever open at once.
@@ -31,10 +38,20 @@ export interface PacedResult {
   presented: number;
   /** Frames skipped because they were already a frame late. */
   dropped: number;
+  /** Frames dropped after the warm-up second. */
+  droppedAfterWarmup: number;
+  /** Media time (s) of every dropped frame. */
+  dropTimes: number[];
   /** Drift between presented frame time and clock time, in ms. */
   driftMs: { max: number; mean: number; p95: number };
+  /** Least-squares growth of drift, ms per 10 minutes of media. */
+  driftSlopeMsPer10Min: number;
+  /** Measured display refresh interval (median rAF delta), ms. */
+  vsyncMs: number;
   frameDurationMs: number;
 }
+
+export const WARMUP_SECS = 1;
 
 /** Keep only the samples needed for the first `secs` seconds. */
 export function firstSeconds<T extends DemuxedTrackLike>(track: T, secs: number): T {
@@ -55,8 +72,26 @@ function summarise(drifts: number[]): PacedResult["driftMs"] {
   };
 }
 
+/** Slope of y over x by least squares (0 when there are fewer than 2 points). */
+export function slope(xs: number[], ys: number[]): number {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 2) return 0;
+  let sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { sx += xs[i]!; sy += ys[i]!; }
+  const mx = sx / n, my = sy / n;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i]! - mx;
+    num += dx * (ys[i]! - my);
+    den += dx * dx;
+  }
+  return den === 0 ? 0 : num / den;
+}
+
 /**
- * Present each decoded frame when `clockSecs()` reaches its timestamp.
+ * Present each decoded frame on the vsync nearest its timestamp, as a real
+ * player does (not the first vsync after it, which adds up to a whole
+ * refresh of lag).
  * A frame whose time has passed by more than one frame duration is
  * counted as dropped and skipped, as a real player would.
  */
@@ -83,9 +118,27 @@ async function pacedPresent<T extends DemuxedTrackLike>(
 
   const frameSecs = 1 / fps;
   const drifts: number[] = [];
+  const driftAt: number[] = [];
+  const dropTimes: number[] = [];
   let presented = 0;
-  let dropped = 0;
   let lastDue = 0;
+
+  // Track the refresh interval so "nearest vsync" works at 60, 120 or 144 Hz.
+  const deltas: number[] = [];
+  let lastVsync = 0;
+  const vsync = async () => {
+    const t = await nextVsync();
+    if (lastVsync > 0) {
+      deltas.push(t - lastVsync);
+      if (deltas.length > 120) deltas.shift();
+    }
+    lastVsync = t;
+  };
+  const vsyncSecs = () => {
+    if (deltas.length < 5) return 1 / 60;
+    const sorted = [...deltas].sort((a, b) => a - b);
+    return (sorted[sorted.length >> 1] ?? 16.7) / 1000;
+  };
 
   await decodeStream(track, async (frame) => {
     const due = frame.timestamp / 1_000_000;
@@ -93,11 +146,12 @@ async function pacedPresent<T extends DemuxedTrackLike>(
     for (;;) {
       const now = clockSecs();
       if (now >= due + frameSecs) {
-        dropped++;
+        dropTimes.push(due);
         return;
       }
-      if (now >= due) break;
-      await nextVsync();
+      // Present on this vsync if it is the one closest to `due`.
+      if (now + vsyncSecs() / 2 >= due) break;
+      await vsync();
     }
     device.queue.copyExternalImageToTexture(
       { source: frame },
@@ -106,16 +160,21 @@ async function pacedPresent<T extends DemuxedTrackLike>(
     );
     // Positive drift = video ahead of the clock.
     drifts.push((due - clockSecs()) * 1000);
+    driftAt.push(due);
     presented++;
-    await nextVsync();
+    await vsync();
   });
 
   context.unconfigure();
   return {
     mediaSecs: lastDue + frameSecs,
     presented,
-    dropped,
+    dropped: dropTimes.length,
+    droppedAfterWarmup: dropTimes.filter((t) => t >= WARMUP_SECS).length,
+    dropTimes,
     driftMs: summarise(drifts),
+    driftSlopeMsPer10Min: slope(driftAt, drifts) * 600,
+    vsyncMs: vsyncSecs() * 1000,
     frameDurationMs: frameSecs * 1000,
   };
 }
@@ -143,7 +202,12 @@ export interface DriftResult extends PacedResult {
   /** Seconds of audio the worklet had to fill with silence. */
   underrunSecs: number;
   sampleRate: number;
+  /** Output latency as reported by the AudioContext (0 if unknown). */
   outputLatencySecs: number;
+  /** Which clock drove presentation. */
+  clockSource: "outputTimestamp" | "samplesPlayed";
+  /** Pass rule used, ms (PHASE-01.md 3.1). */
+  limitMs: number;
 }
 
 /**
@@ -159,8 +223,10 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
 ): Promise<DriftResult> {
   const ctx = new AudioContext({ latencyHint: "playback" });
   const sampleRate = ctx.sampleRate;
-  // Half a second of buffer survives main-thread hiccups while decoding.
-  const capacity = Math.ceil(sampleRate / 2);
+  // One second of buffer rides out main-thread hiccups while decoding. The
+  // bench feeds silence from a timer; the product feeds from the audio
+  // worker, so underruns here say little about the product.
+  const capacity = sampleRate;
   const playback = new AudioPlayback(ctx, {
     capacity,
     workletUrl: "",
@@ -182,7 +248,19 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
   await ctx.resume();
   const wallStart = performance.now();
   const latency = playback.outputLatency;
-  const clock = () => Math.max(0, playback.samplesPlayed / sampleRate - latency);
+
+  // Heard position: getOutputTimestamp() maps context time at the speaker
+  // to performance.now(); extrapolate from there so the clock is smooth.
+  const ts0 = ctx.getOutputTimestamp?.();
+  const useTs = !!ts0 && typeof ts0.contextTime === "number" && typeof ts0.performanceTime === "number";
+  const ctxStart = ctx.currentTime;
+  const clock = useTs
+    ? () => {
+        const ts = ctx.getOutputTimestamp();
+        const heard = (ts.contextTime ?? 0) + (performance.now() - (ts.performanceTime ?? 0)) / 1000;
+        return Math.max(0, heard - ctxStart);
+      }
+    : () => Math.max(0, playback.samplesPlayed / sampleRate - latency);
 
   try {
     const result = await pacedPresent(device, canvas, track, decodeStream, fps, clock);
@@ -194,6 +272,9 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
       underrunSecs: Math.max(0, wallSecs - audioSecs - latency),
       sampleRate,
       outputLatencySecs: latency,
+      clockSource: useTs ? "outputTimestamp" : "samplesPlayed",
+      // PHASE-01.md 3.1: "< 20.8 ms at 48 kHz" (one audio frame).
+      limitMs: 20.8,
     };
   } finally {
     clearInterval(feeder);
