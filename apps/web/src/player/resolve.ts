@@ -55,6 +55,8 @@ export interface LayerHit extends VideoHit {
   title: TitleStyle | null;
   /** A plain colour layer ("#000000"), for dips; no media. */
   solid?: string;
+  /** Fingerprint of a still picture, drawn rather than decoded. */
+  picture?: string;
   grade: Grade | undefined;
   transform: Transform | undefined;
   /** A LUT after the grade: its id and how much of it (0..1). */
@@ -156,6 +158,12 @@ function solidHit(clipId: string, color: string, opacity: number, startSecs: num
  * next clip dissolves from it, so the decoder keeps going across the cut; the
  * source time stops at the end of the media (a held frame) if it runs out.
  */
+function pictureOf(view: ProjectView, c: ClipView): string | undefined {
+  if (!c.freeze) return undefined;
+  const m = view.media.find((x) => x.id === c.media);
+  return m?.still ? m.fingerprint : undefined;
+}
+
 function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
   let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = view.media.find((m) => m.id === c.media);
@@ -183,6 +191,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     transform,
     lut: c.lut ? { id: c.lut, mix: (c.lutMix ?? 1000) / 1000 } : undefined,
     key: c.key,
+    picture: pictureOf(view, c),
     effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette) ? c.effects : undefined,
   };
 }

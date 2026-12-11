@@ -1,4 +1,5 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
+import { pictureImage } from "./pictures";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -67,14 +68,18 @@ export function renderSolid(color: string, width: number, height: number): HTMLC
 }
 
 /** Layers the app draws itself (titles, solid colours) rather than decodes. */
-export function drawnImage(hit: { title: TitleStyle | null; solid?: string | undefined }, width: number, height: number): HTMLCanvasElement | null {
+type Drawable = { title: TitleStyle | null; solid?: string | undefined; picture?: string | undefined };
+
+/** The layer's picture for titles, colours and stills; null while a still is still loading. */
+export function drawnImage(hit: Drawable, width: number, height: number): HTMLCanvasElement | null {
   if (hit.title) return renderTitle(hit.title, width, height);
   if (hit.solid) return renderSolid(hit.solid, width, height);
+  if (hit.picture) return pictureImage(hit.picture, width, height);
   return null;
 }
 
-export function isDrawn(hit: { title: TitleStyle | null; solid?: string | undefined }): boolean {
-  return !!hit.title || !!hit.solid;
+export function isDrawn(hit: Drawable): boolean {
+  return !!hit.title || !!hit.solid || !!hit.picture;
 }
 
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
