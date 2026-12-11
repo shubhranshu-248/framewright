@@ -42,9 +42,15 @@ async function cachedFile(kind: "thumbs" | "proxies", name: string): Promise<Fil
   }
 }
 
-/** Device tier until ADR-007 detection lands in the engine: assume mid. */
+let tier: Tier = "mid";
+
+/** Set once at start-up from perf/tier.ts; "mid" until then. */
+export function setDeviceTier(t: Tier): void {
+  tier = t;
+}
+
 export function deviceTier(): Tier {
-  return "mid";
+  return tier;
 }
 
 /** Poster thumbnail: from cache if present, otherwise decoded once and cached. */
