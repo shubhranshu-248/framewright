@@ -152,6 +152,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }
 
+  /** Copy clips (all settings) to new tracks and starts in one undo step; returns the new ids. */
+  pasteClips(items: { clip: string; track: string; start: Flicks }[]): string[] {
+    return this.edit(() => JSON.parse(this.core.pasteClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])))) as string[]);
+  }
+
   /** Add or replace a transform keyframe at media time `at`. */
   setTransformKey(clip: string, at: Flicks, transform: Transform): void {
     this.edit(() => this.core.setTransformKey(clip, at, JSON.stringify(transform)));

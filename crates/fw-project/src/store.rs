@@ -684,6 +684,67 @@ impl Project {
         Ok(())
     }
 
+    /// Copy clips, with every setting they have, to new places: each item is
+    /// (clip to copy, track to put it on, start). All of them land or none
+    /// do, as one undo step. Returns the new clips' ids in the same order.
+    pub fn paste_clips(&mut self, items: &[(String, String, Flicks)]) -> Result<Vec<String>> {
+        let view = self.view();
+        let mut planned: Vec<(String, Flicks, Flicks)> = Vec::new();
+        for (clip, track, start) in items {
+            let (_, c) = view
+                .clip(clip)
+                .ok_or_else(|| ProjectError::UnknownClip(clip.clone()))?;
+            let to = view
+                .track(track)
+                .ok_or_else(|| ProjectError::UnknownTrack(track.clone()))?;
+            if c.title.is_some() {
+                if to.kind != TrackKind::Video {
+                    return Err(ProjectError::TitleNeedsVideoTrack);
+                }
+            } else {
+                let info = view
+                    .media(&c.media)
+                    .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+                check_kind(to.kind, info)?;
+            }
+            check_free(to, None, *start, c.duration)?;
+            let end = *start + c.duration;
+            if planned
+                .iter()
+                .any(|(t, s, e)| t == track && *start < *e && *s < end)
+            {
+                return Err(ProjectError::Overlap(clip.clone()));
+            }
+            planned.push((track.clone(), *start, end));
+        }
+        let mut ids = Vec::with_capacity(items.len());
+        for (clip, track, start) in items {
+            let LoroValue::Map(fields) = self.clip_map(clip)?.get_deep_value() else {
+                return Err(ProjectError::UnknownClip(clip.clone()));
+            };
+            let id = self.new_id("c");
+            let m = self
+                .doc
+                .get_map("clips")
+                .insert_container(&id, LoroMap::new())
+                .map_err(corrupt)?;
+            for (k, v) in fields.iter() {
+                if k != "track" && k != "start" {
+                    m.insert(k, v.clone()).map_err(corrupt)?;
+                }
+            }
+            m.insert("track", track.as_str()).map_err(corrupt)?;
+            m.insert("start", start.raw()).map_err(corrupt)?;
+            ids.push(id);
+        }
+        self.commit(if items.len() == 1 {
+            "Paste clip"
+        } else {
+            "Paste clips"
+        });
+        Ok(ids)
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;

@@ -143,6 +143,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       return;
     }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
+    if (!e.shiftKey && (key === "c" || key === "v" || key === "d") && useProject.getState().session) {
+      // Leave copying selected page text alone.
+      if (key === "c" && window.getSelection()?.toString()) return;
+      e.preventDefault();
+      void import("../state/clipboard").then((m) => (key === "c" ? m.copySelected() : key === "v" ? m.pasteAtPlayhead() : m.duplicateSelected()));
+      return;
+    }
     const redo = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
     const undo = key === "z" && !e.shiftKey;
     if (!undo && !redo) return;

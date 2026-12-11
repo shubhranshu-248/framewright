@@ -28,6 +28,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],
       ["Alt+drag an edge", "Ripple trim: the rest of the track follows"],
       ["Ctrl+drag a cut", "Roll: move the cut between two clips"],
+      ["Ctrl+C / Ctrl+V", "Copy the selected clip / paste it at the playhead"],
+      ["Ctrl+D", "Duplicate the selected clip right after itself"],
       ["Delete", "Remove the selected clip"],
       ["Shift+Delete", "Remove it and close the gap"],
       ["+ / -", "Zoom in / out"],
