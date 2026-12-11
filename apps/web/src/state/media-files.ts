@@ -35,3 +35,11 @@ export async function playbackSource(fingerprint: string): Promise<{ blob: Blob;
   const original = originalFile(fingerprint);
   return original ? { blob: original, proxy: false } : null;
 }
+
+/** What export should decode: the original (full quality), else the proxy. */
+export async function exportSource(fingerprint: string): Promise<{ blob: Blob; proxy: boolean } | null> {
+  const original = originalFile(fingerprint);
+  if (original) return { blob: original, proxy: false };
+  const proxy = await proxyFile(fingerprint);
+  return proxy ? { blob: proxy, proxy: true } : null;
+}
