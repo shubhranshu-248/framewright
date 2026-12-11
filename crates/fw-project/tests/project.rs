@@ -450,3 +450,47 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
     assert_eq!(reopened.view(), p.view());
     assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
 }
+
+#[test]
+fn dissolves_are_checked_kept_short_and_not_copied_by_split() {
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p.add_media(&clip_media("a", 10)).unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(5), secs(4)).unwrap();
+    let clip = |p: &Project, id: &str| p.view().clip(id).unwrap().1.clone();
+    assert_eq!(clip(&p, &b).dissolve, Flicks::ZERO);
+
+    assert_eq!(
+        p.set_clip_dissolve(&b, secs(5)),
+        Err(ProjectError::InvalidDissolve)
+    );
+    assert_eq!(
+        p.set_clip_dissolve(&b, secs(-1)),
+        Err(ProjectError::InvalidDissolve)
+    );
+    p.set_clip_dissolve(&b, secs(1)).unwrap();
+    assert_eq!(clip(&p, &b).dissolve, secs(1));
+    assert_eq!(clip(&p, &a).dissolve, Flicks::ZERO);
+
+    // The right part of a split starts with a straight cut.
+    let r = p.split_clip(&b, secs(6)).unwrap();
+    assert_eq!(clip(&p, &b).dissolve, secs(1));
+    assert_eq!(clip(&p, &r).dissolve, Flicks::ZERO);
+
+    // Trimming the clip shorter than its dissolve shortens the dissolve.
+    p.trim_clip(
+        &b,
+        TrimEdge::Tail,
+        Flicks(-(Flicks::ONE_SECOND.raw() * 3 / 2)),
+    )
+    .unwrap();
+    assert_eq!(clip(&p, &b).dissolve, Flicks::ONE_SECOND / 2);
+
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Trim end"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Dissolve"));
+    assert_eq!(clip(&p, &b).dissolve, Flicks::ZERO);
+}

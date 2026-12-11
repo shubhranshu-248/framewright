@@ -20,6 +20,40 @@ export function splitAtPlayhead(): number {
   return targets.length;
 }
 
+/** Length of a dissolve added with D. */
+export const DEFAULT_DISSOLVE_SECS = 1;
+
+/**
+ * D: add a one-second dissolve at the video cut nearest the playhead (within
+ * a second), or take it away if that cut already has one. A cut is where a
+ * clip starts exactly where the one before it on the same track ends.
+ */
+export function toggleDissolveAtPlayhead(): boolean {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  const view = session.view();
+  const at = secondsToFlicks(usePlayback.getState().t);
+  let best: { id: string; dist: number; dissolve: number; duration: number } | null = null;
+  for (const track of view.tracks) {
+    if (track.kind !== "video") continue;
+    track.clips.forEach((c, i) => {
+      const prev = track.clips[i - 1];
+      if (!prev || prev.start + prev.duration !== c.start) return;
+      const dist = Math.abs(c.start - at);
+      if (dist <= secondsToFlicks(1) && (!best || dist < best.dist)) best = { id: c.id, dist, dissolve: c.dissolve ?? 0, duration: c.duration };
+    });
+  }
+  const hit = best as { id: string; dissolve: number; duration: number } | null;
+  if (!hit) {
+    useProject.setState({ notice: "No cut between two clips near the playhead" });
+    return false;
+  }
+  const length = hit.dissolve > 0 ? 0 : Math.min(secondsToFlicks(DEFAULT_DISSOLVE_SECS), hit.duration);
+  session.setClipDissolve(hit.id, length);
+  useProject.setState({ notice: length ? "Added a 1 second dissolve" : "Removed the dissolve" });
+  return true;
+}
+
 function isTyping(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null;
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
@@ -54,6 +88,11 @@ export function installEditShortcuts(target: Window = window): () => void {
     if (key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());
+      return;
+    }
+    if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      toggleDissolveAtPlayhead();
       return;
     }
     if ((plainS || ctrlB) && !isTyping(e.target) && useProject.getState().session) {

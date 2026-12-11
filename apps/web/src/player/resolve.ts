@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ProjectView, type TitleStyle } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ClipView, type ProjectView, type TitleStyle } from "@framewright/engine-wasm";
 
 export interface VideoHit {
   clipId: string;
@@ -61,27 +61,59 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
   const out: LayerHit[] = [];
   for (const track of view.tracks) {
     if (track.kind !== "video") continue;
-    for (const c of track.clips) {
+    const clips = track.clips;
+    for (let i = 0; i < clips.length; i++) {
+      const c = clips[i]!;
       const start = flicksToSeconds(c.start);
       const end = start + flicksToSeconds(c.duration);
-      if (t >= start && t < end) {
-        out.push({
-          clipId: c.id,
-          mediaId: c.media,
-          sourceSecs: flicksToSeconds(c.sourceIn) + (t - start),
-          clipStartSecs: start,
-          clipEndSecs: end,
-          opacity:
-            ((c.opacity ?? 1000) / 1000) *
-            fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
-          blend: c.blend ?? "normal",
-          title: c.title ?? null,
-        });
-        break;
+      if (t < start || t >= end) continue;
+      const prev = i > 0 ? clips[i - 1]! : null;
+      const dissolve = prev && prev.start + prev.duration === c.start ? flicksToSeconds(c.dissolve ?? 0) : 0;
+      // Inside a dissolve the clip before the cut carries on underneath.
+      if (prev && dissolve > 0 && t < start + dissolve) {
+        const pStart = flicksToSeconds(prev.start);
+        out.push(hitFor(view, prev, pStart, start + dissolve, t, (prev.opacity ?? 1000) / 1000));
       }
+      const next = clips[i + 1];
+      const tail = next && c.start + c.duration === next.start ? flicksToSeconds(next.dissolve ?? 0) : 0;
+      const ramp = dissolve > 0 ? Math.min(1, (t - start) / dissolve) : 1;
+      out.push(
+        hitFor(
+          view,
+          c,
+          start,
+          end + tail,
+          t,
+          ((c.opacity ?? 1000) / 1000) *
+            ramp *
+            fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
+        ),
+      );
+      break;
     }
   }
   return out;
+}
+
+/**
+ * A layer for clip `c` at time `t`. `endSecs` may run past the clip when the
+ * next clip dissolves from it, so the decoder keeps going across the cut; the
+ * source time stops at the end of the media (a held frame) if it runs out.
+ */
+function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
+  let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs);
+  const media = view.media.find((m) => m.id === c.media);
+  if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
+  return {
+    clipId: c.id,
+    mediaId: c.media,
+    sourceSecs,
+    clipStartSecs: startSecs,
+    clipEndSecs: endSecs,
+    opacity,
+    blend: c.blend ?? "normal",
+    title: c.title ?? null,
+  };
 }
 
 /** End of the last clip on any track, seconds. */

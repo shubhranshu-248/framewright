@@ -170,6 +170,14 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Cross-dissolve length into a clip, in flicks (0 for a straight cut).
+    #[wasm_bindgen(js_name = setClipDissolve)]
+    pub fn set_clip_dissolve(&mut self, clip: &str, length: f64) -> Result<(), JsError> {
+        self.inner
+            .set_clip_dissolve(clip, flicks(length, "dissolve")?)
+            .map_err(err)
+    }
+
     /// Add a title clip on a video track; returns its id.
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
@@ -291,6 +299,7 @@ struct ClipDto<'a> {
     volume_mb: i32,
     fade_in: i64,
     fade_out: i64,
+    dissolve: i64,
     title: Option<TitleDto<'a>>,
 }
 
@@ -351,6 +360,7 @@ fn view_json(v: &ProjectView) -> String {
                         volume_mb: c.volume_mb,
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
+                        dissolve: c.dissolve.raw(),
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,

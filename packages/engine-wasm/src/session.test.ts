@@ -41,6 +41,16 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]!.clips[0]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
   });
 
+  it("sets a dissolve as an undoable edit", () => {
+    const { s, clip } = withClip();
+    expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);
+    s.setClipDissolve(clip, S);
+    expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(S);
+    expect(() => s.setClipDissolve(clip, 60 * S)).toThrow(EditError);
+    expect(s.undo()).toBe("Dissolve");
+    expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);
+  });
+
   it("splits a clip at a time and finds clips under the playhead", () => {
     const { s, clip } = withClip();
     expect(s.clipsAt(4 * S)).toEqual([{ clip, track: s.view().tracks[0]!.id }]);

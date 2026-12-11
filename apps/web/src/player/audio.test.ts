@@ -61,10 +61,10 @@ describe("audio scheduling", () => {
       ],
       tracks: [
         { id: "t1", kind: "video", name: "V1", clips: [
-          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
-          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
+          { id: "1", media: "v", start: 0, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 },
+          { id: "2", media: "s", start: 4 * S, sourceIn: 0, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 },
         ] },
-        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
+        { id: "t2", kind: "audio", name: "A1", clips: [{ id: "3", media: "a", start: S, sourceIn: S, duration: 2 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0 }] },
       ],
     };
     expect(audioClipsFrom(view, 0).map((c) => c.mediaId)).toEqual(["v", "a"]);
