@@ -1,30 +1,299 @@
-import { flicksToSeconds } from "@framewright/engine-wasm";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
+import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
-import { timelineEnd } from "../../player/resolve";
+import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
+import {
+  contentHeight,
+  fits,
+  hitTest,
+  rowAt,
+  rows,
+  secsAt,
+  snapShift,
+  snapTargets,
+  span,
+  toFrame,
+  xOf,
+  zoomAt,
+  type Viewport,
+} from "../../timeline/layout";
 
-const PX_PER_SEC = 24;
+/** Zoom and scroll outlive page switches, like the rest of the edit page. */
+const useViewport = create<Viewport & { set: (vp: Viewport) => void }>((set) => ({
+  pxPerSec: 24,
+  scroll: 0,
+  set: (vp) => set({ pxPerSec: vp.pxPerSec, scroll: vp.scroll }),
+}));
+
+type Drag =
+  | { mode: "scrub" }
+  | {
+      mode: "move" | "head" | "tail";
+      clip: ClipView;
+      track: TrackView;
+      /** Seconds between the pointer and the clip start when grabbed. */
+      grab: number;
+      x0: number;
+      y0: number;
+      started: boolean;
+    };
+
+const DRAG_START_PX = 3;
 
 /**
- * A plain DOM timeline so edits can be seen and checked now. The engine's
- * GPU timeline replaces it in P3; the data and edit calls stay the same.
+ * Canvas timeline (P3-04): the track headers are buttons, the lanes are one
+ * canvas. Drag a clip to move it (to another track of the same kind too),
+ * drag its edges to trim, click or drag the ruler to scrub. Ctrl+wheel
+ * zooms around the pointer; Shift+wheel or a sideways swipe scrolls time.
+ * Every drop is one engine edit, so one undo step.
  */
 export function Timeline() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
-  const setSelected = useSelection((s) => s.select);
-  const targetTrack = useSelection((s) => s.track);
+  const select = useSelection((s) => s.select);
+  const target = useSelection((s) => s.track);
   const setTarget = useSelection((s) => s.target);
-  const t = usePlayback((s) => s.t);
+  const vp = useViewport();
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+  const theme = useRef<Theme | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [snapAt, setSnapAt] = useState<number | null>(null);
+  const [width, setWidth] = useState(0);
+
+  const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
+  const height = view ? contentHeight(view) : 0;
+
+  // Track the lane width.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view !== null && view.tracks.length > 0]);
+
+  // Draw when anything on the canvas changes, at most once per frame.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || !view || width === 0) return;
+    const id = requestAnimationFrame(() => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(width * dpr);
+      const h = Math.round(height * dpr);
+      if (el.width !== w || el.height !== h) {
+        el.width = w;
+        el.height = h;
+      }
+      const ctx = el.getContext("2d");
+      if (!ctx) return;
+      theme.current ??= readTheme(el);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(ctx, { view, vp, width, height, selected, target, names, ghost, snapAt }, theme.current);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [view, vp, width, height, selected, target, names, ghost, snapAt]);
+
+  // Theme switches restyle the canvas too.
+  useEffect(() => {
+    const mo = new MutationObserver(() => {
+      theme.current = null;
+      useViewport.setState({});
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    return () => mo.disconnect();
+  }, []);
+
+  // The playhead moves without React or a canvas redraw. While playing, the
+  // view pages along when the playhead reaches the right edge.
+  useEffect(() => {
+    const place = (t: number, playing: boolean) => {
+      const el = playhead.current;
+      if (!el) return;
+      const { pxPerSec, scroll, set } = useViewport.getState();
+      const w = box.current?.clientWidth ?? 0;
+      let x = (t - scroll) * pxPerSec;
+      if (playing && w > 0 && (x > w - 8 || x < 0)) {
+        const next = Math.max(0, t - 16 / pxPerSec);
+        set({ pxPerSec, scroll: next });
+        x = (t - next) * pxPerSec;
+      }
+      el.style.transform = `translateX(${x}px)`;
+      el.style.visibility = x < -2 || (w > 0 && x > w + 2) ? "hidden" : "visible";
+    };
+    const s = usePlayback.getState();
+    place(s.t, s.playing);
+    const off1 = usePlayback.subscribe((s) => place(s.t, s.playing));
+    const off2 = useViewport.subscribe(() => place(usePlayback.getState().t, false));
+    return () => {
+      off1();
+      off2();
+    };
+  }, [width]);
+
+  // Wheel: zoom with Ctrl/Cmd, scroll time with Shift or a sideways swipe.
+  // Non-passive so the page itself does not zoom or scroll.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const cur = useViewport.getState();
+      const x = e.clientX - el.getBoundingClientRect().left;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        cur.set(zoomAt(cur, Math.exp(-e.deltaY * 0.0025), x));
+        return;
+      }
+      const dx = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX;
+      if (dx === 0) return;
+      e.preventDefault();
+      cur.set({ pxPerSec: cur.pxPerSec, scroll: Math.max(0, cur.scroll + dx / cur.pxPerSec) });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [width > 0]);
+
   if (!view) return <p className="pool__empty">Loading the engine…</p>;
   if (view.tracks.length === 0) return <p className="pool__empty">Double-click a clip in Media to add it here.</p>;
-  const names = new Map(view.media.map((m) => [m.id, m.name]));
-  const end = timelineEnd(view);
+  const ordered = rows(view);
+  const fps = view.fpsNum / view.fpsDen;
 
-  function scrub(e: React.PointerEvent<HTMLElement>) {
-    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    void player()?.seek(Math.max(0, x / PX_PER_SEC));
+  const local = (e: React.PointerEvent | PointerEvent) => {
+    const r = canvas.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const seek = (secs: number) => void player()?.seek(Math.max(0, toFrame(view, secs)));
+
+  function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (e.button !== 0 || !view) return;
+    const { x, y } = local(e);
+    const hit = hitTest(view, vp, x, y);
+    e.currentTarget.focus({ preventScroll: true });
+    if (hit.kind === "ruler") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { mode: "scrub" };
+      seek(secsAt(vp, x));
+      return;
+    }
+    if (hit.kind === "lane") {
+      select(null);
+      seek(secsAt(vp, x));
+      return;
+    }
+    if (hit.kind !== "clip") return;
+    select(hit.clip.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = {
+      mode: hit.part === "body" ? "move" : hit.part,
+      clip: hit.clip,
+      track: hit.track,
+      grab: secsAt(vp, x) - span(hit.clip).start,
+      x0: x,
+      y0: y,
+      started: false,
+    };
+  }
+
+  /** Where the dragged clip would land, snapped and checked. */
+  function landing(d: Extract<Drag, { started: boolean }>, x: number, y: number): { ghost: Ghost; snap: number | null } {
+    const v = view!;
+    const s = span(d.clip);
+    const media = v.media.find((m) => m.id === d.clip.media);
+    const sourceIn = flicksToSeconds(d.clip.sourceIn);
+    const mediaLen = media ? flicksToSeconds(media.duration) : Infinity;
+    const targets = snapTargets(v, usePlayback.getState().t, d.clip.id);
+    const frame = 1 / fps;
+    if (d.mode === "move") {
+      const len = s.end - s.start;
+      let start = toFrame(v, secsAt(vp, x) - d.grab);
+      const shift = snapShift([start, start + len], targets, vp.pxPerSec);
+      start += shift;
+      const row = rowAt(v, y);
+      const track = row && row.track.kind === d.track.kind ? row.track : d.track;
+      // The engine looks the track up again; use its latest clips.
+      const live = v.tracks.find((t) => t.id === track.id) ?? track;
+      return {
+        ghost: { clipId: d.clip.id, trackId: live.id, start, end: start + len, ok: fits(live, d.clip.id, start, start + len) },
+        snap: shift !== 0 ? targets.find((t) => Math.abs(t - start) < 1e-9 || Math.abs(t - start - len) < 1e-9) ?? null : null,
+      };
+    }
+    let edge = toFrame(v, secsAt(vp, x));
+    const shift = snapShift([edge], targets, vp.pxPerSec);
+    edge += shift;
+    const live = v.tracks.find((t) => t.id === d.track.id) ?? d.track;
+    if (d.mode === "head") {
+      const min = s.start - sourceIn; // the media's first frame
+      const start = Math.min(Math.max(edge, min, 0), s.end - frame);
+      return {
+        ghost: { clipId: d.clip.id, trackId: live.id, start, end: s.end, ok: fits(live, d.clip.id, start, s.end) },
+        snap: shift !== 0 && start === edge ? edge : null,
+      };
+    }
+    const max = s.start + (mediaLen - sourceIn); // the media's last frame
+    const end = Math.max(Math.min(edge, max), s.start + frame);
+    return {
+      ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end, ok: fits(live, d.clip.id, s.start, end) },
+      snap: shift !== 0 && end === edge ? edge : null,
+    };
+  }
+
+  function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!view) return;
+    const { x, y } = local(e);
+    const d = drag.current;
+    if (!d) {
+      // Hover cursor.
+      const hit = hitTest(view, vp, x, y);
+      e.currentTarget.style.cursor =
+        hit.kind === "ruler" ? "text" : hit.kind === "clip" ? (hit.part === "body" ? "grab" : "ew-resize") : "default";
+      return;
+    }
+    if (d.mode === "scrub") {
+      seek(secsAt(vp, x));
+      return;
+    }
+    if (!d.started && Math.hypot(x - d.x0, y - d.y0) < DRAG_START_PX) return;
+    d.started = true;
+    if (d.mode === "move") e.currentTarget.style.cursor = "grabbing";
+    const l = landing(d, x, y);
+    setGhost(l.ghost);
+    setSnapAt(l.snap);
+  }
+
+  function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const d = drag.current;
+    drag.current = null;
+    setGhost(null);
+    setSnapAt(null);
+    if (!d || d.mode === "scrub" || !d.started || !view) return;
+    const { x, y } = local(e);
+    const { ghost: g } = landing(d, x, y);
+    if (!g.ok) return;
+    const session = useProject.getState().session;
+    if (!session) return;
+    const c = d.clip;
+    try {
+      if (d.mode === "move") {
+        const start = secondsToFlicks(g.start);
+        if (start !== c.start || g.trackId !== d.track.id) session.moveClip(c.id, g.trackId, start);
+      } else if (d.mode === "head") {
+        const delta = secondsToFlicks(g.start) - c.start;
+        if (delta !== 0) session.trimClip(c.id, "head", delta);
+      } else {
+        const delta = secondsToFlicks(g.end) - (c.start + c.duration);
+        if (delta !== 0) session.trimClip(c.id, "tail", delta);
+      }
+    } catch (err) {
+      useProject.setState({ notice: `Could not do that: ${err instanceof Error ? err.message : String(err)}` });
+    }
   }
 
   function remove(ripple: boolean) {
@@ -32,91 +301,150 @@ export function Timeline() {
     if (!s || !selected) return;
     if (ripple) s.rippleDelete(selected);
     else s.deleteClip(selected);
-    setSelected(null);
+    select(null);
+  }
+
+  function onKey(e: React.KeyboardEvent) {
+    if (!view) return;
+    const t = usePlayback.getState().t;
+    const cur = useViewport.getState();
+    switch (e.key) {
+      case "Delete":
+      case "Backspace":
+        e.preventDefault();
+        remove(e.shiftKey);
+        return;
+      case "ArrowLeft":
+      case "ArrowRight": {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 1 : 1 / fps;
+        seek(t + (e.key === "ArrowLeft" ? -step : step));
+        return;
+      }
+      case "Home":
+        e.preventDefault();
+        seek(0);
+        return;
+      case "End":
+        e.preventDefault();
+        seek(timelineEnd(view));
+        return;
+      case "=":
+      case "+":
+        e.preventDefault();
+        cur.set(zoomAt(cur, 1.5, xOf(cur, t)));
+        return;
+      case "-":
+        e.preventDefault();
+        cur.set(zoomAt(cur, 1 / 1.5, xOf(cur, t)));
+        return;
+      case "\\": {
+        // Zoom to fit the whole timeline.
+        e.preventDefault();
+        const end = Math.max(1, timelineEnd(view));
+        cur.set(zoomAt({ pxPerSec: (width - 24) / end, scroll: 0 }, 1, 0));
+        return;
+      }
+    }
   }
 
   return (
-    <div
-      className="tl"
-      tabIndex={0}
-      aria-label="Timeline"
-      onKeyDown={(e) => {
-        if (e.key === "Delete" || e.key === "Backspace") {
-          e.preventDefault();
-          remove(e.shiftKey);
-        }
-      }}
-    >
-      <div className="tl__track tl__track--ruler">
-        <button
-          type="button"
-          className="tl__label tl__add"
-          title="Add a video track"
-          aria-label="Add a video track"
-          onClick={() => {
-            const id = useProject.getState().session?.addNextTrack("video");
-            if (id) setTarget(id);
-          }}
-        >
-          +V
-        </button>
-        <div
-          className="tl__ruler"
-          aria-label="Timeline ruler: click or drag to move the playhead"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            scrub(e);
-          }}
-          onPointerMove={(e) => {
-            if (e.buttons & 1) scrub(e);
-          }}
-        >
-          {Array.from({ length: Math.ceil(end) + 6 }, (_, s) => (
-            <span key={s} className={`tl__tick${s % 5 === 0 ? " tl__tick--major" : ""}`} style={{ left: s * PX_PER_SEC }}>
-              {s % 5 === 0 ? `${s}s` : ""}
-            </span>
-          ))}
-          <div className="tl__playhead" style={{ left: t * PX_PER_SEC }} aria-hidden="true" />
-        </div>
-      </div>
-      {view.tracks.map((track) => (
-        <div key={track.id} className={`tl__track tl__track--${track.kind}`}>
+    <div className="tl" aria-label="Timeline">
+      <div className="tl__heads" style={{ height }}>
+        <div className="tl__head tl__head--ruler">
           <button
             type="button"
-            className="tl__label"
-            aria-pressed={targetTrack === track.id}
-            title="Target track: double-clicked media goes here"
-            onClick={() => setTarget(targetTrack === track.id ? null : track.id)}
-          >
-            {track.name}
-          </button>
-          <div
-            className="tl__lane"
-            onPointerDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-              void player()?.seek(x / PX_PER_SEC);
+            className="tl__label tl__add"
+            title="Add a video track"
+            aria-label="Add a video track"
+            onClick={() => {
+              const id = useProject.getState().session?.addNextTrack("video");
+              if (id) setTarget(id);
             }}
           >
-            <div className="tl__playhead" style={{ left: t * PX_PER_SEC }} aria-hidden="true" />
-            {track.clips.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="tl__clip"
-                aria-pressed={selected === c.id}
-                style={{
-                  left: flicksToSeconds(c.start) * PX_PER_SEC,
-                  width: Math.max(4, flicksToSeconds(c.duration) * PX_PER_SEC),
-                }}
-                onPointerDown={() => setSelected(c.id)}
-              >
-                {names.get(c.media) ?? "clip"}
-              </button>
-            ))}
-          </div>
+            +V
+          </button>
+          <button
+            type="button"
+            className="tl__label tl__add"
+            title="Add an audio track"
+            aria-label="Add an audio track"
+            onClick={() => {
+              const id = useProject.getState().session?.addNextTrack("audio");
+              if (id) setTarget(id);
+            }}
+          >
+            +A
+          </button>
         </div>
-      ))}
+        {ordered.map((r) => (
+          <button
+            key={r.track.id}
+            type="button"
+            className={`tl__label tl__head tl__head--${r.track.kind}`}
+            style={{ top: r.y, height: r.h }}
+            aria-pressed={target === r.track.id}
+            title="Target track: double-clicked media goes here"
+            onClick={() => setTarget(target === r.track.id ? null : r.track.id)}
+          >
+            {r.track.name}
+          </button>
+        ))}
+      </div>
+      <div className="tl__view" ref={box} style={{ height }}>
+        <canvas
+          ref={canvas}
+          className="tl__canvas"
+          style={{ width, height }}
+          tabIndex={0}
+          role="application"
+          aria-roledescription="timeline"
+          aria-label="Timeline. Arrow keys move the playhead one frame, Shift+arrow one second; Delete removes the selected clip, Shift+Delete closes the gap; plus and minus zoom; backslash fits."
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={() => {
+            drag.current = null;
+            setGhost(null);
+            setSnapAt(null);
+          }}
+          onKeyDown={onKey}
+        />
+        <div ref={playhead} className="tl__playhead" aria-hidden="true" />
+        <ClipList view={view} names={names} selected={selected} onSelect={select} />
+      </div>
     </div>
+  );
+}
+
+/** The clips as buttons for keyboard and screen reader users. */
+function ClipList(props: {
+  view: ProjectView;
+  names: ReadonlyMap<string, string>;
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const { view, names, selected, onSelect } = props;
+  return (
+    <ul className="sr-only" aria-label="Clips">
+      {rows(view).flatMap((r) =>
+        r.track.clips.map((c) => {
+          const s = span(c);
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                aria-pressed={selected === c.id}
+                onClick={() => onSelect(c.id)}
+                data-clip={c.id}
+              >
+                {`${r.track.name}: ${names.get(c.media) ?? "clip"}, ${timecode(s.start, view.fpsNum, view.fpsDen)} to ${timecode(s.end, view.fpsNum, view.fpsDen)}`}
+              </button>
+            </li>
+          );
+        }),
+      )}
+    </ul>
   );
 }
