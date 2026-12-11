@@ -432,17 +432,24 @@ export function Timeline() {
           </button>
         </div>
         {ordered.map((r) => (
-          <button
-            key={r.track.id}
-            type="button"
-            className={`tl__label tl__head tl__head--${r.track.kind}`}
-            style={{ top: r.y, height: r.h }}
-            aria-pressed={target === r.track.id}
-            title="Target track: double-clicked media goes here"
-            onClick={() => setTarget(target === r.track.id ? null : r.track.id)}
-          >
-            {r.track.name}
-          </button>
+          <div key={r.track.id} className={`tl__head tl__head--${r.track.kind} tl__track-head`} style={{ top: r.y, height: r.h }}>
+            <button
+              type="button"
+              className="tl__label"
+              aria-pressed={target === r.track.id}
+              title="Target track: double-clicked media goes here"
+              onClick={() => setTarget(target === r.track.id ? null : r.track.id)}
+            >
+              {r.track.name}
+            </button>
+            <span className="tl__switches">
+              {r.track.kind === "video" ? (
+                <TrackSwitch track={r.track.id} name={r.track.name} flag="hidden" on={!!r.track.hidden} label="Hide picture" text="◐" />
+              ) : null}
+              <TrackSwitch track={r.track.id} name={r.track.name} flag="muted" on={!!r.track.muted} label="Mute" text="M" />
+              <TrackSwitch track={r.track.id} name={r.track.name} flag="solo" on={!!r.track.solo} label="Solo" text="S" />
+            </span>
+          </div>
         ))}
       </div>
       <div className="tl__view" ref={box} style={{ height }}>
@@ -499,5 +506,30 @@ function ClipList(props: {
         }),
       )}
     </ul>
+  );
+}
+
+/** One mixer switch on a track head (mute, solo or hide); each press is one undo step. */
+function TrackSwitch({ track, name, flag, on, label, text }: { track: string; name: string; flag: "muted" | "solo" | "hidden"; on: boolean; label: string; text: string }) {
+  return (
+    <button
+      type="button"
+      className={`tl__switch tl__switch--${flag}`}
+      aria-pressed={on}
+      aria-label={`${label} ${name}`}
+      title={`${label} ${name}`}
+      onClick={() => {
+        const session = useProject.getState().session;
+        session?.setTrackFlags(track, { [flag]: !on });
+        // Sound already scheduled keeps playing; restart so the change is heard now.
+        const p = player();
+        if (p && p.rate === 1 && flag !== "hidden") {
+          p.pause();
+          p.play();
+        }
+      }}
+    >
+      {text}
+    </button>
   );
 }

@@ -41,6 +41,17 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]!.clips[0]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
   });
 
+  it("switches a track's mute, solo and hide", () => {
+    const { s } = withClip();
+    const id = s.view().tracks[0]!.id;
+    s.setTrackFlags(id, { muted: true });
+    s.setTrackFlags(id, { hidden: true });
+    expect(s.view().tracks[0]).toMatchObject({ muted: true, solo: false, hidden: true });
+    expect(s.undo()).toBe("Track switches");
+    expect(s.view().tracks[0]).toMatchObject({ muted: true, hidden: false });
+    expect(() => s.setTrackFlags("nope", { solo: true })).toThrow(EditError);
+  });
+
   it("sets a colour grade as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);

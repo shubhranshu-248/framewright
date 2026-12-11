@@ -17,7 +17,7 @@ export interface VideoHit {
 export function videoAt(view: ProjectView, t: number): VideoHit | null {
   for (let i = view.tracks.length - 1; i >= 0; i--) {
     const track = view.tracks[i]!;
-    if (track.kind !== "video") continue;
+    if (track.kind !== "video" || track.hidden) continue;
     for (const c of track.clips) {
       const start = flicksToSeconds(c.start);
       const end = start + flicksToSeconds(c.duration);
@@ -61,7 +61,7 @@ export function fadeLevel(startSecs: number, durationSecs: number, fadeInSecs: n
 export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
   const out: LayerHit[] = [];
   for (const track of view.tracks) {
-    if (track.kind !== "video") continue;
+    if (track.kind !== "video" || track.hidden) continue;
     const clips = track.clips;
     for (let i = 0; i < clips.length; i++) {
       const c = clips[i]!;

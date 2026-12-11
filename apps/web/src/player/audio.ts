@@ -24,7 +24,9 @@ export interface AudioClip {
 export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
   const hasAudio = new Map(view.media.map((m) => [m.id, m.hasAudio]));
   const out: AudioClip[] = [];
+  const anySolo = view.tracks.some((t) => t.solo);
   for (const track of view.tracks) {
+    if (!trackHeard(track, anySolo)) continue;
     for (const c of track.clips) {
       if (!hasAudio.get(c.media)) continue;
       const startSecs = flicksToSeconds(c.start);
@@ -42,6 +44,11 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
     }
   }
   return out;
+}
+
+/** A track is heard unless muted, or another track is soloed and it is not. */
+export function trackHeard(track: { muted?: boolean; solo?: boolean }, anySolo: boolean): boolean {
+  return !track.muted && (!anySolo || !!track.solo);
 }
 
 /** -60 dB and below is silence. */

@@ -109,6 +109,12 @@ export interface TrackView {
   id: string;
   kind: TrackKind;
   name: string;
+  /** Sound off (a video track's sound too). */
+  muted?: boolean;
+  /** While any track is soloed, only soloed tracks are heard. */
+  solo?: boolean;
+  /** A video track's picture is left out of the viewer and export. */
+  hidden?: boolean;
   clips: ClipView[];
 }
 
@@ -155,6 +161,7 @@ export interface ProjectCore {
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
+  setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;

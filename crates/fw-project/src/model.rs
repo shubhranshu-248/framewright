@@ -271,6 +271,18 @@ pub struct TrackView {
     pub name: String,
     /// Sorted by start time.
     pub clips: Vec<ClipView>,
+    /// Mixer state of the track; all off for a new track.
+    pub flags: TrackFlags,
+}
+
+/// How a track plays. `muted` silences its sound (a video track's too),
+/// `solo` plays only soloed tracks' sound while any track is soloed, and
+/// `hidden` takes a video track's picture out of the viewer and export.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrackFlags {
+    pub muted: bool,
+    pub solo: bool,
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
