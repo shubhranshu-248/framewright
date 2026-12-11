@@ -352,8 +352,8 @@ export class Player {
     const live = new Set(hits.map((h) => h.clipId));
     void this.closeStreams(live);
     const layers: Layer[] = [];
-    // Redraw when a layer appears, goes or fades, even if no new frame came.
-    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}:${h.transform ? Object.values(h.transform).join(",") : ""}`).join("|");
+    // Redraw when a layer appears, goes, fades, moves or types on, even if no new frame came.
+    const key = hits.map((h) => `${h.clipId}:${h.title?.text.length ?? ""}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}:${h.transform ? Object.values(h.transform).join(",") : ""}`).join("|");
     let changed = key !== this.lastLayerKey;
     this.lastLayerKey = key;
     for (const hit of hits) {
