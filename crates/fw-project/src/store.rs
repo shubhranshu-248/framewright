@@ -668,6 +668,15 @@ impl Project {
         Ok(())
     }
 
+    /// Choose whether a sped-up or slowed clip keeps its pitch.
+    pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<()> {
+        self.clip_map(clip)?
+            .insert("keep_pitch", keep)
+            .map_err(corrupt)?;
+        self.commit(if keep { "Keep pitch" } else { "Tape pitch" });
+        Ok(())
+    }
+
     /// Play a clip faster or slower (thousandths, 1000 = normal). The clip
     /// keeps its start and the media it plays through, so it gets shorter
     /// or longer, and later clips on its track move by the change.
@@ -1116,6 +1125,9 @@ impl Project {
         if c.speed != SPEED_NORMAL {
             m.insert("speed", i64::from(c.speed)).map_err(corrupt)?;
         }
+        if !c.keep_pitch {
+            m.insert("keep_pitch", false).map_err(corrupt)?;
+        }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
@@ -1358,6 +1370,7 @@ impl Project {
                         }
                         _ => SPEED_NORMAL,
                     },
+                    keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     title: read_title(&c),
                 }));
         }

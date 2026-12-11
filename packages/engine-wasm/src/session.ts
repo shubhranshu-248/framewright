@@ -159,6 +159,11 @@ export class ProjectSession {
   }
 
   /** Speed in thousandths (1000 = normal). The clip's length changes and later clips move. */
+  /** Keep the pitch (time-stretch) or let it follow the speed like tape. */
+  setClipKeepPitch(clip: string, keep: boolean): void {
+    this.edit(() => this.core.setClipKeepPitch(clip, keep));
+  }
+
   setClipSpeed(clip: string, speed: number): void {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }

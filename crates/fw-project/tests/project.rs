@@ -803,8 +803,12 @@ fn speed_changes_length_moves_later_clips_and_scales_edits() {
         Err(ProjectError::OutsideSource)
     );
     assert_eq!(p.set_clip_speed(&a, 50), Err(ProjectError::InvalidSpeed));
+    assert!(p.view().clip(&a).unwrap().1.keep_pitch);
+    p.set_clip_keep_pitch(&a, false).unwrap();
+    assert!(!p.view().clip(&a).unwrap().1.keep_pitch);
     let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Tape pitch"));
     p.undo().unwrap();
     p.undo().unwrap();
     assert_eq!(p.undo().unwrap().as_deref(), Some("Speed"));

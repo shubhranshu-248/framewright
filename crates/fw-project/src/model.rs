@@ -145,6 +145,9 @@ pub struct ClipView {
     /// never set. A clip of `duration` on the timeline plays
     /// `source_span(duration)` of its media.
     pub speed: u32,
+    /// At speeds other than normal, keep the sound's pitch (time-stretch)
+    /// rather than letting it rise and fall like tape. True when never set.
+    pub keep_pitch: bool,
     /// Animated transform: keyframes at times in the clip's media (source
     /// time), sorted. Empty means the fixed `transform` applies. Keyed to
     /// media time so trims, splits and speed changes leave them on the same

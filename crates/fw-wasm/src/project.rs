@@ -252,6 +252,12 @@ impl WasmProject {
         self.inner.set_clip_transform(clip, &t.into()).map_err(err)
     }
 
+    /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
+    #[wasm_bindgen(js_name = setClipKeepPitch)]
+    pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<(), JsError> {
+        self.inner.set_clip_keep_pitch(clip, keep).map_err(err)
+    }
+
     /// Clip speed in thousandths (1000 = normal); later clips on the track move.
     #[wasm_bindgen(js_name = setClipSpeed)]
     pub fn set_clip_speed(&mut self, clip: &str, speed: u32) -> Result<(), JsError> {
@@ -576,6 +582,7 @@ struct ClipDto<'a> {
     grade: GradeDto,
     transform: TransformDto,
     speed: u32,
+    keep_pitch: bool,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
@@ -787,6 +794,7 @@ fn view_json(v: &ProjectView) -> String {
                         grade: c.grade.into(),
                         transform: c.transform.into(),
                         speed: c.speed,
+                        keep_pitch: c.keep_pitch,
                         transform_keys: c
                             .transform_keys
                             .iter()
