@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IDENTITY_TRANSFORM, type TransformKey } from "@framewright/engine-wasm";
-import { sourceAt, timelineAt, transformAt } from "./keyframes";
+import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "./keyframes";
 
 const S = 705_600_000;
 const keys: TransformKey[] = [
@@ -25,5 +25,24 @@ describe("transform keyframes", () => {
     const clip = { start: 4 * S, sourceIn: 10 * S, speed: 2000 };
     expect(sourceAt(clip, 5)).toBe(12 * S);
     expect(timelineAt(clip, 14 * S)).toBeCloseTo(6);
+  });
+});
+
+describe("keys on freeze frames and stills", () => {
+  const S = 705_600_000;
+  const still = { start: 10 * S, sourceIn: 0, freeze: true };
+
+  it("run on the clip's own clock", () => {
+    expect(sourceAt(still, 10)).toBe(0);
+    expect(sourceAt(still, 13)).toBe(3 * S);
+    expect(timelineAt(still, 3 * S)).toBe(13);
+  });
+
+  it("make a Ken Burns push-in that keeps rotation and crop", () => {
+    const [from, to] = kenBurnsKeys({ ...IDENTITY_TRANSFORM, rotation: 50, cropLeft: 100 });
+    expect(from.scale).toBe(1000);
+    expect(to.scale).toBe(1150);
+    expect([to.rotation, to.cropLeft]).toEqual([50, 100]);
+    expect(to.x).not.toBe(from.x);
   });
 });

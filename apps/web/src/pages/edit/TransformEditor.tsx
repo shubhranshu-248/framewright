@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IDENTITY_TRANSFORM, type ClipView, type Transform } from "@framewright/engine-wasm";
 import { player, usePlayback } from "../../player/playback-store";
-import { sourceAt, timelineAt, transformAt } from "../../player/keyframes";
+import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
 
 interface Control {
@@ -58,6 +58,20 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
   useEffect(() => () => player()?.previewTransform(null, null), [clip.id]);
 
   const session = () => useProject.getState().session;
+  function kenBurns() {
+    const s = session();
+    if (!s) return;
+    const startSecs = clip.start / 705_600_000;
+    const endSecs = (clip.start + clip.duration) / 705_600_000 - 1 / fps;
+    const [from, to] = kenBurnsKeys(clip.transform ?? IDENTITY_TRANSFORM);
+    try {
+      if (animated) s.deleteTransformKey(clip.id);
+      s.setTransformKey(clip.id, sourceAt(clip, startSecs), from);
+      s.setTransformKey(clip.id, sourceAt(clip, Math.max(startSecs, endSecs)), to);
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  }
   const change = (next: Transform) => {
     dragging.current = true;
     setDraft(next);
@@ -142,6 +156,9 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
           onClick={() => commit({ ...IDENTITY_TRANSFORM, scale: 300, x: 330, y: 320 })}
         >
           Picture in picture
+        </button>
+        <button type="button" className="btn" title="A slow push-in across the whole clip, made of two keyframes" onClick={kenBurns}>
+          Ken Burns
         </button>
       </div>
     </fieldset>

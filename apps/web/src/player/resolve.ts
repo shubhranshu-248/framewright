@@ -1,6 +1,6 @@
 import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipEffects, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
-import { levelAt, transformAt } from "./keyframes";
+import { keySecs, levelAt, transformAt } from "./keyframes";
 import { animateTitle } from "./title-anim";
 
 export interface VideoHit {
@@ -132,8 +132,7 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
 export function opacityAt(c: ClipView, t: number): number {
   const keys = c.opacityKeys;
   if (!keys?.length) return (c.opacity ?? 1000) / 1000;
-  const sourceSecs = flicksToSeconds(c.sourceIn) + (t - flicksToSeconds(c.start)) * speedOf(c);
-  return levelAt(keys, sourceSecs)! / 1000;
+  return levelAt(keys, keySecs(c, t))! / 1000;
 }
 
 function solidHit(clipId: string, color: string, opacity: number, startSecs: number, endSecs: number): LayerHit {
@@ -168,7 +167,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = view.media.find((m) => m.id === c.media);
   if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
-  let transform = c.transformKeys?.length ? transformAt(c.transformKeys, sourceSecs) : c.transform;
+  let transform = c.transformKeys?.length ? transformAt(c.transformKeys, c.freeze ? keySecs(c, t) : sourceSecs) : c.transform;
   let title = c.title ?? null;
   if (title && title.animation && title.animation !== "none") {
     const len = flicksToSeconds(c.duration);
