@@ -856,6 +856,33 @@ fn transform_keys_follow_media_time_through_edits() {
 }
 
 #[test]
+fn media_can_be_renamed_and_removed_when_unused() {
+    let (mut p, m, t) = setup();
+    let other = p.add_media(&clip_media("b-roll", 30)).unwrap();
+    p.rename_media(&other, "  Drone shot ").unwrap();
+    assert_eq!(p.view().media(&other).unwrap().name, "Drone shot");
+    assert_eq!(
+        p.rename_media(&other, "   "),
+        Err(ProjectError::InvalidMediaName)
+    );
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(5)).unwrap();
+    assert!(matches!(
+        p.remove_media(&m),
+        Err(ProjectError::MediaInUse(_))
+    ));
+    p.remove_media(&other).unwrap();
+    assert!(p.view().media(&other).is_none());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Remove Drone shot"));
+    assert_eq!(p.view().media(&other).unwrap().name, "Drone shot");
+    p.redo().unwrap();
+    assert!(p.view().media(&other).is_none());
+    p.delete_clip(&c).unwrap();
+    p.remove_media(&m).unwrap();
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+}
+
+#[test]
 fn level_keys_animate_opacity_and_volume() {
     let (mut p, m, t) = setup();
     let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(10)).unwrap();

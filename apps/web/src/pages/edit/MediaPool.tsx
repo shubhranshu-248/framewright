@@ -36,6 +36,9 @@ export function MediaPool() {
   const relinkInput = useRef<HTMLInputElement>(null);
   const relinkTarget = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = (view?.media ?? []).filter((m) => !q || m.name.toLowerCase().includes(q));
 
   async function onFiles(files: FileList | File[] | null, handles: (FileSystemFileHandle | null)[] = []) {
     if (!files || files.length === 0) return;
@@ -115,11 +118,16 @@ export function MediaPool() {
           onChange={(e) => void onFiles(e.target.files)}
         />
       </div>
+      {view && view.media.length > 3 ? (
+        <input className="pool__search" type="search" placeholder="Search media" aria-label="Search media" value={query} onChange={(e) => setQuery(e.target.value)} />
+      ) : null}
       {!view || view.media.length === 0 ? (
         <p className="pool__empty">Import clips or drop them here.</p>
+      ) : shown.length === 0 ? (
+        <p className="pool__empty">Nothing matches “{query.trim()}”.</p>
       ) : (
         <ul className="pool__list" aria-label="Media">
-          {view.media.map((m) => (
+          {shown.map((m) => (
             <li key={m.id} className="pool__row">
               <button
                 type="button"
