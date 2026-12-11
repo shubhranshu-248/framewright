@@ -475,6 +475,7 @@ impl WasmProject {
             weight: t.weight,
             align: t.align.into_owned(),
             outline: t.outline,
+            animation: t.animation.into_owned(),
         };
         self.inner.set_title(clip, &style).map_err(err)
     }
@@ -729,6 +730,12 @@ struct TitleDto<'a> {
     align: std::borrow::Cow<'a, str>,
     #[serde(default)]
     outline: u16,
+    #[serde(borrow, default = "default_animation")]
+    animation: std::borrow::Cow<'a, str>,
+}
+
+fn default_animation() -> std::borrow::Cow<'static, str> {
+    "none".into()
 }
 
 fn default_font() -> std::borrow::Cow<'static, str> {
@@ -816,6 +823,7 @@ fn view_json(v: &ProjectView) -> String {
                             weight: t.weight,
                             align: t.align.as_str().into(),
                             outline: t.outline,
+                            animation: t.animation.as_str().into(),
                         }),
                     })
                     .collect(),

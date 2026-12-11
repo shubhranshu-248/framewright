@@ -74,7 +74,7 @@ pub enum ProjectError {
     #[error("this clip is not a title")]
     NotATitle,
     #[error(
-        "title size must be 8 to 400, position 0 to 1000, colour #rrggbb, font sans/serif/mono, weight 300 to 900, align left/center/right, outline 0 to 40"
+        "title size must be 8 to 400, position 0 to 1000, colour #rrggbb, font sans/serif/mono, weight 300 to 900, align left/center/right, outline 0 to 40, animation none/fade/rise/pop/type"
     )]
     InvalidTitle,
     #[error("the split point must be inside the clip")]
@@ -403,7 +403,8 @@ impl Project {
             && TitleStyle::ALIGNS.contains(&style.align.as_str())
             && (300..=900).contains(&style.weight)
             && style.weight % 100 == 0
-            && style.outline <= 40;
+            && style.outline <= 40
+            && TitleStyle::ANIMATIONS.contains(&style.animation.as_str());
         if !(8..=400).contains(&style.size) || style.x > 1000 || style.y > 1000 || !hex || !look_ok
         {
             return Err(ProjectError::InvalidTitle);
@@ -1484,6 +1485,8 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("title_align", t.align.as_str()).map_err(corrupt)?;
     m.insert("title_outline", i64::from(t.outline))
         .map_err(corrupt)?;
+    m.insert("title_anim", t.animation.as_str())
+        .map_err(corrupt)?;
     Ok(())
 }
 
@@ -1636,6 +1639,10 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => d.align,
         },
         outline: num("title_outline", d.outline, 40),
+        animation: match get_str(c, "title_anim") {
+            a if TitleStyle::ANIMATIONS.contains(&a.as_str()) => a,
+            _ => d.animation,
+        },
     })
 }
 

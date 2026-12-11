@@ -43,7 +43,11 @@ export interface TitleStyle {
   align?: "left" | "center" | "right";
   /** Outline width in pixels of a 1080-line frame, 0 to 40. */
   outline?: number;
+  /** How it comes on and goes off; "none" when never set. */
+  animation?: TitleAnimation;
 }
+
+export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type";
 
 /**
  * Primary colour correction, each value in thousandths (applied in linear
