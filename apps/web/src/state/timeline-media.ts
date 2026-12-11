@@ -60,6 +60,13 @@ async function build(fp: string, want: { video: boolean; audio: boolean; duratio
   }
 }
 
+/** A file's waveform peaks, building them first if needed; null when it has no readable sound. */
+export async function loadPeaks(fp: string, durationSecs: number): Promise<Uint8Array | null> {
+  requestTimelineMedia(fp, { video: false, audio: true, durationSecs });
+  await queue.catch(() => {});
+  return useTimelineMedia.getState().peaks[fp] ?? null;
+}
+
 /** The strip frame nearest to `secs` into the file. */
 export function frameAt(strip: Filmstrip, secs: number): ImageBitmap | null {
   const { times, frames } = strip;

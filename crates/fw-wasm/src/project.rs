@@ -381,6 +381,31 @@ impl WasmProject {
 
     /// Add or replace an opacity (thousandths) or volume (millibels)
     /// keyframe at media time `at` (flicks). `level` is "opacity" or "volume".
+    /// Replace several clips' opacity or volume keys in one undo step.
+    /// `edits` is JSON: `[{"clip": id, "keys": [{"at": flicks, "value": n}]}]`.
+    #[wasm_bindgen(js_name = setLevelKeys)]
+    pub fn set_level_keys(&mut self, level: &str, edits: &str, label: &str) -> Result<(), JsError> {
+        let parsed: Vec<ClipKeysDto> = serde_json::from_str(edits)
+            .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
+        let edits: Vec<(String, Vec<fw_project::LevelKey>)> = parsed
+            .into_iter()
+            .map(|c| {
+                let keys = c
+                    .keys
+                    .into_iter()
+                    .map(|k| fw_project::LevelKey {
+                        at: Flicks(k.at),
+                        value: k.value,
+                    })
+                    .collect();
+                (c.clip, keys)
+            })
+            .collect();
+        self.inner
+            .set_level_keys(parse_level(level)?, &edits, label)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setLevelKey)]
     pub fn set_level_key(
         &mut self,
@@ -728,10 +753,16 @@ struct ClipDto<'a> {
     title: Option<TitleDto<'a>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize)]
 struct LevelKeyDto {
     at: i64,
     value: i32,
+}
+
+#[derive(serde::Deserialize)]
+struct ClipKeysDto {
+    clip: String,
+    keys: Vec<LevelKeyDto>,
 }
 
 fn level_dtos(keys: &[fw_project::LevelKey]) -> Vec<LevelKeyDto> {

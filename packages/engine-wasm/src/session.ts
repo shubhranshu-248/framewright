@@ -1,6 +1,7 @@
 import type {
   ChromaKey,
   ClipEffects,
+  LevelKey,
   BlendMode,
   ClipView,
   Flicks,
@@ -254,6 +255,11 @@ export class ProjectSession {
   }
 
   /** Add or replace an opacity (thousandths) or volume (millibels) keyframe at media time `at`. */
+  /** Replace several clips' opacity or volume keys in one undo step called `label` (an empty list clears). */
+  setLevelKeys(level: Level, edits: { clip: string; keys: LevelKey[] }[], label: string): void {
+    this.edit(() => this.core.setLevelKeys(level, JSON.stringify(edits), label));
+  }
+
   setLevelKey(clip: string, level: Level, at: Flicks, value: number): void {
     this.edit(() => this.core.setLevelKey(clip, level, at, value));
   }
