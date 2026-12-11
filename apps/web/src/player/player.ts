@@ -45,6 +45,22 @@ export interface PlayerState {
   offline: boolean;
   /** "webgpu" or "2d" once the viewer is ready. */
   renderer: Compositor["kind"] | null;
+  /** Shuttle speed (J/K/L): 1 while playing normally, 0 when stopped, negative in reverse. */
+  rate: number;
+}
+
+/** Fastest shuttle speed, either way. */
+export const SHUTTLE_MAX = 8;
+
+/**
+ * J/K/L as in every editor: L plays forward and each press doubles the speed,
+ * J does the same in reverse, K stops. Pressing the other direction first
+ * drops back to 1x that way.
+ */
+export function nextShuttleRate(current: number, key: "j" | "k" | "l"): number {
+  if (key === "k") return 0;
+  if (key === "l") return current <= 0 ? 1 : Math.min(current * 2, SHUTTLE_MAX);
+  return current >= 0 ? -1 : Math.max(current * 2, -SHUTTLE_MAX);
 }
 
 export class Player {
@@ -60,7 +76,9 @@ export class Player {
   private audioClock = false;
   private compositor: Compositor | null = null;
   private readonly ready: Promise<void>;
-  private state: PlayerState = { t: 0, playing: false, proxy: false, offline: false, renderer: null };
+  private state: PlayerState = { t: 0, playing: false, proxy: false, offline: false, renderer: null, rate: 0 };
+  private shuttleRate = 0;
+  private shuttleRaf = 0;
   private listeners = new Set<(s: PlayerState) => void>();
 
   /** Frames composited while playing, and frames skipped because they were late. */
@@ -90,12 +108,71 @@ export class Player {
   }
 
   toggle(): void {
-    if (this.playing) this.pause();
+    if (this.playing || this.shuttleRate !== 0) this.pause();
     else this.play();
+  }
+
+  get rate(): number {
+    return this.playing ? 1 : this.shuttleRate;
+  }
+
+  /**
+   * Play at `rate` times speed (negative plays backwards). 1 is normal
+   * playback with sound; any other speed scrubs silently, drawing the newest
+   * frame it can decode, and stops at either end of the timeline.
+   */
+  shuttle(rate: number): void {
+    if (rate === 1) {
+      this.stopShuttle();
+      this.play();
+      return;
+    }
+    if (this.playing) this.pause();
+    this.stopShuttle();
+    const view = this.getView();
+    if (rate === 0 || !view) {
+      this.emit({});
+      return;
+    }
+    if (rate > 0 && this.t >= timelineEnd(view) - 1e-3) this.t = 0;
+    this.shuttleRate = rate;
+    let last = performance.now();
+    let drawing = false;
+    const tick = () => {
+      if (this.shuttleRate !== rate) return;
+      const now = performance.now();
+      const v = this.getView();
+      if (!v) return this.shuttle(0);
+      const end = timelineEnd(v);
+      this.t = Math.min(end, Math.max(0, this.t + ((now - last) / 1000) * rate));
+      last = now;
+      if (!drawing) {
+        drawing = true;
+        void this.drawStill().finally(() => {
+          drawing = false;
+        });
+      }
+      if ((rate < 0 && this.t <= 0) || (rate > 0 && this.t >= end)) {
+        this.stopShuttle();
+        void this.drawStill();
+        this.emit({});
+        return;
+      }
+      this.emit({});
+      this.shuttleRaf = requestAnimationFrame(tick);
+    };
+    this.shuttleRaf = requestAnimationFrame(tick);
+    this.emit({});
+  }
+
+  private stopShuttle(): void {
+    this.shuttleRate = 0;
+    cancelAnimationFrame(this.shuttleRaf);
   }
 
   play(): void {
     const view = this.getView();
+    this.stopShuttle();
     if (!view || this.playing) return;
     if (this.t >= timelineEnd(view) - 1e-3) this.t = 0;
     this.playing = true;
@@ -126,6 +203,7 @@ export class Player {
   }
 
   pause(): void {
+    this.stopShuttle();
     this.playing = false;
     this.audio.stop();
     cancelAnimationFrame(this.raf);
@@ -136,7 +214,7 @@ export class Player {
   /** Show the frame at `t` (seconds). Rapid calls only draw the latest. */
   async seek(t: number): Promise<void> {
     const wasPlaying = this.playing;
-    if (wasPlaying) this.pause();
+    if (wasPlaying || this.shuttleRate !== 0) this.pause();
     this.t = Math.max(0, t);
     this.emit({});
     await this.drawStill();
@@ -163,7 +241,7 @@ export class Player {
   }
 
   private emit(patch: Partial<PlayerState>): void {
-    this.state = { ...this.state, ...patch, t: this.t, playing: this.playing };
+    this.state = { ...this.state, ...patch, t: this.t, playing: this.playing, rate: this.rate };
     for (const l of this.listeners) l(this.state);
   }
 

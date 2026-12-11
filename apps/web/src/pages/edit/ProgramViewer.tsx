@@ -12,7 +12,7 @@ export function ProgramViewer() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useProjectView();
   const playerRef = useRef<Player | null>(null);
-  const { t, playing, proxy, offline } = usePlayback();
+  const { t, playing, proxy, offline, rate } = usePlayback();
   const width = view?.width ?? 1920;
   const height = view?.height ?? 1080;
   const scale = Math.min(1, PREVIEW_MAX_WIDTH / width);
@@ -49,6 +49,12 @@ export function ProgramViewer() {
         <strong>Program</strong>
         <span className="timecode">{tc}</span>
         {proxy ? <span className="pool__badge pool__badge--ready">Proxy</span> : null}
+        {rate !== 0 && rate !== 1 ? (
+          <span className="pool__badge" aria-label={`Shuttle ${rate < 0 ? "backwards " : ""}${Math.abs(rate)} times speed`}>
+            {rate < 0 ? "◀ " : "▶ "}
+            {Math.abs(rate)}×
+          </span>
+        ) : null}
       </div>
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
@@ -57,11 +63,11 @@ export function ProgramViewer() {
           <button
             type="button"
             className="btn"
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing || rate !== 0 ? "Pause" : "Play"}
             disabled={!view || view.tracks.length === 0}
             onClick={() => playerRef.current?.toggle()}
           >
-            {playing ? "❚❚" : "▶"}
+            {playing || rate !== 0 ? "❚❚" : "▶"}
           </button>
         </div>
       </div>

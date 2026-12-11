@@ -22,7 +22,7 @@ export function SourceViewer() {
   const media = view?.media.find((m) => m.id === mediaId) ?? null;
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<Player | null>(null);
-  const [state, setState] = useState<PlayerState>({ t: 0, playing: false, proxy: false, offline: false, renderer: null });
+  const [state, setState] = useState<PlayerState>({ t: 0, playing: false, proxy: false, offline: false, renderer: null, rate: 0 });
   const length = media ? flicksToSeconds(media.duration) : 0;
   const width = view?.width ?? 1920;
   const height = view?.height ?? 1080;
