@@ -2,6 +2,7 @@ import type {
   BlendMode,
   ClipView,
   Flicks,
+  Grade,
   ProjectCore,
   ProjectFactory,
   ProjectSettings,
@@ -102,6 +103,11 @@ export class ProjectSession {
 
   setClipFades(clip: string, fadeIn: Flicks, fadeOut: Flicks): void {
     this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
+  }
+
+  /** Primary colour correction; pass NEUTRAL_GRADE to reset. */
+  setClipGrade(clip: string, grade: Grade): void {
+    this.edit(() => this.core.setClipGrade(clip, JSON.stringify(grade)));
   }
 
   /** Cross-dissolve from the clip before; 0 makes it a straight cut again. */

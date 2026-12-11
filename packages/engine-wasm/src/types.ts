@@ -38,6 +38,52 @@ export interface TitleStyle {
   backdrop: boolean;
 }
 
+/**
+ * Primary colour correction, each value in thousandths (applied in linear
+ * light before blending). NEUTRAL_GRADE changes nothing.
+ */
+export interface Grade {
+  /** Stops, -4000..4000. */
+  exposure: number;
+  /** 0..2000, 1000 unchanged. */
+  contrast: number;
+  /** 0..2000, 1000 unchanged. */
+  saturation: number;
+  /** -1000 (cool) .. 1000 (warm). */
+  temperature: number;
+  /** -1000 (green) .. 1000 (magenta). */
+  tint: number;
+  /** -500..500. */
+  lift: number;
+  /** 200..5000, 1000 unchanged. */
+  gamma: number;
+  /** 0..4000, 1000 unchanged. */
+  gain: number;
+}
+
+export const NEUTRAL_GRADE: Readonly<Grade> = Object.freeze({
+  exposure: 0,
+  contrast: 1000,
+  saturation: 1000,
+  temperature: 0,
+  tint: 0,
+  lift: 0,
+  gamma: 1000,
+  gain: 1000,
+});
+
+/** Allowed range of each grade value. */
+export const GRADE_RANGE: Readonly<Record<keyof Grade, readonly [number, number]>> = Object.freeze({
+  exposure: [-4000, 4000],
+  contrast: [0, 2000],
+  saturation: [0, 2000],
+  temperature: [-1000, 1000],
+  tint: [-1000, 1000],
+  lift: [-500, 500],
+  gamma: [200, 5000],
+  gain: [0, 4000],
+});
+
 export interface ClipView {
   id: string;
   media: string;
@@ -53,6 +99,8 @@ export interface ClipView {
   fadeOut: Flicks;
   /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
   dissolve: Flicks;
+  /** Colour correction; NEUTRAL_GRADE when never set. Older views may omit it. */
+  grade?: Grade;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -106,6 +154,7 @@ export interface ProjectCore {
   setClipVolume(clip: string, millibels: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
+  setClipGrade(clip: string, grade: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;

@@ -6,7 +6,7 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TitleStyle,
+    BlendMode, ClipView, Grade, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TitleStyle,
     TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
@@ -41,6 +41,8 @@ pub enum ProjectError {
     InvalidFade,
     #[error("a dissolve cannot be negative or longer than the clip")]
     InvalidDissolve,
+    #[error("a colour correction value is out of range")]
+    InvalidGrade,
     #[error("titles go on video tracks")]
     TitleNeedsVideoTrack,
     #[error("this clip is not a title")]
@@ -388,6 +390,19 @@ impl Project {
         Ok(())
     }
 
+    /// Set a clip's primary colour correction (`Grade::default()` resets it).
+    pub fn set_clip_grade(&mut self, clip: &str, grade: &Grade) -> Result<()> {
+        if !grade.is_valid() {
+            return Err(ProjectError::InvalidGrade);
+        }
+        if self.view().clip(clip).is_none() {
+            return Err(ProjectError::UnknownClip(clip.to_string()));
+        }
+        write_grade(&self.clip_map(clip)?, grade)?;
+        self.commit("Colour");
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -432,6 +447,9 @@ impl Project {
             .map_err(corrupt)?;
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
+        if !c.grade.is_neutral() {
+            write_grade(&m, &c.grade)?;
+        }
         if let Some(title) = &c.title {
             write_title(&m, title)?;
             m.insert("source_in", 0i64).map_err(corrupt)?;
@@ -601,6 +619,7 @@ impl Project {
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
+                    grade: read_grade(&c),
                     title: read_title(&c),
                 }));
         }
@@ -687,6 +706,26 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("title_y", i64::from(t.y)).map_err(corrupt)?;
     m.insert("title_backdrop", t.backdrop).map_err(corrupt)?;
     Ok(())
+}
+
+fn write_grade(m: &LoroMap, g: &Grade) -> Result<()> {
+    for (v, (key, _, _)) in g.values().into_iter().zip(Grade::FIELDS) {
+        m.insert(key, i64::from(v)).map_err(corrupt)?;
+    }
+    Ok(())
+}
+
+/// Colour correction; a missing or out-of-range value reads as neutral or
+/// the nearest allowed value.
+fn read_grade(c: &HashMap<String, LoroValue>) -> Grade {
+    let neutral = Grade::default().values();
+    let mut v = neutral;
+    for (i, (key, lo, hi)) in Grade::FIELDS.into_iter().enumerate() {
+        if let Some(LoroValue::I64(x)) = c.get(key) {
+            v[i] = (*x).clamp(i64::from(lo), i64::from(hi)) as i32;
+        }
+    }
+    Grade::from_values(v)
 }
 
 /// Title fields, present only on clips without media.

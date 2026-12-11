@@ -4,12 +4,20 @@ import { playbackSource } from "../../state/media-files";
 import { Player } from "../../player/player";
 import { attachPlayer, usePlayback } from "../../player/playback-store";
 import { timecode } from "../../player/resolve";
+import { useView } from "../../state/view";
+import type { PageId } from "../registry";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
 
-export function ProgramViewer() {
+/**
+ * The timeline's picture. Pages stay mounted, so the Edit and Color pages each
+ * have one; only the viewer on the page showing drives the shared playhead,
+ * and it picks up where the other left off.
+ */
+export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPlayer?: (p: Player | null) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const active = useView((s) => s.page === page);
   const view = useProjectView();
   const playerRef = useRef<Player | null>(null);
   const { t, playing, proxy, offline, rate } = usePlayback();
@@ -29,18 +37,29 @@ export function ProgramViewer() {
       (mediaId) => useProject.getState().session?.view().media.find((m) => m.id === mediaId)?.fingerprint ?? null,
     );
     playerRef.current = p;
-    const detach = attachPlayer(p);
+    onPlayer?.(p);
     return () => {
-      detach();
+      onPlayer?.(null);
       p.dispose();
       playerRef.current = null;
     };
-  }, [cw, ch]);
+  }, [cw, ch, onPlayer]);
+
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p || !active) return;
+    void p.seek(usePlayback.getState().t);
+    const detach = attachPlayer(p);
+    return () => {
+      p.pause();
+      detach();
+    };
+  }, [active, cw, ch]);
 
   // Redraw the still frame when the project changes (edits, undo).
   useEffect(() => {
-    playerRef.current?.refresh();
-  }, [view]);
+    if (active) playerRef.current?.refresh();
+  }, [view, active]);
 
   const tc = timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1);
   return (

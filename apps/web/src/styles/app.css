@@ -88,8 +88,9 @@ button { font: inherit; color: inherit; }
 }
 .page--edit .area-timeline { grid-column: 1 / -1; }
 .page--media { grid-template-columns: minmax(200px, 18%) minmax(0, 1fr) minmax(240px, 24%); }
-.page--color { grid-template-columns: minmax(0, 1fr) minmax(280px, 30%); grid-template-rows: minmax(0, 60%) minmax(0, 1fr); }
-.page--color .area-wheels { grid-column: 1 / -1; }
+.page--color { grid-template-columns: minmax(0, 1fr) minmax(300px, 30%); grid-template-rows: minmax(0, 68%) minmax(0, 1fr); }
+.page--color .area-primaries { grid-column: 2; grid-row: 1 / -1; }
+.page--color .area-clips { grid-column: 1; grid-row: 2; }
 .page--audio { grid-template-columns: minmax(0, 1fr) minmax(280px, 32%); }
 .page--motion { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 22%); grid-template-rows: minmax(0, 60%) minmax(0, 1fr); }
 .page--motion .area-nodes { grid-column: 1 / -1; }
@@ -249,3 +250,15 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .help dd { margin: 0; }
 .help kbd { font-family: var(--fw-font-mono); font-size: var(--fw-size-xs); color: var(--fw-accent); }
 .help__note { margin: var(--fw-space-3) 0 0; color: var(--fw-text-muted); font-size: var(--fw-size-xs); }
+
+/* Color page */
+.grade { display: grid; gap: var(--fw-space-2); }
+.grade__row { grid-template-columns: 84px minmax(0, 1fr) 64px; }
+.grade__actions { display: flex; gap: var(--fw-space-2); flex-wrap: wrap; }
+.clipstrip { display: flex; gap: var(--fw-space-2); list-style: none; margin: 0; padding: 0; overflow-x: auto; }
+.clipstrip__item { display: grid; gap: 2px; width: 132px; padding: 4px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; color: inherit; cursor: pointer; }
+.clipstrip__item[aria-pressed="true"] { border-color: var(--fw-accent, #f0a63a); }
+.clipstrip__thumb { display: block; aspect-ratio: 16 / 9; background: #000; overflow: hidden; border-radius: 2px; }
+.clipstrip__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.clipstrip__label { font-family: var(--fw-font-mono, monospace); font-size: 11px; opacity: 0.7; }
+.clipstrip__name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,4 +1,6 @@
-use fw_project::{Flicks, MediaInfo, Project, ProjectError, ProjectSettings, TrackKind, TrimEdge};
+use fw_project::{
+    Flicks, Grade, MediaInfo, Project, ProjectError, ProjectSettings, TrackKind, TrimEdge,
+};
 use proptest::prelude::*;
 
 fn secs(s: i64) -> Flicks {
@@ -493,4 +495,37 @@ fn dissolves_are_checked_kept_short_and_not_copied_by_split() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
     assert_eq!(p.undo().unwrap().as_deref(), Some("Dissolve"));
     assert_eq!(clip(&p, &b).dissolve, Flicks::ZERO);
+}
+
+#[test]
+fn colour_grades_are_checked_saved_split_and_undone() {
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p.add_media(&clip_media("a", 10)).unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let clip = |p: &Project, id: &str| p.view().clip(id).unwrap().1.clone();
+    assert!(clip(&p, &c).grade.is_neutral());
+
+    let warm = Grade {
+        exposure: 500,
+        saturation: 1300,
+        temperature: 400,
+        ..Grade::default()
+    };
+    let bad = Grade {
+        gamma: 100,
+        ..Grade::default()
+    };
+    assert_eq!(p.set_clip_grade(&c, &bad), Err(ProjectError::InvalidGrade));
+    p.set_clip_grade(&c, &warm).unwrap();
+    assert_eq!(clip(&p, &c).grade, warm);
+
+    let r = p.split_clip(&c, secs(2)).unwrap();
+    assert_eq!(clip(&p, &r).grade, warm);
+
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Colour"));
+    assert!(clip(&p, &c).grade.is_neutral());
 }

@@ -133,6 +133,8 @@ pub struct ClipView {
     /// clip fades up over it. Zero for a straight cut. Never longer than the
     /// clip.
     pub dissolve: Flicks,
+    /// Primary colour correction; neutral when never set.
+    pub grade: Grade,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }
@@ -162,6 +164,97 @@ impl Default for TitleStyle {
             y: 820,
             backdrop: false,
         }
+    }
+}
+
+/// A primary colour correction, applied to the clip's picture in linear
+/// light before it is blended with the layers below. Every value is an
+/// integer in thousandths so documents compare exactly; `Grade::default()`
+/// changes nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grade {
+    /// Stops, -4000..=4000 (±4 stops).
+    pub exposure: i32,
+    /// Around mid-grey, 0..=2000; 1000 is unchanged.
+    pub contrast: i32,
+    /// 0 (black and white) ..=2000; 1000 is unchanged.
+    pub saturation: i32,
+    /// Cooler (negative) or warmer (positive), -1000..=1000.
+    pub temperature: i32,
+    /// Greener (negative) or more magenta (positive), -1000..=1000.
+    pub tint: i32,
+    /// Raises or lowers the blacks, -500..=500.
+    pub lift: i32,
+    /// Midtones, 200..=5000; 1000 is unchanged, higher is brighter.
+    pub gamma: i32,
+    /// Scales the whites, 0..=4000; 1000 is unchanged.
+    pub gain: i32,
+}
+
+impl Default for Grade {
+    fn default() -> Self {
+        Self {
+            exposure: 0,
+            contrast: 1000,
+            saturation: 1000,
+            temperature: 0,
+            tint: 0,
+            lift: 0,
+            gamma: 1000,
+            gain: 1000,
+        }
+    }
+}
+
+impl Grade {
+    /// Allowed range of each field, in declaration order, with its key in
+    /// the document.
+    pub const FIELDS: [(&'static str, i32, i32); 8] = [
+        ("grade_exposure", -4000, 4000),
+        ("grade_contrast", 0, 2000),
+        ("grade_saturation", 0, 2000),
+        ("grade_temperature", -1000, 1000),
+        ("grade_tint", -1000, 1000),
+        ("grade_lift", -500, 500),
+        ("grade_gamma", 200, 5000),
+        ("grade_gain", 0, 4000),
+    ];
+
+    pub fn values(&self) -> [i32; 8] {
+        [
+            self.exposure,
+            self.contrast,
+            self.saturation,
+            self.temperature,
+            self.tint,
+            self.lift,
+            self.gamma,
+            self.gain,
+        ]
+    }
+
+    pub fn from_values(v: [i32; 8]) -> Self {
+        Self {
+            exposure: v[0],
+            contrast: v[1],
+            saturation: v[2],
+            temperature: v[3],
+            tint: v[4],
+            lift: v[5],
+            gamma: v[6],
+            gain: v[7],
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.values()
+            .iter()
+            .zip(Self::FIELDS)
+            .all(|(v, (_, lo, hi))| (lo..=hi).contains(v))
+    }
+
+    pub fn is_neutral(&self) -> bool {
+        *self == Self::default()
     }
 }
 

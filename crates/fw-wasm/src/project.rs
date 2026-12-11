@@ -178,6 +178,16 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Primary colour correction as JSON:
+    /// `{exposure, contrast, saturation, temperature, tint, lift, gamma, gain}`,
+    /// each in thousandths (see `fw_project::Grade`).
+    #[wasm_bindgen(js_name = setClipGrade)]
+    pub fn set_clip_grade(&mut self, clip: &str, grade: &str) -> Result<(), JsError> {
+        let g: GradeDto = serde_json::from_str(grade)
+            .map_err(|e| JsError::new(&format!("bad colour values: {e}")))?;
+        self.inner.set_clip_grade(clip, &g.into()).map_err(err)
+    }
+
     /// Add a title clip on a video track; returns its id.
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
@@ -300,7 +310,50 @@ struct ClipDto<'a> {
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
+    grade: GradeDto,
     title: Option<TitleDto<'a>>,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+struct GradeDto {
+    exposure: i32,
+    contrast: i32,
+    saturation: i32,
+    temperature: i32,
+    tint: i32,
+    lift: i32,
+    gamma: i32,
+    gain: i32,
+}
+
+impl From<fw_project::Grade> for GradeDto {
+    fn from(g: fw_project::Grade) -> Self {
+        Self {
+            exposure: g.exposure,
+            contrast: g.contrast,
+            saturation: g.saturation,
+            temperature: g.temperature,
+            tint: g.tint,
+            lift: g.lift,
+            gamma: g.gamma,
+            gain: g.gain,
+        }
+    }
+}
+
+impl From<GradeDto> for fw_project::Grade {
+    fn from(g: GradeDto) -> Self {
+        Self {
+            exposure: g.exposure,
+            contrast: g.contrast,
+            saturation: g.saturation,
+            temperature: g.temperature,
+            tint: g.tint,
+            lift: g.lift,
+            gamma: g.gamma,
+            gain: g.gain,
+        }
+    }
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -361,6 +414,7 @@ fn view_json(v: &ProjectView) -> String {
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),
+                        grade: c.grade.into(),
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,
