@@ -16,6 +16,31 @@ function withClip() {
 }
 
 describe("ProjectSession over the real engine", () => {
+  it("adds titles on a free video track and edits their style", () => {
+    const { s } = withClip();
+    // V1 is busy at 2 s, so the title goes on a new V2.
+    const t = s.addTitle("Hello", 2 * S, 3 * S);
+    const v = s.view();
+    expect(v.tracks.find((x) => x.clips.some((c) => c.id === t))?.name).toBe("V2");
+    const clip = v.tracks.flatMap((x) => x.clips).find((c) => c.id === t)!;
+    expect(clip.media).toBe("");
+    expect(clip.title).toMatchObject({ text: "Hello", size: 96, color: "#ffffff" });
+    s.setTitle(t, { text: "Bye", size: 120, color: "#ff0000", x: 500, y: 500, backdrop: true });
+    expect(s.view().tracks.flatMap((x) => x.clips).find((c) => c.id === t)!.title).toMatchObject({ text: "Bye", backdrop: true });
+    expect(() => s.setTitle(t, { text: "x", size: 2, color: "#ff0000", x: 0, y: 0, backdrop: false })).toThrow(EditError);
+  });
+
+  it("sets volume and fades as undoable edits", () => {
+    const { s, clip } = withClip();
+    s.setClipVolume(clip, -600);
+    s.setClipFades(clip, S, 2 * S);
+    expect(s.view().tracks[0]!.clips[0]).toMatchObject({ volumeMb: -600, fadeIn: S, fadeOut: 2 * S });
+    expect(() => s.setClipVolume(clip, 2000)).toThrow(EditError);
+    expect(() => s.setClipFades(clip, 6 * S, 6 * S)).toThrow(EditError);
+    expect(s.undo()).toBe("Fades");
+    expect(s.view().tracks[0]!.clips[0]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
+  });
+
   it("splits a clip at a time and finds clips under the playhead", () => {
     const { s, clip } = withClip();
     expect(s.clipsAt(4 * S)).toEqual([{ clip, track: s.view().tracks[0]!.id }]);

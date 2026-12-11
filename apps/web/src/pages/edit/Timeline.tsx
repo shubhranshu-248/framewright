@@ -23,6 +23,18 @@ import {
   type Viewport,
 } from "../../timeline/layout";
 
+/** A 5-second title at the playhead, selected so the inspector can edit it. */
+export function addTitleAtPlayhead(): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const id = s.addTitle("Title", secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /** Zoom and scroll outlive page switches, like the rest of the edit page. */
 const useViewport = create<Viewport & { set: (vp: Viewport) => void }>((set) => ({
   pxPerSec: 24,
@@ -261,14 +273,15 @@ export function Timeline() {
     edge += shift;
     const live = v.tracks.find((t) => t.id === d.track.id) ?? d.track;
     if (d.mode === "head") {
-      const min = s.start - sourceIn; // the media's first frame
+      // A title has no source, so it can grow back to zero.
+      const min = d.clip.title ? 0 : s.start - sourceIn; // the media's first frame
       const start = Math.min(Math.max(edge, min, 0), s.end - frame);
       return {
         ghost: { clipId: d.clip.id, trackId: live.id, start, end: s.end, ok: fits(live, d.clip.id, start, s.end) },
         snap: shift !== 0 && start === edge ? edge : null,
       };
     }
-    const max = s.start + (mediaLen - sourceIn); // the media's last frame
+    const max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn); // the media's last frame
     const end = Math.max(Math.min(edge, max), s.start + frame);
     return {
       ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end, ok: fits(live, d.clip.id, s.start, end) },
@@ -395,6 +408,15 @@ export function Timeline() {
             }}
           >
             +V
+          </button>
+          <button
+            type="button"
+            className="tl__label tl__add"
+            title="Add a title at the playhead (T)"
+            aria-label="Add a title at the playhead"
+            onClick={() => addTitleAtPlayhead()}
+          >
+            +T
           </button>
           <button
             type="button"

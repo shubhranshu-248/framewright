@@ -1,5 +1,6 @@
 import type { AudioBufferSink } from "mediabunny";
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
+import { fadeLevel } from "./resolve";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
@@ -13,6 +14,10 @@ export interface AudioClip {
   startSecs: number;
   sourceInSecs: number;
   durationSecs: number;
+  /** Linear gain from the clip's volume. */
+  gain: number;
+  fadeInSecs: number;
+  fadeOutSecs: number;
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
@@ -25,10 +30,42 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
       const startSecs = flicksToSeconds(c.start);
       const durationSecs = flicksToSeconds(c.duration);
       if (startSecs + durationSecs <= t0) continue;
-      out.push({ mediaId: c.media, startSecs, sourceInSecs: flicksToSeconds(c.sourceIn), durationSecs });
+      out.push({
+        mediaId: c.media,
+        startSecs,
+        sourceInSecs: flicksToSeconds(c.sourceIn),
+        durationSecs,
+        gain: dbToGain((c.volumeMb ?? 0) / 100),
+        fadeInSecs: flicksToSeconds(c.fadeIn ?? 0),
+        fadeOutSecs: flicksToSeconds(c.fadeOut ?? 0),
+      });
     }
   }
   return out;
+}
+
+/** -60 dB and below is silence. */
+export function dbToGain(db: number): number {
+  return db <= -60 ? 0 : 10 ** (db / 20);
+}
+
+/**
+ * Write a clip's volume and fades onto a gain parameter. `ctxAt(t)` maps
+ * timeline seconds to context seconds; nothing is written before `from`
+ * (the playhead when playback started). Shared by playback and export.
+ */
+export function automateClipGain(param: AudioParam, clip: AudioClip, ctxAt: (t: number) => number, from: number): void {
+  const end = clip.startSecs + clip.durationSecs;
+  const level = (t: number) => clip.gain * fadeLevel(clip.startSecs, clip.durationSecs, clip.fadeInSecs, clip.fadeOutSecs, t);
+  const t0 = Math.max(from, clip.startSecs);
+  param.setValueAtTime(level(t0), ctxAt(t0));
+  const inEnd = clip.startSecs + clip.fadeInSecs;
+  if (clip.fadeInSecs > 0 && inEnd > t0) param.linearRampToValueAtTime(level(inEnd), ctxAt(inEnd));
+  const outStart = end - clip.fadeOutSecs;
+  if (clip.fadeOutSecs > 0) {
+    if (outStart > t0) param.setValueAtTime(level(outStart), ctxAt(outStart));
+    param.linearRampToValueAtTime(0, ctxAt(end));
+  }
 }
 
 export interface Slot {
@@ -67,6 +104,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
   private nodes = new Set<AudioBufferSourceNode>();
+  private clipGains = new Set<GainNode>();
   private run = 0;
   private ctxStart = 0;
   private t0 = 0;
@@ -112,6 +150,8 @@ export class AudioEngine {
       }
     }
     this.nodes.clear();
+    for (const g of this.clipGains) g.disconnect();
+    this.clipGains.clear();
   }
 
   /** Playing state is "has a running schedule". */
@@ -130,6 +170,11 @@ export class AudioEngine {
     const ctx = this.ctx!;
     const sink = await sinkFor(clip.mediaId);
     if (!sink || run !== this.run) return;
+    // Volume and fades ride on one gain node per clip.
+    const clipGain = ctx.createGain();
+    clipGain.connect(this.gain!);
+    this.clipGains.add(clipGain);
+    automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs);
     const toSrc = clip.sourceInSecs + clip.durationSecs;
     const it = sink.buffers(fromSrc, toSrc);
@@ -140,7 +185,7 @@ export class AudioEngine {
         if (slot) {
           const node = ctx.createBufferSource();
           node.buffer = block.buffer;
-          node.connect(this.gain!);
+          node.connect(clipGain);
           node.start(slot.when, slot.offset, slot.duration);
           node.onended = () => this.nodes.delete(node);
           this.nodes.add(node);

@@ -20,8 +20,9 @@ import {
 } from "mediabunny";
 import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
-import { audioClipsFrom, slotFor } from "../player/audio";
+import { audioClipsFrom, automateClipGain, slotFor } from "../player/audio";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
+import { renderTitle } from "../player/title";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -162,6 +163,10 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       }
       const layers: Layer[] = [];
       for (const hit of hits) {
+        if (hit.title) {
+          layers.push({ image: renderTitle(hit.title, width, height), opacity: hit.opacity, blend: hit.blend });
+          continue;
+        }
         const frame = await frameFor(hit, walkers, open, width, height);
         if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend });
       }
@@ -239,13 +244,16 @@ async function mixAudio(
   for (const clip of clips) {
     const o = await open(clip.mediaId);
     if (!o?.audio) continue;
+    const gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    automateClipGain(gain.gain, clip, (t) => t, 0);
     for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs)) {
       check();
       const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
       if (!slot) continue;
       const node = ctx.createBufferSource();
       node.buffer = block.buffer;
-      node.connect(ctx.destination);
+      node.connect(gain);
       node.start(slot.when, slot.offset, slot.duration);
     }
   }

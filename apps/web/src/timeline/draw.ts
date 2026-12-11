@@ -18,6 +18,7 @@ export interface Theme {
   accent: string;
   video: string;
   audio: string;
+  title: string;
   error: string;
   mono: string;
   ui: string;
@@ -36,6 +37,7 @@ export function readTheme(el: Element): Theme {
     accent: v("--fw-accent", "#f0a63a"),
     video: v("--fw-track-video", "#5fb4d6"),
     audio: v("--fw-track-audio", "#6fc593"),
+    title: v("--fw-track-title", "#b793e6"),
     error: v("--fw-error", "#f4676c"),
     mono: v("--fw-font-mono", "monospace"),
     ui: v("--fw-font-ui", "sans-serif"),
@@ -122,8 +124,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         x0: xOf(vp, s.start),
         x1: xOf(vp, s.end),
         y: row.y,
-        colour,
-        label: scene.names.get(clip.media) ?? "clip",
+        colour: clip.title ? theme.title : colour,
+        label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.opacity < 1000 || clip.blend !== "normal" ? badge(clip.opacity, clip.blend) : "",
         selected: clip.id === scene.selected,
         faded: moving,
@@ -132,6 +134,9 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
         peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
+        fadeInPx: flicksToSeconds(clip.fadeIn ?? 0) * vp.pxPerSec,
+        fadeOutPx: flicksToSeconds(clip.fadeOut ?? 0) * vp.pxPerSec,
+        gainDb: (clip.volumeMb ?? 0) / 100,
       });
     }
   }
@@ -184,6 +189,9 @@ interface ClipBox {
   pxPerSec: number;
   strip?: Filmstrip | undefined;
   peaks?: Uint8Array | undefined;
+  fadeInPx: number;
+  fadeOutPx: number;
+  gainDb: number;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
@@ -199,6 +207,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.globalAlpha = b.faded ? 0.35 : 1;
   if (b.strip) drawStrip(ctx, b, x, w, y + 3, h - 4);
   if (b.peaks) drawPeaks(ctx, b, x, w, y + 3, h - 4);
+  drawFades(ctx, b, y + 3, h - 4);
   ctx.fillStyle = b.colour;
   ctx.fillRect(x, y, w, 3);
   ctx.strokeStyle = b.selected ? theme.accent : b.colour;
@@ -268,8 +277,43 @@ function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
     let m = 0;
     for (; i0 < i1 && i0 < peaks.length; i0++) if (i0 >= 0 && peaks[i0]! > m) m = peaks[i0]!;
     // Square root lifts quiet passages so speech stays visible.
-    const bh = Math.max(1, Math.sqrt(m / 255) * h);
+    const gain = b.gainDb <= -60 ? 0 : 10 ** (b.gainDb / 20);
+    const bh = Math.max(1, Math.min(h, Math.sqrt((m / 255) * gain) * h));
     ctx.fillRect(px, mid - bh / 2, 1, bh);
   }
   ctx.globalAlpha = prev;
+}
+
+/** Shade the fade-in and fade-out as ramps, like most editors. */
+function drawFades(ctx: CanvasRenderingContext2D, b: ClipBox, y: number, h: number): void {
+  if (b.fadeInPx < 1 && b.fadeOutPx < 1) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = 1;
+  if (b.fadeInPx >= 1) {
+    ctx.beginPath();
+    ctx.moveTo(b.x0, y);
+    ctx.lineTo(b.x0, y + h);
+    ctx.lineTo(b.x0 + b.fadeInPx, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(b.x0, y + h);
+    ctx.lineTo(b.x0 + b.fadeInPx, y);
+    ctx.stroke();
+  }
+  if (b.fadeOutPx >= 1) {
+    ctx.beginPath();
+    ctx.moveTo(b.x1, y);
+    ctx.lineTo(b.x1, y + h);
+    ctx.lineTo(b.x1 - b.fadeOutPx, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(b.x1 - b.fadeOutPx, y);
+    ctx.lineTo(b.x1, y + h);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

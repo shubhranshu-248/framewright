@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, type BlendMode } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
+function formatDb(db: number): string {
+  if (db <= -60) return "-∞ dB";
+  return `${db > 0 ? "+" : ""}${db.toFixed(1)} dB`;
+}
+
+/** Settings of the selected clip. Sliders preview locally and commit once on release, so one drag is one undo step. */
 export function Inspector() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
@@ -14,20 +20,56 @@ export function Inspector() {
     if (c) found = { trackKind: t.kind, clip: c };
   }
   const clip = found?.clip ?? null;
+  const media = view?.media.find((m) => m.id === clip?.media) ?? null;
   const [opacity, setOpacity] = useState(100);
+  const [db, setDb] = useState(0);
+  const [fadeIn, setFadeIn] = useState("0");
+  const [fadeOut, setFadeOut] = useState("0");
   useEffect(() => setOpacity(Math.round((clip?.opacity ?? 1000) / 10)), [clip?.id, clip?.opacity]);
+  useEffect(() => setDb((clip?.volumeMb ?? 0) / 100), [clip?.id, clip?.volumeMb]);
+  useEffect(() => {
+    setFadeIn(flicksToSeconds(clip?.fadeIn ?? 0).toFixed(2));
+    setFadeOut(flicksToSeconds(clip?.fadeOut ?? 0).toFixed(2));
+  }, [clip?.id, clip?.fadeIn, clip?.fadeOut]);
 
   if (!clip || !found) return <p className="pool__empty">Select a clip to see its settings.</p>;
-  const name = view?.media.find((m) => m.id === clip.media)?.name ?? "Clip";
   const session = () => useProject.getState().session;
-  const commitOpacity = () => {
-    if (Math.round(clip.opacity / 10) !== opacity) session()?.setClipOpacity(clip.id, opacity * 10);
+  const tryEdit = (fn: () => void) => {
+    try {
+      fn();
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
   };
+  const commitOpacity = () => {
+    if (Math.round(clip.opacity / 10) !== opacity) tryEdit(() => session()?.setClipOpacity(clip.id, opacity * 10));
+  };
+  const commitDb = () => {
+    if (Math.round(db * 100) !== clip.volumeMb) tryEdit(() => session()?.setClipVolume(clip.id, Math.round(db * 100)));
+  };
+  const commitFades = () => {
+    const fi = Math.max(0, Number(fadeIn) || 0);
+    const fo = Math.max(0, Number(fadeOut) || 0);
+    const inF = secondsToFlicks(fi);
+    const outF = secondsToFlicks(fo);
+    if (inF === clip.fadeIn && outF === clip.fadeOut) return;
+    if (inF + outF > clip.duration) {
+      useProject.setState({ notice: "The fades together cannot be longer than the clip" });
+      setFadeIn(flicksToSeconds(clip.fadeIn).toFixed(2));
+      setFadeOut(flicksToSeconds(clip.fadeOut).toFixed(2));
+      return;
+    }
+    tryEdit(() => session()?.setClipFades(clip.id, inF, outF));
+  };
+  const isVideo = found.trackKind === "video";
+  const title = clip.title ?? null;
+  const hasSound = !!media?.hasAudio;
 
   return (
     <div className="inspector">
-      <p className="inspector__name">{name}</p>
-      {found.trackKind === "video" ? (
+      <p className="inspector__name">{title ? "Title" : (media?.name ?? "Clip")}</p>
+      {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
+      {isVideo ? (
         <>
           <label className="inspector__row">
             <span>Opacity</span>
@@ -45,7 +87,7 @@ export function Inspector() {
           </label>
           <label className="inspector__row">
             <span>Blend</span>
-            <select value={clip.blend} onChange={(e) => session()?.setClipBlend(clip.id, e.target.value as BlendMode)}>
+            <select value={clip.blend} onChange={(e) => tryEdit(() => session()?.setClipBlend(clip.id, e.target.value as BlendMode))}>
               {BLEND_MODES.map((m) => (
                 <option key={m} value={m}>
                   {BLEND_LABEL[m]}
@@ -54,9 +96,119 @@ export function Inspector() {
             </select>
           </label>
         </>
-      ) : (
-        <p className="pool__empty">Audio settings come with the mixer.</p>
-      )}
+      ) : null}
+      {hasSound ? (
+        <label className="inspector__row">
+          <span>Volume</span>
+          <input
+            type="range"
+            min={-60}
+            max={12}
+            step={0.5}
+            value={db}
+            onChange={(e) => setDb(Number(e.target.value))}
+            onPointerUp={commitDb}
+            onKeyUp={commitDb}
+            onBlur={commitDb}
+            onDoubleClick={() => {
+              setDb(0);
+              if (clip.volumeMb !== 0) tryEdit(() => session()?.setClipVolume(clip.id, 0));
+            }}
+            title="Double-click to reset to 0 dB"
+          />
+          <output className="timecode">{formatDb(db)}</output>
+        </label>
+      ) : null}
+      <div className="inspector__row inspector__row--fades">
+        <span>Fades</span>
+        <label>
+          In
+          <input
+            type="number"
+            min={0}
+            step={0.1}
+            value={fadeIn}
+            onChange={(e) => setFadeIn(e.target.value)}
+            onBlur={commitFades}
+            onKeyDown={(e) => e.key === "Enter" && commitFades()}
+          />
+        </label>
+        <label>
+          Out
+          <input
+            type="number"
+            min={0}
+            step={0.1}
+            value={fadeOut}
+            onChange={(e) => setFadeOut(e.target.value)}
+            onBlur={commitFades}
+            onKeyDown={(e) => e.key === "Enter" && commitFades()}
+          />
+        </label>
+      </div>
+      <p className="inspector__hint">
+        Fades are in seconds.
+        {isVideo ? " Picture fades through black, or into the track below." : ""}
+        {hasSound ? " Sound fades with it." : ""}
+      </p>
     </div>
+  );
+}
+
+/** Text commits on blur (one undo step per edit); the rest commit on change. */
+function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleStyle; onEdit: (fn: () => void) => void }) {
+  const [text, setText] = useState(style.text);
+  const [size, setSize] = useState(style.size);
+  useEffect(() => setText(style.text), [style.text]);
+  useEffect(() => setSize(style.size), [style.size]);
+  const commit = (patch: Partial<TitleStyle>) => {
+    const next = { ...style, ...patch };
+    if (JSON.stringify(next) !== JSON.stringify(style)) onEdit(() => useProject.getState().session?.setTitle(clipId, next));
+  };
+  const at = (pos: "top" | "middle" | "lower") => commit({ x: 500, y: pos === "top" ? 150 : pos === "middle" ? 500 : 820 });
+  return (
+    <>
+      <label className="inspector__row inspector__row--text">
+        <span>Text</span>
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
+      </label>
+      <label className="inspector__row">
+        <span>Size</span>
+        <input
+          type="range"
+          min={16}
+          max={300}
+          value={size}
+          onChange={(e) => setSize(Number(e.target.value))}
+          onPointerUp={() => commit({ size })}
+          onKeyUp={() => commit({ size })}
+        />
+        <output className="timecode">{size}px</output>
+      </label>
+      <label className="inspector__row">
+        <span>Colour</span>
+        <input type="color" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
+        <span />
+      </label>
+      <div className="inspector__row">
+        <span>Place</span>
+        <div className="inspector__buttons">
+          <button type="button" className="btn" onClick={() => at("top")}>
+            Top
+          </button>
+          <button type="button" className="btn" onClick={() => at("middle")}>
+            Middle
+          </button>
+          <button type="button" className="btn" onClick={() => at("lower")}>
+            Lower third
+          </button>
+        </div>
+      </div>
+      <label className="inspector__row">
+        <span>Box</span>
+        <input type="checkbox" checked={style.backdrop} onChange={(e) => commit({ backdrop: e.target.checked })} />
+        <span />
+      </label>
+    </>
   );
 }

@@ -6,6 +6,8 @@ import type {
   ProjectFactory,
   ProjectSettings,
   ProjectView,
+  TitleStyle,
+  TrackView,
   TrackKind,
   TrimEdge,
 } from "./types";
@@ -91,6 +93,33 @@ export class ProjectSession {
   /** Cut `clip` at timeline time `at`; returns the right part's id. */
   splitClip(clip: string, at: Flicks): string {
     return this.edit(() => this.core.splitClip(clip, at));
+  }
+
+  /** Clip gain in millibels (-6000..1200, i.e. -60 dB..+12 dB). */
+  setClipVolume(clip: string, millibels: number): void {
+    this.edit(() => this.core.setClipVolume(clip, Math.round(millibels)));
+  }
+
+  setClipFades(clip: string, fadeIn: Flicks, fadeOut: Flicks): void {
+    this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
+  }
+
+  /**
+   * Add a title at `at` lasting `duration`: on `trackId` when given and
+   * free there, else on the highest video track with room, else on a new
+   * video track above the others.
+   */
+  addTitle(text: string, at: Flicks, duration: Flicks, trackId?: string): string {
+    const free = (t: TrackView) =>
+      t.kind === "video" && t.clips.every((c) => at + duration <= c.start || at >= c.start + c.duration);
+    const tracks = this.view().tracks;
+    const chosen = tracks.find((t) => t.id === trackId && free(t)) ?? [...tracks].reverse().find(free);
+    const track = chosen?.id ?? this.addNextTrack("video");
+    return this.edit(() => this.core.insertTitle(track, at, duration, text));
+  }
+
+  setTitle(clip: string, style: TitleStyle): void {
+    this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
   }
 
   /** Clips that `at` falls strictly inside, on every track. */

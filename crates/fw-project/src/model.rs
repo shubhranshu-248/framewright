@@ -104,6 +104,11 @@ impl BlendMode {
 /// Full opacity, in thousandths (integers keep views comparable and exact).
 pub const OPACITY_FULL: u16 = 1000;
 
+/// Clip volume range in millibels (hundredths of a decibel): -60 dB is
+/// treated as silence, +12 dB is the most a clip can be boosted.
+pub const VOLUME_MIN_MB: i32 = -6000;
+pub const VOLUME_MAX_MB: i32 = 1200;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipView {
     pub id: String,
@@ -116,6 +121,42 @@ pub struct ClipView {
     /// 0..=1000 thousandths; 1000 when never set.
     pub opacity: u16,
     pub blend: BlendMode,
+    /// Gain in millibels; 0 (unchanged) when never set.
+    pub volume_mb: i32,
+    /// Fade from black / silence at the start, and to it at the end. Picture
+    /// and sound fade together. Never longer than the clip together.
+    pub fade_in: Flicks,
+    pub fade_out: Flicks,
+    /// Set for title clips (text drawn by the app, no media file).
+    pub title: Option<TitleStyle>,
+}
+
+/// A text title. Position is the text's centre in thousandths of the frame
+/// (500, 500 is the middle); size is in pixels of a 1080-line frame, so a
+/// title looks the same at any project resolution.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleStyle {
+    pub text: String,
+    pub size: u16,
+    /// "#rrggbb"
+    pub color: String,
+    pub x: u16,
+    pub y: u16,
+    /// A dark box behind the text for readability.
+    pub backdrop: bool,
+}
+
+impl Default for TitleStyle {
+    fn default() -> Self {
+        Self {
+            text: "Title".into(),
+            size: 96,
+            color: "#ffffff".into(),
+            x: 500,
+            y: 820,
+            backdrop: false,
+        }
+    }
 }
 
 impl ClipView {

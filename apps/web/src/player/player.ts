@@ -3,6 +3,7 @@ import type { ProjectView } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
+import { renderTitle } from "./title";
 
 /**
  * Program viewer playback (P3-01..03). Every video clip under the playhead
@@ -148,6 +149,7 @@ export class Player {
   }
 
   private disposed = false;
+  private lastLayerKey = "";
 
   dispose(): void {
     this.disposed = true;
@@ -202,17 +204,17 @@ export class Player {
     await this.ready;
     const view = this.getView();
     const hits = view ? videoLayersAt(view, this.t) : [];
-    const srcs = await Promise.all(hits.map((h) => this.source(h.mediaId)));
+    const srcs = await Promise.all(hits.map((h) => (h.title ? Promise.resolve(null) : this.source(h.mediaId))));
     if (token !== this.seekToken) return;
     const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(h.sourceSecs) ?? Promise.resolve(null)));
     if (token !== this.seekToken) return;
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
-      const f = frames[i];
-      if (f) layers.push({ image: f.canvas, opacity: h.opacity, blend: h.blend });
+      const image = h.title ? renderTitle(h.title, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend });
     });
     this.compose(layers);
-    this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s) => s === null) });
+    this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !hits[i]!.title) });
   }
 
   private async drawPlaying(view: ProjectView): Promise<void> {
@@ -221,8 +223,15 @@ export class Player {
     const live = new Set(hits.map((h) => h.clipId));
     void this.closeStreams(live);
     const layers: Layer[] = [];
-    let changed = false;
+    // Redraw when a layer appears, goes or fades, even if no new frame came.
+    const key = hits.map((h) => `${h.clipId}:${h.opacity.toFixed(3)}`).join("|");
+    let changed = key !== this.lastLayerKey;
+    this.lastLayerKey = key;
     for (const hit of hits) {
+      if (hit.title) {
+        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend });
+        continue;
+      }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
       if (!this.playing) return;
       if (!s) continue;

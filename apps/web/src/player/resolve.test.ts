@@ -7,11 +7,11 @@ const view: ProjectView = {
   media: [],
   tracks: [
     { id: "v1", kind: "video", name: "V1", clips: [
-      { id: "a", media: "m1", start: 0, sourceIn: 2 * S, duration: 5 * S, opacity: 1000, blend: "normal" },
-      { id: "b", media: "m2", start: 5 * S, sourceIn: 0, duration: 3 * S, opacity: 1000, blend: "normal" },
+      { id: "a", media: "m1", start: 0, sourceIn: 2 * S, duration: 5 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
+      { id: "b", media: "m2", start: 5 * S, sourceIn: 0, duration: 3 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 },
     ] },
-    { id: "a1", kind: "audio", name: "A1", clips: [{ id: "x", media: "m3", start: 0, sourceIn: 0, duration: 12 * S, opacity: 1000, blend: "normal" }] },
-    { id: "v2", kind: "video", name: "V2", clips: [{ id: "c", media: "m4", start: 6 * S, sourceIn: S, duration: S, opacity: 1000, blend: "normal" }] },
+    { id: "a1", kind: "audio", name: "A1", clips: [{ id: "x", media: "m3", start: 0, sourceIn: 0, duration: 12 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
+    { id: "v2", kind: "video", name: "V2", clips: [{ id: "c", media: "m4", start: 6 * S, sourceIn: S, duration: S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }] },
   ],
 };
 

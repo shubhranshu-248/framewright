@@ -4,7 +4,7 @@ import { RULER_H, ROW_H, ROW_GAP, fits, hitTest, rowAt, rows, rulerStep, snapShi
 import { formatRulerLabel } from "./draw";
 
 const clip = (id: string, media: string, start: number, dur: number) =>
-  ({ id, media, start: start * S, sourceIn: 0, duration: dur * S, opacity: 1000, blend: "normal" }) as const;
+  ({ id, media, start: start * S, sourceIn: 0, duration: dur * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 }) as const;
 
 const view: ProjectView = {
   name: "t", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000,
