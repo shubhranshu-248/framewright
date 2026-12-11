@@ -83,6 +83,16 @@ export class ProjectSession {
     this.edit(() => this.core.trimClip(clip, edge, delta));
   }
 
+  /** Trim one edge and shift every later clip on the track by the change. */
+  rippleTrim(clip: string, edge: TrimEdge, delta: Flicks): void {
+    this.edit(() => this.core.rippleTrim(clip, edge, delta));
+  }
+
+  /** Move the cut at the end of `clip` and the start of the clip after it. */
+  rollEdit(clip: string, delta: Flicks): void {
+    this.edit(() => this.core.rollEdit(clip, delta));
+  }
+
   deleteClip(clip: string): void {
     this.edit(() => this.core.deleteClip(clip));
   }

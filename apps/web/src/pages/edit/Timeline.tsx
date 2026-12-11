@@ -46,6 +46,10 @@ type Drag =
   | { mode: "scrub" }
   | {
       mode: "move" | "head" | "tail";
+      /** Edge drags: plain trim, Alt = ripple trim, Ctrl/Cmd = roll the cut. */
+      edit: "trim" | "ripple" | "roll";
+      /** For a roll, the clip on the other side of the cut. */
+      partner?: ClipView;
       clip: ClipView;
       track: TrackView;
       /** Seconds between the pointer and the clip start when grabbed. */
@@ -60,7 +64,8 @@ const DRAG_START_PX = 3;
 /**
  * Canvas timeline (P3-04): the track headers are buttons, the lanes are one
  * canvas. Drag a clip to move it (to another track of the same kind too),
- * drag its edges to trim, click or drag the ruler to scrub. Ctrl+wheel
+ * drag its edges to trim (Alt+drag ripples the rest of the track along,
+ * Ctrl/Cmd+drag at a cut rolls it), click or drag the ruler to scrub. Ctrl+wheel
  * zooms around the pointer; Shift+wheel or a sideways swipe scrolls time.
  * Every drop is one engine edit, so one undo step.
  */
@@ -234,8 +239,18 @@ export function Timeline() {
     if (hit.kind !== "clip") return;
     select(hit.clip.id);
     e.currentTarget.setPointerCapture(e.pointerId);
+    const c = hit.clip;
+    const partner =
+      hit.part === "head"
+        ? hit.track.clips.find((o) => o.start + o.duration === c.start && o.id !== c.id)
+        : hit.part === "tail"
+          ? hit.track.clips.find((o) => o.start === c.start + c.duration && o.id !== c.id)
+          : undefined;
+    const edit = hit.part === "body" ? "trim" : e.altKey ? "ripple" : (e.ctrlKey || e.metaKey) && partner ? "roll" : "trim";
     drag.current = {
       mode: hit.part === "body" ? "move" : hit.part,
+      edit,
+      partner: edit === "roll" ? partner : undefined,
       clip: hit.clip,
       track: hit.track,
       grab: secsAt(vp, x) - span(hit.clip).start,
@@ -272,19 +287,38 @@ export function Timeline() {
     const shift = snapShift([edge], targets, vp.pxPerSec);
     edge += shift;
     const live = v.tracks.find((t) => t.id === d.track.id) ?? d.track;
+    // A ripple pushes the rest of the track along and a roll only moves the
+    // cut, so neither can collide: only the media's own length limits them.
+    const free = d.edit !== "trim";
+    const p = d.partner;
+    const pSpan = p ? span(p) : null;
+    const pMedia = p ? v.media.find((m) => m.id === p.media) : undefined;
+    const pIn = p ? flicksToSeconds(p.sourceIn) : 0;
     if (d.mode === "head") {
       // A title has no source, so it can grow back to zero.
-      const min = d.clip.title ? 0 : s.start - sourceIn; // the media's first frame
-      const start = Math.min(Math.max(edge, min, 0), s.end - frame);
+      let min = d.clip.title ? 0 : s.start - sourceIn; // the media's first frame
+      let max = s.end - frame;
+      // Rolling into the clip before: it keeps a frame and cannot run past its media.
+      if (pSpan) {
+        min = Math.max(min, pSpan.start + frame);
+        if (!p!.title && pMedia) max = Math.min(max, pSpan.start + flicksToSeconds(pMedia.duration) - pIn);
+      }
+      const start = Math.min(Math.max(edge, min, 0), max);
       return {
-        ghost: { clipId: d.clip.id, trackId: live.id, start, end: s.end, ok: fits(live, d.clip.id, start, s.end) },
+        ghost: { clipId: d.clip.id, trackId: live.id, start, end: s.end, ok: free || fits(live, d.clip.id, start, s.end) },
         snap: shift !== 0 && start === edge ? edge : null,
       };
     }
-    const max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn); // the media's last frame
-    const end = Math.max(Math.min(edge, max), s.start + frame);
+    let max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn); // the media's last frame
+    let low = s.start + frame;
+    // Rolling into the clip after: it keeps a frame and cannot open before its media.
+    if (pSpan) {
+      max = Math.min(max, pSpan.end - frame);
+      if (!p!.title) low = Math.max(low, pSpan.start - pIn);
+    }
+    const end = Math.max(Math.min(edge, max), low);
     return {
-      ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end, ok: fits(live, d.clip.id, s.start, end) },
+      ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end, ok: free || fits(live, d.clip.id, s.start, end) },
       snap: shift !== 0 && end === edge ? edge : null,
     };
   }
@@ -330,10 +364,16 @@ export function Timeline() {
         if (start !== c.start || g.trackId !== d.track.id) session.moveClip(c.id, g.trackId, start);
       } else if (d.mode === "head") {
         const delta = secondsToFlicks(g.start) - c.start;
-        if (delta !== 0) session.trimClip(c.id, "head", delta);
+        if (delta === 0) return;
+        if (d.edit === "roll" && d.partner) session.rollEdit(d.partner.id, delta);
+        else if (d.edit === "ripple") session.rippleTrim(c.id, "head", delta);
+        else session.trimClip(c.id, "head", delta);
       } else {
         const delta = secondsToFlicks(g.end) - (c.start + c.duration);
-        if (delta !== 0) session.trimClip(c.id, "tail", delta);
+        if (delta === 0) return;
+        if (d.edit === "roll") session.rollEdit(c.id, delta);
+        else if (d.edit === "ripple") session.rippleTrim(c.id, "tail", delta);
+        else session.trimClip(c.id, "tail", delta);
       }
     } catch (err) {
       useProject.setState({ notice: `Could not do that: ${err instanceof Error ? err.message : String(err)}` });

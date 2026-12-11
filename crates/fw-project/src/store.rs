@@ -43,6 +43,8 @@ pub enum ProjectError {
     InvalidDissolve,
     #[error("a colour correction value is out of range")]
     InvalidGrade,
+    #[error("there is no clip right after this one to roll into")]
+    NoCut,
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -403,6 +405,95 @@ impl Project {
             TrimEdge::Tail => "Trim end",
         });
         Ok(())
+    }
+
+    /// Ripple trim: move one edge of a clip by `delta` (positive = later) and
+    /// shift every later clip on its track by the change in length, so no gap
+    /// opens and nothing overlaps. A head ripple keeps the clip where it starts
+    /// and changes which frame it opens on.
+    pub fn ripple_trim(&mut self, clip: &str, edge: TrimEdge, delta: Flicks) -> Result<()> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let (source_in, duration) = match edge {
+            TrimEdge::Head => (c.source_in + delta, c.duration - delta),
+            TrimEdge::Tail => (c.source_in, c.duration + delta),
+        };
+        let source_in = self.check_span(&view, c, source_in, duration)?;
+        let shift = duration - c.duration;
+        let later: Vec<(String, Flicks)> = t
+            .clips
+            .iter()
+            .filter(|o| o.id != c.id && o.start >= c.end())
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
+        let m = self.clip_map(clip)?;
+        m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+        m.insert("duration", duration.raw()).map_err(corrupt)?;
+        for (id, s) in later {
+            self.clip_map(&id)?
+                .insert("start", (s + shift).raw())
+                .map_err(corrupt)?;
+        }
+        self.commit("Ripple trim");
+        Ok(())
+    }
+
+    /// Roll edit: move the cut at the end of `clip` by `delta`. The clip and
+    /// the one that starts where it ends both change length together, so the
+    /// rest of the timeline stays put.
+    pub fn roll_edit(&mut self, clip: &str, delta: Flicks) -> Result<()> {
+        let view = self.view();
+        let (t, left) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let right = t
+            .clips
+            .iter()
+            .find(|o| o.start == left.end() && o.id != left.id)
+            .ok_or(ProjectError::NoCut)?;
+        let left_in = self.check_span(&view, left, left.source_in, left.duration + delta)?;
+        let right_in = self.check_span(
+            &view,
+            right,
+            right.source_in + delta,
+            right.duration - delta,
+        )?;
+        let l = self.clip_map(&left.id)?;
+        l.insert("source_in", left_in.raw()).map_err(corrupt)?;
+        l.insert("duration", (left.duration + delta).raw())
+            .map_err(corrupt)?;
+        let r = self.clip_map(&right.id)?;
+        r.insert("start", (right.start + delta).raw())
+            .map_err(corrupt)?;
+        r.insert("source_in", right_in.raw()).map_err(corrupt)?;
+        r.insert("duration", (right.duration - delta).raw())
+            .map_err(corrupt)?;
+        self.commit("Roll edit");
+        Ok(())
+    }
+
+    /// Check a clip's new source range; titles have no source, so any
+    /// positive length will do. Returns the source-in to store.
+    fn check_span(
+        &self,
+        view: &ProjectView,
+        c: &ClipView,
+        source_in: Flicks,
+        duration: Flicks,
+    ) -> Result<Flicks> {
+        if c.title.is_some() {
+            if duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            return Ok(Flicks::ZERO);
+        }
+        let info = view
+            .media(&c.media)
+            .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+        check_range(info, source_in, duration)?;
+        Ok(source_in)
     }
 
     /// Set a clip's opacity in thousandths (0 = invisible, 1000 = solid).

@@ -616,3 +616,59 @@ fn markers_are_sorted_edited_saved_and_undone() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Edit marker"));
     assert_eq!(names(&p), ["Intro", "Setup"]);
 }
+
+#[test]
+fn ripple_trim_shifts_later_clips_by_the_change() {
+    let (mut p, m, t) = setup();
+    let t2 = p.add_track(TrackKind::Video, "V2").unwrap();
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(0), secs(6)).unwrap();
+    let c = p.insert_clip(&t, &m, secs(12), secs(0), secs(2)).unwrap();
+    let other = p.insert_clip(&t2, &m, secs(5), secs(0), secs(2)).unwrap();
+    // Shorten the tail by 1 s: b and c move left, the gap before c stays.
+    p.ripple_trim(&a, TrimEdge::Tail, secs(-1)).unwrap();
+    let v = p.view();
+    assert_eq!(v.clip(&a).unwrap().1.duration, secs(3));
+    assert_eq!(v.clip(&b).unwrap().1.start, secs(3));
+    assert_eq!(v.clip(&c).unwrap().1.start, secs(11));
+    assert_eq!(v.clip(&other).unwrap().1.start, secs(5));
+    // Ripple the head 2 s earlier: a keeps its start and opens on 8 s.
+    p.ripple_trim(&a, TrimEdge::Head, secs(-2)).unwrap();
+    let v = p.view();
+    let (_, ca) = v.clip(&a).unwrap();
+    assert_eq!(
+        (ca.start, ca.source_in, ca.duration),
+        (secs(0), secs(8), secs(5))
+    );
+    assert_eq!(v.clip(&b).unwrap().1.start, secs(5));
+    assert_eq!(
+        p.ripple_trim(&a, TrimEdge::Head, secs(-9)),
+        Err(ProjectError::OutsideSource)
+    );
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Ripple trim"));
+    assert_eq!(p.view().clip(&b).unwrap().1.start, secs(3));
+}
+
+#[test]
+fn roll_edit_moves_the_cut_between_two_clips() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(10), secs(6)).unwrap();
+    let c = p.insert_clip(&t, &m, secs(10), secs(0), secs(2)).unwrap();
+    p.roll_edit(&a, secs(1)).unwrap();
+    let v = p.view();
+    assert_eq!(v.clip(&a).unwrap().1.duration, secs(5));
+    let (_, cb) = v.clip(&b).unwrap();
+    assert_eq!(
+        (cb.start, cb.source_in, cb.duration),
+        (secs(5), secs(11), secs(5))
+    );
+    assert_eq!(v.clip(&c).unwrap().1.start, secs(10));
+    p.roll_edit(&a, secs(-3)).unwrap();
+    assert_eq!(p.view().clip(&b).unwrap().1.source_in, secs(8));
+    // b's own source runs out 8 s back, a cannot shrink to nothing.
+    assert_eq!(p.roll_edit(&a, secs(-2)), Err(ProjectError::EmptyClip));
+    assert_eq!(p.roll_edit(&c, secs(1)), Err(ProjectError::NoCut));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Roll edit"));
+    assert_eq!(p.view().clip(&a).unwrap().1.duration, secs(5));
+}
