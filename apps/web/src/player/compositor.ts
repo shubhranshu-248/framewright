@@ -1,4 +1,5 @@
 import type { BlendMode, Grade, Transform } from "@framewright/engine-wasm";
+import { lutFor } from "./luts";
 
 /**
  * Program viewer compositor (P3-03). Each layer is uploaded once per frame
@@ -17,6 +18,8 @@ export interface Layer {
   grade?: Grade | undefined;
   /** Position, size, rotation and crop; omitted or identity fills the frame as before. */
   transform?: Transform | undefined;
+  /** A 3D LUT applied after the grade (GPU path only), and how much of it 0..1. */
+  lut?: { id: string; mix: number } | undefined;
 }
 
 /**
@@ -86,14 +89,25 @@ export interface Compositor {
   dispose(): void;
 }
 
+/** A 0..1 value as an IEEE half float (enough precision for LUT entries). */
+export function toHalf(v: number): number {
+  if (v <= 0) return 0;
+  if (v >= 65504) return 0x7bff;
+  const e = Math.floor(Math.log2(v));
+  if (e < -14) return Math.round(v / 2 ** -24); // subnormal
+  const m = Math.round((v / 2 ** e - 1) * 1024);
+  return m === 1024 ? ((e + 16) << 10) : ((e + 15) << 10) | m;
+}
+
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var<uniform> p: Params;
+@group(0) @binding(4) var lut3: texture_3d<f32>;
 
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> V {
@@ -138,7 +152,12 @@ fn src_uv(uv: vec2f) -> vec2f {
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
   var f4 = textureSample(fg, smp, su);
   f4.a = select(0.0, f4.a, inside);
-  let f = grade(to_linear(f4.rgb));
+  var f = grade(to_linear(f4.rgb));
+  // lut = mix, points per side. A LUT works on display (sRGB-coded) values.
+  let g = to_srgb(f);
+  let n = max(p.lut.y, 2.0);
+  let looked = textureSampleLevel(lut3, smp, g * ((n - 1.0) / n) + vec3f(0.5 / n), 0.0).rgb;
+  f = select(f, to_linear(mix(g, looked, p.lut.x)), p.lut.x > 0.0);
   var m: vec3f;
   switch p.mode {
     case 1u: { m = vec3f(1) - (vec3f(1) - b) * (vec3f(1) - f); }
@@ -337,6 +356,7 @@ class GpuCompositor implements Compositor {
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
         { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
         { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float", viewDimension: "3d" } },
       ],
     });
     const pipeLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
@@ -367,12 +387,14 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend]]));
       device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
       device.queue.writeBuffer(params, 48, transformUniform(layer.transform));
+      const lut = layer.lut && layer.lut.mix > 0 ? this.lutTexture(layer.lut.id) : null;
+      device.queue.writeBuffer(params, 80, new Float32Array([lut ? layer.lut!.mix : 0, lut ? lut.width : 2, 0, 0]));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
       });
       pass.setPipeline(this.blendPipe);
-      pass.setBindGroup(0, this.bind(this.blendPipe, this.acc[src]!, tex, params));
+      pass.setBindGroup(0, this.bind(this.blendPipe, this.acc[src]!, tex, params, lut ?? this.noLut()));
       pass.draw(3);
       pass.end();
       src = dst;
@@ -381,7 +403,7 @@ class GpuCompositor implements Compositor {
       colorAttachments: [{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
     });
     pass.setPipeline(this.presentPipe);
-    pass.setBindGroup(0, this.bind(this.presentPipe, this.acc[src]!, this.acc[src]!, this.param(0)));
+    pass.setBindGroup(0, this.bind(this.presentPipe, this.acc[src]!, this.acc[src]!, this.param(0), this.noLut()));
     pass.draw(3);
     pass.end();
     device.queue.submit([enc.finish()]);
@@ -427,6 +449,8 @@ class GpuCompositor implements Compositor {
   dispose(): void {
     this.disposeMine();
     for (const t of [...this.layerTex, ...this.acc]) t.destroy();
+    for (const t of this.luts.values()) t?.destroy();
+    this.identityLut?.destroy();
     for (const b of this.params) b.destroy();
     this.ctx.unconfigure();
     this.device.destroy();
@@ -447,12 +471,12 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }
 
-  private bind(pipe: GPURenderPipeline, bg: GPUTexture, fg: GPUTexture, params: GPUBuffer): GPUBindGroup {
+  private bind(pipe: GPURenderPipeline, bg: GPUTexture, fg: GPUTexture, params: GPUBuffer, lut: GPUTexture): GPUBindGroup {
     return this.device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [
@@ -460,8 +484,47 @@ class GpuCompositor implements Compositor {
         { binding: 1, resource: fg.createView() },
         { binding: 2, resource: this.sampler },
         { binding: 3, resource: { buffer: params } },
+        { binding: 4, resource: lut.createView({ dimension: "3d" }) },
       ],
     });
+  }
+
+  private luts = new Map<string, GPUTexture | null>();
+  private identityLut: GPUTexture | null = null;
+
+  /** A LUT as a 3D half-float texture (sampled with trilinear filtering), made once per id. */
+  private lutTexture(id: string): GPUTexture | null {
+    if (!this.luts.has(id)) {
+      const src = lutFor(id);
+      this.luts.set(id, src ? this.makeLut(src.size, src.data) : null);
+    }
+    return this.luts.get(id) ?? null;
+  }
+
+  /** Bound when a layer has no LUT (the binding cannot be empty). */
+  private noLut(): GPUTexture {
+    if (!this.identityLut) {
+      const d = new Uint16Array(24);
+      for (let i = 0; i < 8; i++) for (let c = 0; c < 3; c++) d[i * 3 + c] = (i >> c) & 1 ? 65535 : 0;
+      this.identityLut = this.makeLut(2, d);
+    }
+    return this.identityLut;
+  }
+
+  private makeLut(n: number, data: Uint16Array): GPUTexture {
+    const tex = this.device.createTexture({
+      size: [n, n, n],
+      dimension: "3d",
+      format: "rgba16float",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    const half = new Uint16Array(n * n * n * 4);
+    for (let i = 0; i < n * n * n; i++) {
+      for (let c = 0; c < 3; c++) half[i * 4 + c] = toHalf(data[i * 3 + c]! / 65535);
+      half[i * 4 + 3] = toHalf(1);
+    }
+    this.device.queue.writeTexture({ texture: tex }, half, { bytesPerRow: n * 8, rowsPerImage: n }, [n, n, n]);
+    return tex;
   }
 }
 

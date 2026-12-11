@@ -6,9 +6,9 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, DISSOLVE_KINDS, Grade, Level, LevelKey, MarkerView, MediaInfo,
-    OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
-    TrackFlags, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
+    BlendMode, ClipView, DISSOLVE_KINDS, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MarkerView,
+    MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL,
+    TitleStyle, TrackFlags, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
     VOLUME_MIN_MB,
 };
 
@@ -59,6 +59,12 @@ pub enum ProjectError {
         "a freeze frame needs a video or audio clip (not a title or another freeze) and a time inside it"
     )]
     CannotFreeze,
+    #[error("a LUT needs a name, 2 to 65 points per side and size³ × 3 values")]
+    InvalidLut,
+    #[error("unknown LUT {0}")]
+    UnknownLut(String),
+    #[error("LUT {0} is still used by clips")]
+    LutInUse(String),
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -187,6 +193,95 @@ impl Project {
         m.insert("has_audio", info.has_audio).map_err(corrupt)?;
         self.commit(&format!("Import {}", info.name));
         Ok(id)
+    }
+
+    /// Store a 3D LUT in the project: `size` points per side, values 0..65535
+    /// in r, g, b order with red changing fastest (as in .cube files).
+    pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String> {
+        let name = name.trim();
+        let n = usize::from(size);
+        if name.is_empty() || !LUT_SIZES.contains(&size) || data.len() != n * n * n * 3 {
+            return Err(ProjectError::InvalidLut);
+        }
+        let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let id = self.new_id("l");
+        let m = self
+            .doc
+            .get_map("luts")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("name", name).map_err(corrupt)?;
+        m.insert("size", i64::from(size)).map_err(corrupt)?;
+        m.insert("data", bytes).map_err(corrupt)?;
+        self.commit(&format!("Import LUT {name}"));
+        Ok(id)
+    }
+
+    /// A stored LUT's points per side and values (see `add_lut`).
+    pub fn lut_data(&self, id: &str) -> Option<(u16, Vec<u16>)> {
+        let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) =
+            self.doc.get_map("luts").get(id)
+        else {
+            return None;
+        };
+        let size = match m.get("size") {
+            Some(loro::ValueOrContainer::Value(LoroValue::I64(v))) => u16::try_from(v).unwrap_or(0),
+            _ => return None,
+        };
+        let Some(loro::ValueOrContainer::Value(LoroValue::Binary(b))) = m.get("data") else {
+            return None;
+        };
+        let n = usize::from(size);
+        if !LUT_SIZES.contains(&size) || b.len() != n * n * n * 6 {
+            return None;
+        }
+        Some((
+            size,
+            b.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| u16::from_le_bytes(*p))
+                .collect(),
+        ))
+    }
+
+    /// Remove a LUT no clip uses.
+    pub fn remove_lut(&mut self, id: &str) -> Result<()> {
+        let view = self.view();
+        let info = view
+            .luts
+            .iter()
+            .find(|l| l.id == id)
+            .ok_or_else(|| ProjectError::UnknownLut(id.to_string()))?;
+        if view
+            .tracks
+            .iter()
+            .any(|t| t.clips.iter().any(|c| c.lut == id))
+        {
+            return Err(ProjectError::LutInUse(info.name.clone()));
+        }
+        let name = info.name.clone();
+        self.doc.get_map("luts").delete(id).map_err(corrupt)?;
+        self.commit(&format!("Remove LUT {name}"));
+        Ok(())
+    }
+
+    /// Apply a stored LUT to a clip after its grade (`None` takes it off),
+    /// `mix` in thousandths.
+    pub fn set_clip_lut(&mut self, clip: &str, lut: Option<&str>, mix: u16) -> Result<()> {
+        if mix > 1000 {
+            return Err(ProjectError::InvalidLut);
+        }
+        if let Some(id) = lut
+            && !self.view().luts.iter().any(|l| l.id == id)
+        {
+            return Err(ProjectError::UnknownLut(id.to_string()));
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("lut", lut.unwrap_or("")).map_err(corrupt)?;
+        m.insert("lut_mix", i64::from(mix)).map_err(corrupt)?;
+        self.commit("LUT");
+        Ok(())
     }
 
     /// Remove media from the project. Refused while any clip uses it.
@@ -1212,6 +1307,10 @@ impl Project {
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
+        if !c.lut.is_empty() {
+            m.insert("lut", c.lut.as_str()).map_err(corrupt)?;
+            m.insert("lut_mix", i64::from(c.lut_mix)).map_err(corrupt)?;
+        }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
@@ -1454,6 +1553,11 @@ impl Project {
                         _ => SPEED_NORMAL,
                     },
                     freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
+                    lut: get_str(&c, "lut"),
+                    lut_mix: match c.get("lut_mix") {
+                        Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
+                        _ => 1000,
+                    },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     title: read_title(&c),
                 }));
@@ -1502,11 +1606,39 @@ impl Project {
             .collect();
         markers.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
 
+        let mut luts: Vec<LutInfo> = Vec::new();
+        let lut_map = self.doc.get_map("luts");
+        for id in lut_map.keys() {
+            let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) = lut_map.get(&id)
+            else {
+                continue;
+            };
+            let name = match m.get("name") {
+                Some(loro::ValueOrContainer::Value(LoroValue::String(s))) => s.to_string(),
+                _ => String::new(),
+            };
+            let size = match m.get("size") {
+                Some(loro::ValueOrContainer::Value(LoroValue::I64(v))) => {
+                    u16::try_from(v).unwrap_or(0)
+                }
+                _ => 0,
+            };
+            if LUT_SIZES.contains(&size) {
+                luts.push(LutInfo {
+                    id: id.to_string(),
+                    name,
+                    size,
+                });
+            }
+        }
+        luts.sort_by(|a, b| a.id.cmp(&b.id));
+
         ProjectView {
             settings,
             media,
             tracks,
             markers,
+            luts,
         }
     }
 }

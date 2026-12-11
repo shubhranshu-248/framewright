@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { type ProjectFactory, type ProjectView, ProjectSession, loadEngine } from "@framewright/engine-wasm";
 import { Autosave, type Dir, MemoryDir, OpfsDir, type Snapshot, flushOnHide } from "@framewright/storage";
+import { setLutLoader } from "../player/luts";
 
 /**
  * The open project. The project data lives in the engine (CLAUDE.md 5.3);
@@ -86,6 +87,11 @@ function attach(session: ProjectSession, notice: string | null, saveNow: boolean
     offChange();
     offHide();
   };
+  setLutLoader((id) => {
+    const size = session.view().luts?.find((l) => l.id === id)?.size;
+    const data = size ? session.lutData(id) : null;
+    return size && data ? { size, data } : null;
+  });
   useProject.setState({ status: "ready", session, snapshots: [], error: null, notice });
   prev?.close();
   // Reopen the project's files from last time where the browser allows it.

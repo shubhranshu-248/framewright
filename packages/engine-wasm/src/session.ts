@@ -159,6 +159,25 @@ export class ProjectSession {
   }
 
   /** Speed in thousandths (1000 = normal). The clip's length changes and later clips move. */
+  /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
+  addLut(name: string, size: number, data: Uint16Array): string {
+    return this.edit(() => this.core.addLut(name, size, data));
+  }
+
+  /** A stored LUT's values (size from the view), or null. */
+  lutData(id: string): Uint16Array | null {
+    return this.core.lutData(id) ?? null;
+  }
+
+  removeLut(id: string): void {
+    this.edit(() => this.core.removeLut(id));
+  }
+
+  /** Apply a LUT after the clip's grade (null takes it off); `mix` in thousandths. */
+  setClipLut(clip: string, lut: string | null, mix = 1000): void {
+    this.edit(() => this.core.setClipLut(clip, lut ?? undefined, mix));
+  }
+
   /** Hold the frame at timeline time `at` for `hold`; later clips on the track move. Returns the still's id. */
   freezeFrame(clip: string, at: Flicks, hold: Flicks): string {
     return this.edit(() => this.core.freezeFrame(clip, at, hold));

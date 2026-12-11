@@ -127,6 +127,14 @@ export interface LevelKey {
 
 export type Level = "opacity" | "volume";
 
+/** A 3D LUT kept in the project. */
+export interface LutView {
+  id: string;
+  name: string;
+  /** Points per side. */
+  size: number;
+}
+
 export type DissolveKind = "cross" | "black" | "white";
 
 export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
@@ -177,6 +185,10 @@ export interface ClipView {
   keepPitch?: boolean;
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
   freeze?: boolean;
+  /** Id of a LUT applied after the grade, or "" (older views may omit it). */
+  lut?: string;
+  /** How much of the LUT, thousandths. */
+  lutMix?: number;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
@@ -222,6 +234,8 @@ export interface ProjectView {
   tracks: TrackView[];
   /** Sorted by time. Older views may omit it. */
   markers?: MarkerView[];
+  /** Colour look-up tables stored in the project (values via Session.lutData). Older views may omit it. */
+  luts?: LutView[];
 }
 
 export interface ProjectSettings {
@@ -262,6 +276,10 @@ export interface ProjectCore {
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
+  addLut(name: string, size: number, data: Uint16Array): string;
+  lutData(id: string): Uint16Array | undefined;
+  removeLut(id: string): void;
+  setClipLut(clip: string, lut: string | undefined, mix: number): void;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;

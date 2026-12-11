@@ -252,6 +252,36 @@ impl WasmProject {
         self.inner.set_clip_transform(clip, &t.into()).map_err(err)
     }
 
+    /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
+    #[wasm_bindgen(js_name = addLut)]
+    pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
+        self.inner.add_lut(name, size, data).map_err(err)
+    }
+
+    /// A stored LUT's values, or undefined. Its size is in the view.
+    #[wasm_bindgen(js_name = lutData)]
+    pub fn lut_data(&self, id: &str) -> Option<Vec<u16>> {
+        self.inner.lut_data(id).map(|(_, d)| d)
+    }
+
+    #[wasm_bindgen(js_name = removeLut)]
+    pub fn remove_lut(&mut self, id: &str) -> Result<(), JsError> {
+        self.inner.remove_lut(id).map_err(err)
+    }
+
+    /// Apply a LUT to a clip (`lut` undefined takes it off); `mix` in thousandths.
+    #[wasm_bindgen(js_name = setClipLut)]
+    pub fn set_clip_lut(
+        &mut self,
+        clip: &str,
+        lut: Option<String>,
+        mix: u16,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_clip_lut(clip, lut.as_deref(), mix)
+            .map_err(err)
+    }
+
     /// Hold the frame at timeline time `at` (flicks) for `hold` flicks; returns the still's id.
     #[wasm_bindgen(js_name = freezeFrame)]
     pub fn freeze_frame(&mut self, clip: &str, at: f64, hold: f64) -> Result<String, JsError> {
@@ -540,6 +570,14 @@ struct ViewDto<'a> {
     media: Vec<MediaDto<'a>>,
     tracks: Vec<TrackDto<'a>>,
     markers: Vec<MarkerDto<'a>>,
+    luts: Vec<LutDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct LutDto<'a> {
+    id: &'a str,
+    name: &'a str,
+    size: u16,
 }
 
 #[derive(Serialize)]
@@ -593,6 +631,8 @@ struct ClipDto<'a> {
     speed: u32,
     keep_pitch: bool,
     freeze: bool,
+    lut: &'a str,
+    lut_mix: u16,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
@@ -812,6 +852,8 @@ fn view_json(v: &ProjectView) -> String {
                         speed: c.speed,
                         keep_pitch: c.keep_pitch,
                         freeze: c.freeze,
+                        lut: c.lut.as_str(),
+                        lut_mix: c.lut_mix,
                         transform_keys: c
                             .transform_keys
                             .iter()
@@ -846,6 +888,15 @@ fn view_json(v: &ProjectView) -> String {
                 id: &m.id,
                 at: m.at.raw(),
                 name: &m.name,
+            })
+            .collect(),
+        luts: v
+            .luts
+            .iter()
+            .map(|l| LutDto {
+                id: &l.id,
+                name: &l.name,
+                size: l.size,
             })
             .collect(),
     };
