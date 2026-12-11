@@ -59,14 +59,31 @@ interface Timing {
 
 /** Media time (flicks) shown at timeline time `t` (seconds) in the clip. */
 export function sourceAt(c: Timing, tSecs: number): number {
-  if (c.freeze) return c.sourceIn;
+  // A freeze frame or still shows one picture, so its keys run on the clip's own clock.
+  if (c.freeze) return c.sourceIn + Math.round(tSecs * 705_600_000 - c.start);
   const speed = (c.speed ?? 1000) / 1000;
   return c.sourceIn + Math.round((tSecs * 705_600_000 - c.start) * speed);
 }
 
 /** Timeline time (seconds) where the clip shows media time `at` (flicks). */
 export function timelineAt(c: Timing, at: number): number {
-  if (c.freeze) return flicksToSeconds(c.start);
+  if (c.freeze) return flicksToSeconds(c.start + (at - c.sourceIn));
   const speed = (c.speed ?? 1000) / 1000;
   return flicksToSeconds(c.start + (at - c.sourceIn) / speed);
+}
+
+/** Key time (seconds) at timeline time `t`: media time, or for a freeze frame the clip's own clock. */
+export function keySecs(c: Timing, tSecs: number): number {
+  return sourceAt(c, tSecs) / 705_600_000;
+}
+
+/**
+ * A slow push-in for a photo: from the clip's framing at its first frame
+ * to 115% with a slight drift at its last, keeping rotation and crop.
+ */
+export function kenBurnsKeys(base: Transform): [Transform, Transform] {
+  return [
+    { ...base },
+    { ...base, scale: Math.round(base.scale * 1.15), x: base.x + 20, y: base.y + 12 },
+  ];
 }
