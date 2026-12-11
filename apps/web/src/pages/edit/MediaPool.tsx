@@ -113,7 +113,7 @@ export function MediaPool() {
           ref={input}
           type="file"
           multiple
-          accept="video/*,audio/*,image/*"
+          accept="video/*,audio/*,image/*,.srt,.vtt"
           hidden
           onChange={(e) => void onFiles(e.target.files)}
         />

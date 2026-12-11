@@ -93,6 +93,10 @@ pub enum ProjectError {
         "title size must be 8 to 400, position 0 to 1000, colour #rrggbb, font sans/serif/mono, weight 300 to 900, align left/center/right, outline 0 to 40, animation none/fade/rise/pop/type"
     )]
     InvalidTitle,
+    #[error("a subtitle file needs at least one cue")]
+    NoCues,
+    #[error("subtitle cues must be in order and must not overlap")]
+    CuesOverlap,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
@@ -560,22 +564,75 @@ impl Project {
         if c.title.is_none() {
             return Err(ProjectError::NotATitle);
         }
-        let hex = style.color.len() == 7
-            && style.color.starts_with('#')
-            && style.color[1..].chars().all(|ch| ch.is_ascii_hexdigit());
-        let look_ok = TitleStyle::FONTS.contains(&style.font.as_str())
-            && TitleStyle::ALIGNS.contains(&style.align.as_str())
-            && (300..=900).contains(&style.weight)
-            && style.weight % 100 == 0
-            && style.outline <= 40
-            && TitleStyle::ANIMATIONS.contains(&style.animation.as_str());
-        if !(8..=400).contains(&style.size) || style.x > 1000 || style.y > 1000 || !hex || !look_ok
-        {
+        if !title_ok(style) {
             return Err(ProjectError::InvalidTitle);
         }
         write_title(&self.clip_map(clip)?, style)?;
         self.commit("Edit title");
         Ok(())
+    }
+
+    /// Put subtitle cues on a new video track at the top of the stack, one
+    /// title clip per cue in `style` with the cue's text, as one undo step.
+    /// Cues must be in order, not overlap and not be empty.
+    pub fn import_subtitles(
+        &mut self,
+        name: &str,
+        cues: &[(Flicks, Flicks, String)],
+        style: &TitleStyle,
+    ) -> Result<String> {
+        if cues.is_empty() {
+            return Err(ProjectError::NoCues);
+        }
+        if !title_ok(style) {
+            return Err(ProjectError::InvalidTitle);
+        }
+        let mut end = Flicks::ZERO;
+        for (start, duration, _) in cues {
+            if *start < Flicks::ZERO {
+                return Err(ProjectError::NegativeStart);
+            }
+            if *duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            if *start < end {
+                return Err(ProjectError::CuesOverlap);
+            }
+            end = *start + *duration;
+        }
+        let track = self.new_id("t");
+        let order: LoroMovableList = self.doc.get_movable_list("tracks");
+        order.push(track.as_str()).map_err(corrupt)?;
+        let t = self
+            .doc
+            .get_map("track_info")
+            .insert_container(&track, LoroMap::new())
+            .map_err(corrupt)?;
+        t.insert("kind", TrackKind::Video.as_str())
+            .map_err(corrupt)?;
+        t.insert("name", name).map_err(corrupt)?;
+        for (start, duration, text) in cues {
+            let id = self.new_id("c");
+            let c = self
+                .doc
+                .get_map("clips")
+                .insert_container(&id, LoroMap::new())
+                .map_err(corrupt)?;
+            c.insert("track", track.as_str()).map_err(corrupt)?;
+            c.insert("media", "").map_err(corrupt)?;
+            c.insert("start", start.raw()).map_err(corrupt)?;
+            c.insert("source_in", 0i64).map_err(corrupt)?;
+            c.insert("duration", duration.raw()).map_err(corrupt)?;
+            write_title(
+                &c,
+                &TitleStyle {
+                    text: text.clone(),
+                    ..style.clone()
+                },
+            )?;
+        }
+        self.commit("Import subtitles");
+        Ok(track)
     }
 
     /// Move a clip to `start` on `track` (which may be its own track).
@@ -1835,6 +1892,21 @@ fn check_free(
 
 fn eq_band(t: &HashMap<String, LoroValue>, key: &str) -> i32 {
     get_i64(t, key).clamp(i64::from(-EQ_RANGE_MB), i64::from(EQ_RANGE_MB)) as i32
+}
+
+fn title_ok(style: &TitleStyle) -> bool {
+    let hex = style.color.len() == 7
+        && style.color.starts_with('#')
+        && style.color[1..].chars().all(|ch| ch.is_ascii_hexdigit());
+    hex && TitleStyle::FONTS.contains(&style.font.as_str())
+        && TitleStyle::ALIGNS.contains(&style.align.as_str())
+        && (300..=900).contains(&style.weight)
+        && style.weight % 100 == 0
+        && style.outline <= 40
+        && TitleStyle::ANIMATIONS.contains(&style.animation.as_str())
+        && (8..=400).contains(&style.size)
+        && style.x <= 1000
+        && style.y <= 1000
 }
 
 fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
