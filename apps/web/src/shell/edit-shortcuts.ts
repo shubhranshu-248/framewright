@@ -2,7 +2,7 @@ import { useProject } from "../state/project";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
-import { secondsToFlicks } from "@framewright/engine-wasm";
+import { FLICKS_PER_SECOND, secondsToFlicks } from "@framewright/engine-wasm";
 
 /**
  * Split at the playhead (S, Ctrl/Cmd+B): the selected clip when the playhead
@@ -54,6 +54,30 @@ export function toggleDissolveAtPlayhead(): boolean {
   return true;
 }
 
+/**
+ * Q / W: ripple trim the start or end of a clip to the playhead and close
+ * up the track behind it. Uses the selected clip when the playhead is inside
+ * it, otherwise the clip under the playhead on the topmost track.
+ */
+export function rippleToPlayhead(edge: "head" | "tail"): boolean {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  const at = secondsToFlicks(usePlayback.getState().t);
+  const view = session.view();
+  const selected = useSelection.getState().clip;
+  const under = view.tracks.flatMap((t) => t.clips.filter((c) => c.start < at && at < c.start + c.duration));
+  const c = under.find((u) => u.id === selected) ?? under[0];
+  if (!c) {
+    useProject.setState({ notice: "No clip under the playhead" });
+    return false;
+  }
+  const delta = edge === "head" ? at - c.start : at - (c.start + c.duration);
+  session.rippleTrim(c.id, edge, delta);
+  if (edge === "head") void player()?.seek(c.start / FLICKS_PER_SECOND);
+  useProject.setState({ notice: edge === "head" ? "Ripple trimmed the start" : "Ripple trimmed the end" });
+  return true;
+}
+
 function isTyping(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null;
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
@@ -102,6 +126,11 @@ export function installEditShortcuts(target: Window = window): () => void {
         void import("../state/markers").then((m) => m.jumpToMarker(dir));
         return;
       }
+    }
+    if ((key === "q" || key === "w") && plain && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      rippleToPlayhead(key === "q" ? "head" : "tail");
+      return;
     }
     if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

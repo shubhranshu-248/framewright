@@ -136,6 +136,27 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// `edge` is "head" or "tail"; later clips on the track shift with it.
+    #[wasm_bindgen(js_name = rippleTrim)]
+    pub fn ripple_trim(&mut self, clip: &str, edge: &str, delta: f64) -> Result<(), JsError> {
+        let edge = match edge {
+            "head" => TrimEdge::Head,
+            "tail" => TrimEdge::Tail,
+            _ => return Err(JsError::new("trim edge must be \"head\" or \"tail\"")),
+        };
+        self.inner
+            .ripple_trim(clip, edge, flicks(delta, "delta")?)
+            .map_err(err)
+    }
+
+    /// Move the cut at the end of `clip` (and the start of the next clip) by `delta`.
+    #[wasm_bindgen(js_name = rollEdit)]
+    pub fn roll_edit(&mut self, clip: &str, delta: f64) -> Result<(), JsError> {
+        self.inner
+            .roll_edit(clip, flicks(delta, "delta")?)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = deleteClip)]
     pub fn delete_clip(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.delete_clip(clip).map_err(err)

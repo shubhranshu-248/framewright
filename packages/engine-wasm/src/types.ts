@@ -167,6 +167,8 @@ export interface ProjectCore {
   trimClip(clip: string, edge: string, delta: number): void;
   deleteClip(clip: string): void;
   rippleDelete(clip: string): void;
+  rippleTrim(clip: string, edge: string, delta: number): void;
+  rollEdit(clip: string, delta: number): void;
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
