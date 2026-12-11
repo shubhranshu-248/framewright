@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PRESETS, shapeWarning } from "../export/presets";
 import { create } from "zustand";
 import { Panel } from "./Panel";
 import { ChaptersPanel } from "./edit/Markers";
@@ -153,6 +154,23 @@ export default function DeliverPage() {
   const rangeTo = to === null ? end : Math.min(to, end);
   const ranged = from > 0 || rangeTo < end;
   const tc = (s: number) => (view ? timecode(s, view.fpsNum, view.fpsDen) : "");
+  const [presetId, setPresetId] = useState("custom");
+  const preset = PRESETS.find((p) => p.id === presetId) ?? null;
+  const warning = preset && view ? shapeWarning(preset, view) : null;
+  function choosePreset(id: string) {
+    setPresetId(id);
+    const p = PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setFormat(p.format);
+    setSizeId(p.size);
+    setQuality(p.quality);
+    setLevel(p.loudness);
+  }
+  // Changing a setting by hand leaves the preset.
+  const custom = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setPresetId("custom");
+  };
 
   return (
     <>
@@ -173,12 +191,29 @@ export default function DeliverPage() {
           }}
         >
           <label className="deliver__row">
+            <span>Preset</span>
+            <select aria-label="Preset" value={presetId} onChange={(e) => choosePreset(e.target.value)} disabled={busy}>
+              <option value="custom">Custom</option>
+              {PRESETS.map((p) => (
+                <option key={p.id} value={p.id} disabled={usable[p.format] === false}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {preset ? <p className="inspector__hint deliver__note">{preset.note}</p> : null}
+          {warning ? (
+            <p className="inspector__hint deliver__shape" role="status">
+              {warning}
+            </p>
+          ) : null}
+          <label className="deliver__row">
             <span>File name</span>
             <input value={fileName} placeholder={defaultName} onChange={(e) => setFileName(e.target.value)} disabled={busy} />
           </label>
           <label className="deliver__row">
             <span>Format</span>
-            <select value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} disabled={busy}>
+            <select value={format} onChange={(e) => custom(setFormat)(e.target.value as ExportFormat)} disabled={busy}>
               {FORMATS.map((f) => (
                 <option key={f.id} value={f.id} disabled={usable[f.id] === false}>
                   {f.label}
@@ -190,7 +225,7 @@ export default function DeliverPage() {
           {fmt.video ? (
             <label className="deliver__row">
               <span>Size</span>
-              <select value={sizeId} onChange={(e) => setSizeId(e.target.value as SizeId)} disabled={busy}>
+              <select value={sizeId} onChange={(e) => custom(setSizeId)(e.target.value as SizeId)} disabled={busy}>
                 {SIZES.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -203,7 +238,7 @@ export default function DeliverPage() {
           {fmt.video ? (
             <label className="deliver__row">
               <span>Quality</span>
-              <select value={quality} onChange={(e) => setQuality(e.target.value as ExportQuality)} disabled={busy}>
+              <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)} disabled={busy}>
                 {QUALITIES.map((q) => (
                   <option key={q.id} value={q.id}>
                     {q.label}
@@ -214,7 +249,7 @@ export default function DeliverPage() {
           ) : null}
           <label className="deliver__row">
             <span>Loudness</span>
-            <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} disabled={busy}>
+            <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)} disabled={busy}>
               {LOUDNESS.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.label}
