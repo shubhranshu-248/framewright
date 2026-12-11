@@ -157,6 +157,8 @@ pub struct ClipView {
     pub lut_mix: u16,
     /// Green or blue screen removal; `None` when never set.
     pub key: Option<ChromaKey>,
+    /// Blur, sharpen and vignette; all zero when never set.
+    pub effects: ClipEffects,
     /// Animated transform: keyframes at times in the clip's media (source
     /// time), sorted. Empty means the fixed `transform` applies. Keyed to
     /// media time so trims, splits and speed changes leave them on the same
@@ -320,6 +322,17 @@ impl Grade {
 /// exactly; `Transform::default()` leaves the picture as it is. Crop is
 /// applied first, then scale and rotation about the frame centre, then the
 /// move.
+/// Picture effects, each in thousandths (0 = off, 1000 = strongest).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClipEffects {
+    /// Blur radius: 1000 is 2% of the picture's width.
+    pub blur: u16,
+    /// Sharpen (unsharp mask) amount.
+    pub sharpen: u16,
+    /// Darkened corners.
+    pub vignette: u16,
+}
+
 /// Chroma key: pixels near `color` become see-through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChromaKey {

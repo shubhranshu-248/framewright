@@ -1,4 +1,4 @@
-import type { BlendMode, ChromaKey, Grade, Transform } from "@framewright/engine-wasm";
+import type { BlendMode, ChromaKey, ClipEffects, Grade, Transform } from "@framewright/engine-wasm";
 import { lutFor } from "./luts";
 
 /**
@@ -22,6 +22,24 @@ export interface Layer {
   lut?: { id: string; mix: number } | undefined;
   /** Green/blue screen removal (GPU path only). */
   key?: ChromaKey | undefined;
+  /** Blur, sharpen, vignette (GPU path only). */
+  effects?: ClipEffects | undefined;
+}
+
+/**
+ * Effect values as the shader takes them: blur radius as a fraction of the
+ * picture's width, sharpen amount, vignette amount.
+ */
+export function effectsUniform(fx: ClipEffects | undefined): Float32Array {
+  if (!fx) return new Float32Array(4);
+  return new Float32Array([(fx.blur / 1000) * 0.02, (fx.sharpen / 1000) * 2, fx.vignette / 1000, 0]);
+}
+
+/** How much a vignette keeps at picture point `uv` (0..1): 1 in the middle, less towards the corners. */
+export function vignetteAt(uv: readonly [number, number], amount: number): number {
+  const d = Math.hypot(uv[0] - 0.5, uv[1] - 0.5) / Math.SQRT1_2;
+  const t = Math.min(1, Math.max(0, (d - 0.35) / 0.65));
+  return 1 - amount * t * t * (3 - 2 * t);
 }
 
 /** Chroma distance (Cb, Cr) per 1000 of tolerance or softness. */
@@ -144,7 +162,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -196,6 +214,35 @@ fn key(c: vec3f) -> vec4f {
   return vec4f(clamp(o, vec3f(0), vec3f(1)), a);
 }
 
+// fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
+// golden-angle spiral so a single pass gives an even blur.
+fn fetch(su: vec2f) -> vec4f {
+  var c = textureSampleLevel(fg, smp, su, 0.0);
+  let size = vec2f(textureDimensions(fg));
+  if (p.fx.x > 0.0) {
+    let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
+    var acc = c;
+    for (var i = 1; i < 48; i++) {
+      let fi = f32(i);
+      let a = fi * 2.39996;
+      acc += textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 48.0) * r, 0.0);
+    }
+    c = acc / 48.0;
+  }
+  if (p.fx.y > 0.0) {
+    let px = 1.0 / size;
+    let n = textureSampleLevel(fg, smp, su + vec2f(px.x, 0), 0.0) + textureSampleLevel(fg, smp, su - vec2f(px.x, 0), 0.0)
+      + textureSampleLevel(fg, smp, su + vec2f(0, px.y), 0.0) + textureSampleLevel(fg, smp, su - vec2f(0, px.y), 0.0);
+    c = vec4f(clamp(c.rgb + (c.rgb - n.rgb * 0.25) * p.fx.y, vec3f(0), vec3f(1)), c.a);
+  }
+  if (p.fx.z > 0.0) {
+    // Keep in step with vignetteAt().
+    let d = length(su - vec2f(0.5)) / 0.70710678;
+    c = vec4f(c.rgb * (1.0 - p.fx.z * smoothstep(0.35, 1.0, d)), c.a);
+  }
+  return c;
+}
+
 // t0 = x, y (frame fractions, y up), scale, rotation (radians, anticlockwise);
 // t1 = crop left, right, top, bottom. Keep in step with sourceUv() in this file.
 fn src_uv(uv: vec2f) -> vec2f {
@@ -210,7 +257,7 @@ fn src_uv(uv: vec2f) -> vec2f {
   let b = textureSample(bg, smp, v.uv).rgb;
   let su = src_uv(v.uv);
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
-  var f4 = textureSample(fg, smp, su);
+  var f4 = fetch(su);
   f4.a = select(0.0, f4.a, inside);
   if (p.k0.w > 0.0) {
     let k = key(f4.rgb);
@@ -454,6 +501,7 @@ class GpuCompositor implements Compositor {
       const lut = layer.lut && layer.lut.mix > 0 ? this.lutTexture(layer.lut.id) : null;
       device.queue.writeBuffer(params, 80, new Float32Array([lut ? layer.lut!.mix : 0, lut ? lut.width : 2, 0, 0]));
       device.queue.writeBuffer(params, 96, keyUniform(layer.key));
+      device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -536,7 +584,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

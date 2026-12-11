@@ -1,6 +1,6 @@
 use fw_project::{
-    ChromaKey, Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags,
-    TrackFx, TrackKind, Transform, TrimEdge,
+    ChromaKey, ClipEffects, Flicks, Grade, Level, MediaInfo, Project, ProjectError,
+    ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -1204,4 +1204,36 @@ fn chroma_key_is_saved_split_and_undone() {
     assert_eq!(p.view().clip(&c).unwrap().1.key, None);
     assert_eq!(p.undo().unwrap().as_deref(), Some("Remove chroma key"));
     assert_eq!(p.view().clip(&c).unwrap().1.key, Some(blue));
+}
+
+#[test]
+fn clip_effects_are_saved_split_and_undone() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.effects, ClipEffects::default());
+    let fx = ClipEffects {
+        blur: 300,
+        sharpen: 0,
+        vignette: 700,
+    };
+    assert_eq!(
+        p.set_clip_effects(
+            &c,
+            ClipEffects {
+                sharpen: 1001,
+                ..fx
+            }
+        ),
+        Err(ProjectError::InvalidEffect)
+    );
+    p.set_clip_effects(&c, fx).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.effects, fx);
+    let right = p.split_clip(&c, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&right).unwrap().1.effects, fx);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.set_clip_effects(&c, ClipEffects::default()).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.effects, ClipEffects::default());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Effects"));
+    assert_eq!(p.view().clip(&c).unwrap().1.effects, fx);
 }
