@@ -155,6 +155,8 @@ pub struct ClipView {
     pub lut: String,
     /// How much of the LUT, in thousandths (1000 = all of it).
     pub lut_mix: u16,
+    /// Green or blue screen removal; `None` when never set.
+    pub key: Option<ChromaKey>,
     /// Animated transform: keyframes at times in the clip's media (source
     /// time), sorted. Empty means the fixed `transform` applies. Keyed to
     /// media time so trims, splits and speed changes leave them on the same
@@ -318,6 +320,29 @@ impl Grade {
 /// exactly; `Transform::default()` leaves the picture as it is. Crop is
 /// applied first, then scale and rotation about the frame centre, then the
 /// move.
+/// Chroma key: pixels near `color` become see-through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChromaKey {
+    /// The screen colour as 0xRRGGBB (sRGB).
+    pub color: u32,
+    /// How far from the colour still counts as screen, thousandths (0..=1000).
+    pub tolerance: u16,
+    /// Width of the soft edge beyond the tolerance, thousandths (0..=1000).
+    pub softness: u16,
+    /// How much screen colour to take out of the edges, thousandths (0..=1000).
+    pub spill: u16,
+}
+
+impl ChromaKey {
+    /// A green screen with settings that suit most footage.
+    pub const GREEN: Self = Self {
+        color: 0x00_B1_40,
+        tolerance: 200,
+        softness: 100,
+        spill: 500,
+    };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Transform {
     /// Move right, in thousandths of the frame width, -2000..=2000.

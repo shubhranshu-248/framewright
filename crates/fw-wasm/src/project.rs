@@ -5,7 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind, TrimEdge,
+    BlendMode, ChromaKey, Flicks, MediaInfo, Project, ProjectSettings, ProjectView, TrackKind,
+    TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -288,6 +289,25 @@ impl WasmProject {
         self.inner
             .freeze_frame(clip, flicks(at, "at")?, flicks(hold, "hold")?)
             .map_err(err)
+    }
+
+    /// Chroma key a clip: `color` 0xRRGGBB, the rest in thousandths. `color` below 0 takes the key off.
+    #[wasm_bindgen(js_name = setClipKey)]
+    pub fn set_clip_key(
+        &mut self,
+        clip: &str,
+        color: i32,
+        tolerance: u16,
+        softness: u16,
+        spill: u16,
+    ) -> Result<(), JsError> {
+        let key = u32::try_from(color).ok().map(|color| ChromaKey {
+            color,
+            tolerance,
+            softness,
+            spill,
+        });
+        self.inner.set_clip_key(clip, key).map_err(err)
     }
 
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
@@ -658,6 +678,7 @@ struct ClipDto<'a> {
     freeze: bool,
     lut: &'a str,
     lut_mix: u16,
+    key: Option<KeyerDto>,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
@@ -688,6 +709,14 @@ fn parse_level(level: &str) -> Result<fw_project::Level, JsError> {
 struct KeyDto {
     at: i64,
     transform: TransformDto,
+}
+
+#[derive(Serialize)]
+struct KeyerDto {
+    color: u32,
+    tolerance: u16,
+    softness: u16,
+    spill: u16,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -881,6 +910,12 @@ fn view_json(v: &ProjectView) -> String {
                         freeze: c.freeze,
                         lut: c.lut.as_str(),
                         lut_mix: c.lut_mix,
+                        key: c.key.map(|k| KeyerDto {
+                            color: k.color,
+                            tolerance: k.tolerance,
+                            softness: k.softness,
+                            spill: k.spill,
+                        }),
                         transform_keys: c
                             .transform_keys
                             .iter()

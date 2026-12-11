@@ -1,4 +1,5 @@
 import type {
+  ChromaKey,
   BlendMode,
   ClipView,
   Flicks,
@@ -189,6 +190,11 @@ export class ProjectSession {
   }
 
   /** Keep the pitch (time-stretch) or let it follow the speed like tape. */
+  /** Set a clip's chroma key; null takes it off. */
+  setClipKey(clip: string, key: ChromaKey | null): void {
+    this.edit(() => (key ? this.core.setClipKey(clip, key.color, key.tolerance, key.softness, key.spill) : this.core.setClipKey(clip, -1, 0, 0, 0)));
+  }
+
   setClipKeepPitch(clip: string, keep: boolean): void {
     this.edit(() => this.core.setClipKeepPitch(clip, keep));
   }

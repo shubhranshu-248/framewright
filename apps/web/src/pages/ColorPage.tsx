@@ -8,6 +8,7 @@ import { timecode } from "../player/resolve";
 import { useProject, useProjectView } from "../state/project";
 import { useMediaCache } from "../state/media-cache";
 import { Scopes } from "../color/Scopes";
+import { KeyControls } from "../color/KeyControls";
 import { LutControls } from "../color/LutControls";
 
 interface Control {
@@ -77,6 +78,7 @@ export default function ColorPage() {
           <>
             <Primaries key={clip.id} clip={clip} player={player} />
             <LutControls clip={clip} />
+            <KeyControls clip={clip} />
           </>
         ) : (
           <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>

@@ -349,6 +349,11 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .lut { display: grid; gap: var(--fw-space-2); margin-top: var(--fw-space-3); }
 .lut__row { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .lut__row select { grid-column: 2; }
+.keyer { display: grid; gap: var(--fw-space-2); margin-top: var(--fw-space-3); }
+.keyer__row { grid-template-columns: 64px minmax(0, 1fr); }
+.keyer__buttons { display: flex; gap: var(--fw-space-1); align-items: center; flex-wrap: wrap; }
+.keyer__buttons .btn[aria-pressed="true"] { border-color: var(--fw-accent); color: var(--fw-accent); }
+.keyer input[type="color"] { width: 32px; height: 24px; padding: 0; border: 0; background: none; }
 .strip { grid-template-rows: auto auto auto auto auto; min-width: 112px; }
 .eq { display: grid; gap: 4px; width: 100%; border-top: 1px solid var(--fw-border); padding-top: 6px; }
 .eq__band { display: grid; grid-template-columns: 30px 1fr; align-items: center; font-size: var(--fw-size-xs); color: var(--fw-text-muted); }
