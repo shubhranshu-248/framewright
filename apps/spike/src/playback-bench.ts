@@ -53,6 +53,9 @@ export interface PacedResult {
 
 export const WARMUP_SECS = 1;
 
+/** How far the drift clock starts behind the first decoded frame. */
+export const PREROLL_SECS = 0.5;
+
 /** Keep only the samples needed for the first `secs` seconds. */
 export function firstSeconds<T extends DemuxedTrackLike>(track: T, secs: number): T {
   const limitUs = secs * 1_000_000;
@@ -237,12 +240,23 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
   ).href;
   await playback.init(workletUrl);
 
-  const chunk = new Float32Array(2 * 1024);
-  const feed = () => {
-    while (playback.writeSamples(chunk) > 0) { /* fill until full */ }
-  };
-  feed();
-  const feeder = setInterval(feed, 10);
+  // Keep the ring buffer full of silence from a worker, so a busy main
+  // thread (decode callbacks, uploads) cannot starve the audio. The buffer
+  // starts zeroed, so advancing the write index is enough. Indices match
+  // playback.ts (0 = write, 1 = read).
+  const feederSrc = `onmessage = (e) => {
+    const { sab, capacity } = e.data;
+    const ctl = new Int32Array(sab, 0, 4);
+    const fill = () => {
+      const read = Atomics.load(ctl, 1);
+      Atomics.store(ctl, 0, (read - 1 + capacity) % capacity);
+    };
+    fill();
+    setInterval(fill, 5);
+  };`;
+  const feederUrl = URL.createObjectURL(new Blob([feederSrc], { type: "text/javascript" }));
+  const feeder = new Worker(feederUrl);
+  feeder.postMessage({ sab: playback.sharedBuffer, capacity: playback.ringCapacity });
 
   playback.play();
   await ctx.resume();
@@ -253,14 +267,22 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
   // to performance.now(); extrapolate from there so the clock is smooth.
   const ts0 = ctx.getOutputTimestamp?.();
   const useTs = !!ts0 && typeof ts0.contextTime === "number" && typeof ts0.performanceTime === "number";
-  const ctxStart = ctx.currentTime;
-  const clock = useTs
+  const heardNow = useTs
     ? () => {
         const ts = ctx.getOutputTimestamp();
-        const heard = (ts.contextTime ?? 0) + (performance.now() - (ts.performanceTime ?? 0)) / 1000;
-        return Math.max(0, heard - ctxStart);
+        return (ts.contextTime ?? 0) + (performance.now() - (ts.performanceTime ?? 0)) / 1000;
       }
-    : () => Math.max(0, playback.samplesPlayed / sampleRate - latency);
+    : () => playback.samplesPlayed / sampleRate - latency;
+  // Pre-roll, as a player does: the clock starts when the first frame is
+  // decoded, PREROLL_SECS behind, so the decoder fills its queue before
+  // frames fall due. P1-08 (c1c2) showed every drop and spike in the
+  // first ~9 s without it.
+  let origin: number | null = null;
+  const clock = () => {
+    const now = heardNow();
+    origin ??= now;
+    return now - origin - PREROLL_SECS;
+  };
 
   try {
     const result = await pacedPresent(device, canvas, track, decodeStream, fps, clock);
@@ -277,7 +299,8 @@ export async function measureAvDrift<T extends DemuxedTrackLike>(
       limitMs: 20.8,
     };
   } finally {
-    clearInterval(feeder);
+    feeder.terminate();
+    URL.revokeObjectURL(feederUrl);
     playback.destroy();
     await ctx.close();
   }
