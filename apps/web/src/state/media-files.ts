@@ -1,4 +1,8 @@
+import { create } from "zustand";
 import { cacheKey, useMediaCache } from "./media-cache";
+
+/** Fingerprints whose original file is open this session, for the UI. */
+export const useLinkedFiles = create<{ linked: ReadonlySet<string> }>(() => ({ linked: new Set() }));
 
 /**
  * The original files picked this session, by fingerprint. Files picked with
@@ -10,6 +14,7 @@ const files = new Map<string, File>();
 
 export function registerFile(fingerprint: string, file: File): void {
   files.set(fingerprint, file);
+  useLinkedFiles.setState((s) => ({ linked: new Set(s.linked).add(fingerprint) }));
 }
 
 export function originalFile(fingerprint: string): File | null {

@@ -13,16 +13,21 @@ export interface ImportOutcome {
  * 2 MiB for the fingerprint, so this is quick even for large files. The
  * files never leave the device (R4).
  */
-export async function importFiles(files: Iterable<File>): Promise<ImportOutcome> {
+export async function importFiles(
+  files: Iterable<File>,
+  handles: readonly (FileSystemFileHandle | null)[] = [],
+): Promise<ImportOutcome> {
   const session = useProject.getState().session;
   const out: ImportOutcome = { added: [], failed: [] };
   if (!session) return out;
   // The demuxer is loaded on first import, not with the Edit page.
   const { fingerprintMedia, probeMedia } = await import("@framewright/media-web/src/import");
-  const jobs = [...files].map(async (file) => {
+  const jobs = [...files].map(async (file, i) => {
     try {
       const [probe, fingerprint] = await Promise.all([probeMedia(file, file.name), fingerprintMedia(file)]);
       registerFile(fingerprint, file);
+      const handle = handles[i];
+      if (handle) void import("./file-links").then((l) => l.saveHandle(fingerprint, handle));
       // Thumbnails and proxies build in the background; import returns now.
       void ensureThumbnail(fingerprint, file).catch(() => {});
       ensureProxy(fingerprint, file, probe);
