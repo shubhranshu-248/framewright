@@ -26,27 +26,46 @@ export interface AudioClip {
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
 export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
   const hasAudio = new Map(view.media.map((m) => [m.id, m.hasAudio]));
+  const mediaSecs = new Map(view.media.map((m) => [m.id, flicksToSeconds(m.duration)]));
   const out: AudioClip[] = [];
   const anySolo = view.tracks.some((t) => t.solo);
   for (const track of view.tracks) {
     if (!trackHeard(track, anySolo)) continue;
-    for (const c of track.clips) {
-      if (!hasAudio.get(c.media)) continue;
+    const clips = [...track.clips].sort((a, b) => a.start - b.start);
+    clips.forEach((c, i) => {
+      if (!hasAudio.get(c.media)) return;
+      const prev = clips[i - 1];
+      const next = clips[i + 1];
       const startSecs = flicksToSeconds(c.start);
-      const durationSecs = flicksToSeconds(c.duration);
-      if (startSecs + durationSecs <= t0) continue;
+      const sourceInSecs = flicksToSeconds(c.sourceIn);
+      let durationSecs = flicksToSeconds(c.duration);
+      let fadeInSecs = flicksToSeconds(c.fadeIn ?? 0);
+      let fadeOutSecs = flicksToSeconds(c.fadeOut ?? 0);
+      // A dissolve into this clip is a crossfade for its sound too: it fades
+      // in over the dissolve while the clip before carries on and fades out.
+      const dissolveIn = prev && prev.start + prev.duration === c.start ? flicksToSeconds(c.dissolve ?? 0) : 0;
+      if (dissolveIn > 0) fadeInSecs = Math.max(fadeInSecs, dissolveIn);
+      const tail = next && c.start + c.duration === next.start ? flicksToSeconds(next.dissolve ?? 0) : 0;
+      if (tail > 0) {
+        const spare = Math.max(0, (mediaSecs.get(c.media) ?? 0) - sourceInSecs - durationSecs);
+        const extra = Math.min(tail, spare);
+        // With no media left to run on, fade out before the cut instead.
+        fadeOutSecs = extra > 1e-3 ? extra : Math.max(fadeOutSecs, Math.min(tail, durationSecs));
+        durationSecs += extra > 1e-3 ? extra : 0;
+      }
+      if (startSecs + durationSecs <= t0) return;
       out.push({
         mediaId: c.media,
         startSecs,
-        sourceInSecs: flicksToSeconds(c.sourceIn),
+        sourceInSecs,
         durationSecs,
         gain: dbToGain((c.volumeMb ?? 0) / 100),
-        fadeInSecs: flicksToSeconds(c.fadeIn ?? 0),
-        fadeOutSecs: flicksToSeconds(c.fadeOut ?? 0),
+        fadeInSecs,
+        fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
       });
-    }
+    });
   }
   return out;
 }
