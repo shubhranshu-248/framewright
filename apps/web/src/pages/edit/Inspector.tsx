@@ -130,7 +130,9 @@ export function Inspector() {
         </>
       ) : null}
       {clip.freeze ? (
-        <p className="inspector__hint">Freeze frame: holds one picture, without sound. Trim its end to hold it longer or shorter.</p>
+        <p className="inspector__hint">
+          {media?.still ? "Picture" : "Freeze frame"}: holds one picture, without sound. Trim its end to hold it longer or shorter.
+        </p>
       ) : title ? null : (
         <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
       )}

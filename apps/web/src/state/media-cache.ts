@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isImageFile, stillThumbnail } from "./stills";
 import type { ProbeResult, Tier } from "@framewright/media-web/src/import";
 
 /**
@@ -59,8 +60,11 @@ export async function ensureThumbnail(fp: string, file: File): Promise<void> {
   const name = `${cacheKey(fp)}.jpg`;
   let image: Blob | null = await cachedFile("thumbs", name);
   if (!image) {
-    const { makeThumbnails } = await import("@framewright/media-web/src/import");
-    image = (await makeThumbnails(file, { count: 1, height: 90 }))[0]?.image ?? null;
+    if (isImageFile(file)) image = await stillThumbnail(file, 90);
+    else {
+      const { makeThumbnails } = await import("@framewright/media-web/src/import");
+      image = (await makeThumbnails(file, { count: 1, height: 90 }))[0]?.image ?? null;
+    }
     if (!image) return;
     const dir = await cacheDir("thumbs");
     if (dir) {

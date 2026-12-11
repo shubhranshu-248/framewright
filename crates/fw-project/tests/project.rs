@@ -15,6 +15,7 @@ fn clip_media(name: &str, len: i64) -> MediaInfo {
         duration: secs(len),
         has_video: true,
         has_audio: true,
+        still: false,
     }
 }
 
@@ -287,6 +288,7 @@ fn opacity_and_blend_are_undoable_and_saved() {
             duration: Flicks::ONE_SECOND * 5,
             has_video: true,
             has_audio: false,
+            still: false,
         })
         .unwrap();
     let t = p.add_track(TrackKind::Video, "V1").unwrap();
@@ -322,6 +324,7 @@ fn split_cuts_at_the_playhead_and_undoes_in_one_step() {
             duration: Flicks::ONE_SECOND * 10,
             has_video: true,
             has_audio: false,
+            still: false,
         })
         .unwrap();
     let t = p.add_track(TrackKind::Video, "V1").unwrap();
@@ -358,6 +361,7 @@ fn volume_and_fades_validate_split_and_survive_trims() {
             duration: Flicks::ONE_SECOND * 10,
             has_video: true,
             has_audio: true,
+            still: false,
         })
         .unwrap();
     let t = p.add_track(TrackKind::Video, "V1").unwrap();
@@ -1236,4 +1240,63 @@ fn clip_effects_are_saved_split_and_undone() {
     assert_eq!(p.view().clip(&c).unwrap().1.effects, ClipEffects::default());
     assert_eq!(p.undo().unwrap().as_deref(), Some("Effects"));
     assert_eq!(p.view().clip(&c).unwrap().1.effects, fx);
+}
+
+#[test]
+fn stills_hold_their_picture_for_any_length() {
+    let mut p = Project::new(&ProjectSettings::default());
+    let photo = p
+        .add_media(&MediaInfo {
+            name: "photo.jpg".into(),
+            fingerprint: "fp-photo".into(),
+            duration: secs(5),
+            has_video: true,
+            has_audio: false,
+            still: true,
+        })
+        .unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    // Longer than the nominal length, and the source point is ignored.
+    let c = p
+        .insert_clip(&t, &photo, secs(0), secs(3), secs(12))
+        .unwrap();
+    let v = p.view();
+    let clip = v.clip(&c).unwrap().1;
+    assert!(clip.freeze);
+    assert_eq!((clip.source_in, clip.duration), (secs(0), secs(12)));
+    assert!(v.media(&photo).unwrap().still);
+    // Trim both ends freely.
+    p.trim_clip(&c, TrimEdge::Tail, secs(30)).unwrap();
+    p.trim_clip(&c, TrimEdge::Head, secs(2)).unwrap();
+    let clip = p.view().clip(&c).unwrap().1.clone();
+    assert_eq!(
+        (clip.start, clip.duration, clip.source_in),
+        (secs(2), secs(40), secs(0))
+    );
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+}
+
+#[test]
+fn freeze_frames_can_be_trimmed_longer() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(10), secs(5)).unwrap();
+    let f = p.freeze_frame(&c, secs(2), secs(1)).unwrap();
+    let before = p.view().clip(&f).unwrap().1.clone();
+    let after_freeze: Vec<String> = p
+        .view()
+        .track(&t)
+        .unwrap()
+        .clips
+        .iter()
+        .filter(|x| x.start > before.start)
+        .map(|x| x.id.clone())
+        .collect();
+    for id in after_freeze {
+        p.delete_clip(&id).unwrap();
+    }
+    p.trim_clip(&f, TrimEdge::Tail, secs(4)).unwrap();
+    let after = p.view().clip(&f).unwrap().1.clone();
+    assert_eq!(after.duration, before.duration + secs(4));
+    assert_eq!(after.source_in, before.source_in);
 }
