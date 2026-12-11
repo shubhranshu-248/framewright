@@ -113,6 +113,15 @@ export class AudioPlayback {
     return framesToWrite;
   }
 
+  /** The ring buffer, for a worker that feeds audio off the main thread. */
+  get sharedBuffer(): SharedArrayBuffer {
+    return this.sab;
+  }
+
+  get ringCapacity(): number {
+    return this.capacity;
+  }
+
   /** Start playback. */
   play(): void {
     if (this.ctx.state === "suspended") {
