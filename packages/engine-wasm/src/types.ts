@@ -115,6 +115,8 @@ export interface TrackView {
   solo?: boolean;
   /** A video track's picture is left out of the viewer and export. */
   hidden?: boolean;
+  /** Fader in millibels, -6000..1200; 0 = unchanged. */
+  volumeMb?: number;
   clips: ClipView[];
 }
 
@@ -162,6 +164,7 @@ export interface ProjectCore {
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
+  setTrackVolume(track: string, millibels: number): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;

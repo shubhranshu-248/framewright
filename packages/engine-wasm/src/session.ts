@@ -113,6 +113,11 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden));
   }
 
+  /** Track fader in millibels (-6000..1200). */
+  setTrackVolume(track: string, millibels: number): void {
+    this.edit(() => this.core.setTrackVolume(track, millibels));
+  }
+
   /** Primary colour correction; pass NEUTRAL_GRADE to reset. */
   setClipGrade(clip: string, grade: Grade): void {
     this.edit(() => this.core.setClipGrade(clip, JSON.stringify(grade)));

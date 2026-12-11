@@ -209,6 +209,12 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Track fader in millibels (-6000..=1200).
+    #[wasm_bindgen(js_name = setTrackVolume)]
+    pub fn set_track_volume(&mut self, track: &str, millibels: i32) -> Result<(), JsError> {
+        self.inner.set_track_volume(track, millibels).map_err(err)
+    }
+
     /// Add a title clip on a video track; returns its id.
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
@@ -317,6 +323,7 @@ struct TrackDto<'a> {
     muted: bool,
     solo: bool,
     hidden: bool,
+    volume_mb: i32,
     clips: Vec<ClipDto<'a>>,
 }
 
@@ -426,6 +433,7 @@ fn view_json(v: &ProjectView) -> String {
                 muted: t.flags.muted,
                 solo: t.flags.solo,
                 hidden: t.flags.hidden,
+                volume_mb: t.volume_mb,
                 clips: t
                     .clips
                     .iter()

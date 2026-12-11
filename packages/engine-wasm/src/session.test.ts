@@ -50,6 +50,9 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Track switches");
     expect(s.view().tracks[0]).toMatchObject({ muted: true, hidden: false });
     expect(() => s.setTrackFlags("nope", { solo: true })).toThrow(EditError);
+    s.setTrackVolume(id, -600);
+    expect(s.view().tracks[0]!.volumeMb).toBe(-600);
+    expect(() => s.setTrackVolume(id, 5000)).toThrow(EditError);
   });
 
   it("sets a colour grade as an undoable edit", () => {

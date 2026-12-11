@@ -273,6 +273,8 @@ pub struct TrackView {
     pub clips: Vec<ClipView>,
     /// Mixer state of the track; all off for a new track.
     pub flags: TrackFlags,
+    /// Fader level in millibels (VOLUME_MIN_MB..=VOLUME_MAX_MB); 0 is unchanged.
+    pub volume_mb: i32,
 }
 
 /// How a track plays. `muted` silences its sound (a video track's too),
