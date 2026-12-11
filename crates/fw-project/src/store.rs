@@ -64,7 +64,9 @@ pub enum ProjectError {
     TitleNeedsVideoTrack,
     #[error("this clip is not a title")]
     NotATitle,
-    #[error("title size must be 8 to 400, position 0 to 1000 and colour #rrggbb")]
+    #[error(
+        "title size must be 8 to 400, position 0 to 1000, colour #rrggbb, font sans/serif/mono, weight 300 to 900, align left/center/right, outline 0 to 40"
+    )]
     InvalidTitle,
     #[error("the split point must be inside the clip")]
     SplitOutside,
@@ -350,7 +352,13 @@ impl Project {
         let hex = style.color.len() == 7
             && style.color.starts_with('#')
             && style.color[1..].chars().all(|ch| ch.is_ascii_hexdigit());
-        if !(8..=400).contains(&style.size) || style.x > 1000 || style.y > 1000 || !hex {
+        let look_ok = TitleStyle::FONTS.contains(&style.font.as_str())
+            && TitleStyle::ALIGNS.contains(&style.align.as_str())
+            && (300..=900).contains(&style.weight)
+            && style.weight % 100 == 0
+            && style.outline <= 40;
+        if !(8..=400).contains(&style.size) || style.x > 1000 || style.y > 1000 || !hex || !look_ok
+        {
             return Err(ProjectError::InvalidTitle);
         }
         write_title(&self.clip_map(clip)?, style)?;
@@ -1262,6 +1270,12 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("title_x", i64::from(t.x)).map_err(corrupt)?;
     m.insert("title_y", i64::from(t.y)).map_err(corrupt)?;
     m.insert("title_backdrop", t.backdrop).map_err(corrupt)?;
+    m.insert("title_font", t.font.as_str()).map_err(corrupt)?;
+    m.insert("title_weight", i64::from(t.weight))
+        .map_err(corrupt)?;
+    m.insert("title_align", t.align.as_str()).map_err(corrupt)?;
+    m.insert("title_outline", i64::from(t.outline))
+        .map_err(corrupt)?;
     Ok(())
 }
 
@@ -1369,6 +1383,19 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
         x: num("title_x", d.x, 1000),
         y: num("title_y", d.y, 1000),
         backdrop: matches!(c.get("title_backdrop"), Some(LoroValue::Bool(true))),
+        font: match get_str(c, "title_font") {
+            f if TitleStyle::FONTS.contains(&f.as_str()) => f,
+            _ => d.font,
+        },
+        weight: match c.get("title_weight") {
+            Some(LoroValue::I64(v)) => ((*v).clamp(300, 900) / 100 * 100) as u16,
+            _ => d.weight,
+        },
+        align: match get_str(c, "title_align") {
+            a if TitleStyle::ALIGNS.contains(&a.as_str()) => a,
+            _ => d.align,
+        },
+        outline: num("title_outline", d.outline, 40),
     })
 }
 

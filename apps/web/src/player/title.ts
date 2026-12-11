@@ -9,9 +9,21 @@ import type { TitleStyle } from "@framewright/engine-wasm";
 const cache = new Map<string, HTMLCanvasElement>();
 const CACHE_MAX = 16;
 
+/** The look fields with their defaults filled in (older projects lack them). */
+export function titleLook(style: TitleStyle): Required<Pick<TitleStyle, "font" | "weight" | "align" | "outline">> {
+  return { font: style.font ?? "sans", weight: style.weight ?? 600, align: style.align ?? "center", outline: style.outline ?? 0 };
+}
+
+const FAMILY: Record<"sans" | "serif" | "mono", string> = {
+  sans: `"Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif`,
+  serif: `Georgia, "Times New Roman", "Noto Serif Devanagari", "Noto Sans Devanagari", serif`,
+  mono: `"JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace`,
+};
+
 export function titleFont(style: TitleStyle, frameHeight: number): string {
   const px = Math.max(1, Math.round((style.size * frameHeight) / 1080));
-  return `600 ${px}px "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif`;
+  const look = titleLook(style);
+  return `${look.weight} ${px}px ${FAMILY[look.font]}`;
 }
 
 export function renderTitle(style: TitleStyle, width: number, height: number): HTMLCanvasElement {
@@ -37,7 +49,8 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   ctx.clearRect(0, 0, width, height);
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
-  ctx.textAlign = "center";
+  const look = titleLook(style);
+  ctx.textAlign = look.align;
   ctx.textBaseline = "middle";
   const px = Math.max(1, (style.size * height) / 1080);
   const lineH = px * 1.2;
@@ -48,15 +61,25 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
     const padX = px * 0.45;
     const padY = px * 0.25;
+    // The box starts where the text does for each alignment.
+    const left = look.align === "left" ? cx : look.align === "right" ? cx - w : cx - w / 2;
     ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.beginPath();
-    ctx.roundRect(cx - w / 2 - padX, top - lineH / 2 - padY, w + padX * 2, lineH * lines.length + padY * 2, px * 0.15);
+    ctx.roundRect(left - padX, top - lineH / 2 - padY, w + padX * 2, lineH * lines.length + padY * 2, px * 0.15);
     ctx.fill();
   } else {
     // A soft shadow keeps plain text readable on bright footage.
     ctx.shadowColor = "rgba(0,0,0,0.6)";
     ctx.shadowBlur = px * 0.12;
     ctx.shadowOffsetY = px * 0.04;
+  }
+  if (look.outline > 0) {
+    // Outline under the fill, so the letters keep their full shape.
+    ctx.lineWidth = ((look.outline * height) / 1080) * 2;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(0,0,0,0.9)";
+    lines.forEach((l, i) => ctx.strokeText(l, cx, top + i * lineH));
+    ctx.shadowColor = "transparent";
   }
   ctx.fillStyle = style.color;
   lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));

@@ -164,6 +164,19 @@ pub struct TitleStyle {
     pub y: u16,
     /// A dark box behind the text for readability.
     pub backdrop: bool,
+    /// "sans", "serif" or "mono".
+    pub font: String,
+    /// 300 to 900 in steps of 100.
+    pub weight: u16,
+    /// "left", "center" or "right": how lines line up, and which edge `x` is.
+    pub align: String,
+    /// Dark outline width in pixels of a 1080-line frame, 0 to 40.
+    pub outline: u16,
+}
+
+impl TitleStyle {
+    pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];
+    pub const ALIGNS: [&'static str; 3] = ["left", "center", "right"];
 }
 
 impl Default for TitleStyle {
@@ -175,6 +188,10 @@ impl Default for TitleStyle {
             x: 500,
             y: 820,
             backdrop: false,
+            font: "sans".into(),
+            weight: 600,
+            align: "center".into(),
+            outline: 0,
         }
     }
 }

@@ -36,6 +36,13 @@ export interface TitleStyle {
   x: number;
   y: number;
   backdrop: boolean;
+  /** Older projects may omit the look fields; read them with titleLook(). */
+  font?: "sans" | "serif" | "mono";
+  /** 300 to 900. */
+  weight?: number;
+  align?: "left" | "center" | "right";
+  /** Outline width in pixels of a 1080-line frame, 0 to 40. */
+  outline?: number;
 }
 
 /**

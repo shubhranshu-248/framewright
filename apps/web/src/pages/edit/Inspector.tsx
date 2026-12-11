@@ -4,6 +4,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
+import { titleLook } from "../../player/title";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -199,6 +200,16 @@ export function Inspector() {
 }
 
 /** Text commits on blur (one undo step per edit); the rest commit on change. */
+const WEIGHT_NAME: Record<number, string> = { 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra bold", 900: "Black" };
+
+/** One-click looks; each sets size, place and look together. */
+export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleStyle> }[] = [
+  { label: "Headline", hint: "Big and bold in the middle", style: { size: 150, weight: 800, align: "center", x: 500, y: 500, backdrop: false, outline: 0 } },
+  { label: "Lower third", hint: "Name strip at the bottom left", style: { size: 60, weight: 600, align: "left", x: 80, y: 840, backdrop: true, outline: 0 } },
+  { label: "Subtitle", hint: "Readable captions at the bottom", style: { size: 52, weight: 500, align: "center", x: 500, y: 900, backdrop: false, outline: 4 } },
+  { label: "Top", hint: "Centred near the top", style: { align: "center", x: 500, y: 150 } },
+];
+
 function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleStyle; onEdit: (fn: () => void) => void }) {
   const [text, setText] = useState(style.text);
   const [size, setSize] = useState(style.size);
@@ -208,7 +219,9 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
     const next = { ...style, ...patch };
     if (JSON.stringify(next) !== JSON.stringify(style)) onEdit(() => useProject.getState().session?.setTitle(clipId, next));
   };
-  const at = (pos: "top" | "middle" | "lower") => commit({ x: 500, y: pos === "top" ? 150 : pos === "middle" ? 500 : 820 });
+  const look = titleLook(style);
+  // Keep the text's anchor sensible when the alignment changes.
+  const alignTo = (align: "left" | "center" | "right") => commit({ align, x: align === "left" ? 80 : align === "right" ? 920 : 500 });
   return (
     <>
       <label className="inspector__row inspector__row--text">
@@ -233,20 +246,51 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <input type="color" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
         <span />
       </label>
-      <div className="inspector__row">
-        <span>Place</span>
+      <div className="inspector__row inspector__row--wide">
+        <span>Style</span>
         <div className="inspector__buttons">
-          <button type="button" className="btn" onClick={() => at("top")}>
-            Top
-          </button>
-          <button type="button" className="btn" onClick={() => at("middle")}>
-            Middle
-          </button>
-          <button type="button" className="btn" onClick={() => at("lower")}>
-            Lower third
-          </button>
+          {TITLE_PRESETS.map((p) => (
+            <button key={p.label} type="button" className="btn" title={p.hint} onClick={() => commit(p.style)}>
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
+      <label className="inspector__row">
+        <span>Font</span>
+        <select value={look.font} onChange={(e) => commit({ font: e.target.value as "sans" | "serif" | "mono" })}>
+          <option value="sans">Sans (Space Grotesk)</option>
+          <option value="serif">Serif</option>
+          <option value="mono">Mono (JetBrains Mono)</option>
+        </select>
+        <span />
+      </label>
+      <label className="inspector__row">
+        <span>Weight</span>
+        <select value={look.weight} onChange={(e) => commit({ weight: Number(e.target.value) })}>
+          {[300, 400, 500, 600, 700, 800, 900].map((w) => (
+            <option key={w} value={w}>
+              {WEIGHT_NAME[w]}
+            </option>
+          ))}
+        </select>
+        <span />
+      </label>
+      <div className="inspector__row">
+        <span>Align</span>
+        <div className="inspector__buttons">
+          {(["left", "center", "right"] as const).map((a) => (
+            <button key={a} type="button" className="btn" aria-pressed={look.align === a} onClick={() => alignTo(a)}>
+              {a === "left" ? "Left" : a === "center" ? "Centre" : "Right"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="inspector__row">
+        <span>Outline</span>
+        <input type="range" min={0} max={20} value={look.outline} onChange={(e) => commit({ outline: Number(e.target.value) })} />
+        <output className="timecode">{look.outline}px</output>
+      </label>
       <label className="inspector__row">
         <span>Box</span>
         <input type="checkbox" checked={style.backdrop} onChange={(e) => commit({ backdrop: e.target.checked })} />
