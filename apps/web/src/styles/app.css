@@ -227,3 +227,12 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .inspector__row input[type="color"] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--fw-border); background: none; }
 .inspector__row input[type="checkbox"] { justify-self: start; accent-color: var(--fw-accent); }
 .inspector__buttons { grid-column: 2 / -1; display: flex; gap: var(--fw-space-1); flex-wrap: wrap; }
+
+/* ---- Source viewer (P3-07) ---- */
+.source__name { color: var(--fw-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.source__controls { display: grid; gap: var(--fw-space-2); }
+.source__bar { position: relative; }
+.source__bar input { width: 100%; accent-color: var(--fw-accent); }
+.source__range { position: absolute; top: 50%; height: 4px; margin-top: 4px; background: var(--fw-link); pointer-events: none; border-radius: 2px; }
+.transport { flex-wrap: wrap; }
+.pool__item[aria-pressed="true"] { background: var(--fw-raised); box-shadow: inset 2px 0 0 var(--fw-accent); }
