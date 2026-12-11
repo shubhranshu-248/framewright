@@ -26,6 +26,7 @@ import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player
 import { keepPitch } from "../player/stretch";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 import { drawnImage, isDrawn } from "../player/title";
+import { loadPicture } from "../player/pictures";
 import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
 
@@ -148,7 +149,9 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
     for (const hit of videoLayersAt(view, t)) {
       const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects };
       if (isDrawn(hit)) {
-        layers.push({ image: drawnImage(hit, width, height)!, ...base });
+        if (hit.picture) await loadPicture(hit.picture);
+        const image = drawnImage(hit, width, height);
+        if (image) layers.push({ image, ...base });
         continue;
       }
       const o = await open(hit.mediaId);
@@ -257,7 +260,9 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       const layers: Layer[] = [];
       for (const hit of hits) {
         if (isDrawn(hit)) {
-          layers.push({ image: drawnImage(hit, width, height)!, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+          if (hit.picture) await loadPicture(hit.picture);
+          const image = drawnImage(hit, width, height);
+          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);

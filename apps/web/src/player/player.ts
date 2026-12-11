@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
+import { onPictureLoaded } from "./pictures";
 import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
@@ -95,7 +96,14 @@ export class Player {
       this.emit({ renderer: c.kind });
       this.compose([]);
     });
+    // A still picture finished loading: draw it.
+    this.offPicture = onPictureLoaded(() => {
+      this.lastLayerKey = "";
+      this.refresh();
+    });
   }
+
+  private readonly offPicture: () => void;
 
   subscribe(fn: (s: PlayerState) => void): () => void {
     this.listeners.add(fn);
@@ -275,6 +283,7 @@ export class Player {
   private lastLayerKey = "";
 
   dispose(): void {
+    this.offPicture();
     this.disposed = true;
     this.seekToken++;
     this.pause();
@@ -363,7 +372,8 @@ export class Player {
     this.lastLayerKey = key;
     for (const hit of hits) {
       if (isDrawn(hit)) {
-        layers.push({ image: drawnImage(hit, this.canvas.width, this.canvas.height)!, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+        const image = drawnImage(hit, this.canvas.width, this.canvas.height);
+        if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
