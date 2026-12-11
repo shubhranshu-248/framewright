@@ -90,6 +90,7 @@ export function Timeline() {
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
+  const stills = useMemo(() => new Set(view?.media.filter((m) => m.still).map((m) => m.id) ?? []), [view]);
   const tm = useTimelineMedia();
   const pictures = useMemo(() => {
     const strips = new Map<string, NonNullable<(typeof tm.strips)[string]>>();
@@ -149,10 +150,10 @@ export function Timeline() {
       if (!ctx) return;
       theme.current ??= readTheme(el);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(ctx, { view, vp, width, height, selected, also, target, names, ghost, snapAt, ...pictures }, theme.current);
+      draw(ctx, { view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, also, target, names, ghost, snapAt, pictures]);
+  }, [view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, pictures]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {

@@ -116,6 +116,26 @@ impl WasmProject {
             duration: flicks(duration, "duration")?,
             has_video,
             has_audio,
+            still: false,
+        };
+        self.inner.add_media(&info).map_err(err)
+    }
+
+    /// Add a still picture; `duration` (flicks) is how long its clips are when first placed.
+    #[wasm_bindgen(js_name = addStill)]
+    pub fn add_still(
+        &mut self,
+        name: &str,
+        fingerprint: &str,
+        duration: f64,
+    ) -> Result<String, JsError> {
+        let info = MediaInfo {
+            name: name.to_string(),
+            fingerprint: fingerprint.to_string(),
+            duration: flicks(duration, "duration")?,
+            has_video: true,
+            has_audio: false,
+            still: true,
         };
         self.inner.add_media(&info).map_err(err)
     }
@@ -660,6 +680,7 @@ struct MediaDto<'a> {
     duration: i64,
     has_video: bool,
     has_audio: bool,
+    still: bool,
 }
 
 #[derive(Serialize)]
@@ -898,6 +919,7 @@ fn view_json(v: &ProjectView) -> String {
                 duration: m.duration.raw(),
                 has_video: m.has_video,
                 has_audio: m.has_audio,
+                still: m.still,
             })
             .collect(),
         tracks: v
@@ -1013,6 +1035,7 @@ mod tests {
                 duration: Flicks::ONE_SECOND * 10,
                 has_video: true,
                 has_audio: false,
+                still: false,
             })
             .unwrap();
         let t = p.add_track(TrackKind::Video, "V1").unwrap();

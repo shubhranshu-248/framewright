@@ -197,6 +197,9 @@ impl Project {
         m.insert("duration", info.duration.raw()).map_err(corrupt)?;
         m.insert("has_video", info.has_video).map_err(corrupt)?;
         m.insert("has_audio", info.has_audio).map_err(corrupt)?;
+        if info.still {
+            m.insert("still", true).map_err(corrupt)?;
+        }
         self.commit(&format!("Import {}", info.name));
         Ok(id)
     }
@@ -477,7 +480,16 @@ impl Project {
             .media(media)
             .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?;
         check_kind(t.kind, info)?;
-        check_range(info, source_in, duration)?;
+        // A still holds its one picture for as long as the clip lasts.
+        let source_in = if info.still {
+            if duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            Flicks::ZERO
+        } else {
+            check_range(info, source_in, duration)?;
+            source_in
+        };
         check_free(t, None, start, duration)?;
 
         let id = self.new_id("c");
@@ -491,6 +503,9 @@ impl Project {
         c.insert("start", start.raw()).map_err(corrupt)?;
         c.insert("source_in", source_in.raw()).map_err(corrupt)?;
         c.insert("duration", duration.raw()).map_err(corrupt)?;
+        if info.still {
+            c.insert("freeze", true).map_err(corrupt)?;
+        }
         self.commit(&format!("Add {}", info.name));
         Ok(id)
     }
@@ -614,7 +629,7 @@ impl Project {
             let info = view
                 .media(&c.media)
                 .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
-            check_range(info, source_in, c.source_span(duration))?;
+            check_clip_range(info, c, source_in, duration)?;
             source_in
         };
         check_free(t, Some(clip), start, duration)?;
@@ -714,7 +729,7 @@ impl Project {
         let info = view
             .media(&c.media)
             .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
-        check_range(info, source_in, c.source_span(duration))?;
+        check_clip_range(info, c, source_in, duration)?;
         Ok(source_in)
     }
 
@@ -1563,6 +1578,7 @@ impl Project {
                         duration: Flicks(get_i64(&m, "duration")),
                         has_video: get_bool(&m, "has_video"),
                         has_audio: get_bool(&m, "has_audio"),
+                        still: get_bool(&m, "still"),
                     };
                     (id, info)
                 })
@@ -1721,6 +1737,27 @@ fn check_kind(kind: TrackKind, info: &MediaInfo) -> Result<()> {
         TrackKind::Audio if !info.has_audio => Err(ProjectError::WrongTrackKind("silent", "audio")),
         _ => Ok(()),
     }
+}
+
+/// Like check_range for an existing clip of `duration` on the timeline. A
+/// freeze frame (or still) only needs its one source frame to exist, so it
+/// can be made any length.
+fn check_clip_range(
+    info: &MediaInfo,
+    c: &ClipView,
+    source_in: Flicks,
+    duration: Flicks,
+) -> Result<()> {
+    if c.freeze {
+        if duration <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        if source_in < Flicks::ZERO || source_in >= info.duration {
+            return Err(ProjectError::OutsideSource);
+        }
+        return Ok(());
+    }
+    check_range(info, source_in, c.source_span(duration))
 }
 
 fn check_range(info: &MediaInfo, source_in: Flicks, duration: Flicks) -> Result<()> {

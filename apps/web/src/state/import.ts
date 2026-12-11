@@ -2,6 +2,7 @@ import { secondsToFlicks } from "@framewright/engine-wasm";
 import { useProject } from "./project";
 import { ensureProxy, ensureThumbnail } from "./media-cache";
 import { registerFile } from "./media-files";
+import { STILL_SECONDS, isImageFile, probeStill } from "./stills";
 
 export interface ImportOutcome {
   added: string[];
@@ -24,6 +25,16 @@ export async function importFiles(
   const { fingerprintMedia, probeMedia } = await import("@framewright/media-web/src/import");
   const jobs = [...files].map(async (file, i) => {
     try {
+      if (isImageFile(file)) {
+        const [, fingerprint] = await Promise.all([probeStill(file, file.name), fingerprintMedia(file)]);
+        registerFile(fingerprint, file);
+        const handle = handles[i];
+        if (handle) void import("./file-links").then((l) => l.saveHandle(fingerprint, handle));
+        void ensureThumbnail(fingerprint, file).catch(() => {});
+        const known = session.view().media.find((m) => m.fingerprint === fingerprint);
+        if (known) return known.id;
+        return session.addStill({ name: file.name, fingerprint, duration: secondsToFlicks(STILL_SECONDS) });
+      }
       const [probe, fingerprint] = await Promise.all([probeMedia(file, file.name), fingerprintMedia(file)]);
       registerFile(fingerprint, file);
       const handle = handles[i];

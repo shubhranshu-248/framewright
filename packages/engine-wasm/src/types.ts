@@ -25,6 +25,8 @@ export interface MediaView {
   duration: Flicks;
   hasVideo: boolean;
   hasAudio: boolean;
+  /** A still picture whose clips hold one frame for any length. Older views may omit it. */
+  still?: boolean;
 }
 
 /** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
@@ -267,6 +269,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
 /** The methods of the wasm `Project` class that the session uses. */
 export interface ProjectCore {
   addMedia(name: string, fingerprint: string, duration: number, hasVideo: boolean, hasAudio: boolean): string;
+  addStill(name: string, fingerprint: string, duration: number): string;
   addTrack(kind: string, name: string): string;
   insertClip(track: string, media: string, start: number, sourceIn: number, duration: number): string;
   moveClip(clip: string, track: string, start: number): void;

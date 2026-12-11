@@ -81,6 +81,11 @@ export class ProjectSession {
     return this.edit(() => this.core.addMedia(m.name, m.fingerprint, m.duration, m.hasVideo, m.hasAudio));
   }
 
+  /** Add a still picture; `duration` is how long its clips are when first placed. */
+  addStill(m: { name: string; fingerprint: string; duration: Flicks }): string {
+    return this.edit(() => this.core.addStill(m.name, m.fingerprint, m.duration));
+  }
+
   addTrack(kind: TrackKind, name: string): string {
     return this.edit(() => this.core.addTrack(kind, name));
   }

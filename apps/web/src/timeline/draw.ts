@@ -64,6 +64,8 @@ export interface Scene {
   also?: ReadonlySet<string>;
   target: string | null;
   names: ReadonlyMap<string, string>;
+  /** Media ids of still pictures (their clips are not marked as freeze frames). */
+  stills?: ReadonlySet<string>;
   ghost: Ghost | null;
   /** A snap line to show while dragging, in seconds. */
   snapAt: number | null;
@@ -157,7 +159,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         y: row.y,
         colour: clip.title ? theme.title : colour,
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
-        badge: clip.freeze ? "Freeze" : badge(clip.opacity, clip.blend, clip.speed ?? 1000),
+        badge: clip.freeze ? (scene.stills?.has(clip.media) ? "" : "Freeze") : badge(clip.opacity, clip.blend, clip.speed ?? 1000),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
         width,

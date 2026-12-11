@@ -36,6 +36,8 @@ pub struct MediaInfo {
     pub duration: Flicks,
     pub has_video: bool,
     pub has_audio: bool,
+    /// A still picture (photo, logo): its clips hold the one frame for any length.
+    pub still: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
