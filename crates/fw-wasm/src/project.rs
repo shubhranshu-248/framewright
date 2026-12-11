@@ -209,6 +209,15 @@ impl WasmProject {
         self.inner.set_clip_grade(clip, &g.into()).map_err(err)
     }
 
+    /// Position, size, rotation and crop as JSON: `{x, y, scale, rotation,
+    /// cropLeft, cropRight, cropTop, cropBottom}` (see `fw_project::Transform`).
+    #[wasm_bindgen(js_name = setClipTransform)]
+    pub fn set_clip_transform(&mut self, clip: &str, transform: &str) -> Result<(), JsError> {
+        let t: TransformDto = serde_json::from_str(transform)
+            .map_err(|e| JsError::new(&format!("bad transform values: {e}")))?;
+        self.inner.set_clip_transform(clip, &t.into()).map_err(err)
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
@@ -391,7 +400,61 @@ struct ClipDto<'a> {
     fade_out: i64,
     dissolve: i64,
     grade: GradeDto,
+    transform: TransformDto,
     title: Option<TitleDto<'a>>,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransformDto {
+    x: i32,
+    y: i32,
+    scale: i32,
+    rotation: i32,
+    crop_left: i32,
+    crop_right: i32,
+    crop_top: i32,
+    crop_bottom: i32,
+}
+
+impl From<fw_project::Transform> for TransformDto {
+    fn from(t: fw_project::Transform) -> Self {
+        let [
+            x,
+            y,
+            scale,
+            rotation,
+            crop_left,
+            crop_right,
+            crop_top,
+            crop_bottom,
+        ] = t.values();
+        Self {
+            x,
+            y,
+            scale,
+            rotation,
+            crop_left,
+            crop_right,
+            crop_top,
+            crop_bottom,
+        }
+    }
+}
+
+impl From<TransformDto> for fw_project::Transform {
+    fn from(t: TransformDto) -> Self {
+        Self::from_values([
+            t.x,
+            t.y,
+            t.scale,
+            t.rotation,
+            t.crop_left,
+            t.crop_right,
+            t.crop_top,
+            t.crop_bottom,
+        ])
+    }
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -499,6 +562,7 @@ fn view_json(v: &ProjectView) -> String {
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),
                         grade: c.grade.into(),
+                        transform: c.transform.into(),
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,

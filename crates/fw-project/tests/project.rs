@@ -1,6 +1,6 @@
 use fw_project::{
     Flicks, Grade, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackKind,
-    TrimEdge,
+    Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -671,4 +671,37 @@ fn roll_edit_moves_the_cut_between_two_clips() {
     assert_eq!(p.roll_edit(&c, secs(1)), Err(ProjectError::NoCut));
     assert_eq!(p.undo().unwrap().as_deref(), Some("Roll edit"));
     assert_eq!(p.view().clip(&a).unwrap().1.duration, secs(5));
+}
+
+#[test]
+fn transform_is_checked_saved_split_and_undone() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert!(p.view().clip(&c).unwrap().1.transform.is_identity());
+    let pip = Transform {
+        x: 300,
+        y: 250,
+        scale: 400,
+        rotation: -150,
+        crop_left: 100,
+        ..Transform::default()
+    };
+    p.set_clip_transform(&c, &pip).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.transform, pip);
+    let bad = Transform {
+        crop_left: 600,
+        crop_right: 400,
+        ..Transform::default()
+    };
+    assert_eq!(
+        p.set_clip_transform(&c, &bad),
+        Err(ProjectError::InvalidTransform)
+    );
+    let right = p.split_clip(&c, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&right).unwrap().1.transform, pip);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.undo().unwrap();
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Transform"));
+    assert!(p.view().clip(&c).unwrap().1.transform.is_identity());
 }

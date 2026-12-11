@@ -84,6 +84,46 @@ export const GRADE_RANGE: Readonly<Record<keyof Grade, readonly [number, number]
   gain: [0, 4000],
 });
 
+/**
+ * Where a clip's picture sits in the frame, all integers: x right and y up
+ * in thousandths of the frame, scale in thousandths, rotation anticlockwise
+ * in tenths of a degree, crop from each side in thousandths of the picture.
+ * IDENTITY_TRANSFORM changes nothing.
+ */
+export interface Transform {
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  cropLeft: number;
+  cropRight: number;
+  cropTop: number;
+  cropBottom: number;
+}
+
+export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
+  x: 0,
+  y: 0,
+  scale: 1000,
+  rotation: 0,
+  cropLeft: 0,
+  cropRight: 0,
+  cropTop: 0,
+  cropBottom: 0,
+});
+
+/** Allowed range of each transform value (crops must also leave some picture). */
+export const TRANSFORM_RANGE: Readonly<Record<keyof Transform, readonly [number, number]>> = Object.freeze({
+  x: [-2000, 2000],
+  y: [-2000, 2000],
+  scale: [10, 8000],
+  rotation: [-3600, 3600],
+  cropLeft: [0, 1000],
+  cropRight: [0, 1000],
+  cropTop: [0, 1000],
+  cropBottom: [0, 1000],
+});
+
 export interface ClipView {
   id: string;
   media: string;
@@ -101,6 +141,8 @@ export interface ClipView {
   dissolve: Flicks;
   /** Colour correction; NEUTRAL_GRADE when never set. Older views may omit it. */
   grade?: Grade;
+  /** Position, size, rotation and crop; IDENTITY_TRANSFORM when never set. Older views may omit it. */
+  transform?: Transform;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -174,6 +216,7 @@ export interface ProjectCore {
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
+  setClipTransform(clip: string, transform: string): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   addMarker(at: number, name: string): string;

@@ -3,6 +3,7 @@ import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type Tit
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { MarkerList } from "./Markers";
+import { TransformEditor } from "./TransformEditor";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -116,6 +117,7 @@ export function Inspector() {
               ))}
             </select>
           </label>
+          <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />
         </>
       ) : null}
       {hasSound ? (
