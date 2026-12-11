@@ -363,6 +363,14 @@ impl WasmProject {
         self.inner.set_clip_speed(clip, speed).map_err(err)
     }
 
+    /// Ramp a clip's speed through `speeds` (thousandths), one part per
+    /// value, each playing an equal share of its media; one undo step.
+    /// Returns the parts' ids in order.
+    #[wasm_bindgen(js_name = speedRamp)]
+    pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>, JsError> {
+        self.inner.speed_ramp(clip, speeds).map_err(err)
+    }
+
     /// Add or replace a transform keyframe at media time `at` (flicks); the
     /// transform is JSON as for `setClipTransform`.
     #[wasm_bindgen(js_name = setTransformKey)]

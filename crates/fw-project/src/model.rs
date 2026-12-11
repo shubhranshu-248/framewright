@@ -509,6 +509,8 @@ pub const SPEED_MIN: u32 = 100;
 pub const SPEED_MAX: u32 = 10_000;
 /// Normal speed.
 pub const SPEED_NORMAL: u32 = 1000;
+/// Most parts a speed ramp may cut a clip into.
+pub const MAX_RAMP_STEPS: usize = 24;
 
 impl ClipView {
     pub fn end(&self) -> Flicks {

@@ -48,6 +48,17 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.importSubtitles("Subtitles", [], style)).toThrow(EditError);
   });
 
+  it("ramps a clip's speed in one undo step", () => {
+    const { s, clip } = withClip();
+    const parts = s.speedRamp(clip, [1000, 2000, 1000]);
+    expect(parts[0]).toBe(clip);
+    const clips = s.view().tracks.flatMap((t) => t.clips);
+    expect(clips.map((c) => c.speed ?? 1000)).toEqual([1000, 2000, 1000]);
+    expect(clips.reduce((n, c) => n + c.duration, 0)).toBeCloseTo((10 / 3 + 10 / 6 + 10 / 3) * S, -2);
+    s.undo();
+    expect(s.view().tracks.flatMap((t) => t.clips).length).toBe(1);
+  });
+
   it("sets volume and fades as undoable edits", () => {
     const { s, clip } = withClip();
     s.setClipVolume(clip, -600);

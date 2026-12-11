@@ -16,9 +16,9 @@ mod store;
 
 pub use model::{
     BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES,
-    Level, LevelKey, LutInfo, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
-    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings,
+    ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind,
+    TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 pub use store::{Project, ProjectError, SCHEMA_VERSION};
 
