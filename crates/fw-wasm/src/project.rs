@@ -241,6 +241,12 @@ impl WasmProject {
         self.inner.set_clip_transform(clip, &t.into()).map_err(err)
     }
 
+    /// Clip speed in thousandths (1000 = normal); later clips on the track move.
+    #[wasm_bindgen(js_name = setClipSpeed)]
+    pub fn set_clip_speed(&mut self, clip: &str, speed: u32) -> Result<(), JsError> {
+        self.inner.set_clip_speed(clip, speed).map_err(err)
+    }
+
     /// Mute, solo and hide switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
@@ -424,6 +430,7 @@ struct ClipDto<'a> {
     dissolve: i64,
     grade: GradeDto,
     transform: TransformDto,
+    speed: u32,
     title: Option<TitleDto<'a>>,
 }
 
@@ -586,6 +593,7 @@ fn view_json(v: &ProjectView) -> String {
                         dissolve: c.dissolve.raw(),
                         grade: c.grade.into(),
                         transform: c.transform.into(),
+                        speed: c.speed,
                         title: c.title.as_ref().map(|t| TitleDto {
                             text: t.text.as_str().into(),
                             size: t.size,

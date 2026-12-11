@@ -7,8 +7,8 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BlendMode, ClipView, Grade, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    TitleStyle, TrackFlags, TrackKind, TrackView, Transform, TrimEdge, VOLUME_MAX_MB,
-    VOLUME_MIN_MB,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackKind, TrackView, Transform,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -46,6 +46,8 @@ pub enum ProjectError {
     InvalidGrade,
     #[error("a position, size, rotation or crop value is out of range")]
     InvalidTransform,
+    #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
+    InvalidSpeed,
     #[error(
         "project settings need a name, an even frame size from 16 to 8192 and a frame rate from 1 to 240 fps"
     )]
@@ -386,7 +388,11 @@ impl Project {
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         let (start, source_in, duration) = match edge {
-            TrimEdge::Head => (c.start + delta, c.source_in + delta, c.duration - delta),
+            TrimEdge::Head => (
+                c.start + delta,
+                c.source_in + c.source_span(delta),
+                c.duration - delta,
+            ),
             TrimEdge::Tail => (c.start, c.source_in, c.duration + delta),
         };
         // Titles have no source, so they can be any length.
@@ -399,7 +405,7 @@ impl Project {
             let info = view
                 .media(&c.media)
                 .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
-            check_range(info, source_in, duration)?;
+            check_range(info, source_in, c.source_span(duration))?;
             source_in
         };
         check_free(t, Some(clip), start, duration)?;
@@ -424,7 +430,7 @@ impl Project {
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         let (source_in, duration) = match edge {
-            TrimEdge::Head => (c.source_in + delta, c.duration - delta),
+            TrimEdge::Head => (c.source_in + c.source_span(delta), c.duration - delta),
             TrimEdge::Tail => (c.source_in, c.duration + delta),
         };
         let source_in = self.check_span(&view, c, source_in, duration)?;
@@ -464,7 +470,7 @@ impl Project {
         let right_in = self.check_span(
             &view,
             right,
-            right.source_in + delta,
+            right.source_in + right.source_span(delta),
             right.duration - delta,
         )?;
         let l = self.clip_map(&left.id)?;
@@ -499,7 +505,7 @@ impl Project {
         let info = view
             .media(&c.media)
             .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
-        check_range(info, source_in, duration)?;
+        check_range(info, source_in, c.source_span(duration))?;
         Ok(source_in)
     }
 
@@ -588,6 +594,41 @@ impl Project {
         Ok(())
     }
 
+    /// Play a clip faster or slower (thousandths, 1000 = normal). The clip
+    /// keeps its start and the media it plays through, so it gets shorter
+    /// or longer, and later clips on its track move by the change.
+    pub fn set_clip_speed(&mut self, clip: &str, speed: u32) -> Result<()> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if !(SPEED_MIN..=SPEED_MAX).contains(&speed) || c.title.is_some() {
+            return Err(ProjectError::InvalidSpeed);
+        }
+        let span = c.source_span(c.duration);
+        let duration = span * i64::from(SPEED_NORMAL) / i64::from(speed);
+        if duration <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        let shift = duration - c.duration;
+        let later: Vec<(String, Flicks)> = t
+            .clips
+            .iter()
+            .filter(|o| o.id != c.id && o.start >= c.end())
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
+        let m = self.clip_map(clip)?;
+        m.insert("speed", i64::from(speed)).map_err(corrupt)?;
+        m.insert("duration", duration.raw()).map_err(corrupt)?;
+        for (id, s) in later {
+            self.clip_map(&id)?
+                .insert("start", (s + shift).raw())
+                .map_err(corrupt)?;
+        }
+        self.commit("Speed");
+        Ok(())
+    }
+
     /// Set how a clip blends with the layers below it.
     pub fn set_clip_blend(&mut self, clip: &str, blend: BlendMode) -> Result<()> {
         let m = self.clip_map(clip)?;
@@ -622,8 +663,11 @@ impl Project {
         m.insert("track", track.as_str()).map_err(corrupt)?;
         m.insert("media", c.media.as_str()).map_err(corrupt)?;
         m.insert("start", at.raw()).map_err(corrupt)?;
-        m.insert("source_in", (c.source_in + left).raw())
+        m.insert("source_in", (c.source_in + c.source_span(left)).raw())
             .map_err(corrupt)?;
+        if c.speed != SPEED_NORMAL {
+            m.insert("speed", i64::from(c.speed)).map_err(corrupt)?;
+        }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
@@ -841,6 +885,12 @@ impl Project {
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
                     grade: read_grade(&c),
                     transform: read_transform(&c),
+                    speed: match c.get("speed") {
+                        Some(LoroValue::I64(v)) => {
+                            (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
+                        }
+                        _ => SPEED_NORMAL,
+                    },
                     title: read_title(&c),
                 }));
         }

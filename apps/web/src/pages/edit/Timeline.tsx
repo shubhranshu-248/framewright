@@ -266,6 +266,8 @@ export function Timeline() {
     const s = span(d.clip);
     const media = v.media.find((m) => m.id === d.clip.media);
     const sourceIn = flicksToSeconds(d.clip.sourceIn);
+    // Media seconds per timeline second.
+    const speed = (d.clip.speed ?? 1000) / 1000;
     const mediaLen = media ? flicksToSeconds(media.duration) : Infinity;
     const targets = snapTargets(v, usePlayback.getState().t, d.clip.id);
     const frame = 1 / fps;
@@ -294,14 +296,15 @@ export function Timeline() {
     const pSpan = p ? span(p) : null;
     const pMedia = p ? v.media.find((m) => m.id === p.media) : undefined;
     const pIn = p ? flicksToSeconds(p.sourceIn) : 0;
+    const pSpeed = p ? (p.speed ?? 1000) / 1000 : 1;
     if (d.mode === "head") {
       // A title has no source, so it can grow back to zero.
-      let min = d.clip.title ? 0 : s.start - sourceIn; // the media's first frame
+      let min = d.clip.title ? 0 : s.start - sourceIn / speed; // the media's first frame
       let max = s.end - frame;
       // Rolling into the clip before: it keeps a frame and cannot run past its media.
       if (pSpan) {
         min = Math.max(min, pSpan.start + frame);
-        if (!p!.title && pMedia) max = Math.min(max, pSpan.start + flicksToSeconds(pMedia.duration) - pIn);
+        if (!p!.title && pMedia) max = Math.min(max, pSpan.start + (flicksToSeconds(pMedia.duration) - pIn) / pSpeed);
       }
       const start = Math.min(Math.max(edge, min, 0), max);
       return {
@@ -309,12 +312,12 @@ export function Timeline() {
         snap: shift !== 0 && start === edge ? edge : null,
       };
     }
-    let max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn); // the media's last frame
+    let max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn) / speed; // the media's last frame
     let low = s.start + frame;
     // Rolling into the clip after: it keeps a frame and cannot open before its media.
     if (pSpan) {
       max = Math.min(max, pSpan.end - frame);
-      if (!p!.title) low = Math.max(low, pSpan.start - pIn);
+      if (!p!.title) low = Math.max(low, pSpan.start - pIn / pSpeed);
     }
     const end = Math.max(Math.min(edge, max), low);
     return {

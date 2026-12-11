@@ -138,6 +138,10 @@ pub struct ClipView {
     /// Position, size, rotation and crop of the picture in the frame;
     /// unchanged when never set.
     pub transform: Transform,
+    /// Playback speed in thousandths (SPEED_MIN..=SPEED_MAX); 1000 when
+    /// never set. A clip of `duration` on the timeline plays
+    /// `source_span(duration)` of its media.
+    pub speed: u32,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }
@@ -352,9 +356,20 @@ impl Transform {
     }
 }
 
+/// Slowest and fastest clip speed, in thousandths (0.1x to 10x).
+pub const SPEED_MIN: u32 = 100;
+pub const SPEED_MAX: u32 = 10_000;
+/// Normal speed.
+pub const SPEED_NORMAL: u32 = 1000;
+
 impl ClipView {
     pub fn end(&self) -> Flicks {
         self.start + self.duration
+    }
+
+    /// How much media `timeline` of this clip plays through, at its speed.
+    pub fn source_span(&self, timeline: Flicks) -> Flicks {
+        timeline * i64::from(self.speed) / i64::from(SPEED_NORMAL)
     }
 }
 

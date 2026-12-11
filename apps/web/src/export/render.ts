@@ -248,12 +248,13 @@ async function mixAudio(
     const gain = ctx.createGain();
     gain.connect(buses.get(clip.trackId) ?? ctx.destination);
     automateClipGain(gain.gain, clip, (t) => t, 0);
-    for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs)) {
+    for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs * clip.speed)) {
       check();
       const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
       if (!slot) continue;
       const node = ctx.createBufferSource();
       node.buffer = block.buffer;
+      node.playbackRate.value = clip.speed;
       node.connect(gain);
       node.start(slot.when, slot.offset, slot.duration);
     }
