@@ -6,10 +6,10 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo,
-    MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN,
-    SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey,
-    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ChromaKey, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey,
+    LutInfo, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX,
+    SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform,
+    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -63,6 +63,8 @@ pub enum ProjectError {
     InvalidEq,
     #[error("a LUT needs a name, 2 to 65 points per side and size³ × 3 values")]
     InvalidLut,
+    #[error("a chroma key needs a colour 0xRRGGBB and settings from 0 to 1000")]
+    InvalidKey,
     #[error("unknown LUT {0}")]
     UnknownLut(String),
     #[error("LUT {0} is still used by clips")]
@@ -283,6 +285,23 @@ impl Project {
         m.insert("lut", lut.unwrap_or("")).map_err(corrupt)?;
         m.insert("lut_mix", i64::from(mix)).map_err(corrupt)?;
         self.commit("LUT");
+        Ok(())
+    }
+
+    /// Set a clip's chroma key (`None` takes it off).
+    pub fn set_clip_key(&mut self, clip: &str, key: Option<ChromaKey>) -> Result<()> {
+        if let Some(k) = key
+            && (k.color > 0xFF_FF_FF || k.tolerance > 1000 || k.softness > 1000 || k.spill > 1000)
+        {
+            return Err(ProjectError::InvalidKey);
+        }
+        let m = self.clip_map(clip)?;
+        write_key(&m, key)?;
+        self.commit(if key.is_some() {
+            "Chroma key"
+        } else {
+            "Remove chroma key"
+        });
         Ok(())
     }
 
@@ -1329,6 +1348,9 @@ impl Project {
             m.insert("lut", c.lut.as_str()).map_err(corrupt)?;
             m.insert("lut_mix", i64::from(c.lut_mix)).map_err(corrupt)?;
         }
+        if c.key.is_some() {
+            write_key(&m, c.key)?;
+        }
         m.insert("duration", (c.duration - left).raw())
             .map_err(corrupt)?;
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
@@ -1577,6 +1599,7 @@ impl Project {
                         _ => 1000,
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
+                    key: read_key(&c),
                     title: read_title(&c),
                 }));
         }
@@ -1916,6 +1939,43 @@ fn get_i64(m: &HashMap<String, LoroValue>, k: &str) -> i64 {
 
 fn get_bool(m: &HashMap<String, LoroValue>, k: &str) -> bool {
     matches!(m.get(k), Some(LoroValue::Bool(true)))
+}
+
+fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {
+    match key {
+        Some(k) => {
+            m.insert("key_color", i64::from(k.color)).map_err(corrupt)?;
+            m.insert("key_tol", i64::from(k.tolerance))
+                .map_err(corrupt)?;
+            m.insert("key_soft", i64::from(k.softness))
+                .map_err(corrupt)?;
+            m.insert("key_spill", i64::from(k.spill)).map_err(corrupt)?;
+        }
+        None => {
+            for f in ["key_color", "key_tol", "key_soft", "key_spill"] {
+                if m.get(f).is_some() {
+                    m.delete(f).map_err(corrupt)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn read_key(c: &HashMap<String, LoroValue>) -> Option<ChromaKey> {
+    let Some(LoroValue::I64(color)) = c.get("key_color") else {
+        return None;
+    };
+    let part = |f: &str| match c.get(f) {
+        Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
+        _ => 0,
+    };
+    Some(ChromaKey {
+        color: (*color).clamp(0, 0xFF_FF_FF) as u32,
+        tolerance: part("key_tol"),
+        softness: part("key_soft"),
+        spill: part("key_spill"),
+    })
 }
 
 fn get_str(m: &HashMap<String, LoroValue>, k: &str) -> String {

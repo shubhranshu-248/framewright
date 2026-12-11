@@ -1,4 +1,4 @@
-import type { BlendMode, Grade, Transform } from "@framewright/engine-wasm";
+import type { BlendMode, ChromaKey, Grade, Transform } from "@framewright/engine-wasm";
 import { lutFor } from "./luts";
 
 /**
@@ -20,6 +20,48 @@ export interface Layer {
   transform?: Transform | undefined;
   /** A 3D LUT applied after the grade (GPU path only), and how much of it 0..1. */
   lut?: { id: string; mix: number } | undefined;
+  /** Green/blue screen removal (GPU path only). */
+  key?: ChromaKey | undefined;
+}
+
+/** Chroma distance (Cb, Cr) per 1000 of tolerance or softness. */
+const KEY_SCALE = 0.6 / 1000;
+
+/** BT.709 chroma of a display-coded RGB value. */
+function cbcr(c: readonly number[]): [number, number] {
+  const y = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  return [(c[2]! - y) / 1.8556, (c[0]! - y) / 1.5748];
+}
+
+/**
+ * Keyer values as the shader takes them: key colour (display RGB 0..1) and
+ * on (1/0), then tolerance, softness (chroma distance) and spill (0..1).
+ */
+export function keyUniform(k: ChromaKey | undefined): Float32Array {
+  if (!k) return new Float32Array(8);
+  const rgb = [(k.color >> 16) & 255, (k.color >> 8) & 255, k.color & 255].map((v) => v / 255);
+  return new Float32Array([...rgb, 1, k.tolerance * KEY_SCALE, k.softness * KEY_SCALE, k.spill / 1000, 0]);
+}
+
+/**
+ * The keyer on one display-coded RGB value: the colour after spill removal
+ * and how opaque it stays (0 = fully keyed out). The CPU twin of key() in
+ * the shader.
+ */
+export function keyPixel(rgb: readonly [number, number, number], k: ChromaKey): { rgb: [number, number, number]; alpha: number } {
+  const u = keyUniform(k);
+  const kc = cbcr([u[0]!, u[1]!, u[2]!]);
+  const pc = cbcr(rgb);
+  const d = Math.hypot(pc[0] - kc[0], pc[1] - kc[1]);
+  const alpha = Math.min(1, Math.max(0, (d - u[4]!) / Math.max(u[5]!, 1e-4)));
+  const len = Math.hypot(kc[0], kc[1]);
+  const dir = len > 1e-6 ? [kc[0] / len, kc[1] / len] : [0, 0];
+  const along = Math.max(0, pc[0] * dir[0]! + pc[1] * dir[1]!) * u[6]!;
+  const cb = pc[0] - along * dir[0]!;
+  const cr = pc[1] - along * dir[1]!;
+  const y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const out: [number, number, number] = [y + 1.5748 * cr, y - (0.2126 * 1.5748 * cr + 0.0722 * 1.8556 * cb) / 0.7152, y + 1.8556 * cb];
+  return { rgb: out.map((v) => Math.min(1, Math.max(0, v))) as [number, number, number], alpha };
 }
 
 /**
@@ -102,7 +144,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -136,6 +178,24 @@ fn grade(c0: vec3f) -> vec3f {
   return max(vec3f(l) + (c - vec3f(l)) * p.g0.z, vec3f(0));
 }
 
+fn cbcr(c: vec3f) -> vec2f {
+  let y = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+  return vec2f((c.b - y) / 1.8556, (c.r - y) / 1.5748);
+}
+// k0 = key colour (display RGB), on; k1 = tolerance, softness, spill.
+// Returns the despilled colour and the alpha it keeps. Keep in step with keyPixel().
+fn key(c: vec3f) -> vec4f {
+  let kc = cbcr(p.k0.rgb);
+  let pc = cbcr(c);
+  let a = clamp((distance(pc, kc) - p.k1.x) / max(p.k1.y, 1e-4), 0.0, 1.0);
+  let len = length(kc);
+  let dir = select(vec2f(0), kc / len, len > 1e-6);
+  let n = pc - max(dot(pc, dir), 0.0) * p.k1.z * dir;
+  let y = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+  let o = vec3f(y + 1.5748 * n.y, y - (0.2126 * 1.5748 * n.y + 0.0722 * 1.8556 * n.x) / 0.7152, y + 1.8556 * n.x);
+  return vec4f(clamp(o, vec3f(0), vec3f(1)), a);
+}
+
 // t0 = x, y (frame fractions, y up), scale, rotation (radians, anticlockwise);
 // t1 = crop left, right, top, bottom. Keep in step with sourceUv() in this file.
 fn src_uv(uv: vec2f) -> vec2f {
@@ -152,6 +212,10 @@ fn src_uv(uv: vec2f) -> vec2f {
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
   var f4 = textureSample(fg, smp, su);
   f4.a = select(0.0, f4.a, inside);
+  if (p.k0.w > 0.0) {
+    let k = key(f4.rgb);
+    f4 = vec4f(k.rgb, f4.a * k.a);
+  }
   var f = grade(to_linear(f4.rgb));
   // lut = mix, points per side. A LUT works on display (sRGB-coded) values.
   let g = to_srgb(f);
@@ -389,6 +453,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 48, transformUniform(layer.transform));
       const lut = layer.lut && layer.lut.mix > 0 ? this.lutTexture(layer.lut.id) : null;
       device.queue.writeBuffer(params, 80, new Float32Array([lut ? layer.lut!.mix : 0, lut ? lut.width : 2, 0, 0]));
+      device.queue.writeBuffer(params, 96, keyUniform(layer.key));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -471,7 +536,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

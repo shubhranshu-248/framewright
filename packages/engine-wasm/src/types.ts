@@ -189,6 +189,8 @@ export interface ClipView {
   lut?: string;
   /** How much of the LUT, thousandths. */
   lutMix?: number;
+  /** Green/blue screen removal; absent when off. */
+  key?: ChromaKey;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
@@ -279,6 +281,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
+  setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   addLut(name: string, size: number, data: Uint16Array): string;
   lutData(id: string): Uint16Array | undefined;
@@ -322,3 +325,14 @@ export interface ProjectFactory {
   create(s: ProjectSettings): ProjectCore;
   open(bytes: Uint8Array): ProjectCore;
 }
+
+/** Chroma key: `color` is 0xRRGGBB; tolerance, softness and spill are thousandths (0..1000). */
+export interface ChromaKey {
+  color: number;
+  tolerance: number;
+  softness: number;
+  spill: number;
+}
+
+/** A green screen with settings that suit most footage (same as the engine's ChromaKey::GREEN). */
+export const GREEN_KEY: ChromaKey = { color: 0x00b140, tolerance: 200, softness: 100, spill: 500 };

@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { levelAt, transformAt } from "./keyframes";
 import { animateTitle } from "./title-anim";
@@ -59,6 +59,8 @@ export interface LayerHit extends VideoHit {
   transform: Transform | undefined;
   /** A LUT after the grade: its id and how much of it (0..1). */
   lut?: { id: string; mix: number } | undefined;
+  /** Chroma key, when set. */
+  key?: ChromaKey | undefined;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -178,6 +180,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     grade: c.grade,
     transform,
     lut: c.lut ? { id: c.lut, mix: (c.lutMix ?? 1000) / 1000 } : undefined,
+    key: c.key,
   };
 }
 

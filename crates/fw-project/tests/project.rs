@@ -1,6 +1,6 @@
 use fw_project::{
-    Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackFx,
-    TrackKind, Transform, TrimEdge,
+    ChromaKey, Flicks, Grade, Level, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags,
+    TrackFx, TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -1178,4 +1178,30 @@ fn dissolve_kind_is_checked_and_saved() {
     let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.view(), p.view());
     assert_eq!(p.undo().unwrap().as_deref(), Some("Transition"));
+}
+
+#[test]
+fn chroma_key_is_saved_split_and_undone() {
+    let (mut p, m, t) = setup();
+    let c = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.key, None);
+    let bad = ChromaKey {
+        tolerance: 1001,
+        ..ChromaKey::GREEN
+    };
+    assert_eq!(p.set_clip_key(&c, Some(bad)), Err(ProjectError::InvalidKey));
+    let blue = ChromaKey {
+        color: 0x00_47_BB,
+        ..ChromaKey::GREEN
+    };
+    p.set_clip_key(&c, Some(blue)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.key, Some(blue));
+    let right = p.split_clip(&c, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&right).unwrap().1.key, Some(blue));
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.set_clip_key(&c, None).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.key, None);
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Remove chroma key"));
+    assert_eq!(p.view().clip(&c).unwrap().1.key, Some(blue));
 }
