@@ -114,6 +114,8 @@ export interface TransformKey {
   transform: Transform;
 }
 
+export type DissolveKind = "cross" | "black" | "white";
+
 export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
   x: 0,
   y: 0,
@@ -158,6 +160,8 @@ export interface ClipView {
   transform?: Transform;
   /** Playback speed in thousandths (100..10000); 1000 when never set. Older views may omit it. */
   speed?: number;
+  /** How the dissolve looks; "cross" when never set. Older views may omit it. */
+  dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
   transformKeys?: TransformKey[];
   /** Set on title clips, which have no media (media is ""). */
@@ -238,6 +242,7 @@ export interface ProjectCore {
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
   pasteClips(items: string): string;
+  setDissolveKind(clip: string, kind: string): void;
   renameTrack(track: string, name: string): void;
   moveClips(items: string): void;
   deleteClips(ids: string): void;

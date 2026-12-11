@@ -3,7 +3,7 @@ import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
-import { renderTitle } from "./title";
+import { drawnImage, isDrawn } from "./title";
 
 /**
  * Program viewer playback (P3-01..03). Every video clip under the playhead
@@ -333,17 +333,17 @@ export class Player {
     await this.ready;
     const view = this.getView();
     const hits = view ? this.layersAt(view, this.t) : [];
-    const srcs = await Promise.all(hits.map((h) => (h.title ? Promise.resolve(null) : this.source(h.mediaId))));
+    const srcs = await Promise.all(hits.map((h) => (isDrawn(h) ? Promise.resolve(null) : this.source(h.mediaId))));
     if (token !== this.seekToken) return;
     const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(h.sourceSecs) ?? Promise.resolve(null)));
     if (token !== this.seekToken) return;
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
-      const image = h.title ? renderTitle(h.title, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
+      const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
       if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform });
     });
     this.compose(layers);
-    this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !hits[i]!.title) });
+    this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !isDrawn(hits[i]!)) });
   }
 
   private async drawPlaying(view: ProjectView): Promise<void> {
@@ -357,8 +357,8 @@ export class Player {
     let changed = key !== this.lastLayerKey;
     this.lastLayerKey = key;
     for (const hit of hits) {
-      if (hit.title) {
-        layers.push({ image: renderTitle(hit.title, this.canvas.width, this.canvas.height), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
+      if (isDrawn(hit)) {
+        layers.push({ image: drawnImage(hit, this.canvas.width, this.canvas.height)!, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));

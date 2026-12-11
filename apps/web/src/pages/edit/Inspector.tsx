@@ -189,6 +189,20 @@ export function Inspector() {
           />
         </label>
       ) : null}
+      {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
+        <label className="inspector__row">
+          <span>Look</span>
+          <select
+            value={clip.dissolveKind ?? "cross"}
+            onChange={(e) => tryEdit(() => session()?.setDissolveKind(clip.id, e.target.value as "cross" | "black" | "white"))}
+          >
+            <option value="cross">Cross dissolve</option>
+            <option value="black">Dip to black</option>
+            <option value="white">Dip to white</option>
+          </select>
+          <span />
+        </label>
+      ) : null}
       <p className="inspector__hint">
         Fades and dissolves are in seconds.
         {isVideo ? " A dissolve blends in from the clip just before this one." : ""}
