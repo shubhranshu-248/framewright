@@ -1,0 +1,37 @@
+import { cacheKey, useMediaCache } from "./media-cache";
+
+/**
+ * The original files picked this session, by fingerprint. Files picked with
+ * <input type=file> cannot be reopened after a reload, so after a restart
+ * clips play from their proxy if one exists, otherwise they show as offline
+ * until relinked (relink comes with the desktop file handles, D-track).
+ */
+const files = new Map<string, File>();
+
+export function registerFile(fingerprint: string, file: File): void {
+  files.set(fingerprint, file);
+}
+
+export function originalFile(fingerprint: string): File | null {
+  return files.get(fingerprint) ?? null;
+}
+
+async function proxyFile(fingerprint: string): Promise<File | null> {
+  if (useMediaCache.getState().proxies[fingerprint]?.state === "building") return null;
+  try {
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ["cache", "proxies"]) dir = await dir.getDirectoryHandle(part);
+    const f = await (await dir.getFileHandle(`${cacheKey(fingerprint)}.mp4`)).getFile();
+    return f.size > 0 ? f : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the viewer should decode: the proxy when there is one (fast), else the original. */
+export async function playbackSource(fingerprint: string): Promise<{ blob: Blob; proxy: boolean } | null> {
+  const proxy = await proxyFile(fingerprint);
+  if (proxy) return { blob: proxy, proxy: true };
+  const original = originalFile(fingerprint);
+  return original ? { blob: original, proxy: false } : null;
+}

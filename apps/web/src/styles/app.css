@@ -175,3 +175,14 @@ button { font: inherit; color: inherit; }
 }
 .pool__badge--ready { border-color: var(--fw-success); color: var(--fw-success); }
 .pool__badge--failed { border-color: var(--fw-error); color: var(--fw-error); }
+
+/* ---- Program viewer and playhead (P3-01) ---- */
+.viewer--program { position: relative; grid-template-rows: minmax(0, 1fr) auto; gap: var(--fw-space-2); }
+.viewer__canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; aspect-ratio: auto; background: #000; align-self: center; justify-self: center; }
+.viewer__note { position: absolute; inset: auto 0 44px 0; margin: 0; text-align: center; color: var(--fw-warning); }
+.transport { display: flex; justify-content: center; gap: var(--fw-space-2); }
+.tl__playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--fw-accent); pointer-events: none; z-index: 2; }
+.tl__track--ruler { height: 22px; }
+.tl__ruler { position: relative; cursor: text; border-bottom: 1px solid var(--fw-border); touch-action: none; user-select: none; }
+.tl__tick { position: absolute; bottom: 0; height: 5px; border-left: 1px solid var(--fw-border); pointer-events: none; }
+.tl__tick--major { height: 100%; padding-left: 3px; font-family: var(--fw-font-mono); font-size: 10px; color: var(--fw-text-muted); }
