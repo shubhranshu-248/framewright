@@ -51,6 +51,10 @@ pub enum ProjectError {
     InvalidTrackName,
     #[error("a clip can have at most 512 keyframes")]
     TooManyKeys,
+    #[error("media {0} is still used by clips on the timeline")]
+    MediaInUse(String),
+    #[error("a media name must be 1 to 200 characters")]
+    InvalidMediaName,
     #[error("keyframe value {0} is out of range")]
     InvalidKeyValue(i32),
     #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
@@ -177,6 +181,44 @@ impl Project {
         m.insert("has_audio", info.has_audio).map_err(corrupt)?;
         self.commit(&format!("Import {}", info.name));
         Ok(id)
+    }
+
+    /// Remove media from the project. Refused while any clip uses it.
+    pub fn remove_media(&mut self, media: &str) -> Result<()> {
+        let view = self.view();
+        let info = view
+            .media(media)
+            .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?;
+        if view
+            .tracks
+            .iter()
+            .any(|t| t.clips.iter().any(|c| c.media == media))
+        {
+            return Err(ProjectError::MediaInUse(info.name.clone()));
+        }
+        let name = info.name.clone();
+        self.doc.get_map("media").delete(media).map_err(corrupt)?;
+        self.commit(&format!("Remove {name}"));
+        Ok(())
+    }
+
+    /// Rename media in the project (the file on disk keeps its name).
+    pub fn rename_media(&mut self, media: &str, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 200 {
+            return Err(ProjectError::InvalidMediaName);
+        }
+        if self.view().media(media).is_none() {
+            return Err(ProjectError::UnknownMedia(media.to_string()));
+        }
+        let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) =
+            self.doc.get_map("media").get(media)
+        else {
+            return Err(ProjectError::UnknownMedia(media.to_string()));
+        };
+        m.insert("name", name).map_err(corrupt)?;
+        self.commit("Rename media");
+        Ok(())
     }
 
     /// Add a track at the bottom of the video or audio stack.

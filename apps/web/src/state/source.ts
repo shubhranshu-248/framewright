@@ -5,7 +5,7 @@ interface SourceState {
   media: string | null;
   markIn: number | null;
   markOut: number | null;
-  show: (media: string) => void;
+  show: (media: string | null) => void;
   mark: (which: "in" | "out", secs: number | null) => void;
 }
 

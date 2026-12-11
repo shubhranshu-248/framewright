@@ -89,6 +89,17 @@ impl WasmProject {
         self.inner.to_bytes().map_err(err)
     }
 
+    /// Remove media that no clip uses.
+    #[wasm_bindgen(js_name = removeMedia)]
+    pub fn remove_media(&mut self, media: &str) -> Result<(), JsError> {
+        self.inner.remove_media(media).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = renameMedia)]
+    pub fn rename_media(&mut self, media: &str, name: &str) -> Result<(), JsError> {
+        self.inner.rename_media(media, name).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = addMedia)]
     pub fn add_media(
         &mut self,

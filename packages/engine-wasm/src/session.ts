@@ -65,6 +65,16 @@ export class ProjectSession {
     return this.core.toBytes();
   }
 
+  /** Remove media no clip uses (refused otherwise). */
+  removeMedia(media: string): void {
+    this.edit(() => this.core.removeMedia(media));
+  }
+
+  /** Rename media in the project; the file keeps its name. */
+  renameMedia(media: string, name: string): void {
+    this.edit(() => this.core.renameMedia(media, name));
+  }
+
   addMedia(m: { name: string; fingerprint: string; duration: Flicks; hasVideo: boolean; hasAudio: boolean }): string {
     return this.edit(() => this.core.addMedia(m.name, m.fingerprint, m.duration, m.hasVideo, m.hasAudio));
   }

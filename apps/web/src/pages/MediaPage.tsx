@@ -1,11 +1,18 @@
-import { Panel, Viewer } from "./Panel";
+import { Panel } from "./Panel";
+import { MediaPool } from "./edit/MediaPool";
+import { SourceViewer } from "./edit/SourceViewer";
+import { MediaInfo } from "./media/MediaInfo";
 
 export default function MediaPage() {
   return (
     <>
-      <Panel title="Bins">Master</Panel>
-      <Panel title="Media pool" extra={<span>0 clips</span>}>Drop files here or use Import.</Panel>
-      <Viewer title="Clip viewer" timecode="00:00:00:00" />
+      <Panel title="Media pool">
+        <MediaPool />
+      </Panel>
+      <SourceViewer />
+      <Panel title="Clip info">
+        <MediaInfo />
+      </Panel>
     </>
   );
 }
