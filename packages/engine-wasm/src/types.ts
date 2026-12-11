@@ -83,6 +83,7 @@ export interface ProjectCore {
   trimClip(clip: string, edge: string, delta: number): void;
   deleteClip(clip: string): void;
   rippleDelete(clip: string): void;
+  splitClip(clip: string, at: number): string;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;

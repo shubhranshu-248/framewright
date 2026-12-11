@@ -1,12 +1,30 @@
 import { useProject } from "../state/project";
-import { player } from "../player/playback-store";
+import { player, usePlayback } from "../player/playback-store";
+import { useSelection } from "../state/selection";
+import { secondsToFlicks } from "@framewright/engine-wasm";
+
+/**
+ * Split at the playhead (S, Ctrl/Cmd+B): the selected clip when the playhead
+ * is inside it, otherwise every clip under the playhead.
+ */
+export function splitAtPlayhead(): number {
+  const session = useProject.getState().session;
+  if (!session) return 0;
+  const at = secondsToFlicks(usePlayback.getState().t);
+  const under = session.clipsAt(at);
+  const selected = useSelection.getState().clip;
+  const targets = under.some((u) => u.clip === selected) ? under.filter((u) => u.clip === selected) : under;
+  for (const u of targets) session.splitClip(u.clip, at);
+  useProject.setState({ notice: targets.length ? `Split ${targets.length} clip${targets.length > 1 ? "s" : ""}` : "No clip under the playhead" });
+  return targets.length;
+}
 
 function isTyping(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null;
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
 }
 
-/** Space play/pause; Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo. */
+/** Space play/pause; S or Ctrl/Cmd+B split; Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo. */
 export function installEditShortcuts(target: Window = window): () => void {
   const onKey = (e: KeyboardEvent) => {
     // Space plays and pauses, as in every editor.
@@ -20,8 +38,15 @@ export function installEditShortcuts(target: Window = window): () => void {
       }
       return;
     }
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
     const key = e.key.toLowerCase();
+    const plainS = key === "s" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    const ctrlB = key === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    if ((plainS || ctrlB) && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      splitAtPlayhead();
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
     const redo = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
     const undo = key === "z" && !e.shiftKey;
     if (!undo && !redo) return;

@@ -88,6 +88,17 @@ export class ProjectSession {
     this.edit(() => this.core.rippleDelete(clip));
   }
 
+  /** Cut `clip` at timeline time `at`; returns the right part's id. */
+  splitClip(clip: string, at: Flicks): string {
+    return this.edit(() => this.core.splitClip(clip, at));
+  }
+
+  /** Clips that `at` falls strictly inside, on every track. */
+  clipsAt(at: Flicks): { clip: string; track: string }[] {
+    return this.view()
+      .tracks.flatMap((t) => t.clips.filter((c) => c.start < at && at < c.start + c.duration).map((c) => ({ clip: c.id, track: t.id })));
+  }
+
   /** `opacity` in thousandths, 0..1000. */
   setClipOpacity(clip: string, opacity: number): void {
     this.edit(() => this.core.setClipOpacity(clip, Math.round(opacity)));

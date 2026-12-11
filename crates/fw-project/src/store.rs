@@ -35,6 +35,8 @@ pub enum ProjectError {
     Overlap(String),
     #[error("{0} media cannot go on a {1} track")]
     WrongTrackKind(&'static str, &'static str),
+    #[error("the split point must be inside the clip")]
+    SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
     InvalidOpacity(u32),
     #[error("this file is not a Framewright project")]
@@ -257,6 +259,42 @@ impl Project {
         m.insert("blend", blend.as_str()).map_err(corrupt)?;
         self.commit("Blend mode");
         Ok(())
+    }
+
+    /// Cut a clip in two at timeline time `at`, which must fall strictly
+    /// inside it. The left part keeps the clip's id; the right part is a new
+    /// clip with the same media, opacity and blend. Returns the new id.
+    pub fn split_clip(&mut self, clip: &str, at: Flicks) -> Result<String> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if at <= c.start || at >= c.end() {
+            return Err(ProjectError::SplitOutside);
+        }
+        let left = at - c.start;
+        let track = t.id.clone();
+        let c = c.clone();
+        self.clip_map(clip)?
+            .insert("duration", left.raw())
+            .map_err(corrupt)?;
+        let id = self.new_id("c");
+        let m = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("track", track.as_str()).map_err(corrupt)?;
+        m.insert("media", c.media.as_str()).map_err(corrupt)?;
+        m.insert("start", at.raw()).map_err(corrupt)?;
+        m.insert("source_in", (c.source_in + left).raw())
+            .map_err(corrupt)?;
+        m.insert("duration", (c.duration - left).raw())
+            .map_err(corrupt)?;
+        m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
+        m.insert("blend", c.blend.as_str()).map_err(corrupt)?;
+        self.commit("Split clip");
+        Ok(id)
     }
 
     /// Remove a clip and leave a gap.

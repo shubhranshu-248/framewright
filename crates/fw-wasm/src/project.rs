@@ -141,6 +141,12 @@ impl WasmProject {
         self.inner.delete_clip(clip).map_err(err)
     }
 
+    /// Cut a clip at timeline time `at` (flicks); returns the new right part's id.
+    #[wasm_bindgen(js_name = splitClip)]
+    pub fn split_clip(&mut self, clip: &str, at: f64) -> Result<String, JsError> {
+        self.inner.split_clip(clip, flicks(at, "at")?).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = rippleDelete)]
     pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.ripple_delete(clip).map_err(err)
