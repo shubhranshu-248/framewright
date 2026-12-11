@@ -130,7 +130,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.opacity < 1000 || clip.blend !== "normal" ? badge(clip.opacity, clip.blend) : "",
         selected: clip.id === scene.selected,
-        faded: moving,
+        faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
         pxPerSec: vp.pxPerSec,

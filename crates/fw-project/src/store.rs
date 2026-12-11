@@ -7,7 +7,7 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BlendMode, ClipView, Grade, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TitleStyle,
-    TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    TrackFlags, TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -171,6 +171,20 @@ impl Project {
         t.insert("name", name).map_err(corrupt)?;
         self.commit(&format!("Add track {name}"));
         Ok(id)
+    }
+
+    /// Set a track's mute, solo and hide switches (one undo step).
+    pub fn set_track_flags(&mut self, track: &str, flags: TrackFlags) -> Result<()> {
+        let info = self.doc.get_map("track_info");
+        let t = match info.get(track) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => m,
+            _ => return Err(ProjectError::UnknownTrack(track.to_string())),
+        };
+        t.insert("muted", flags.muted).map_err(corrupt)?;
+        t.insert("solo", flags.solo).map_err(corrupt)?;
+        t.insert("hidden", flags.hidden).map_err(corrupt)?;
+        self.commit("Track switches");
+        Ok(())
     }
 
     /// Place `duration` of `media`, starting `source_in` into the file, at
@@ -641,6 +655,11 @@ impl Project {
                     kind: TrackKind::parse(&get_str(&t, "kind"))?,
                     name: get_str(&t, "name"),
                     clips,
+                    flags: TrackFlags {
+                        muted: matches!(t.get("muted"), Some(LoroValue::Bool(true))),
+                        solo: matches!(t.get("solo"), Some(LoroValue::Bool(true))),
+                        hidden: matches!(t.get("hidden"), Some(LoroValue::Bool(true))),
+                    },
                     id,
                 })
             })

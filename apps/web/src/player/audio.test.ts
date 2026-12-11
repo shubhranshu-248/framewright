@@ -71,3 +71,14 @@ describe("audio scheduling", () => {
     expect(audioClipsFrom(view, 3.5).map((c) => c.mediaId)).toEqual(["v"]);
   });
 });
+
+describe("track switches", () => {
+  it("mute silences a track and solo leaves only soloed tracks heard", async () => {
+    const { trackHeard } = await import("./audio");
+    expect(trackHeard({}, false)).toBe(true);
+    expect(trackHeard({ muted: true }, false)).toBe(false);
+    expect(trackHeard({}, true)).toBe(false);
+    expect(trackHeard({ solo: true }, true)).toBe(true);
+    expect(trackHeard({ solo: true, muted: true }, true)).toBe(false);
+  });
+});

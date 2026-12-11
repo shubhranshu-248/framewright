@@ -188,6 +188,27 @@ impl WasmProject {
         self.inner.set_clip_grade(clip, &g.into()).map_err(err)
     }
 
+    /// Mute, solo and hide switches of a track.
+    #[wasm_bindgen(js_name = setTrackFlags)]
+    pub fn set_track_flags(
+        &mut self,
+        track: &str,
+        muted: bool,
+        solo: bool,
+        hidden: bool,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_track_flags(
+                track,
+                fw_project::TrackFlags {
+                    muted,
+                    solo,
+                    hidden,
+                },
+            )
+            .map_err(err)
+    }
+
     /// Add a title clip on a video track; returns its id.
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
@@ -293,6 +314,9 @@ struct TrackDto<'a> {
     id: &'a str,
     kind: &'static str,
     name: &'a str,
+    muted: bool,
+    solo: bool,
+    hidden: bool,
     clips: Vec<ClipDto<'a>>,
 }
 
@@ -399,6 +423,9 @@ fn view_json(v: &ProjectView) -> String {
                     TrackKind::Audio => "audio",
                 },
                 name: &t.name,
+                muted: t.flags.muted,
+                solo: t.flags.solo,
+                hidden: t.flags.hidden,
                 clips: t
                     .clips
                     .iter()

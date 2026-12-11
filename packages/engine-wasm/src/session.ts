@@ -105,6 +105,14 @@ export class ProjectSession {
     this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
   }
 
+  /** Mute, solo and hide switches; unspecified ones keep their value. */
+  setTrackFlags(track: string, flags: { muted?: boolean; solo?: boolean; hidden?: boolean }): void {
+    const t = this.view().tracks.find((x) => x.id === track);
+    if (!t) throw new EditError(`no track with id ${track}`);
+    const next = { muted: !!t.muted, solo: !!t.solo, hidden: !!t.hidden, ...flags };
+    this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden));
+  }
+
   /** Primary colour correction; pass NEUTRAL_GRADE to reset. */
   setClipGrade(clip: string, grade: Grade): void {
     this.edit(() => this.core.setClipGrade(clip, JSON.stringify(grade)));

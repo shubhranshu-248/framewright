@@ -1,5 +1,6 @@
 use fw_project::{
-    Flicks, Grade, MediaInfo, Project, ProjectError, ProjectSettings, TrackKind, TrimEdge,
+    Flicks, Grade, MediaInfo, Project, ProjectError, ProjectSettings, TrackFlags, TrackKind,
+    TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -528,4 +529,37 @@ fn colour_grades_are_checked_saved_split_and_undone() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
     assert_eq!(p.undo().unwrap().as_deref(), Some("Colour"));
     assert!(clip(&p, &c).grade.is_neutral());
+}
+
+#[test]
+fn track_switches_are_saved_and_undone() {
+    let mut p = Project::new(&ProjectSettings::default());
+    let v = p.add_track(TrackKind::Video, "V1").unwrap();
+    let a = p.add_track(TrackKind::Audio, "A1").unwrap();
+    let flags = |p: &Project, id: &str| p.view().tracks.iter().find(|t| t.id == id).unwrap().flags;
+    assert_eq!(flags(&p, &v), TrackFlags::default());
+    let on = TrackFlags {
+        muted: true,
+        solo: false,
+        hidden: true,
+    };
+    p.set_track_flags(&v, on).unwrap();
+    p.set_track_flags(
+        &a,
+        TrackFlags {
+            solo: true,
+            ..TrackFlags::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(flags(&p, &v), on);
+    assert!(flags(&p, &a).solo);
+    assert_eq!(
+        p.set_track_flags("nope", on),
+        Err(ProjectError::UnknownTrack("nope".into()))
+    );
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Track switches"));
+    assert!(!flags(&p, &a).solo);
 }

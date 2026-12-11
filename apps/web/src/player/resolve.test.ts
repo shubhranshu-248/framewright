@@ -59,3 +59,11 @@ describe("timeline lookup", () => {
     expect(videoLayersAt(gapped, 6.5).map((l) => [l.clipId, l.opacity])).toEqual([["b", 1]]);
   });
 });
+
+describe("hidden tracks", () => {
+  it("leave the picture out", () => {
+    const hidden: ProjectView = { ...view, tracks: view.tracks.map((t) => (t.id === "v2" ? { ...t, hidden: true } : t)) };
+    expect(videoLayersAt(hidden, 6.5).map((l) => l.clipId)).toEqual(["b"]);
+    expect(videoAt(hidden, 6.5)).toMatchObject({ clipId: "b" });
+  });
+});
