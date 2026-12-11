@@ -55,6 +55,8 @@ pub enum ProjectError {
     MediaInUse(String),
     #[error("a media name must be 1 to 200 characters")]
     InvalidMediaName,
+    #[error("there is no keyframe at that time")]
+    NoKey,
     #[error("keyframe value {0} is out of range")]
     InvalidKeyValue(i32),
     #[error("speed must be 0.1x to 10x (100 to 10000 thousandths), and titles have no speed")]
@@ -758,6 +760,66 @@ impl Project {
             .insert(level.field(), encode_level_keys(&keys).as_str())
             .map_err(corrupt)?;
         self.commit("Keyframe");
+        Ok(())
+    }
+
+    /// Move the opacity or volume keyframe at `from` to media time `to`,
+    /// replacing any key already there. One undo step.
+    pub fn move_level_key(
+        &mut self,
+        clip: &str,
+        level: Level,
+        from: Flicks,
+        to: Flicks,
+    ) -> Result<()> {
+        if to < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = level_keys(c, level).to_vec();
+        let Some(key) = keys.iter().find(|k| k.at == from).copied() else {
+            return Err(ProjectError::NoKey);
+        };
+        if from == to {
+            return Ok(());
+        }
+        keys.retain(|k| k.at != from && k.at != to);
+        keys.push(LevelKey { at: to, ..key });
+        keys.sort_by_key(|k| k.at);
+        self.clip_map(clip)?
+            .insert(level.field(), encode_level_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Move keyframe");
+        Ok(())
+    }
+
+    /// Move the transform keyframe at `from` to media time `to`, replacing
+    /// any key already there. One undo step.
+    pub fn move_transform_key(&mut self, clip: &str, from: Flicks, to: Flicks) -> Result<()> {
+        if to < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = c.transform_keys.clone();
+        let Some(key) = keys.iter().find(|k| k.at == from).copied() else {
+            return Err(ProjectError::NoKey);
+        };
+        if from == to {
+            return Ok(());
+        }
+        keys.retain(|k| k.at != from && k.at != to);
+        keys.push(TransformKey { at: to, ..key });
+        keys.sort_by_key(|k| k.at);
+        self.clip_map(clip)?
+            .insert("tf_keys", encode_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Move keyframe");
         Ok(())
     }
 

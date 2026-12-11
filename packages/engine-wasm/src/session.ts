@@ -207,6 +207,11 @@ export class ProjectSession {
     this.edit(() => this.core.setLevelKey(clip, level, at, value));
   }
 
+  /** Move a transform, opacity or volume keyframe to another media time (one undo step). */
+  moveKey(clip: string, prop: Level | "transform", from: Flicks, to: Flicks): void {
+    this.edit(() => this.core.moveKey(clip, prop, from, to));
+  }
+
   /** Remove an opacity or volume keyframe at `at`, or all of that property's keys. */
   deleteLevelKey(clip: string, level: Level, at?: Flicks): void {
     this.edit(() => this.core.deleteLevelKey(clip, level, at));
