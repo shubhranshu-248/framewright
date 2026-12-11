@@ -937,6 +937,47 @@ impl Project {
         Ok(())
     }
 
+    /// Replace the opacity or volume keyframes of several clips at once (an
+    /// empty list clears a clip's keys). One undo step named `label`.
+    pub fn set_level_keys(
+        &mut self,
+        level: Level,
+        edits: &[(String, Vec<LevelKey>)],
+        label: &str,
+    ) -> Result<()> {
+        let view = self.view();
+        let mut planned = Vec::with_capacity(edits.len());
+        for (clip, keys) in edits {
+            view.clip(clip)
+                .ok_or_else(|| ProjectError::UnknownClip(clip.clone()))?;
+            let mut keys = keys.clone();
+            if let Some(k) = keys.iter().find(|k| !level.is_valid(k.value)) {
+                return Err(ProjectError::InvalidKeyValue(k.value));
+            }
+            if keys.iter().any(|k| k.at < Flicks::ZERO) {
+                return Err(ProjectError::NegativeStart);
+            }
+            keys.sort_by_key(|k| k.at);
+            keys.dedup_by_key(|k| k.at);
+            if keys.len() > MAX_KEYS {
+                return Err(ProjectError::TooManyKeys);
+            }
+            planned.push((self.clip_map(clip)?, keys));
+        }
+        for (m, keys) in planned {
+            if keys.is_empty() {
+                if m.get(level.field()).is_some() {
+                    m.delete(level.field()).map_err(corrupt)?;
+                }
+            } else {
+                m.insert(level.field(), encode_level_keys(&keys).as_str())
+                    .map_err(corrupt)?;
+            }
+        }
+        self.commit(label);
+        Ok(())
+    }
+
     /// Move the opacity or volume keyframe at `from` to media time `to`,
     /// replacing any key already there. One undo step.
     pub fn move_level_key(

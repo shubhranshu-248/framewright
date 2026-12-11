@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProjectView, TrackView } from "@framewright/engine-wasm";
 import { Panel } from "./Panel";
+import { Ducking } from "./mix/Ducking";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
 import { EQ_BANDS, dbToGain, type StereoPeak } from "../player/audio";
@@ -90,6 +91,7 @@ export default function AudioPage() {
             </div>
           </div>
         )}
+        {view && tracks.length > 1 ? <Ducking view={view} tracks={tracks} /> : null}
       </Panel>
       <ProgramViewer page="audio" onPlayer={onPlayer} />
     </>

@@ -293,9 +293,11 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .tl__switch--hidden[aria-pressed="true"] { background: var(--fw-text-muted); }
 
 /* Audio page mixer */
-.mixer { display: flex; gap: var(--fw-space-2); align-items: flex-start; overflow-x: auto; height: 100%; padding-bottom: var(--fw-space-1); }
+.mixer { display: flex; gap: var(--fw-space-2); align-items: flex-start; overflow-x: auto; height: auto; padding-bottom: var(--fw-space-1); }
 .strip { display: grid; grid-template-rows: auto auto auto auto; justify-items: center; gap: 6px; min-width: 72px; padding: 8px 6px; background: var(--fw-raised); border: 1px solid var(--fw-border); border-radius: 6px; }
 .strip--master { border-color: var(--fw-accent); margin-left: auto; grid-template-rows: auto auto auto; }
+.duck { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2); margin-top: var(--fw-space-3); color: var(--fw-text-muted); }
+.duck select { height: 26px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
 .strip--muted .strip__meter { opacity: 0.4; }
 .strip__name { font-family: var(--fw-font-mono); font-size: 12px; color: var(--fw-text-muted); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip__body { display: flex; gap: 6px; align-items: stretch; }

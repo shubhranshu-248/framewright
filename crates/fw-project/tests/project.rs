@@ -1,5 +1,5 @@
 use fw_project::{
-    ChromaKey, ClipEffects, Flicks, Grade, Level, MediaInfo, Project, ProjectError,
+    ChromaKey, ClipEffects, Flicks, Grade, Level, LevelKey, MediaInfo, Project, ProjectError,
     ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
@@ -1299,4 +1299,56 @@ fn freeze_frames_can_be_trimmed_longer() {
     let after = p.view().clip(&f).unwrap().1.clone();
     assert_eq!(after.duration, before.duration + secs(4));
     assert_eq!(after.source_in, before.source_in);
+}
+
+#[test]
+fn many_clips_level_keys_are_set_in_one_undo_step() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(4), secs(4)).unwrap();
+    p.set_level_key(&b, Level::Volume, secs(5), -600).unwrap();
+    let keys = vec![
+        LevelKey {
+            at: secs(2),
+            value: -1200,
+        },
+        LevelKey {
+            at: secs(1),
+            value: 0,
+        },
+        LevelKey {
+            at: secs(2),
+            value: -1200,
+        },
+    ];
+    p.set_level_keys(
+        Level::Volume,
+        &[(a.clone(), keys), (b.clone(), vec![])],
+        "Auto duck",
+    )
+    .unwrap();
+    let v = p.view();
+    let ka = &v.clip(&a).unwrap().1.volume_keys;
+    assert_eq!(
+        ka.iter().map(|k| (k.at, k.value)).collect::<Vec<_>>(),
+        vec![(secs(1), 0), (secs(2), -1200)]
+    );
+    assert!(v.clip(&b).unwrap().1.volume_keys.is_empty());
+    assert_eq!(
+        p.set_level_keys(
+            Level::Volume,
+            &[(
+                a.clone(),
+                vec![LevelKey {
+                    at: secs(1),
+                    value: -99999
+                }]
+            )],
+            "x"
+        ),
+        Err(ProjectError::InvalidKeyValue(-99999))
+    );
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Auto duck"));
+    assert!(p.view().clip(&a).unwrap().1.volume_keys.is_empty());
+    assert_eq!(p.view().clip(&b).unwrap().1.volume_keys.len(), 1);
 }
