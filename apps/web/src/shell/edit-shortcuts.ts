@@ -41,6 +41,11 @@ export function installEditShortcuts(target: Window = window): () => void {
     const key = e.key.toLowerCase();
     const plainS = key === "s" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     const ctrlB = key === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    if (key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());
+      return;
+    }
     if ((plainS || ctrlB) && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       splitAtPlayhead();

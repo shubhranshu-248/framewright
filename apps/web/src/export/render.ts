@@ -22,6 +22,7 @@ import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
 import { audioClipsFrom, automateClipGain, slotFor } from "../player/audio";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
+import { renderTitle } from "../player/title";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -162,6 +163,10 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       }
       const layers: Layer[] = [];
       for (const hit of hits) {
+        if (hit.title) {
+          layers.push({ image: renderTitle(hit.title, width, height), opacity: hit.opacity, blend: hit.blend });
+          continue;
+        }
         const frame = await frameFor(hit, walkers, open, width, height);
         if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend });
       }

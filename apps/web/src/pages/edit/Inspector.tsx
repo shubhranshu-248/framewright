@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 
@@ -62,11 +62,13 @@ export function Inspector() {
     tryEdit(() => session()?.setClipFades(clip.id, inF, outF));
   };
   const isVideo = found.trackKind === "video";
+  const title = clip.title ?? null;
   const hasSound = !!media?.hasAudio;
 
   return (
     <div className="inspector">
-      <p className="inspector__name">{media?.name ?? "Clip"}</p>
+      <p className="inspector__name">{title ? "Title" : (media?.name ?? "Clip")}</p>
+      {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {isVideo ? (
         <>
           <label className="inspector__row">
@@ -145,9 +147,68 @@ export function Inspector() {
         </label>
       </div>
       <p className="inspector__hint">
-        Fades take seconds. {isVideo ? "Picture fades through black or into the track below; " : ""}
-        {hasSound ? "sound fades with it." : ""}
+        Fades are in seconds.
+        {isVideo ? " Picture fades through black, or into the track below." : ""}
+        {hasSound ? " Sound fades with it." : ""}
       </p>
     </div>
+  );
+}
+
+/** Text commits on blur (one undo step per edit); the rest commit on change. */
+function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleStyle; onEdit: (fn: () => void) => void }) {
+  const [text, setText] = useState(style.text);
+  const [size, setSize] = useState(style.size);
+  useEffect(() => setText(style.text), [style.text]);
+  useEffect(() => setSize(style.size), [style.size]);
+  const commit = (patch: Partial<TitleStyle>) => {
+    const next = { ...style, ...patch };
+    if (JSON.stringify(next) !== JSON.stringify(style)) onEdit(() => useProject.getState().session?.setTitle(clipId, next));
+  };
+  const at = (pos: "top" | "middle" | "lower") => commit({ x: 500, y: pos === "top" ? 150 : pos === "middle" ? 500 : 820 });
+  return (
+    <>
+      <label className="inspector__row inspector__row--text">
+        <span>Text</span>
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
+      </label>
+      <label className="inspector__row">
+        <span>Size</span>
+        <input
+          type="range"
+          min={16}
+          max={300}
+          value={size}
+          onChange={(e) => setSize(Number(e.target.value))}
+          onPointerUp={() => commit({ size })}
+          onKeyUp={() => commit({ size })}
+        />
+        <output className="timecode">{size}px</output>
+      </label>
+      <label className="inspector__row">
+        <span>Colour</span>
+        <input type="color" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
+        <span />
+      </label>
+      <div className="inspector__row">
+        <span>Place</span>
+        <div className="inspector__buttons">
+          <button type="button" className="btn" onClick={() => at("top")}>
+            Top
+          </button>
+          <button type="button" className="btn" onClick={() => at("middle")}>
+            Middle
+          </button>
+          <button type="button" className="btn" onClick={() => at("lower")}>
+            Lower third
+          </button>
+        </div>
+      </div>
+      <label className="inspector__row">
+        <span>Box</span>
+        <input type="checkbox" checked={style.backdrop} onChange={(e) => commit({ backdrop: e.target.checked })} />
+        <span />
+      </label>
+    </>
   );
 }

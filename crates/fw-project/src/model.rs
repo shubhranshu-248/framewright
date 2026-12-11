@@ -127,6 +127,36 @@ pub struct ClipView {
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
     pub fade_out: Flicks,
+    /// Set for title clips (text drawn by the app, no media file).
+    pub title: Option<TitleStyle>,
+}
+
+/// A text title. Position is the text's centre in thousandths of the frame
+/// (500, 500 is the middle); size is in pixels of a 1080-line frame, so a
+/// title looks the same at any project resolution.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleStyle {
+    pub text: String,
+    pub size: u16,
+    /// "#rrggbb"
+    pub color: String,
+    pub x: u16,
+    pub y: u16,
+    /// A dark box behind the text for readability.
+    pub backdrop: bool,
+}
+
+impl Default for TitleStyle {
+    fn default() -> Self {
+        Self {
+            text: "Title".into(),
+            size: 96,
+            color: "#ffffff".into(),
+            x: 500,
+            y: 820,
+            backdrop: false,
+        }
+    }
 }
 
 impl ClipView {

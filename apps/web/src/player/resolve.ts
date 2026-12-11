@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ProjectView } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ProjectView, type TitleStyle } from "@framewright/engine-wasm";
 
 export interface VideoHit {
   clipId: string;
@@ -39,6 +39,8 @@ export interface LayerHit extends VideoHit {
   /** 0..1 */
   opacity: number;
   blend: BlendMode;
+  /** Title clips are drawn, not decoded. */
+  title: TitleStyle | null;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -73,6 +75,7 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
             ((c.opacity ?? 1000) / 1000) *
             fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
           blend: c.blend ?? "normal",
+          title: c.title ?? null,
         });
         break;
       }

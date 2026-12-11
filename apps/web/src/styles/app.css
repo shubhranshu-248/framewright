@@ -180,7 +180,7 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .tl__add { font-size: var(--fw-size-xs); }
 
 /* ---- Canvas timeline (P3-04) ---- */
-.tl { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: start; min-height: 100%; }
+.tl { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; min-height: 100%; }
 .tl__heads { position: relative; }
 .tl__heads .tl__head { position: absolute; left: 0; right: 4px; padding-left: var(--fw-space-1); }
 .tl__head--ruler { top: 0; height: 24px; display: flex; gap: 2px; }
@@ -220,3 +220,10 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
   border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); padding: 0 var(--fw-space-1);
 }
 .inspector__hint { margin: 0; color: var(--fw-text-muted); font-size: var(--fw-size-xs); }
+.inspector__row--text textarea {
+  grid-column: 2 / -1; resize: vertical; min-height: 44px; background: var(--fw-surface); color: var(--fw-text);
+  border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); padding: var(--fw-space-1); font: inherit;
+}
+.inspector__row input[type="color"] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--fw-border); background: none; }
+.inspector__row input[type="checkbox"] { justify-self: start; accent-color: var(--fw-accent); }
+.inspector__buttons { grid-column: 2 / -1; display: flex; gap: var(--fw-space-1); flex-wrap: wrap; }

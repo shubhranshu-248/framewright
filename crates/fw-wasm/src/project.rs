@@ -170,6 +170,41 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Add a title clip on a video track; returns its id.
+    #[wasm_bindgen(js_name = insertTitle)]
+    pub fn insert_title(
+        &mut self,
+        track: &str,
+        start: f64,
+        duration: f64,
+        text: &str,
+    ) -> Result<String, JsError> {
+        self.inner
+            .insert_title(
+                track,
+                flicks(start, "start")?,
+                flicks(duration, "duration")?,
+                text,
+            )
+            .map_err(err)
+    }
+
+    /// Change a title; `style` is JSON {text, size, color, x, y, backdrop}.
+    #[wasm_bindgen(js_name = setTitle)]
+    pub fn set_title(&mut self, clip: &str, style: &str) -> Result<(), JsError> {
+        let t: TitleDto = serde_json::from_str(style)
+            .map_err(|e| JsError::new(&format!("bad title style: {e}")))?;
+        let style = fw_project::TitleStyle {
+            text: t.text.into_owned(),
+            size: t.size,
+            color: t.color.into_owned(),
+            x: t.x,
+            y: t.y,
+            backdrop: t.backdrop,
+        };
+        self.inner.set_title(clip, &style).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = rippleDelete)]
     pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.ripple_delete(clip).map_err(err)
@@ -256,6 +291,20 @@ struct ClipDto<'a> {
     volume_mb: i32,
     fade_in: i64,
     fade_out: i64,
+    title: Option<TitleDto<'a>>,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TitleDto<'a> {
+    #[serde(borrow)]
+    text: std::borrow::Cow<'a, str>,
+    size: u16,
+    #[serde(borrow)]
+    color: std::borrow::Cow<'a, str>,
+    x: u16,
+    y: u16,
+    backdrop: bool,
 }
 
 fn view_json(v: &ProjectView) -> String {
@@ -302,6 +351,14 @@ fn view_json(v: &ProjectView) -> String {
                         volume_mb: c.volume_mb,
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
+                        title: c.title.as_ref().map(|t| TitleDto {
+                            text: t.text.as_str().into(),
+                            size: t.size,
+                            color: t.color.as_str().into(),
+                            x: t.x,
+                            y: t.y,
+                            backdrop: t.backdrop,
+                        }),
                     })
                     .collect(),
             })

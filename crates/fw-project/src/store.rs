@@ -6,8 +6,8 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TrackKind,
-    TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BlendMode, ClipView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, TitleStyle,
+    TrackKind, TrackView, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -39,6 +39,12 @@ pub enum ProjectError {
     InvalidVolume(i32),
     #[error("fades cannot be negative or longer than the clip together")]
     InvalidFade,
+    #[error("titles go on video tracks")]
+    TitleNeedsVideoTrack,
+    #[error("this clip is not a title")]
+    NotATitle,
+    #[error("title size must be 8 to 400, position 0 to 1000 and colour #rrggbb")]
+    InvalidTitle,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
@@ -199,6 +205,67 @@ impl Project {
         Ok(id)
     }
 
+    /// Put a title clip with `text` at `start` on a video track.
+    pub fn insert_title(
+        &mut self,
+        track: &str,
+        start: Flicks,
+        duration: Flicks,
+        text: &str,
+    ) -> Result<String> {
+        let view = self.view();
+        let t = view
+            .track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        if t.kind != TrackKind::Video {
+            return Err(ProjectError::TitleNeedsVideoTrack);
+        }
+        if duration <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        check_free(t, None, start, duration)?;
+        let id = self.new_id("c");
+        let c = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        c.insert("track", track).map_err(corrupt)?;
+        c.insert("media", "").map_err(corrupt)?;
+        c.insert("start", start.raw()).map_err(corrupt)?;
+        c.insert("source_in", 0i64).map_err(corrupt)?;
+        c.insert("duration", duration.raw()).map_err(corrupt)?;
+        write_title(
+            &c,
+            &TitleStyle {
+                text: text.to_string(),
+                ..TitleStyle::default()
+            },
+        )?;
+        self.commit("Add title");
+        Ok(id)
+    }
+
+    /// Change a title's text and look.
+    pub fn set_title(&mut self, clip: &str, style: &TitleStyle) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if c.title.is_none() {
+            return Err(ProjectError::NotATitle);
+        }
+        let hex = style.color.len() == 7
+            && style.color.starts_with('#')
+            && style.color[1..].chars().all(|ch| ch.is_ascii_hexdigit());
+        if !(8..=400).contains(&style.size) || style.x > 1000 || style.y > 1000 || !hex {
+            return Err(ProjectError::InvalidTitle);
+        }
+        write_title(&self.clip_map(clip)?, style)?;
+        self.commit("Edit title");
+        Ok(())
+    }
+
     /// Move a clip to `start` on `track` (which may be its own track).
     pub fn move_clip(&mut self, clip: &str, track: &str, start: Flicks) -> Result<()> {
         let view = self.view();
@@ -208,10 +275,16 @@ impl Project {
         let to = view
             .track(track)
             .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
-        let info = view
-            .media(&c.media)
-            .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
-        check_kind(to.kind, info)?;
+        if c.title.is_some() {
+            if to.kind != TrackKind::Video {
+                return Err(ProjectError::TitleNeedsVideoTrack);
+            }
+        } else {
+            let info = view
+                .media(&c.media)
+                .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+            check_kind(to.kind, info)?;
+        }
         check_free(to, Some(clip), start, c.duration)?;
         let m = self.clip_map(clip)?;
         m.insert("track", track).map_err(corrupt)?;
@@ -226,14 +299,23 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        let info = view
-            .media(&c.media)
-            .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
         let (start, source_in, duration) = match edge {
             TrimEdge::Head => (c.start + delta, c.source_in + delta, c.duration - delta),
             TrimEdge::Tail => (c.start, c.source_in, c.duration + delta),
         };
-        check_range(info, source_in, duration)?;
+        // Titles have no source, so they can be any length.
+        let source_in = if c.title.is_some() {
+            if duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            Flicks::ZERO
+        } else {
+            let info = view
+                .media(&c.media)
+                .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+            check_range(info, source_in, duration)?;
+            source_in
+        };
         check_free(t, Some(clip), start, duration)?;
         let m = self.clip_map(clip)?;
         m.insert("start", start.raw()).map_err(corrupt)?;
@@ -328,6 +410,10 @@ impl Project {
             .map_err(corrupt)?;
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
+        if let Some(title) = &c.title {
+            write_title(&m, title)?;
+            m.insert("source_in", 0i64).map_err(corrupt)?;
+        }
         self.clip_map(clip)?
             .insert("fade_out", 0i64)
             .map_err(corrupt)?;
@@ -492,6 +578,7 @@ impl Project {
                         as i32,
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
+                    title: read_title(&c),
                 }));
         }
 
@@ -567,6 +654,39 @@ fn check_free(
         }
     }
     Ok(())
+}
+
+fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
+    m.insert("title_text", t.text.as_str()).map_err(corrupt)?;
+    m.insert("title_size", i64::from(t.size)).map_err(corrupt)?;
+    m.insert("title_color", t.color.as_str()).map_err(corrupt)?;
+    m.insert("title_x", i64::from(t.x)).map_err(corrupt)?;
+    m.insert("title_y", i64::from(t.y)).map_err(corrupt)?;
+    m.insert("title_backdrop", t.backdrop).map_err(corrupt)?;
+    Ok(())
+}
+
+/// Title fields, present only on clips without media.
+fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
+    if !get_str(c, "media").is_empty() {
+        return None;
+    }
+    let d = TitleStyle::default();
+    let num = |k: &str, def: u16, max: i64| match c.get(k) {
+        Some(LoroValue::I64(v)) => (*v).clamp(0, max) as u16,
+        _ => def,
+    };
+    Some(TitleStyle {
+        text: get_str(c, "title_text"),
+        size: num("title_size", d.size, 400).max(8),
+        color: match get_str(c, "title_color") {
+            s if s.len() == 7 => s,
+            _ => d.color,
+        },
+        x: num("title_x", d.x, 1000),
+        y: num("title_y", d.y, 1000),
+        backdrop: matches!(c.get("title_backdrop"), Some(LoroValue::Bool(true))),
+    })
 }
 
 /// A trim can leave fades longer than the clip; shorten them to fit, the

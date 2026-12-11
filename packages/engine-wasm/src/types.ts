@@ -27,6 +27,17 @@ export interface MediaView {
   hasAudio: boolean;
 }
 
+/** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
+export interface TitleStyle {
+  text: string;
+  size: number;
+  /** "#rrggbb" */
+  color: string;
+  x: number;
+  y: number;
+  backdrop: boolean;
+}
+
 export interface ClipView {
   id: string;
   media: string;
@@ -40,6 +51,8 @@ export interface ClipView {
   volumeMb: number;
   fadeIn: Flicks;
   fadeOut: Flicks;
+  /** Set on title clips, which have no media (media is ""). */
+  title?: TitleStyle | null;
 }
 
 export interface TrackView {
@@ -90,6 +103,8 @@ export interface ProjectCore {
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
+  insertTitle(track: string, start: number, duration: number, text: string): string;
+  setTitle(clip: string, styleJson: string): void;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;

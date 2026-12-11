@@ -18,6 +18,7 @@ export interface Theme {
   accent: string;
   video: string;
   audio: string;
+  title: string;
   error: string;
   mono: string;
   ui: string;
@@ -36,6 +37,7 @@ export function readTheme(el: Element): Theme {
     accent: v("--fw-accent", "#f0a63a"),
     video: v("--fw-track-video", "#5fb4d6"),
     audio: v("--fw-track-audio", "#6fc593"),
+    title: v("--fw-track-title", "#b793e6"),
     error: v("--fw-error", "#f4676c"),
     mono: v("--fw-font-mono", "monospace"),
     ui: v("--fw-font-ui", "sans-serif"),
@@ -122,8 +124,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         x0: xOf(vp, s.start),
         x1: xOf(vp, s.end),
         y: row.y,
-        colour,
-        label: scene.names.get(clip.media) ?? "clip",
+        colour: clip.title ? theme.title : colour,
+        label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.opacity < 1000 || clip.blend !== "normal" ? badge(clip.opacity, clip.blend) : "",
         selected: clip.id === scene.selected,
         faded: moving,

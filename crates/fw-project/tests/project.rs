@@ -399,3 +399,54 @@ fn volume_and_fades_validate_split_and_survive_trims() {
     let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.view(), p.view());
 }
+
+#[test]
+fn titles_live_on_video_tracks_and_keep_their_style() {
+    use fw_project::TitleStyle;
+    let mut p = Project::new(&ProjectSettings::default());
+    let v = p.add_track(TrackKind::Video, "V1").unwrap();
+    let a = p.add_track(TrackKind::Audio, "A1").unwrap();
+    let s = Flicks::ONE_SECOND;
+    assert_eq!(
+        p.insert_title(&a, Flicks::ZERO, s, "Hi"),
+        Err(ProjectError::TitleNeedsVideoTrack)
+    );
+    let c = p.insert_title(&v, Flicks::ZERO, s * 3, "Hello").unwrap();
+    let clip = |p: &Project| p.view().clip(&c).unwrap().1.clone();
+    assert_eq!(clip(&p).title.unwrap().text, "Hello");
+
+    let style = TitleStyle {
+        text: "Chapter one".into(),
+        size: 140,
+        color: "#f0a63a".into(),
+        x: 500,
+        y: 500,
+        backdrop: true,
+    };
+    p.set_title(&c, &style).unwrap();
+    assert_eq!(
+        p.set_title(
+            &c,
+            &TitleStyle {
+                color: "orange".into(),
+                ..style.clone()
+            }
+        ),
+        Err(ProjectError::InvalidTitle)
+    );
+    assert_eq!(clip(&p).title.as_ref(), Some(&style));
+
+    // Titles trim freely (no source), move only between video tracks, and split.
+    p.trim_clip(&c, TrimEdge::Tail, s * 7).unwrap();
+    assert_eq!(clip(&p).duration, s * 10);
+    assert_eq!(
+        p.move_clip(&c, &a, Flicks::ZERO),
+        Err(ProjectError::TitleNeedsVideoTrack)
+    );
+    let r = p.split_clip(&c, s * 4).unwrap();
+    assert_eq!(p.view().clip(&r).unwrap().1.title.as_ref(), Some(&style));
+
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
+}
