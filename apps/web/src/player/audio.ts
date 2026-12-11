@@ -1,6 +1,6 @@
 import type { AudioBufferSink } from "mediabunny";
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
-import { fadeLevel } from "./resolve";
+import { fadeLevel, speedOf } from "./resolve";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
@@ -21,6 +21,8 @@ export interface AudioClip {
   /** The track it plays on, and that track's fader as linear gain. */
   trackId: string;
   trackGain: number;
+  /** Source seconds per timeline second; the pitch follows it, like tape. */
+  speed: number;
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
@@ -39,6 +41,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
       const startSecs = flicksToSeconds(c.start);
       const sourceInSecs = flicksToSeconds(c.sourceIn);
       let durationSecs = flicksToSeconds(c.duration);
+      const speed = speedOf(c);
       let fadeInSecs = flicksToSeconds(c.fadeIn ?? 0);
       let fadeOutSecs = flicksToSeconds(c.fadeOut ?? 0);
       // A dissolve into this clip is a crossfade for its sound too: it fades
@@ -47,7 +50,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
       if (dissolveIn > 0) fadeInSecs = Math.max(fadeInSecs, dissolveIn);
       const tail = next && c.start + c.duration === next.start ? flicksToSeconds(next.dissolve ?? 0) : 0;
       if (tail > 0) {
-        const spare = Math.max(0, (mediaSecs.get(c.media) ?? 0) - sourceInSecs - durationSecs);
+        const spare = Math.max(0, (mediaSecs.get(c.media) ?? 0) - sourceInSecs - durationSecs * speed) / speed;
         const extra = Math.min(tail, spare);
         // With no media left to run on, fade out before the cut instead.
         fadeOutSecs = extra > 1e-3 ? extra : Math.max(fadeOutSecs, Math.min(tail, durationSecs));
@@ -64,6 +67,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
+        speed,
       });
     });
   }
@@ -115,13 +119,14 @@ export interface Slot {
  */
 export function slotFor(clip: AudioClip, ts: number, len: number, t0: number, ctxStart: number, now: number): Slot | null {
   const srcIn = clip.sourceInSecs;
-  const srcOut = clip.sourceInSecs + clip.durationSecs;
+  const speed = clip.speed ?? 1;
+  const srcOut = clip.sourceInSecs + clip.durationSecs * speed;
   let a = Math.max(ts, srcIn);
   const b = Math.min(ts + len, srcOut);
-  // Timeline time of source time a: clip.start + (a - srcIn).
-  let when = ctxStart + (clip.startSecs + (a - srcIn) - t0);
+  // Timeline time of source time a: clip.start + (a - srcIn) / speed.
+  let when = ctxStart + (clip.startSecs + (a - srcIn) / speed - t0);
   if (when < now) {
-    a += now - when;
+    a += (now - when) * speed;
     when = now;
   }
   if (b - a <= 1e-4) return null;
@@ -292,8 +297,8 @@ export class AudioEngine {
     clipGain.connect(this.bus(clip.trackId, clip.trackGain).gain);
     this.clipGains.add(clipGain);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
-    const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs);
-    const toSrc = clip.sourceInSecs + clip.durationSecs;
+    const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
+    const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;
     const it = sink.buffers(fromSrc, toSrc);
     try {
       for await (const block of it) {
@@ -302,6 +307,7 @@ export class AudioEngine {
         if (slot) {
           const node = ctx.createBufferSource();
           node.buffer = block.buffer;
+          node.playbackRate.value = clip.speed;
           node.connect(clipGain);
           node.start(slot.when, slot.offset, slot.duration);
           node.onended = () => this.nodes.delete(node);

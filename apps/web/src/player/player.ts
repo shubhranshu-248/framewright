@@ -392,7 +392,7 @@ export class Player {
     }
     const existing = this.streams.get(hit.clipId);
     if (existing) return existing;
-    const endSource = hit.sourceSecs + (hit.clipEndSecs - this.t);
+    const endSource = hit.sourceSecs + (hit.clipEndSecs - this.t) * hit.speed;
     const s: Stream = {
       clipId: hit.clipId,
       it: src.sink.canvases(hit.sourceSecs, endSource),

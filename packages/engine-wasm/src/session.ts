@@ -147,6 +147,11 @@ export class ProjectSession {
     this.edit(() => this.core.setSettings(s.name, s.fpsNum, s.fpsDen, s.width, s.height));
   }
 
+  /** Speed in thousandths (1000 = normal). The clip's length changes and later clips move. */
+  setClipSpeed(clip: string, speed: number): void {
+    this.edit(() => this.core.setClipSpeed(clip, speed));
+  }
+
   /** Position, size, rotation and crop; pass IDENTITY_TRANSFORM to reset. */
   setClipTransform(clip: string, transform: Transform): void {
     this.edit(() => this.core.setClipTransform(clip, JSON.stringify(transform)));

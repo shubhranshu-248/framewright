@@ -67,3 +67,20 @@ describe("hidden tracks", () => {
     expect(videoAt(hidden, 6.5)).toMatchObject({ clipId: "b" });
   });
 });
+
+describe("clip speed in the viewer", () => {
+  it("shows media at the clip's speed", async () => {
+    const { videoLayersAt } = await import("./resolve");
+    const S = 705_600_000;
+    const view = {
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: false }],
+      tracks: [{ id: "t", kind: "video", name: "V1", clips: [
+        { id: "c", media: "m", start: 10 * S, sourceIn: 5 * S, duration: 4 * S, opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0, speed: 2500 },
+      ] }],
+    } as unknown as import("@framewright/engine-wasm").ProjectView;
+    const [hit] = videoLayersAt(view, 12);
+    expect(hit!.sourceSecs).toBeCloseTo(10); // 5 + 2 s × 2.5
+    expect(hit!.speed).toBe(2.5);
+  });
+});

@@ -155,11 +155,12 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         y: row.y,
         colour: clip.title ? theme.title : colour,
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
-        badge: clip.opacity < 1000 || clip.blend !== "normal" ? badge(clip.opacity, clip.blend) : "",
+        badge: badge(clip.opacity, clip.blend, clip.speed ?? 1000),
         selected: clip.id === scene.selected,
         faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
+        speed: (clip.speed ?? 1000) / 1000,
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
         peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
@@ -200,9 +201,11 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
   ctx.restore();
 }
 
-function badge(opacity: number, blend: string): string {
-  const pct = `${Math.round(opacity / 10)}%`;
-  return blend === "normal" ? pct : `${pct} ${blend}`;
+function badge(opacity: number, blend: string, speed = 1000): string {
+  const parts: string[] = [];
+  if (opacity < 1000 || blend !== "normal") parts.push(blend === "normal" ? `${Math.round(opacity / 10)}%` : `${Math.round(opacity / 10)}% ${blend}`);
+  if (speed !== 1000) parts.push(`${+(speed / 1000).toFixed(2)}×`);
+  return parts.join(" ");
 }
 
 interface ClipBox {
@@ -217,6 +220,8 @@ interface ClipBox {
   width: number;
   /** Seconds into the file at the clip's left edge. */
   sourceIn: number;
+  /** Source seconds per timeline second. */
+  speed: number;
   pxPerSec: number;
   strip?: Filmstrip | undefined;
   peaks?: Uint8Array | undefined;
@@ -287,7 +292,7 @@ function drawStrip(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
   const first = Math.max(0, Math.floor((Math.max(0, x) - b.x0) / tw));
   for (let i = first; b.x0 + i * tw < Math.min(b.width, b.x1); i++) {
     const tx = b.x0 + i * tw;
-    const secs = b.sourceIn + (tx + tw / 2 - b.x0) / b.pxPerSec;
+    const secs = b.sourceIn + ((tx + tw / 2 - b.x0) / b.pxPerSec) * b.speed;
     const frame = frameAt(strip, secs);
     if (frame) ctx.drawImage(frame, tx, y, tw, h);
   }
@@ -304,8 +309,8 @@ function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
   const from = Math.max(0, Math.floor(x));
   const to = Math.min(b.width, Math.ceil(x + w));
   for (let px = from; px < to; px++) {
-    const s0 = b.sourceIn + (px - b.x0) / b.pxPerSec;
-    const s1 = s0 + 1 / b.pxPerSec;
+    const s0 = b.sourceIn + ((px - b.x0) / b.pxPerSec) * b.speed;
+    const s1 = s0 + b.speed / b.pxPerSec;
     let i0 = Math.floor(s0 * PEAK_RATE);
     const i1 = Math.max(i0 + 1, Math.ceil(s1 * PEAK_RATE));
     let m = 0;

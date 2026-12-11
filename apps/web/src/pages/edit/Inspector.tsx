@@ -120,6 +120,7 @@ export function Inspector() {
           <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />
         </>
       ) : null}
+      {title ? null : <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />}
       {hasSound ? (
         <label className="inspector__row">
           <span>Volume</span>
@@ -250,5 +251,56 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <span />
       </label>
     </>
+  );
+}
+
+const SPEED_PRESETS = [25, 50, 75, 100, 150, 200, 400, 800];
+
+/**
+ * Clip speed in percent. The clip keeps the media it plays, so it gets
+ * shorter or longer and later clips on its track move with it. Sound
+ * changes pitch with the speed, like tape.
+ */
+function SpeedRow({ clipId, speed, onEdit }: { clipId: string; speed: number; onEdit: (fn: () => void) => void }) {
+  const [text, setText] = useState(String(speed / 10));
+  useEffect(() => setText(String(speed / 10)), [speed]);
+  const commit = (pct: number) => {
+    const next = Math.round(pct * 10);
+    if (!Number.isFinite(next) || next === speed) {
+      setText(String(speed / 10));
+      return;
+    }
+    if (next < 100 || next > 10000) {
+      useProject.setState({ notice: "Speed must be 10% to 1000%" });
+      setText(String(speed / 10));
+      return;
+    }
+    onEdit(() => useProject.getState().session?.setClipSpeed(clipId, next));
+  };
+  return (
+    <div className="inspector__row inspector__row--speed">
+      <span>Speed</span>
+      <input
+        type="number"
+        aria-label="Speed in percent"
+        min={10}
+        max={1000}
+        step={5}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => commit(Number(text))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit(Number(text));
+        }}
+      />
+      <select aria-label="Speed presets" value="" onChange={(e) => e.target.value && commit(Number(e.target.value))}>
+        <option value="">%</option>
+        {SPEED_PRESETS.map((p) => (
+          <option key={p} value={p}>
+            {p}%
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

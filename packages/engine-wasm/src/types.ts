@@ -143,6 +143,8 @@ export interface ClipView {
   grade?: Grade;
   /** Position, size, rotation and crop; IDENTITY_TRANSFORM when never set. Older views may omit it. */
   transform?: Transform;
+  /** Playback speed in thousandths (100..10000); 1000 when never set. Older views may omit it. */
+  speed?: number;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -217,6 +219,7 @@ export interface ProjectCore {
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
   setClipTransform(clip: string, transform: string): void;
+  setClipSpeed(clip: string, speed: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;

@@ -3,7 +3,7 @@ import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wa
 import { audioClipsFrom, automateClipGain, dbToGain, slotFor, type AudioClip } from "./audio";
 import { fadeLevel } from "./resolve";
 
-const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0, trackId: "t", trackGain: 1 };
+const clip = { mediaId: "m", startSecs: 10, sourceInSecs: 2, durationSecs: 5, gain: 1, fadeInSecs: 0, fadeOutSecs: 0, trackId: "t", trackGain: 1, speed: 1 };
 
 describe("volume and fades", () => {
   it("converts decibels and treats -60 dB as silence", () => {
@@ -141,5 +141,20 @@ describe("audio under a dissolve", () => {
     expect(a.durationSecs).toBeCloseTo(4);
     expect(a.fadeOutSecs).toBe(0);
     expect(b.fadeInSecs).toBe(0);
+  });
+});
+
+describe("clip speed", () => {
+  it("schedules a double-speed clip's media in half the time", () => {
+    const fast = { ...clip, speed: 2 };
+    // Media 4..6 s is 1..2 s into the clip's source range (in at 2 s): timeline 11..12.
+    const slot = slotFor(fast, 4, 2, 10, 100, 0);
+    expect(slot).toEqual({ when: 101, offset: 0, duration: 2 });
+    // The clip plays 10 s of media in its 5 s: a block past that is not heard.
+    expect(slotFor(fast, 12, 1, 10, 100, 0)).toBeNull();
+    // Starting late skips media at double rate.
+    const late = slotFor(fast, 2, 4, 10, 100, 100.5)!;
+    expect(late.when).toBe(100.5);
+    expect(late.offset).toBeCloseTo(1);
   });
 });

@@ -8,6 +8,13 @@ export interface VideoHit {
   /** Where the clip sits on the timeline, seconds. */
   clipStartSecs: number;
   clipEndSecs: number;
+  /** Source seconds per timeline second (clip speed). */
+  speed: number;
+}
+
+/** A clip's speed as a plain factor (1 = normal). */
+export function speedOf(c: { speed?: number }): number {
+  return (c.speed ?? 1000) / 1000;
 }
 
 /**
@@ -25,9 +32,10 @@ export function videoAt(view: ProjectView, t: number): VideoHit | null {
         return {
           clipId: c.id,
           mediaId: c.media,
-          sourceSecs: flicksToSeconds(c.sourceIn) + (t - start),
+          sourceSecs: flicksToSeconds(c.sourceIn) + (t - start) * speedOf(c),
           clipStartSecs: start,
           clipEndSecs: end,
+          speed: speedOf(c),
         };
       }
     }
@@ -103,7 +111,7 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
  * source time stops at the end of the media (a held frame) if it runs out.
  */
 function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
-  let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs);
+  let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = view.media.find((m) => m.id === c.media);
   if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
   return {
@@ -112,6 +120,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     sourceSecs,
     clipStartSecs: startSecs,
     clipEndSecs: endSecs,
+    speed: speedOf(c),
     opacity,
     blend: c.blend ?? "normal",
     title: c.title ?? null,

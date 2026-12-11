@@ -750,3 +750,39 @@ fn settings_change_frame_size_and_rate_in_one_undo_step() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Project settings"));
     assert_eq!(p.view().settings.width, 1920);
 }
+
+#[test]
+fn speed_changes_length_moves_later_clips_and_scales_edits() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(8)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(8), secs(0), secs(2)).unwrap();
+    // Double speed: the same 8 s of media plays in 4 s, b follows.
+    p.set_clip_speed(&a, 2000).unwrap();
+    let v = p.view();
+    let (_, ca) = v.clip(&a).unwrap();
+    assert_eq!((ca.speed, ca.duration), (2000, secs(4)));
+    assert_eq!(v.clip(&b).unwrap().1.start, secs(4));
+    // Splitting at 1 s on the timeline cuts 2 s into the media.
+    let right = p.split_clip(&a, secs(1)).unwrap();
+    let v = p.view();
+    let (_, cr) = v.clip(&right).unwrap();
+    assert_eq!(
+        (cr.source_in, cr.speed, cr.duration),
+        (secs(12), 2000, secs(3))
+    );
+    // A head trim of 1 s moves 2 s through the media.
+    p.trim_clip(&right, TrimEdge::Head, secs(1)).unwrap();
+    assert_eq!(p.view().clip(&right).unwrap().1.source_in, secs(14));
+    // Tail trims stop where the media runs out, counted at speed: 46 s left = 23 s.
+    assert_eq!(
+        p.trim_clip(&right, TrimEdge::Tail, secs(30)),
+        Err(ProjectError::OutsideSource)
+    );
+    assert_eq!(p.set_clip_speed(&a, 50), Err(ProjectError::InvalidSpeed));
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.undo().unwrap();
+    p.undo().unwrap();
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Speed"));
+    assert_eq!(p.view().clip(&b).unwrap().1.start, secs(8));
+}

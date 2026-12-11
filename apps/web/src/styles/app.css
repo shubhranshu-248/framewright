@@ -311,3 +311,4 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .settings__grid { display: grid; gap: var(--fw-space-2); margin: var(--fw-space-3) 0; }
 .settings .inspector__row { grid-template-columns: 120px minmax(0, 1fr); }
 .settings .settings__size { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }
+.inspector__row--speed { grid-template-columns: 64px minmax(0, 1fr) 64px; }
