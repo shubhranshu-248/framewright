@@ -1,4 +1,4 @@
-import { flicksToSeconds, type Transform, type TransformKey } from "@framewright/engine-wasm";
+import { flicksToSeconds, type LevelKey, type Transform, type TransformKey } from "@framewright/engine-wasm";
 
 const FIELDS = ["x", "y", "scale", "rotation", "cropLeft", "cropRight", "cropTop", "cropBottom"] as const;
 
@@ -27,6 +27,26 @@ export function transformAt(keys: readonly TransformKey[], sourceSecs: number): 
     }
   }
   return keys[keys.length - 1]!.transform;
+}
+
+/**
+ * An opacity or volume value at media time `sourceSecs` from keys sorted by
+ * time: held before the first and after the last, a straight line between.
+ */
+export function levelAt(keys: readonly LevelKey[], sourceSecs: number): number | undefined {
+  if (keys.length === 0) return undefined;
+  const first = keys[0]!;
+  if (sourceSecs <= flicksToSeconds(first.at)) return first.value;
+  for (let i = 1; i < keys.length; i++) {
+    const b = keys[i]!;
+    const tb = flicksToSeconds(b.at);
+    if (sourceSecs <= tb) {
+      const a = keys[i - 1]!;
+      const ta = flicksToSeconds(a.at);
+      return tb > ta ? a.value + (b.value - a.value) * ((sourceSecs - ta) / (tb - ta)) : b.value;
+    }
+  }
+  return keys[keys.length - 1]!.value;
 }
 
 /** A clip's timing, for converting between timeline and media time. */

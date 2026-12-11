@@ -4,6 +4,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
+import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { titleLook } from "../../player/title";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
@@ -33,8 +34,10 @@ export function Inspector() {
   const [fadeOut, setFadeOut] = useState("0");
   const [dissolve, setDissolve] = useState("0");
   useEffect(() => setDissolve(flicksToSeconds(clip?.dissolve ?? 0).toFixed(2)), [clip?.id, clip?.dissolve]);
-  useEffect(() => setOpacity(Math.round((clip?.opacity ?? 1000) / 10)), [clip?.id, clip?.opacity]);
-  useEffect(() => setDb((clip?.volumeMb ?? 0) / 100), [clip?.id, clip?.volumeMb]);
+  const opKeys = useLevelKeys(clip, "opacity");
+  const volKeys = useLevelKeys(clip, "volume");
+  useEffect(() => setOpacity(Math.round(opKeys.value / 10)), [clip?.id, opKeys.value]);
+  useEffect(() => setDb(volKeys.value / 100), [clip?.id, volKeys.value]);
   useEffect(() => {
     setFadeIn(flicksToSeconds(clip?.fadeIn ?? 0).toFixed(2));
     setFadeOut(flicksToSeconds(clip?.fadeOut ?? 0).toFixed(2));
@@ -56,10 +59,12 @@ export function Inspector() {
     }
   };
   const commitOpacity = () => {
-    if (Math.round(clip.opacity / 10) !== opacity) tryEdit(() => session()?.setClipOpacity(clip.id, opacity * 10));
+    if (Math.round(opKeys.value / 10) === opacity) return;
+    commitLevel(clip, "opacity", opKeys, opacity * 10, () => session()?.setClipOpacity(clip.id, opacity * 10), tryEdit);
   };
   const commitDb = () => {
-    if (Math.round(db * 100) !== clip.volumeMb) tryEdit(() => session()?.setClipVolume(clip.id, Math.round(db * 100)));
+    const mb = Math.round(db * 100);
+    commitLevel(clip, "volume", volKeys, mb, () => session()?.setClipVolume(clip.id, mb), tryEdit);
   };
   const commitFades = () => {
     const fi = Math.max(0, Number(fadeIn) || 0);
@@ -109,6 +114,7 @@ export function Inspector() {
               onBlur={commitOpacity}
             />
             <output className="timecode">{opacity}%</output>
+            <LevelKeyButtons clip={clip} level="opacity" state={opKeys} value={opacity * 10} onEdit={tryEdit} />
           </label>
           <label className="inspector__row">
             <span>Blend</span>
@@ -139,11 +145,12 @@ export function Inspector() {
             onBlur={commitDb}
             onDoubleClick={() => {
               setDb(0);
-              if (clip.volumeMb !== 0) tryEdit(() => session()?.setClipVolume(clip.id, 0));
+              commitLevel(clip, "volume", volKeys, 0, () => session()?.setClipVolume(clip.id, 0), tryEdit);
             }}
             title="Double-click to reset to 0 dB"
           />
           <output className="timecode">{formatDb(db)}</output>
+          <LevelKeyButtons clip={clip} level="volume" state={volKeys} value={Math.round(db * 100)} onEdit={tryEdit} />
         </label>
       ) : null}
       <div className="inspector__row inspector__row--fades">

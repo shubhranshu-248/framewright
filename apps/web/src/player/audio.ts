@@ -1,5 +1,6 @@
 import type { AudioBufferSink } from "mediabunny";
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
+import { timelineAt } from "./keyframes";
 import { fadeLevel, speedOf } from "./resolve";
 
 /**
@@ -23,6 +24,8 @@ export interface AudioClip {
   trackGain: number;
   /** Source seconds per timeline second; the pitch follows it, like tape. */
   speed: number;
+  /** Volume keyframes at timeline seconds, in millibels; they replace `gain` when present. */
+  volumeKeys?: { t: number; mb: number }[];
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
@@ -68,6 +71,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
         speed,
+        ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
       });
     });
   }
@@ -90,6 +94,7 @@ export function dbToGain(db: number): number {
  * (the playhead when playback started). Shared by playback and export.
  */
 export function automateClipGain(param: AudioParam, clip: AudioClip, ctxAt: (t: number) => number, from: number): void {
+  if (clip.volumeKeys?.length) return automateKeyedGain(param, clip, ctxAt, from);
   const end = clip.startSecs + clip.durationSecs;
   const level = (t: number) => clip.gain * fadeLevel(clip.startSecs, clip.durationSecs, clip.fadeInSecs, clip.fadeOutSecs, t);
   const t0 = Math.max(from, clip.startSecs);
@@ -101,6 +106,44 @@ export function automateClipGain(param: AudioParam, clip: AudioClip, ctxAt: (t: 
     if (outStart > t0) param.setValueAtTime(level(outStart), ctxAt(outStart));
     param.linearRampToValueAtTime(0, ctxAt(end));
   }
+}
+
+/** Steps between two volume keys: dB moves in a straight line, so gain bends; 20 ms segments follow it closely. */
+const KEY_STEP_SECS = 0.02;
+
+function automateKeyedGain(param: AudioParam, clip: AudioClip, ctxAt: (t: number) => number, from: number): void {
+  const keys = clip.volumeKeys!;
+  const end = clip.startSecs + clip.durationSecs;
+  const t0 = Math.max(from, clip.startSecs);
+  if (t0 >= end) return;
+  const level = (t: number) =>
+    gainOfKeys(keys, t) * fadeLevel(clip.startSecs, clip.durationSecs, clip.fadeInSecs, clip.fadeOutSecs, t);
+  const points = new Set<number>([t0, end]);
+  if (clip.fadeInSecs > 0) points.add(clip.startSecs + clip.fadeInSecs);
+  if (clip.fadeOutSecs > 0) points.add(end - clip.fadeOutSecs);
+  for (let i = 0; i < keys.length; i++) {
+    const a = keys[i]!;
+    const b = keys[i + 1];
+    points.add(a.t);
+    if (b && b.mb !== a.mb) for (let t = a.t + KEY_STEP_SECS; t < b.t; t += KEY_STEP_SECS) points.add(t);
+  }
+  const times = [...points].filter((t) => t >= t0 && t <= end).sort((a, b) => a - b);
+  param.setValueAtTime(level(times[0]!), ctxAt(times[0]!));
+  for (const t of times.slice(1)) param.linearRampToValueAtTime(t === end && clip.fadeOutSecs > 0 ? 0 : level(t), ctxAt(t));
+}
+
+/** Volume keys (timeline seconds, millibels) as linear gain at `t`: dB in a straight line between keys. */
+export function gainOfKeys(keys: readonly { t: number; mb: number }[], t: number): number {
+  if (t <= keys[0]!.t) return dbToGain(keys[0]!.mb / 100);
+  for (let i = 1; i < keys.length; i++) {
+    const b = keys[i]!;
+    if (t <= b.t) {
+      const a = keys[i - 1]!;
+      const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+      return dbToGain((a.mb + (b.mb - a.mb) * f) / 100);
+    }
+  }
+  return dbToGain(keys[keys.length - 1]!.mb / 100);
 }
 
 export interface Slot {

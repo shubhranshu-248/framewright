@@ -114,6 +114,15 @@ export interface TransformKey {
   transform: Transform;
 }
 
+/** A single-number keyframe at a time in the clip's media (flicks). */
+export interface LevelKey {
+  at: Flicks;
+  /** Opacity in thousandths, or volume in millibels. */
+  value: number;
+}
+
+export type Level = "opacity" | "volume";
+
 export type DissolveKind = "cross" | "black" | "white";
 
 export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
@@ -164,6 +173,10 @@ export interface ClipView {
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
   transformKeys?: TransformKey[];
+  /** Opacity keyframes (thousandths) at media times; empty = fixed opacity. Older views may omit it. */
+  opacityKeys?: LevelKey[];
+  /** Volume keyframes (millibels) at media times; empty = fixed volume. Older views may omit it. */
+  volumeKeys?: LevelKey[];
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
 }
@@ -241,6 +254,8 @@ export interface ProjectCore {
   setClipSpeed(clip: string, speed: number): void;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
+  setLevelKey(clip: string, level: string, at: number, value: number): void;
+  deleteLevelKey(clip: string, level: string, at?: number): void;
   pasteClips(items: string): string;
   setDissolveKind(clip: string, kind: string): void;
   renameTrack(track: string, name: string): void;

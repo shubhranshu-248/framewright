@@ -150,6 +150,12 @@ pub struct ClipView {
     /// media time so trims, splits and speed changes leave them on the same
     /// moments of the picture.
     pub transform_keys: Vec<TransformKey>,
+    /// Animated opacity (thousandths) at times in the clip's media, sorted.
+    /// Empty means the fixed `opacity` applies.
+    pub opacity_keys: Vec<LevelKey>,
+    /// Animated volume (millibels) at times in the clip's media, sorted.
+    /// Empty means the fixed `volume_mb` applies.
+    pub volume_keys: Vec<LevelKey>,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
 }
@@ -313,6 +319,47 @@ pub struct Transform {
     pub crop_right: i32,
     pub crop_top: i32,
     pub crop_bottom: i32,
+}
+
+/// Which single-number property a level keyframe animates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// Thousandths, 0..=OPACITY_FULL.
+    Opacity,
+    /// Millibels, VOLUME_MIN_MB..=VOLUME_MAX_MB.
+    Volume,
+}
+
+impl Level {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "opacity" => Some(Self::Opacity),
+            "volume" => Some(Self::Volume),
+            _ => None,
+        }
+    }
+
+    /// The stored field name.
+    pub fn field(self) -> &'static str {
+        match self {
+            Self::Opacity => "op_keys",
+            Self::Volume => "vol_keys",
+        }
+    }
+
+    pub fn is_valid(self, value: i32) -> bool {
+        match self {
+            Self::Opacity => (0..=i32::from(OPACITY_FULL)).contains(&value),
+            Self::Volume => (VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&value),
+        }
+    }
+}
+
+/// One keyframe of a single number, at a time in the clip's media.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LevelKey {
+    pub at: Flicks,
+    pub value: i32,
 }
 
 /// One transform keyframe, at a time in the clip's media.
