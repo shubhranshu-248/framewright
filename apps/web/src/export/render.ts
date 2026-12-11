@@ -1,0 +1,253 @@
+import {
+  ALL_FORMATS,
+  AudioBufferSink,
+  AudioBufferSource,
+  BlobSource,
+  BufferTarget,
+  CanvasSink,
+  CanvasSource,
+  Input,
+  Mp4OutputFormat,
+  Output,
+  QUALITY_HIGH,
+  QUALITY_MEDIUM,
+  QUALITY_VERY_HIGH,
+  StreamTarget,
+  canEncodeAudio,
+  canEncodeVideo,
+  type StreamTargetChunk,
+  type WrappedCanvas,
+} from "mediabunny";
+import type { ProjectView } from "@framewright/engine-wasm";
+import { createCompositor, type Compositor, type Layer } from "../player/compositor";
+import { audioClipsFrom, slotFor } from "../player/audio";
+import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
+
+/**
+ * Export (P4-01): every frame of the timeline is decoded from the original
+ * files at project resolution, blended by the same compositor as the viewer,
+ * and encoded with the hardware encoder through WebCodecs. The sound of all
+ * clips is mixed offline (OfflineAudioContext) and encoded as AAC. Nothing
+ * leaves the device (R4).
+ */
+export type ExportQuality = "medium" | "high" | "very-high";
+
+export interface ExportOptions {
+  quality: ExportQuality;
+  /** Write here (a file the user picked) instead of building a Blob. */
+  writable?: WritableStream<StreamTargetChunk>;
+  /** 0..1 */
+  onProgress?: (fraction: number, note: string) => void;
+  signal?: AbortSignal;
+}
+
+export interface ExportResult {
+  blob: Blob | null;
+  frames: number;
+  seconds: number;
+  /** Clips that had to use their proxy because the original was not open. */
+  usedProxies: number;
+  codec: string;
+  audioCodec: string | null;
+  /** The timeline has sound but this device has no audio encoder. */
+  silent: boolean;
+}
+
+export type ExportSource = (fingerprint: string) => Promise<{ blob: Blob; proxy: boolean } | null>;
+
+export class ExportCancelledError extends Error {
+  override name = "ExportCancelledError";
+}
+
+const QUALITY = { medium: QUALITY_MEDIUM, high: QUALITY_HIGH, "very-high": QUALITY_VERY_HIGH } as const;
+
+interface Opened {
+  input: Input;
+  video: { width: number; height: number; track: Awaited<ReturnType<Input["getPrimaryVideoTrack"]>> } | null;
+  audio: AudioBufferSink | null;
+  proxy: boolean;
+}
+
+/** Decoded frames of one clip, walked forward in step with export time. */
+interface Walker {
+  it: AsyncGenerator<WrappedCanvas, void, unknown>;
+  current: WrappedCanvas | null;
+  next: WrappedCanvas | null;
+  done: boolean;
+}
+
+export async function exportTimeline(view: ProjectView, source: ExportSource, opts: ExportOptions): Promise<ExportResult> {
+  const fps = view.fpsNum / view.fpsDen;
+  const end = timelineEnd(view);
+  if (!(end > 0)) throw new Error("the timeline is empty");
+  const frames = Math.ceil(end * fps - 1e-6);
+  const { width, height } = view;
+  const codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
+  if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
+  const check = () => {
+    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
+  };
+
+  // Open each file once.
+  const opened = new Map<string, Promise<Opened | null>>();
+  const fpOf = new Map(view.media.map((m) => [m.id, m.fingerprint]));
+  const open = (mediaId: string) => {
+    let p = opened.get(mediaId);
+    if (!p) {
+      p = (async () => {
+        const fp = fpOf.get(mediaId);
+        const src = fp ? await source(fp) : null;
+        if (!src) return null;
+        const input = new Input({ source: new BlobSource(src.blob), formats: ALL_FORMATS });
+        const v = await input.getPrimaryVideoTrack();
+        const a = await input.getPrimaryAudioTrack();
+        return {
+          input,
+          video: v && (await v.canDecode()) ? { width: v.displayWidth, height: v.displayHeight, track: v } : null,
+          audio: a && (await a.canDecode()) ? new AudioBufferSink(a) : null,
+          proxy: src.proxy,
+        };
+      })();
+      opened.set(mediaId, p);
+    }
+    return p;
+  };
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const compositor: Compositor = await createCompositor(canvas);
+  const buffer = opts.writable ? null : new BufferTarget();
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: opts.writable ? false : "in-memory" }),
+    target: buffer ?? new StreamTarget(opts.writable!, { chunked: true }),
+  });
+  const video = new CanvasSource(canvas, { codec, bitrate: QUALITY[opts.quality], keyFrameInterval: 2 });
+  output.addVideoTrack(video, { frameRate: fps });
+  const clips = audioClipsFrom(view, 0);
+  // AAC plays everywhere; Chromium builds without it get Opus, which MP4 also carries.
+  const audioCodec =
+    clips.length === 0
+      ? null
+      : (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: 192_000 }))
+        ? "aac"
+        : (await canEncodeAudio("opus", { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: 160_000 }))
+          ? "opus"
+          : null;
+  const audio = audioCodec ? new AudioBufferSource({ codec: audioCodec, bitrate: audioCodec === "aac" ? 192_000 : 160_000 }) : null;
+  if (audio) output.addAudioTrack(audio);
+
+  const walkers = new Map<string, Walker>();
+  try {
+    await output.start();
+
+    // Sound first: it is quick, and a failure there should not waste a long video encode.
+    if (audio) {
+      opts.onProgress?.(0, "Mixing sound");
+      const mixed = await mixAudio(view, clips, end, open, check);
+      await audio.add(mixed);
+      audio.close();
+    }
+
+    for (let i = 0; i < frames; i++) {
+      check();
+      const t = i / fps;
+      const hits = videoLayersAt(view, t);
+      const live = new Set(hits.map((h) => h.clipId));
+      for (const [id, w] of walkers) {
+        if (!live.has(id)) {
+          void w.it.return();
+          walkers.delete(id);
+        }
+      }
+      const layers: Layer[] = [];
+      for (const hit of hits) {
+        const frame = await frameFor(hit, walkers, open, width, height);
+        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend });
+      }
+      compositor.render(layers);
+      await video.add(t, 1 / fps);
+      if (i % 5 === 0) opts.onProgress?.(i / frames, `Frame ${i + 1} of ${frames}`);
+    }
+    video.close();
+    opts.onProgress?.(1, "Finishing the file");
+    await output.finalize();
+    let usedProxies = 0;
+    for (const p of opened.values()) if ((await p)?.proxy) usedProxies++;
+    return {
+      blob: buffer?.buffer ? new Blob([buffer.buffer], { type: "video/mp4" }) : null,
+      frames,
+      seconds: end,
+      usedProxies,
+      codec,
+      audioCodec,
+      silent: clips.length > 0 && !audioCodec,
+    };
+  } catch (e) {
+    await output.cancel().catch(() => {});
+    throw e;
+  } finally {
+    for (const w of walkers.values()) void w.it.return();
+    compositor.dispose();
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
+/** The clip's frame for this export time: the newest decoded frame not after it. */
+async function frameFor(
+  hit: LayerHit,
+  walkers: Map<string, Walker>,
+  open: (mediaId: string) => Promise<Opened | null>,
+  width: number,
+  height: number,
+): Promise<WrappedCanvas | null> {
+  let w = walkers.get(hit.clipId);
+  if (!w) {
+    const o = await open(hit.mediaId);
+    if (!o?.video?.track) return null;
+    // Scale to the project frame, keeping the picture's shape.
+    const sink = new CanvasSink(o.video.track, { width, height, fit: "contain", poolSize: 3 });
+    w = { it: sink.canvases(hit.sourceSecs), current: null, next: null, done: false };
+    walkers.set(hit.clipId, w);
+  }
+  const eps = 1e-4;
+  for (;;) {
+    if (!w.next && !w.done) {
+      const r = await w.it.next();
+      if (r.done) w.done = true;
+      else w.next = r.value;
+    }
+    if (w.next && (w.next.timestamp <= hit.sourceSecs + eps || !w.current)) {
+      w.current = w.next;
+      w.next = null;
+      continue;
+    }
+    return w.current;
+  }
+}
+
+/** Mix every clip's sound into one stereo buffer at the project rate. */
+async function mixAudio(
+  view: ProjectView,
+  clips: ReturnType<typeof audioClipsFrom>,
+  end: number,
+  open: (mediaId: string) => Promise<Opened | null>,
+  check: () => void,
+): Promise<AudioBuffer> {
+  const rate = view.sampleRate;
+  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * rate)), rate);
+  for (const clip of clips) {
+    const o = await open(clip.mediaId);
+    if (!o?.audio) continue;
+    for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs)) {
+      check();
+      const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
+      if (!slot) continue;
+      const node = ctx.createBufferSource();
+      node.buffer = block.buffer;
+      node.connect(ctx.destination);
+      node.start(slot.when, slot.offset, slot.duration);
+    }
+  }
+  return ctx.startRendering();
+}
