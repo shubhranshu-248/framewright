@@ -5,6 +5,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
 import {
   contentHeight,
@@ -68,6 +69,36 @@ export function Timeline() {
   const [width, setWidth] = useState(0);
 
   const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
+  const tm = useTimelineMedia();
+  const pictures = useMemo(() => {
+    const strips = new Map<string, NonNullable<(typeof tm.strips)[string]>>();
+    const peaks = new Map<string, Uint8Array>();
+    for (const m of view?.media ?? []) {
+      const st = tm.strips[m.fingerprint];
+      const pk = tm.peaks[m.fingerprint];
+      if (st) strips.set(m.id, st);
+      if (pk) peaks.set(m.id, pk);
+    }
+    return { strips, peaks };
+  }, [view, tm]);
+
+  // Build pictures and waveforms for media that is on the timeline.
+  useEffect(() => {
+    if (!view) return;
+    const used = new Map<string, { video: boolean; audio: boolean }>();
+    for (const t of view.tracks) {
+      for (const c of t.clips) {
+        const u = used.get(c.media) ?? { video: false, audio: false };
+        if (t.kind === "video") u.video = true;
+        else u.audio = true;
+        used.set(c.media, u);
+      }
+    }
+    for (const m of view.media) {
+      const u = used.get(m.id);
+      if (u) requestTimelineMedia(m.fingerprint, { ...u, durationSecs: flicksToSeconds(m.duration) });
+    }
+  }, [view]);
   const height = view ? contentHeight(view) : 0;
 
   // Track the lane width.
@@ -97,10 +128,10 @@ export function Timeline() {
       if (!ctx) return;
       theme.current ??= readTheme(el);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(ctx, { view, vp, width, height, selected, target, names, ghost, snapAt }, theme.current);
+      draw(ctx, { view, vp, width, height, selected, target, names, ghost, snapAt, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, target, names, ghost, snapAt]);
+  }, [view, vp, width, height, selected, target, names, ghost, snapAt, pictures]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {

@@ -307,3 +307,39 @@ fn opacity_and_blend_are_undoable_and_saved() {
     assert_eq!(p.undo().unwrap().as_deref(), Some("Opacity"));
     assert_eq!(clip(&p).opacity, OPACITY_FULL);
 }
+
+#[test]
+fn split_cuts_at_the_playhead_and_undoes_in_one_step() {
+    use fw_project::BlendMode;
+    let mut p = Project::new(&ProjectSettings::default());
+    let m = p
+        .add_media(&MediaInfo {
+            name: "a.mp4".into(),
+            fingerprint: "v1:aa".into(),
+            duration: Flicks::ONE_SECOND * 10,
+            has_video: true,
+            has_audio: false,
+        })
+        .unwrap();
+    let t = p.add_track(TrackKind::Video, "V1").unwrap();
+    let s = Flicks::ONE_SECOND;
+    let c = p.insert_clip(&t, &m, s, s * 2, s * 4).unwrap();
+    p.set_clip_blend(&c, BlendMode::Add).unwrap();
+    let before = p.view();
+
+    assert_eq!(p.split_clip(&c, s), Err(ProjectError::SplitOutside));
+    assert_eq!(p.split_clip(&c, s * 5), Err(ProjectError::SplitOutside));
+    let r = p.split_clip(&c, s * 2).unwrap();
+    let v = p.view();
+    let (_, left) = v.clip(&c).unwrap();
+    let (_, right) = v.clip(&r).unwrap();
+    assert_eq!((left.start, left.source_in, left.duration), (s, s * 2, s));
+    assert_eq!(
+        (right.start, right.source_in, right.duration),
+        (s * 2, s * 3, s * 3)
+    );
+    assert_eq!(right.blend, BlendMode::Add);
+
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Split clip"));
+    assert_eq!(p.view(), before);
+}

@@ -16,6 +16,20 @@ function withClip() {
 }
 
 describe("ProjectSession over the real engine", () => {
+  it("splits a clip at a time and finds clips under the playhead", () => {
+    const { s, clip } = withClip();
+    expect(s.clipsAt(4 * S)).toEqual([{ clip, track: s.view().tracks[0]!.id }]);
+    const right = s.splitClip(clip, 4 * S);
+    const clips = s.view().tracks[0]!.clips;
+    expect(clips.map((c) => [c.id, c.start, c.sourceIn, c.duration])).toEqual([
+      [clip, 0, 0, 4 * S],
+      [right, 4 * S, 4 * S, 6 * S],
+    ]);
+    expect(s.clipsAt(4 * S)).toEqual([]);
+    expect(() => s.splitClip(clip, 0)).toThrow(EditError);
+    expect(s.undo()).toBe("Split clip");
+  });
+
   it("creates a project with the given settings", () => {
     const s = ProjectSession.create(factory, { name: "Trip", fpsNum: 25 });
     const v = s.view();

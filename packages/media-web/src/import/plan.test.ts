@@ -22,3 +22,16 @@ describe("proxy frame rate", () => {
     expect(proxyFrameRate(0)).toBe(30);
   });
 });
+
+describe("waveform peaks", () => {
+  it("keeps the loudest sample of any channel per bucket", async () => {
+    const { foldPeaks } = await import("./peaks");
+    const out = new Uint8Array(4);
+    // 4 samples at 4 Hz with 2 peaks per second: buckets 0 and 1 of second 0.
+    foldPeaks(out, [new Float32Array([0.1, -0.5, 0.2, 0]), new Float32Array([0, 0, -1, 0.3])], 4, 0, 2);
+    expect([...out]).toEqual([128, 255, 0, 0]);
+    // A later block starting at 1 s lands in buckets 2 and 3.
+    foldPeaks(out, [new Float32Array([0.25, 0, 0, 0.5])], 4, 1, 2);
+    expect([...out]).toEqual([128, 255, 64, 128]);
+  });
+});

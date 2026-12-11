@@ -1,4 +1,5 @@
-import type { ProjectView } from "@framewright/engine-wasm";
+import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
+import { frameAt, type Filmstrip } from "../state/timeline-media";
 import { ROW_H, RULER_H, rows, rulerStep, span, xOf, type Viewport } from "./layout";
 
 /**
@@ -62,7 +63,12 @@ export interface Scene {
   ghost: Ghost | null;
   /** A snap line to show while dragging, in seconds. */
   snapAt: number | null;
+  /** Pictures and waveforms by media id, when built. */
+  strips?: ReadonlyMap<string, Filmstrip>;
+  peaks?: ReadonlyMap<string, Uint8Array>;
 }
+
+const PEAK_RATE = 100;
 
 export function formatRulerLabel(secs: number, step: number, fps: number): string {
   const whole = Math.floor(secs + 1e-6);
@@ -122,6 +128,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         selected: clip.id === scene.selected,
         faded: moving,
         width,
+        sourceIn: flicksToSeconds(clip.sourceIn),
+        pxPerSec: vp.pxPerSec,
+        strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
+        peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
       });
     }
   }
@@ -169,6 +179,11 @@ interface ClipBox {
   selected: boolean;
   faded: boolean;
   width: number;
+  /** Seconds into the file at the clip's left edge. */
+  sourceIn: number;
+  pxPerSec: number;
+  strip?: Filmstrip | undefined;
+  peaks?: Uint8Array | undefined;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
@@ -182,6 +197,8 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.globalAlpha *= 0.32;
   ctx.fillRect(x, y, w, h);
   ctx.globalAlpha = b.faded ? 0.35 : 1;
+  if (b.strip) drawStrip(ctx, b, x, w, y + 3, h - 4);
+  if (b.peaks) drawPeaks(ctx, b, x, w, y + 3, h - 4);
   ctx.fillStyle = b.colour;
   ctx.fillRect(x, y, w, 3);
   ctx.strokeStyle = b.selected ? theme.accent : b.colour;
@@ -192,18 +209,67 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
     ctx.beginPath();
     ctx.rect(x + 4, y, w - 8, h);
     ctx.clip();
-    ctx.fillStyle = theme.text;
     ctx.font = `12px ${theme.ui}`;
     ctx.textBaseline = "middle";
     const textX = Math.max(x, 0) + 6;
-    ctx.fillText(b.label, textX, y + h / 2 + 1);
+    const textY = b.strip || b.peaks ? y + 11 : y + h / 2 + 1;
+    if (b.strip || b.peaks) {
+      // Keep the name readable over pictures.
+      const tw = Math.min(ctx.measureText(b.label).width + 8, w - 4);
+      ctx.fillStyle = "rgba(22,24,27,0.7)";
+      ctx.fillRect(textX - 4, textY - 8, tw, 16);
+    }
+    ctx.fillStyle = theme.text;
+    ctx.fillText(b.label, textX, textY);
     if (b.badge) {
       ctx.fillStyle = theme.muted;
       ctx.font = `10px ${theme.mono}`;
       const bw = ctx.measureText(b.badge).width;
-      if (w > bw + ctx.measureText(b.label).width + 24) ctx.fillText(b.badge, x + w - bw - 6, y + h / 2 + 1);
+      if (w > bw + ctx.measureText(b.label).width + 24) ctx.fillText(b.badge, x + w - bw - 6, textY);
     }
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Tile the clip with frames from its own source range. */
+function drawStrip(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: number, y: number, h: number): void {
+  const strip = b.strip!;
+  const tw = Math.max(8, h * strip.aspect);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  // Tiles are anchored to the clip's start so they do not swim on scroll.
+  const first = Math.max(0, Math.floor((Math.max(0, x) - b.x0) / tw));
+  for (let i = first; b.x0 + i * tw < Math.min(b.width, b.x1); i++) {
+    const tx = b.x0 + i * tw;
+    const secs = b.sourceIn + (tx + tw / 2 - b.x0) / b.pxPerSec;
+    const frame = frameAt(strip, secs);
+    if (frame) ctx.drawImage(frame, tx, y, tw, h);
+  }
+  ctx.restore();
+}
+
+/** One bar per pixel column: the loudest peak in that slice of time. */
+function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: number, y: number, h: number): void {
+  const peaks = b.peaks!;
+  const mid = y + h / 2;
+  ctx.fillStyle = b.colour;
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * 0.85;
+  const from = Math.max(0, Math.floor(x));
+  const to = Math.min(b.width, Math.ceil(x + w));
+  for (let px = from; px < to; px++) {
+    const s0 = b.sourceIn + (px - b.x0) / b.pxPerSec;
+    const s1 = s0 + 1 / b.pxPerSec;
+    let i0 = Math.floor(s0 * PEAK_RATE);
+    const i1 = Math.max(i0 + 1, Math.ceil(s1 * PEAK_RATE));
+    let m = 0;
+    for (; i0 < i1 && i0 < peaks.length; i0++) if (i0 >= 0 && peaks[i0]! > m) m = peaks[i0]!;
+    // Square root lifts quiet passages so speech stays visible.
+    const bh = Math.max(1, Math.sqrt(m / 255) * h);
+    ctx.fillRect(px, mid - bh / 2, 1, bh);
+  }
+  ctx.globalAlpha = prev;
 }
