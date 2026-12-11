@@ -230,6 +230,8 @@ export interface TrackView {
   eq?: [number, number, number];
   /** Voice compressor on. */
   compressor?: boolean;
+  /** Clean-up on: rumble cut and a gate that lowers noise between words. */
+  clean?: boolean;
   clips: ClipView[];
 }
 
@@ -318,7 +320,7 @@ export interface ProjectCore {
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
-  setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean): void;
+  setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean, clean: boolean): void;
   addMarker(at: number, name: string): string;
   setMarker(id: string, at: number, name: string): void;
   deleteMarker(id: string): void;

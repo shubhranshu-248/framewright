@@ -178,10 +178,11 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
   const key = saved.join(",");
   useEffect(() => setEq(track.eq ?? [0, 0, 0]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const comp = !!track.compressor;
-  const commit = (next: [number, number, number], compressor: boolean) => {
-    if (next.join(",") === key && compressor === comp) return;
+  const clean = !!track.clean;
+  const commit = (next: [number, number, number], compressor: boolean, cleanUp = clean) => {
+    if (next.join(",") === key && compressor === comp && cleanUp === clean) return;
     try {
-      useProject.getState().session?.setTrackFx(track.id, next, compressor);
+      useProject.getState().session?.setTrackFx(track.id, next, compressor, cleanUp);
     } catch (e) {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }
@@ -190,7 +191,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
     const next = [...eq] as [number, number, number];
     next[i] = v;
     setEq(next);
-    player.current?.setTrackFx(track.id, { eq: next, compressor: comp });
+    player.current?.setTrackFx(track.id, { eq: next, compressor: comp, clean });
   };
   return (
     <div className="eq" role="group" aria-label={`${track.name} EQ`}>
@@ -211,7 +212,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
               const next = [...eq] as [number, number, number];
               next[i] = 0;
               setEq(next);
-              player.current?.setTrackFx(track.id, { eq: next, compressor: comp });
+              player.current?.setTrackFx(track.id, { eq: next, compressor: comp, clean });
               commit(next, comp);
             }}
           />
@@ -221,6 +222,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
           </output>
         </label>
       ))}
+      <div className="eq__switches">
       <button
         type="button"
         className="tl__switch eq__comp"
@@ -228,12 +230,26 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
         aria-label={`${track.name} voice compressor`}
         title="Voice compressor: evens out loud and quiet words (4:1 above -24 dB)"
         onClick={() => {
-          player.current?.setTrackFx(track.id, { eq, compressor: !comp });
+          player.current?.setTrackFx(track.id, { eq, compressor: !comp, clean });
           commit(eq, !comp);
         }}
       >
         Comp
       </button>
+      <button
+        type="button"
+        className="tl__switch eq__comp"
+        aria-pressed={clean}
+        aria-label={`${track.name} clean up`}
+        title="Clean up: cuts rumble below 80 Hz and turns background noise down between words (up to 18 dB)"
+        onClick={() => {
+          player.current?.setTrackFx(track.id, { eq, compressor: comp, clean: !clean });
+          commit(eq, comp, !clean);
+        }}
+      >
+        Clean
+      </button>
+      </div>
     </div>
   );
 }

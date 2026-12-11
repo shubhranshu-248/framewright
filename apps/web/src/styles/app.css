@@ -363,4 +363,6 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .eq__band { display: grid; grid-template-columns: 30px 1fr; align-items: center; font-size: var(--fw-size-xs); color: var(--fw-text-muted); }
 .eq__band input { width: 100%; min-width: 0; accent-color: var(--fw-accent); }
 .eq__band output { grid-column: 2; text-align: right; font-size: 10px; }
-.eq__comp { width: auto; padding: 0 8px; justify-self: center; }
+.eq__switches { display: flex; gap: 4px; justify-content: center; }
+.eq__comp { width: auto; padding: 0 8px; }
+.eq__comp[aria-pressed="true"] { background: var(--fw-accent); }

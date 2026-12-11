@@ -960,6 +960,7 @@ fn track_eq_and_compressor_are_saved_and_undone() {
         eq_mid: 200,
         eq_high: 600,
         compressor: true,
+        clean: true,
     };
     p.set_track_fx(&t, &fx).unwrap();
     assert_eq!(p.view().track(&t).unwrap().fx, fx);

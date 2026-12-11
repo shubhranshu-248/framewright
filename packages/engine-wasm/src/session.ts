@@ -158,9 +158,9 @@ export class ProjectSession {
   }
 
   /** Track fader in millibels (-6000..1200). */
-  /** Track EQ in millibels per band (low shelf, mid, high shelf) and the voice compressor. */
-  setTrackFx(track: string, eq: [number, number, number], compressor: boolean): void {
-    this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], compressor));
+  /** Track EQ in millibels per band (low shelf, mid, high shelf), the voice compressor and clean-up. */
+  setTrackFx(track: string, eq: [number, number, number], compressor: boolean, clean = false): void {
+    this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], compressor, clean));
   }
 
   setTrackVolume(track: string, millibels: number): void {
