@@ -46,6 +46,10 @@ pub enum ProjectError {
     InvalidGrade,
     #[error("a position, size, rotation or crop value is out of range")]
     InvalidTransform,
+    #[error(
+        "project settings need a name, an even frame size from 16 to 8192 and a frame rate from 1 to 240 fps"
+    )]
+    InvalidSettings,
     #[error("there is no clip right after this one to roll into")]
     NoCut,
     #[error("no marker with id {0}")]
@@ -748,6 +752,38 @@ impl Project {
             Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Ok(m),
             _ => Err(ProjectError::UnknownClip(clip.to_string())),
         }
+    }
+
+    /// Change the project's name, frame size and frame rate (one undo step).
+    /// The sample rate stays as it was. Clips keep their times: positions
+    /// are in flicks, not frames.
+    pub fn set_settings(&mut self, settings: &ProjectSettings) -> Result<()> {
+        let name = settings.name.trim();
+        let size_ok = |v: u32| (16..=8192).contains(&v) && v % 2 == 0;
+        let fps_ok = settings.fps_den >= 1
+            && settings.fps_den <= 1001
+            && settings.fps_num >= settings.fps_den
+            && u64::from(settings.fps_num) <= 240 * u64::from(settings.fps_den);
+        if name.is_empty()
+            || name.chars().count() > 120
+            || !size_ok(settings.width)
+            || !size_ok(settings.height)
+            || !fps_ok
+        {
+            return Err(ProjectError::InvalidSettings);
+        }
+        let meta = self.doc.get_map("meta");
+        meta.insert("name", name).map_err(corrupt)?;
+        meta.insert("fps_num", i64::from(settings.fps_num))
+            .map_err(corrupt)?;
+        meta.insert("fps_den", i64::from(settings.fps_den))
+            .map_err(corrupt)?;
+        meta.insert("width", i64::from(settings.width))
+            .map_err(corrupt)?;
+        meta.insert("height", i64::from(settings.height))
+            .map_err(corrupt)?;
+        self.commit("Project settings");
+        Ok(())
     }
 
     /// A plain snapshot of the project for the UI and renderer.

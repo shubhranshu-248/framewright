@@ -142,6 +142,11 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackVolume(track, millibels));
   }
 
+  /** Rename the project and change its frame size and rate (sample rate stays). */
+  setSettings(s: Pick<ProjectSettings, "name" | "fpsNum" | "fpsDen" | "width" | "height">): void {
+    this.edit(() => this.core.setSettings(s.name, s.fpsNum, s.fpsDen, s.width, s.height));
+  }
+
   /** Position, size, rotation and crop; pass IDENTITY_TRANSFORM to reset. */
   setClipTransform(clip: string, transform: Transform): void {
     this.edit(() => this.core.setClipTransform(clip, JSON.stringify(transform)));

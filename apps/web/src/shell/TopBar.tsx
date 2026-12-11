@@ -5,6 +5,7 @@ import { markSwitchStart } from "../perf/switch-timer";
 import markUrl from "./mark.svg";
 import { useShortcutsHelp } from "./ShortcutsHelp";
 import { useProjectView } from "../state/project";
+import { useProjectSettings } from "./ProjectSettings";
 
 export function goToPage(page: PageId, startedAt?: number): void {
   const view = useView.getState();
@@ -43,7 +44,9 @@ export function TopBar() {
     <header className="topbar">
       <div className="topbar__project">
         <img className="topbar__mark" src={markUrl} alt="Framewright" />
-        <span className="topbar__name">{projectName}</span>
+        <button type="button" className="topbar__name" title="Project settings" onClick={() => useProjectSettings.getState().set(true)}>
+          {projectName}
+        </button>
         <span className="topbar__saved">Saved</span>
       </div>
 

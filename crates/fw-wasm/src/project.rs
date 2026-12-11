@@ -53,6 +53,29 @@ impl WasmProject {
         }
     }
 
+    /// Change name, frame size and frame rate; the sample rate is kept.
+    #[wasm_bindgen(js_name = setSettings)]
+    pub fn set_settings(
+        &mut self,
+        name: &str,
+        fps_num: u32,
+        fps_den: u32,
+        width: u32,
+        height: u32,
+    ) -> Result<(), JsError> {
+        let sample_rate = self.inner.view().settings.sample_rate;
+        self.inner
+            .set_settings(&ProjectSettings {
+                name: name.to_string(),
+                fps_num,
+                fps_den,
+                width,
+                height,
+                sample_rate,
+            })
+            .map_err(err)
+    }
+
     /// Open a project saved with `toBytes`.
     #[wasm_bindgen(js_name = fromBytes)]
     pub fn from_bytes(bytes: &[u8]) -> Result<WasmProject, JsError> {
