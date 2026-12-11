@@ -5,6 +5,8 @@ import { ChaptersPanel } from "./edit/Markers";
 import { useProject, useProjectView } from "../state/project";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
+import { usePlayback } from "../player/playback-store";
+import { flicksToSeconds } from "@framewright/engine-wasm";
 import type { ExportQuality, ExportResult } from "../export/render";
 
 type Job =
@@ -24,7 +26,29 @@ const QUALITIES: { id: ExportQuality; label: string }[] = [
 
 type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle>;
 
-async function runExport(quality: ExportQuality, fileName: string): Promise<void> {
+/** Save the frame at the playhead, full size, as a PNG. */
+async function saveStill(fileName: string): Promise<void> {
+  const session = useProject.getState().session;
+  if (!session) return;
+  const view = session.view();
+  const t = usePlayback.getState().t;
+  const name = `${fileName} ${timecode(t, view.fpsNum, view.fpsDen).replace(/:/g, "-")}.png`;
+  try {
+    const { exportStill } = await import("../export/render");
+    const blob = await exportStill(view, exportSource, t);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    useProject.setState({ notice: `Saved ${name}` });
+  } catch (e) {
+    useProject.setState({ notice: `Could not save the frame: ${e instanceof Error ? e.message : String(e)}` });
+  }
+}
+
+async function runExport(quality: ExportQuality, fileName: string, range?: { from: number; to: number }): Promise<void> {
   const session = useProject.getState().session;
   if (!session) return;
   const view = session.view();
@@ -49,6 +73,7 @@ async function runExport(quality: ExportQuality, fileName: string): Promise<void
     const { exportTimeline } = await import("../export/render");
     const result = await exportTimeline(view, exportSource, {
       quality,
+      ...(range ? { range } : {}),
       ...(writable ? { writable: writable as unknown as WritableStream } : {}),
       signal: abort.signal,
       onProgress: (progress, note) => useJob.setState({ job: { state: "running", progress, note, started } }),
@@ -78,6 +103,13 @@ export default function DeliverPage() {
   const end = view ? timelineEnd(view) : 0;
   const defaultName = (view?.name ?? "Untitled project").replace(/[\\/:*?"<>|]+/g, "-");
   const busy = job.state === "running";
+  // Range: the whole timeline, or between two markers (Start and End count as markers).
+  const [from, setFrom] = useState(0);
+  const [to, setTo] = useState<number | null>(null);
+  const marks = (view?.markers ?? []).map((m) => ({ secs: flicksToSeconds(m.at), name: m.name })).filter((m) => m.secs < end);
+  const rangeTo = to === null ? end : Math.min(to, end);
+  const ranged = from > 0 || rangeTo < end;
+  const tc = (s: number) => (view ? timecode(s, view.fpsNum, view.fpsDen) : "");
 
   return (
     <>
@@ -86,7 +118,7 @@ export default function DeliverPage() {
           className="deliver"
           onSubmit={(e) => {
             e.preventDefault();
-            void runExport(quality, fileName.trim() || defaultName);
+            void runExport(quality, fileName.trim() || defaultName, ranged ? { from, to: rangeTo } : undefined);
           }}
         >
           <label className="deliver__row">
@@ -103,14 +135,40 @@ export default function DeliverPage() {
               ))}
             </select>
           </label>
+          <div className="deliver__row deliver__range">
+            <span>Range</span>
+            <select aria-label="From" value={from} onChange={(e) => setFrom(Number(e.target.value))} disabled={busy}>
+              <option value={0}>Start</option>
+              {marks.map((m) => (
+                <option key={`f${m.secs}`} value={m.secs}>
+                  {m.name || "Marker"} ({tc(m.secs)})
+                </option>
+              ))}
+            </select>
+            <span aria-hidden="true">to</span>
+            <select aria-label="To" value={to ?? "end"} onChange={(e) => setTo(e.target.value === "end" ? null : Number(e.target.value))} disabled={busy}>
+              {marks.map((m) => (
+                <option key={`t${m.secs}`} value={m.secs}>
+                  {m.name || "Marker"} ({tc(m.secs)})
+                </option>
+              ))}
+              <option value="end">End</option>
+            </select>
+          </div>
+          {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
           <p className="deliver__summary">
             {view
-              ? `MP4 (H.264 + AAC), ${view.width}×${view.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps, ${timecode(end, view.fpsNum, view.fpsDen)} long. Uses the hardware encoder when there is one; your media never leaves this device.`
+              ? `MP4 (H.264 + AAC), ${view.width}×${view.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. Uses the hardware encoder when there is one; your media never leaves this device.`
               : "Loading the engine…"}
           </p>
-          <button type="submit" className="btn btn-accent" disabled={busy || !view || end <= 0}>
-            {end <= 0 ? "Add clips to export" : "Export"}
-          </button>
+          <div className="grade__actions">
+            <button type="submit" className="btn btn-accent" disabled={busy || !view || end <= 0 || rangeTo <= from}>
+              {end <= 0 ? "Add clips to export" : "Export"}
+            </button>
+            <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveStill(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
+              Save frame as PNG
+            </button>
+          </div>
         </form>
         <h3 className="deliver__sub">YouTube chapters</h3>
         <ChaptersPanel />

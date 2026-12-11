@@ -314,3 +314,4 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .inspector__row--speed { grid-template-columns: 64px minmax(0, 1fr) 64px; }
 .transform__keys { display: flex; gap: var(--fw-space-1); flex-wrap: wrap; }
 .transform__key--on { color: var(--fw-accent); border-color: var(--fw-accent); }
+.deliver__range { grid-template-columns: 96px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
