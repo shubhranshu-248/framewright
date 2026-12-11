@@ -23,6 +23,7 @@ import {
 import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
 import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player/audio";
+import { keepPitch } from "../player/stretch";
 import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
 import { drawnImage, isDrawn } from "../player/title";
 import { planLoudness } from "./loudness";
@@ -363,7 +364,18 @@ async function mixAudio(
     const gain = ctx.createGain();
     gain.connect(buses.get(clip.trackId) ?? ctx.destination);
     automateClipGain(gain.gain, clip, (t) => t, 0);
-    for await (const block of o.audio.buffers(clip.sourceInSecs, clip.sourceInSecs + clip.durationSecs * clip.speed)) {
+    const srcEnd = clip.sourceInSecs + clip.durationSecs * clip.speed;
+    if (clip.keepPitch) {
+      for await (const { buffer, at } of keepPitch(o.audio.buffers(clip.sourceInSecs, srcEnd), clip.sourceInSecs, srcEnd, clip.speed)) {
+        check();
+        const node = ctx.createBufferSource();
+        node.buffer = buffer;
+        node.connect(gain);
+        node.start(clip.startSecs + at);
+      }
+      continue;
+    }
+    for await (const block of o.audio.buffers(clip.sourceInSecs, srcEnd)) {
       check();
       const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
       if (!slot) continue;

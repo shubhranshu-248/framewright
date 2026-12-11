@@ -1,6 +1,7 @@
 import type { AudioBufferSink } from "mediabunny";
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { timelineAt } from "./keyframes";
+import { keepPitch, type Block } from "./stretch";
 import { fadeLevel, speedOf } from "./resolve";
 
 /**
@@ -22,8 +23,10 @@ export interface AudioClip {
   /** The track it plays on, and that track's fader as linear gain. */
   trackId: string;
   trackGain: number;
-  /** Source seconds per timeline second; the pitch follows it, like tape. */
+  /** Source seconds per timeline second. */
   speed: number;
+  /** Time-stretch so the pitch stays put; otherwise the pitch follows the speed, like tape. */
+  keepPitch?: boolean;
   /** Volume keyframes at timeline seconds, in millibels; they replace `gain` when present. */
   volumeKeys?: { t: number; mb: number }[];
 }
@@ -71,6 +74,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
         speed,
+        keepPitch: speed !== 1 && c.keepPitch !== false,
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
       });
     });
@@ -343,6 +347,7 @@ export class AudioEngine {
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
     const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;
     const it = sink.buffers(fromSrc, toSrc);
+    if (clip.keepPitch) return this.feedStretched(run, clip, it, fromSrc, toSrc, clipGain);
     try {
       for await (const block of it) {
         if (run !== this.run) break;
@@ -362,6 +367,34 @@ export class AudioEngine {
         }
       }
     } finally {
+      await it.return(undefined).catch(() => {});
+    }
+  }
+
+  /** Play a clip time-stretched, so a speed change keeps its pitch. */
+  private async feedStretched(run: number, clip: AudioClip, it: AsyncGenerator<Block>, fromSrc: number, toSrc: number, clipGain: GainNode) {
+    const ctx = this.ctx!;
+    const startTl = clip.startSecs + (fromSrc - clip.sourceInSecs) / clip.speed;
+    const stretched = keepPitch(it, fromSrc, toSrc, clip.speed);
+    try {
+      for await (const { buffer, at } of stretched) {
+        if (run !== this.run) break;
+        const when = this.ctxStart + (startTl + at - this.t0);
+        const late = Math.max(0, ctx.currentTime - when);
+        if (late < buffer.duration) {
+          const node = ctx.createBufferSource();
+          node.buffer = buffer;
+          node.connect(clipGain);
+          node.start(when + late, late);
+          node.onended = () => this.nodes.delete(node);
+          this.nodes.add(node);
+        }
+        while (run === this.run && when - ctx.currentTime > LOOKAHEAD_SECS) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    } finally {
+      await stretched.return(undefined).catch(() => {});
       await it.return(undefined).catch(() => {});
     }
   }

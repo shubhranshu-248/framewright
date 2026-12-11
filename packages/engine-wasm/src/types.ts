@@ -169,6 +169,8 @@ export interface ClipView {
   transform?: Transform;
   /** Playback speed in thousandths (100..10000); 1000 when never set. Older views may omit it. */
   speed?: number;
+  /** Keep the sound's pitch at speeds other than normal; true when never set. Older views may omit it. */
+  keepPitch?: boolean;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
   dissolveKind?: DissolveKind;
   /** Transform keyframes at media (source) times, sorted; empty = fixed transform. Older views may omit it. */
@@ -252,6 +254,7 @@ export interface ProjectCore {
   setClipGrade(clip: string, grade: string): void;
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
+  setClipKeepPitch(clip: string, keep: boolean): void;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;

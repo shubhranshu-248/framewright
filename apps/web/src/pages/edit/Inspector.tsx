@@ -130,6 +130,22 @@ export function Inspector() {
         </>
       ) : null}
       {title ? null : <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />}
+      {hasSound && (clip.speed ?? 1000) !== 1000 ? (
+        <div className="inspector__row">
+          <span>Pitch</span>
+          <label className="inspector__check">
+            <input
+              type="checkbox"
+              checked={clip.keepPitch !== false}
+              onChange={(e) => {
+                const keep = e.target.checked;
+                tryEdit(() => session()?.setClipKeepPitch(clip.id, keep));
+              }}
+            />
+            Keep the original pitch
+          </label>
+        </div>
+      ) : null}
       {hasSound ? (
         <label className="inspector__row">
           <span>Volume</span>
