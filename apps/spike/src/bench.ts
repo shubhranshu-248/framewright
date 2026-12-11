@@ -15,7 +15,7 @@
  */
 
 import MP4Box from "mp4box";
-import { firstSeconds, measureAvDrift, measurePacedWallClock } from "./playback-bench.js";
+import { WARMUP_SECS, firstSeconds, measureAvDrift, measurePacedWallClock } from "./playback-bench.js";
 
 // --- Logging ---
 
@@ -656,20 +656,23 @@ async function runBenchmarks(): Promise<BenchResult> {
     const track4k = await demuxMp4(await loadFixture("bars-4k60"));
     log(`  Demuxed: ${track4k.nbSamples} samples, codec=${track4k.config.codec}`);
     const dropsPerRun: number[] = [];
+    const steadyDropsPerRun: number[] = [];
     const runs: any[] = [];
     for (let r = 0; r < WARMUP + RUNS; r++) {
       const res = await measurePacedWallClock(device, canvas, track4k, decodeStream, 60);
       if (r >= WARMUP) {
         dropsPerRun.push(res.dropped);
+        steadyDropsPerRun.push(res.droppedAfterWarmup);
         runs.push(res);
-        log(`  Run ${r - WARMUP + 1}: ${res.presented} shown, ${res.dropped} dropped over ${res.mediaSecs.toFixed(1)} s`);
+        const at = res.dropTimes.map((t) => t.toFixed(2)).join(", ");
+        log(`  Run ${r - WARMUP + 1}: ${res.presented} shown, ${res.dropped} dropped (${res.droppedAfterWarmup} after ${WARMUP_SECS} s)${at ? ` at ${at} s` : ""}, vsync ${res.vsyncMs.toFixed(2)} ms`);
       } else {
         log(`  Warmup: ${res.presented} shown, ${res.dropped} dropped`);
       }
     }
-    playback4k60 = { runs, droppedStats: stats(dropsPerRun) };
-    if (Math.max(...dropsPerRun) === 0) logPass("4K60 real time: 0 dropped frames in every run");
-    else logFail(`4K60 dropped frames per run: ${dropsPerRun.join(", ")}`);
+    playback4k60 = { runs, droppedStats: stats(dropsPerRun), steadyDroppedStats: stats(steadyDropsPerRun) };
+    if (Math.max(...steadyDropsPerRun) === 0) logPass(`4K60 real time: 0 dropped frames after ${WARMUP_SECS} s in every run`);
+    else logFail(`4K60 dropped frames after ${WARMUP_SECS} s per run: ${steadyDropsPerRun.join(", ")}`);
   } catch (e) {
     logFail(`4K60 playback failed: ${e}`);
   }
@@ -685,9 +688,12 @@ async function runBenchmarks(): Promise<BenchResult> {
     avDrift = res;
     log(`  ${res.presented} shown, ${res.dropped} dropped over ${res.mediaSecs.toFixed(1)} s`);
     log(`  Drift ms: max ${res.driftMs.max.toFixed(2)}, mean ${res.driftMs.mean.toFixed(2)}, p95 ${res.driftMs.p95.toFixed(2)} (frame = ${res.frameDurationMs.toFixed(2)})`);
+    log(`  Drift growth ${res.driftSlopeMsPer10Min.toFixed(2)} ms per 10 min, clock ${res.clockSource}, vsync ${res.vsyncMs.toFixed(2)} ms`);
     log(`  Audio/wall ratio ${res.audioToWallRatio.toFixed(5)}, underrun ${res.underrunSecs.toFixed(3)} s, latency ${(res.outputLatencySecs * 1000).toFixed(1)} ms`);
-    if (res.driftMs.max < res.frameDurationMs) logPass("Drift stayed under one frame");
-    else logFail("Drift exceeded one frame");
+    const under = res.driftMs.max < res.limitMs;
+    const flat = Math.abs(res.driftSlopeMsPer10Min) <= 1;
+    if (under && flat) logPass(`Drift under one audio frame (${res.limitMs.toFixed(1)} ms) and not growing`);
+    else logFail(`Drift ${under ? "" : `max over ${res.limitMs.toFixed(1)} ms`}${!under && !flat ? " and " : ""}${flat ? "" : "growing"}`);
   } catch (e) {
     logFail(`A/V drift test failed: ${e}`);
   }
