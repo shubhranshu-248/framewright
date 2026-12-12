@@ -12,6 +12,7 @@ import type {
   ClipView,
   Flicks,
   Grade,
+  ImportTimeline,
   Look,
   ProjectCore,
   ProjectFactory,
@@ -288,12 +289,16 @@ export class ProjectSession {
     this.edit(() => this.core.deleteBin(bin));
   }
 
+  /** Another editor's timeline as new tracks with their clips and markers, in one undo step. Returns the new tracks' ids. */
+  importTimeline(t: ImportTimeline): string[] {
+    return this.edit(() => this.core.importTimeline(JSON.stringify(t)));
+  }
+
   /** A still's whole look onto every clip in `clips`, as one undo step named `label`. */
   applyLookTo(clips: string[], look: Look, label: string): void {
     this.edit(() => this.core.applyLookTo(JSON.stringify(clips), JSON.stringify(look), label));
   }
 
-  /** Set a clip's chroma key; null takes it off. */
   /** Set a clip's tone curves (STRAIGHT_CURVES straightens them). */
   setClipCurves(clip: string, curves: ClipCurves): void {
     this.edit(() => this.core.setClipCurves(clip, JSON.stringify(curves)));

@@ -117,7 +117,12 @@ export async function pickFiles(multiple = true): Promise<{ file: File; handle: 
   try {
     const handles = await picker({
       multiple,
-      types: [{ description: "Video, audio and images", accept: { "video/*": [], "audio/*": [], "image/*": [] } }],
+      types: [
+        {
+          description: "Media, subtitles and timelines",
+          accept: { "video/*": [], "audio/*": [], "image/*": [], "text/plain": [".srt", ".vtt", ".edl"], "application/json": [".otio"], "application/xml": [".xml"] },
+        },
+      ],
     });
     return Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle })));
   } catch (e) {
