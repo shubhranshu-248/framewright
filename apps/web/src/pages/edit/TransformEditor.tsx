@@ -4,6 +4,7 @@ import { player, usePlayback } from "../../player/playback-store";
 import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
 import { reframeClip, useReframe } from "../../state/reframe";
+import { stabiliseClip, useStabilise, type StabiliseMode } from "../../state/stabilise";
 
 interface Control {
   key: keyof Transform;
@@ -162,6 +163,7 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
           Ken Burns
         </button>
         <ReframeButton clip={clip} />
+        <StabiliseButton clip={clip} />
       </div>
     </fieldset>
   );
@@ -181,5 +183,27 @@ function ReframeButton({ clip }: { clip: ClipView }) {
     >
       {busy ? `Reframing… ${Math.round(progress * 100)}%` : "Smart reframe"}
     </button>
+  );
+}
+
+function StabiliseButton({ clip }: { clip: ClipView }) {
+  const { busy, progress } = useStabilise();
+  const media = useProjectView()?.media.find((m) => m.id === clip.media);
+  if (clip.title || clip.adjustment || clip.freeze || !media || media.still) return null;
+  return (
+    <select
+      aria-label="Stabilise"
+      value=""
+      disabled={busy}
+      title="Steady a handheld shot: the shake is undone with position keyframes and the picture enlarged just enough to hide the edges (replaces the clip's position keyframes)"
+      onChange={(e) => {
+        const mode = e.target.value as StabiliseMode | "";
+        if (mode) void stabiliseClip(clip, mode);
+      }}
+    >
+      <option value="">{busy ? `Stabilising… ${Math.round(progress * 100)}%` : "Stabilise…"}</option>
+      <option value="smooth">Smooth the camera</option>
+      <option value="tripod">Lock it like a tripod</option>
+    </select>
   );
 }
