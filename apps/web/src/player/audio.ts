@@ -4,6 +4,7 @@ import { timelineAt } from "./keyframes";
 import { keepPitch, type Block } from "./stretch";
 import { fadeLevel, speedOf } from "./resolve";
 import { CLEAN, cleanNode, loadClean } from "./clean";
+import { reverseSound } from "./reverse";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
@@ -32,6 +33,15 @@ export interface AudioClip {
   keepPitch?: boolean;
   /** Volume keyframes at timeline seconds, in millibels; they replace `gain` when present. */
   volumeKeys?: { t: number; mb: number }[];
+  /** Plays backwards: source times count from the end of the media, `mediaSecs` long. */
+  reversed?: boolean;
+  mediaSecs?: number;
+}
+
+/** A clip's sound between two source times, in source order (backwards for a reversed clip). */
+export function clipBuffers(sink: Pick<AudioBufferSink, "buffers">, clip: Pick<AudioClip, "reversed" | "mediaSecs">, from: number, to: number): AsyncGenerator<Block> {
+  if (clip.reversed) return reverseSound((a, b) => sink.buffers(a, b), clip.mediaSecs ?? 0, from, to);
+  return sink.buffers(from, to);
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
@@ -79,6 +89,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
+        ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
       });
     });
@@ -433,7 +444,7 @@ export class AudioEngine {
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
     const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;
-    const it = sink.buffers(fromSrc, toSrc);
+    const it = clipBuffers(sink, clip, fromSrc, toSrc);
     if (clip.keepPitch) return this.feedStretched(run, clip, it, fromSrc, toSrc, clipGain);
     try {
       for await (const block of it) {

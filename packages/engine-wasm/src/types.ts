@@ -216,6 +216,11 @@ export interface ClipView {
   freeze?: boolean;
   /** The clip's own sound is off (detached to an audio track). Older views may omit it. */
   silent?: boolean;
+  /**
+   * Plays backwards. sourceIn and media-time keyframes then count from the
+   * end of the media (time in the media played in reverse). Older views may omit it.
+   */
+  reversed?: boolean;
   /** Id of a LUT applied after the grade, or "" (older views may omit it). */
   lut?: string;
   /** How much of the LUT, thousandths. */
@@ -321,6 +326,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
+  setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   freezeFrame(clip: string, at: number, hold: number): string;

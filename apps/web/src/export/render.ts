@@ -22,10 +22,11 @@ import {
 } from "mediabunny";
 import type { ProjectView } from "@framewright/engine-wasm";
 import { createCompositor, type Compositor, type Layer } from "../player/compositor";
-import { audioClipsFrom, automateClipGain, slotFor, trackBuses } from "../player/audio";
+import { audioClipsFrom, automateClipGain, clipBuffers, slotFor, trackBuses } from "../player/audio";
 import { loadClean } from "../player/clean";
 import { keepPitch } from "../player/stretch";
-import { timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
+import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "../player/resolve";
+import { copyCanvas, reverseFrames } from "../player/reverse";
 import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
 import { planLoudness } from "./loudness";
@@ -158,7 +159,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
       const o = await open(hit.mediaId);
       if (!o?.video?.track) continue;
       const sink = new CanvasSink(o.video.track, { width, height, fit: "contain" });
-      const frame = await sink.getCanvas(hit.sourceSecs);
+      const frame = await sink.getCanvas(frameSecs(hit));
       if (frame) layers.push({ image: frame.canvas, ...base });
     }
     compositor.render(layers);
@@ -314,7 +315,10 @@ async function frameFor(
     if (!o?.video?.track) return null;
     // Scale to the project frame, keeping the picture's shape.
     const sink = new CanvasSink(o.video.track, { width, height, fit: "contain", poolSize: 3 });
-    w = { it: sink.canvases(hit.sourceSecs), current: null, next: null, done: false };
+    const it = hit.reversed
+      ? (reverseFrames((a, b) => sink.canvases(a, b), hit.mediaSecs ?? 0, hit.sourceSecs, hit.mediaSecs ?? 0, copyCanvas) as AsyncGenerator<WrappedCanvas, void, unknown>)
+      : sink.canvases(hit.sourceSecs);
+    w = { it, current: null, next: null, done: false };
     walkers.set(hit.clipId, w);
   }
   const eps = 1e-4;
@@ -373,7 +377,7 @@ async function mixAudio(
     automateClipGain(gain.gain, clip, (t) => t, 0);
     const srcEnd = clip.sourceInSecs + clip.durationSecs * clip.speed;
     if (clip.keepPitch) {
-      for await (const { buffer, at } of keepPitch(o.audio.buffers(clip.sourceInSecs, srcEnd), clip.sourceInSecs, srcEnd, clip.speed)) {
+      for await (const { buffer, at } of keepPitch(clipBuffers(o.audio, clip, clip.sourceInSecs, srcEnd), clip.sourceInSecs, srcEnd, clip.speed)) {
         check();
         const node = ctx.createBufferSource();
         node.buffer = buffer;
@@ -382,7 +386,7 @@ async function mixAudio(
       }
       continue;
     }
-    for await (const block of o.audio.buffers(clip.sourceInSecs, srcEnd)) {
+    for await (const block of clipBuffers(o.audio, clip, clip.sourceInSecs, srcEnd)) {
       check();
       const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
       if (!slot) continue;

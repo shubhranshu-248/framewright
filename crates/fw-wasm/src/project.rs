@@ -379,6 +379,12 @@ impl WasmProject {
         self.inner.set_clip_keep_pitch(clip, keep).map_err(err)
     }
 
+    /// Play a clip backwards, or forwards again.
+    #[wasm_bindgen(js_name = setClipReversed)]
+    pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<(), JsError> {
+        self.inner.set_clip_reversed(clip, reversed).map_err(err)
+    }
+
     /// Clip speed in thousandths (1000 = normal); later clips on the track move.
     #[wasm_bindgen(js_name = setClipSpeed)]
     pub fn set_clip_speed(&mut self, clip: &str, speed: u32) -> Result<(), JsError> {
@@ -797,6 +803,7 @@ struct ClipDto<'a> {
     keep_pitch: bool,
     freeze: bool,
     silent: bool,
+    reversed: bool,
     lut: &'a str,
     lut_mix: u16,
     key: Option<KeyerDto>,
@@ -1072,6 +1079,7 @@ fn view_json(v: &ProjectView) -> String {
                         keep_pitch: c.keep_pitch,
                         freeze: c.freeze,
                         silent: c.silent,
+                        reversed: c.reversed,
                         lut: c.lut.as_str(),
                         lut_mix: c.lut_mix,
                         effects: EffectsDto {

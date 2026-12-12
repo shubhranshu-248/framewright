@@ -163,11 +163,12 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
-          : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
+          : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
+        mirror: clip.reversed ? flicksToSeconds(scene.view.media.find((m) => m.id === clip.media)?.duration ?? 0) : undefined,
         speed: clip.freeze ? 0 : (clip.speed ?? 1000) / 1000,
         keysPx: [...(clip.transformKeys ?? []), ...(clip.opacityKeys ?? []), ...(clip.volumeKeys ?? [])].map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
         pxPerSec: vp.pxPerSec,
@@ -239,6 +240,8 @@ interface ClipBox {
   width: number;
   /** Seconds into the file at the clip's left edge. */
   sourceIn: number;
+  /** Reversed clips: the media's length; source times count back from it. */
+  mirror?: number | undefined;
   /** Source seconds per timeline second. */
   speed: number;
   /** Where the clip's keyframes sit, in canvas x. */
@@ -331,8 +334,8 @@ function drawStrip(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
   const first = Math.max(0, Math.floor((Math.max(0, x) - b.x0) / tw));
   for (let i = first; b.x0 + i * tw < Math.min(b.width, b.x1); i++) {
     const tx = b.x0 + i * tw;
-    const secs = b.sourceIn + ((tx + tw / 2 - b.x0) / b.pxPerSec) * b.speed;
-    const frame = frameAt(strip, secs);
+    const v = b.sourceIn + ((tx + tw / 2 - b.x0) / b.pxPerSec) * b.speed;
+    const frame = frameAt(strip, b.mirror === undefined ? v : b.mirror - v);
     if (frame) ctx.drawImage(frame, tx, y, tw, h);
   }
   ctx.restore();
@@ -348,8 +351,9 @@ function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
   const from = Math.max(0, Math.floor(x));
   const to = Math.min(b.width, Math.ceil(x + w));
   for (let px = from; px < to; px++) {
-    const s0 = b.sourceIn + ((px - b.x0) / b.pxPerSec) * b.speed;
-    const s1 = s0 + b.speed / b.pxPerSec;
+    const v0 = b.sourceIn + ((px - b.x0) / b.pxPerSec) * b.speed;
+    const v1 = v0 + b.speed / b.pxPerSec;
+    const [s0, s1] = b.mirror === undefined ? [v0, v1] : [b.mirror - v1, b.mirror - v0];
     let i0 = Math.floor(s0 * PEAK_RATE);
     const i1 = Math.max(i0 + 1, Math.ceil(s1 * PEAK_RATE));
     let m = 0;

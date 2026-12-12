@@ -1639,3 +1639,41 @@ fn detach_audio_refuses_a_locked_track() {
     ));
     assert_eq!(p.view(), before);
 }
+
+#[test]
+fn reverse_mirrors_source_and_keys_and_undoes() {
+    let (mut p, m, t) = setup();
+    // 60 s of media; the clip plays 10..14 s.
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(4)).unwrap();
+    p.set_level_key(&a, Level::Opacity, secs(11), 500).unwrap();
+    p.set_clip_reversed(&a, true).unwrap();
+    let v = p.view();
+    let c = v.clip(&a).unwrap().1;
+    assert!(c.reversed);
+    // Backwards, 14 s in is 46 s into the reversed media.
+    assert_eq!(c.source_in, secs(46));
+    assert_eq!(c.duration, secs(4));
+    assert_eq!(c.opacity_keys[0].at, secs(49));
+    // Saved and reopened, split keeps the flag on both parts.
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    let b = p.split_clip(&a, secs(1)).unwrap();
+    assert!(p.view().clip(&b).unwrap().1.reversed);
+    assert_eq!(p.view().clip(&b).unwrap().1.source_in, secs(47));
+    p.undo().unwrap();
+    // Forwards again gives back the original range.
+    p.set_clip_reversed(&a, false).unwrap();
+    let v = p.view();
+    let c = v.clip(&a).unwrap().1;
+    assert!(!c.reversed);
+    assert_eq!(c.source_in, secs(10));
+    assert_eq!(c.opacity_keys[0].at, secs(11));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Play forwards"));
+    assert!(p.view().clip(&a).unwrap().1.reversed);
+    // Titles cannot run backwards.
+    let title = p.insert_title(&t, secs(20), secs(2), "Hi").unwrap();
+    assert_eq!(
+        p.set_clip_reversed(&title, true),
+        Err(ProjectError::CannotReverse)
+    );
+}

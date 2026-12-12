@@ -89,6 +89,8 @@ pub enum ProjectError {
     CannotDetach,
     #[error("track {0} is locked")]
     TrackLocked(String),
+    #[error("only a clip of a moving picture or sound can play backwards")]
+    CannotReverse,
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -924,6 +926,9 @@ impl Project {
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
         }
+        if c.reversed {
+            m.insert("reversed", true).map_err(corrupt)?;
+        }
         let keys = level_keys(c, Level::Volume);
         if !keys.is_empty() {
             m.insert(Level::Volume.field(), encode_level_keys(keys).as_str())
@@ -1064,6 +1069,62 @@ impl Project {
             .insert("keep_pitch", keep)
             .map_err(corrupt)?;
         self.commit(if keep { "Keep pitch" } else { "Tape pitch" });
+        Ok(())
+    }
+
+    /// Play a clip backwards, or forwards again. The clip keeps its place
+    /// and length and shows the same stretch of media; its keyframes stay on
+    /// the same moments of the picture. One undo step.
+    pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let info = view.media(&c.media);
+        let Some(info) = info.filter(|m| c.title.is_none() && !c.freeze && !m.still) else {
+            return Err(ProjectError::CannotReverse);
+        };
+        if c.reversed == reversed {
+            return Ok(());
+        }
+        // Times in the media mirror about its end: a moment `a` seconds in
+        // is `duration - a` seconds into the media played backwards.
+        let total = info.duration;
+        let flip = |at: Flicks| Flicks((total - at).raw().max(0));
+        let source_in = flip(c.source_in + c.source_span(c.duration));
+        let m = self.clip_map(clip)?;
+        m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+        m.insert("reversed", reversed).map_err(corrupt)?;
+        if !c.transform_keys.is_empty() {
+            let mut keys: Vec<TransformKey> = c
+                .transform_keys
+                .iter()
+                .map(|k| TransformKey {
+                    at: flip(k.at),
+                    transform: k.transform,
+                })
+                .collect();
+            keys.reverse();
+            m.insert("tf_keys", encode_keys(&keys).as_str())
+                .map_err(corrupt)?;
+        }
+        for level in [Level::Opacity, Level::Volume] {
+            let old = level_keys(c, level);
+            if old.is_empty() {
+                continue;
+            }
+            let mut keys: Vec<LevelKey> = old
+                .iter()
+                .map(|k| LevelKey {
+                    at: flip(k.at),
+                    value: k.value,
+                })
+                .collect();
+            keys.reverse();
+            m.insert(level.field(), encode_level_keys(&keys).as_str())
+                .map_err(corrupt)?;
+        }
+        self.commit(if reversed { "Reverse" } else { "Play forwards" });
         Ok(())
     }
 
@@ -1663,6 +1724,9 @@ impl Project {
         .map_err(corrupt)?;
         m.insert("duration", hold.raw()).map_err(corrupt)?;
         m.insert("freeze", true).map_err(corrupt)?;
+        if c.reversed {
+            m.insert("reversed", true).map_err(corrupt)?;
+        }
         m.insert("opacity", i64::from(c.opacity)).map_err(corrupt)?;
         m.insert("blend", c.blend.as_str()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
@@ -1715,6 +1779,9 @@ impl Project {
         }
         if c.silent {
             m.insert("silent", true).map_err(corrupt)?;
+        }
+        if c.reversed {
+            m.insert("reversed", true).map_err(corrupt)?;
         }
         if !c.lut.is_empty() {
             m.insert("lut", c.lut.as_str()).map_err(corrupt)?;
@@ -1998,6 +2065,7 @@ impl Project {
                     },
                     freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
                     silent: matches!(c.get("silent"), Some(LoroValue::Bool(true))),
+                    reversed: matches!(c.get("reversed"), Some(LoroValue::Bool(true))),
                     lut: get_str(&c, "lut"),
                     lut_mix: match c.get("lut_mix") {
                         Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,

@@ -166,6 +166,22 @@ export function Inspector() {
           </button>
         </div>
       ) : null}
+      {!title && !clip.freeze && media && !media.still ? (
+        <div className="inspector__row">
+          <span>Direction</span>
+          <label className="inspector__check" title="Play the clip backwards, picture and sound">
+            <input
+              type="checkbox"
+              checked={!!clip.reversed}
+              onChange={(e) => {
+                const on = e.target.checked;
+                tryEdit(() => session()?.setClipReversed(clip.id, on));
+              }}
+            />
+            Play backwards
+          </label>
+        </div>
+      ) : null}
       {isVideo && hasSound && !clip.freeze ? (
         <div className="inspector__row">
           <span />

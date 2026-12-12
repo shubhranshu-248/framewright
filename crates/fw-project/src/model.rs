@@ -156,6 +156,10 @@ pub struct ClipView {
     /// The clip's own sound is off because it was detached to an audio
     /// track (or the user silenced it); the picture plays on.
     pub silent: bool,
+    /// Plays backwards. `source_in` and the media-time keyframes then count
+    /// from the end of the media (time in the media played in reverse), so
+    /// trims, splits and speed changes work exactly as they do forwards.
+    pub reversed: bool,
     /// Id of a LUT applied after the grade, or empty.
     pub lut: String,
     /// How much of the LUT, in thousandths (1000 = all of it).

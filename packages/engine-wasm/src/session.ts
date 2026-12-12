@@ -246,6 +246,10 @@ export class ProjectSession {
     this.edit(() => this.core.setClipKeepPitch(clip, keep));
   }
 
+  setClipReversed(clip: string, reversed: boolean): void {
+    this.edit(() => this.core.setClipReversed(clip, reversed));
+  }
+
   setClipSpeed(clip: string, speed: number): void {
     this.edit(() => this.core.setClipSpeed(clip, speed));
   }
