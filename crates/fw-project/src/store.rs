@@ -1808,6 +1808,26 @@ impl Project {
         Ok(())
     }
 
+    /// Set several clips' volumes (millibels each) in one undo step named
+    /// `label`; nothing changes if any is out of range or locked.
+    pub fn set_clip_volumes(&mut self, items: &[(String, i32)], label: &str) -> Result<()> {
+        if let Some((_, mb)) = items
+            .iter()
+            .find(|(_, mb)| !(VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(mb))
+        {
+            return Err(ProjectError::InvalidVolume(*mb));
+        }
+        let maps = items
+            .iter()
+            .map(|(c, mb)| Ok((self.clip_map(c)?, *mb)))
+            .collect::<Result<Vec<_>>>()?;
+        for (m, mb) in maps {
+            m.insert("volume", i64::from(mb)).map_err(corrupt)?;
+        }
+        self.commit(label);
+        Ok(())
+    }
+
     /// Give clips their own sound processing (the same for each), in one
     /// undo step; flat and off clears it.
     pub fn set_clip_sound_fx(&mut self, clips: &[String], fx: &TrackFx) -> Result<()> {

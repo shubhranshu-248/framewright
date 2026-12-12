@@ -203,6 +203,12 @@ export class ProjectSession {
     this.edit(() => this.core.setTransitions(JSON.stringify(items.map((i) => [i.clip, Math.round(i.length), i.kind]))));
   }
 
+  /** Several clips' volumes (millibels) in one undo step. */
+  setClipVolumes(items: readonly { clip: string; mb: number }[], label: string): void {
+    if (!items.length) return;
+    this.edit(() => this.core.setClipVolumes(JSON.stringify(items.map((i) => [i.clip, Math.round(i.mb)])), label));
+  }
+
   /** A track's stereo position, -100 (left) to 100 (right). */
   setTrackPan(track: string, pan: number): void {
     this.edit(() => this.core.setTrackPan(track, Math.round(pan)));

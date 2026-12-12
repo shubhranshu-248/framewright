@@ -257,7 +257,8 @@ pub struct TitleStyle {
     /// Drop shadow strength under text without a backdrop, 0 (none) to 100.
     pub shadow: u16,
     /// A shape drawn behind the text, centred on the title's position:
-    /// "none", "rect", "ellipse", "line" or "arrow" (pointing right).
+    /// "none", "rect", "ellipse", "line", "arrow" (pointing right) or
+    /// "progress" (a bar that fills over the clip, split at chapter markers).
     pub shape: String,
     /// Shape size in thousandths of the frame's width and height.
     pub shape_w: u16,
@@ -321,7 +322,7 @@ impl TitleStyle {
     ];
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
-    pub const SHAPES: [&'static str; 5] = ["none", "rect", "ellipse", "line", "arrow"];
+    pub const SHAPES: [&'static str; 6] = ["none", "rect", "ellipse", "line", "arrow", "progress"];
     pub const VISUALS: [&'static str; 5] = ["none", "bars", "mirror", "wave", "ring"];
     pub const PARTICLES: [&'static str; 6] =
         ["none", "snow", "confetti", "sparks", "bubbles", "dust"];

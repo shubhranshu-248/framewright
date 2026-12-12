@@ -385,6 +385,15 @@ impl WasmProject {
         self.inner.set_transitions(&items).map_err(err)
     }
 
+    /// Several clips' volumes at once: JSON list of [clip, millibels]; one
+    /// undo step named `label`.
+    #[wasm_bindgen(js_name = setClipVolumes)]
+    pub fn set_clip_volumes(&mut self, items: &str, label: &str) -> Result<(), JsError> {
+        let items: Vec<(String, i32)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad volume list: {e}")))?;
+        self.inner.set_clip_volumes(&items, label).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipVolume)]
     pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<(), JsError> {
         self.inner.set_clip_volume(clip, millibels).map_err(err)
