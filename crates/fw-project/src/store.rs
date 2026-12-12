@@ -1926,6 +1926,71 @@ impl Project {
         Ok(())
     }
 
+    /// Cut stretches out of a clip and close each gap (pauses in speech,
+    /// fluff): `ranges` are timeline times; parts outside the clip are
+    /// ignored. Later clips on the track move left by the total removed.
+    /// One undo step. Returns how much was removed.
+    pub fn cut_ranges(&mut self, clip: &str, ranges: &[(Flicks, Flicks)]) -> Result<Flicks> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        self.clip_map(clip)?;
+        let (start, end) = (c.start, c.end());
+        // Clamp, drop empties, sort and merge overlaps.
+        let mut cuts: Vec<(Flicks, Flicks)> = ranges
+            .iter()
+            .map(|&(a, b)| (a.max(start), b.min(end)))
+            .filter(|(a, b)| a < b)
+            .collect();
+        cuts.sort();
+        let mut merged: Vec<(Flicks, Flicks)> = Vec::with_capacity(cuts.len());
+        for (a, b) in cuts {
+            match merged.last_mut() {
+                Some(last) if a <= last.1 => last.1 = last.1.max(b),
+                _ => merged.push((a, b)),
+            }
+        }
+        if merged.is_empty()
+            || merged.iter().fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a)) >= c.duration
+        {
+            return Err(ProjectError::SplitOutside);
+        }
+        let mut removed = Flicks::ZERO;
+        // Latest first, so the original id always holds the earliest piece
+        // and earlier cut points do not move.
+        for &(a, b) in merged.iter().rev() {
+            let piece_end = self.view().clip(clip).map(|(_, x)| x.end()).unwrap_or(end);
+            if b < piece_end {
+                self.split_uncommitted(clip, b)?;
+            }
+            let doomed = if a > start {
+                self.split_uncommitted(clip, a)?
+            } else {
+                clip.to_string()
+            };
+            let view = self.view();
+            let (t, _) = view
+                .clip(&doomed)
+                .ok_or_else(|| ProjectError::UnknownClip(doomed.clone()))?;
+            let later: Vec<(String, Flicks)> = t
+                .clips
+                .iter()
+                .filter(|o| o.start >= b)
+                .map(|o| (o.id.clone(), o.start))
+                .collect();
+            self.doc.get_map("clips").delete(&doomed).map_err(corrupt)?;
+            for (id, s) in later {
+                self.clip_map(&id)?
+                    .insert("start", (s - (b - a)).raw())
+                    .map_err(corrupt)?;
+            }
+            removed = removed + (b - a);
+        }
+        self.commit("Remove pauses");
+        Ok(removed)
+    }
+
     // ---- history -----------------------------------------------------------
 
     /// Undo the last edit. Returns its label, or `None` if there is nothing

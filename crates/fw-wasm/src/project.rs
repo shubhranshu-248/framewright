@@ -405,6 +405,21 @@ impl WasmProject {
         self.inner.split_clip_at(clip, &times).map_err(err)
     }
 
+    /// Cut stretches out of a clip and close the gaps, one undo step.
+    /// `ranges` is flat [start, end, start, end, ...] in timeline flicks;
+    /// returns the flicks removed.
+    #[wasm_bindgen(js_name = cutRanges)]
+    pub fn cut_ranges(&mut self, clip: &str, ranges: &[f64]) -> Result<f64, JsError> {
+        if ranges.len() % 2 != 0 {
+            return Err(JsError::new("ranges must come in start, end pairs"));
+        }
+        let pairs = ranges
+            .chunks(2)
+            .map(|p| Ok((flicks(p[0], "range start")?, flicks(p[1], "range end")?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        Ok(self.inner.cut_ranges(clip, &pairs).map_err(err)?.raw() as f64)
+    }
+
     #[wasm_bindgen(js_name = speedRamp)]
     pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>, JsError> {
         self.inner.speed_ramp(clip, speeds).map_err(err)

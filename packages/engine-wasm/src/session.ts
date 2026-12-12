@@ -375,6 +375,11 @@ export class ProjectSession {
     return this.edit(() => this.core.splitClipAt(clip, Float64Array.from(times)));
   }
 
+  /** Cut timeline ranges (flicks) out of a clip and close the gaps, one undo step; returns flicks removed. */
+  cutRanges(clip: string, ranges: readonly (readonly [Flicks, Flicks])[]): Flicks {
+    return this.edit(() => this.core.cutRanges(clip, Float64Array.from(ranges.flat())));
+  }
+
   speedRamp(clip: string, speeds: readonly number[]): string[] {
     return this.edit(() => this.core.speedRamp(clip, Uint32Array.from(speeds)));
   }
