@@ -1223,6 +1223,8 @@ fn clip_effects_are_saved_split_and_undone() {
         blur: 300,
         sharpen: 0,
         vignette: 700,
+        glow: 400,
+        grain: 250,
     };
     assert_eq!(
         p.set_clip_effects(

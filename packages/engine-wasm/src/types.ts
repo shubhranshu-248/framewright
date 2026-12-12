@@ -347,7 +347,8 @@ export interface ProjectCore {
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
   setClipReversed(clip: string, reversed: boolean): void;
-  setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
+  setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
+  applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
   setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;
@@ -504,6 +505,10 @@ export interface ClipEffects {
   blur: number;
   sharpen: number;
   vignette: number;
+  /** Soft light spilling from the bright parts. */
+  glow: number;
+  /** Film grain, different every frame. */
+  grain: number;
 }
 
-export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0 };
+export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

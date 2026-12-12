@@ -427,9 +427,36 @@ impl Project {
         Ok(())
     }
 
-    /// Set a clip's blur, sharpen and vignette.
+    /// Set a clip's grade, curves and effects together, as one undo step
+    /// named `label` (a ready-made look).
+    pub fn apply_look(
+        &mut self,
+        clip: &str,
+        grade: &Grade,
+        curves: &ClipCurves,
+        fx: ClipEffects,
+        label: &str,
+    ) -> Result<()> {
+        if !grade.is_valid() {
+            return Err(ProjectError::InvalidGrade);
+        }
+        if !curves.is_valid() {
+            return Err(ProjectError::InvalidCurves);
+        }
+        if !fx.is_valid() {
+            return Err(ProjectError::InvalidEffect);
+        }
+        let m = self.clip_map(clip)?;
+        write_grade(&m, grade)?;
+        write_curves(&m, curves)?;
+        write_effects(&m, fx)?;
+        self.commit(label);
+        Ok(())
+    }
+
+    /// Set a clip's blur, sharpen, vignette, glow and grain.
     pub fn set_clip_effects(&mut self, clip: &str, fx: ClipEffects) -> Result<()> {
-        if fx.blur > 1000 || fx.sharpen > 1000 || fx.vignette > 1000 {
+        if !fx.is_valid() {
             return Err(ProjectError::InvalidEffect);
         }
         let m = self.clip_map(clip)?;
@@ -2413,6 +2440,8 @@ impl Project {
                         blur: read_amount(&c, "fx_blur"),
                         sharpen: read_amount(&c, "fx_sharp"),
                         vignette: read_amount(&c, "fx_vig"),
+                        glow: read_amount(&c, "fx_glow"),
+                        grain: read_amount(&c, "fx_grain"),
                     },
                     title: read_title(&c),
                     adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -3000,6 +3029,8 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_blur", fx.blur),
         ("fx_sharp", fx.sharpen),
         ("fx_vig", fx.vignette),
+        ("fx_glow", fx.glow),
+        ("fx_grain", fx.grain),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;

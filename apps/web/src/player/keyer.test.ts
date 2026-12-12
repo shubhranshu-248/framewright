@@ -41,7 +41,7 @@ describe("chroma keyer", () => {
 describe("clip effects", () => {
   it("are off by default and scale to shader units", () => {
     expect(Array.from(effectsUniform(undefined))).toEqual([0, 0, 0, 0]);
-    const u = effectsUniform({ blur: 1000, sharpen: 500, vignette: 250 });
+    const u = effectsUniform({ blur: 1000, sharpen: 500, vignette: 250, glow: 0, grain: 0 });
     expect(u[0]).toBeCloseTo(0.02);
     expect(u[1]).toBeCloseTo(1);
     expect(u[2]).toBeCloseTo(0.25);
