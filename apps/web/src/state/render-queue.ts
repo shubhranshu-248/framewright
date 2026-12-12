@@ -3,6 +3,8 @@ import type { ExportQuality, ExportResult } from "../export/render";
 import { formatInfo, withExtension, type ExportFormat } from "../export/formats";
 import { useProject } from "./project";
 import { exportSource } from "./media-files";
+import type { Shape } from "../export/presets";
+import type { ProjectView, TransformKey } from "@framewright/engine-wasm";
 
 /**
  * Render queue (8.11): exports wait their turn and run one after another,
@@ -18,6 +20,43 @@ export interface JobSettings {
   fileName: string;
   range?: { from: number; to: number };
   loudness?: number;
+  /** Render the timeline reshaped to `size` (a 9:16, 1:1 or 16:9 version), filling the frame centred or following the action. */
+  version?: { shape: Shape; follow: boolean };
+}
+
+/**
+ * The timeline as a version of another shape, for a job: works out each
+ * picture's shape and, with `follow`, where the action is in each clip.
+ */
+export async function versionView(view: ProjectView, size: { width: number; height: number }, follow: boolean, onProgress: (f: number, note: string) => void, signal?: AbortSignal): Promise<ProjectView> {
+  const { fillable, reshapeView } = await import("../export/versions");
+  const { mediaAspect, reframeKeys } = await import("./reframe");
+  const clips = view.tracks.filter((t) => t.kind === "video").flatMap((t) => t.clips.filter((c) => fillable(view, c)));
+  const aspects = new Map<string, number>();
+  for (const id of new Set(clips.map((c) => c.media))) {
+    const m = view.media.find((x) => x.id === id)!;
+    try {
+      aspects.set(id, await mediaAspect(m));
+    } catch {
+      // Offline media is left as it is; the export says so later.
+    }
+  }
+  const keys = new Map<string, TransformKey[]>();
+  if (follow) {
+    const moving = clips.filter((c) => !c.freeze && !view.media.find((m) => m.id === c.media)?.still && aspects.has(c.media));
+    for (let i = 0; i < moving.length; i++) {
+      if (signal?.aborted) break;
+      const c = moving[i]!;
+      const m = view.media.find((x) => x.id === c.media)!;
+      try {
+        const k = await reframeKeys(c, m, size.width / size.height, (f) => onProgress((i + f) / moving.length, `Following the action, clip ${i + 1} of ${moving.length}`), aspects.get(c.media));
+        if (k?.length) keys.set(c.id, k);
+      } catch {
+        // That clip is centred instead.
+      }
+    }
+  }
+  return reshapeView(view, size, aspects, keys);
 }
 
 export type JobState =
@@ -100,10 +139,14 @@ export async function runQueue(): Promise<void> {
       useRenderQueue.setState({ abort });
       patch(job.id, { state: "running", progress: 0, note: "Starting", started });
       try {
-        const writable = job.handle ? await job.handle.createWritable() : undefined;
         const { exportTimeline } = await import("../export/render");
-        const { quality, format, size, range, loudness, fileName } = job.settings;
-        const result = await exportTimeline(session.view(), exportSource, {
+        const { quality, format, size, range, loudness, fileName, version } = job.settings;
+        const view = version
+          ? await versionView(session.view(), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
+          : session.view();
+        if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
+        const writable = job.handle ? await job.handle.createWritable() : undefined;
+        const result = await exportTimeline(view, exportSource, {
           quality,
           format,
           size,

@@ -11,6 +11,9 @@ import { usePlayback } from "../player/playback-store";
 import { flicksToSeconds, secondsToFlicks } from "@framewright/engine-wasm";
 import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } from "../export/subtitles";
 import type { ExportQuality } from "../export/render";
+import { otherShapes, versionName, versionSize } from "../export/versions";
+import type { Shape } from "../export/presets";
+import "../styles/versions.css";
 import { cancelRunning, clearFinished, jobLabel, queueExport, removeJob, runQueue, useRenderQueue, type JobSettings, type QueueJob } from "../state/render-queue";
 import { edlTracks, toEdl, toOtio } from "../export/interchange";
 import { toFcpXml } from "../export/fcpxml";
@@ -200,7 +203,11 @@ export default function DeliverPage() {
     setQuality(p.quality);
     setLevel(p.loudness);
   }
-  function addJob(start: boolean) {
+  const [versions, setVersions] = useState<Shape[]>([]);
+  const [follow, setFollow] = useState(true);
+  const shapes = view ? otherShapes(view) : [];
+  const chosenVersions = fmt.video ? shapes.filter((v) => versions.includes(v.shape)) : [];
+  async function addJob(start: boolean) {
     const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
     const settings: JobSettings = {
       quality,
@@ -211,7 +218,13 @@ export default function DeliverPage() {
       ...(lufs !== undefined ? { loudness: lufs } : {}),
     };
     const label = jobLabel(settings, tc) + (preset ? ` (${preset.label})` : "");
-    return queueExport(settings, label, start);
+    const id = await queueExport(settings, label, start);
+    if (id === null) return id;
+    for (const v of chosenVersions) {
+      const vs: JobSettings = { ...settings, size: versionSize(size, v.shape), fileName: versionName(settings.fileName, v.suffix), version: { shape: v.shape, follow } };
+      await queueExport(vs, `${jobLabel(vs, tc)} (${v.label}${follow ? ", following the action" : ", centred"})`, start);
+    }
+    return id;
   }
   // Changing a setting by hand leaves the preset.
   const custom = <T,>(set: (v: T) => void) => (v: T) => {
@@ -318,6 +331,29 @@ export default function DeliverPage() {
               <option value="end">End</option>
             </select>
           </div>
+          {fmt.video && shapes.length > 0 ? (
+            <div className="deliver__row deliver__versions" role="group" aria-label="Also make">
+              <span>Also make</span>
+              <span className="deliver__checks">
+                {shapes.map((v) => (
+                  <label key={v.shape}>
+                    <input
+                      type="checkbox"
+                      checked={versions.includes(v.shape)}
+                      onChange={(e) => setVersions((list) => (e.target.checked ? [...list, v.shape] : list.filter((x) => x !== v.shape)))}
+                    />{" "}
+                    {v.label}
+                    {` · ${versionSize(size, v.shape).width}×${versionSize(size, v.shape).height}`}
+                  </label>
+                ))}
+                {chosenVersions.length > 0 ? (
+                  <label title="Each shot slides to keep the action in the frame (smart reframe); off centres them">
+                    <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow the action
+                  </label>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
           {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
           <p className="deliver__summary">
             {view
