@@ -1,4 +1,4 @@
-import type { ExportFormat, SizeId } from "./formats";
+import { formatInfo, type ExportFormat, type SizeId } from "./formats";
 
 export type Shape = "landscape" | "vertical" | "square";
 
@@ -32,7 +32,7 @@ export function shapeOf(frame: { width: number; height: number }): Shape {
 
 /** Why the project's frame does not suit a preset, or null when it does. */
 export function shapeWarning(preset: ExportPreset, frame: { width: number; height: number }): string | null {
-  if (preset.shapes.length === 0 || preset.format === "wav") return null;
+  if (preset.shapes.length === 0 || formatInfo(preset.format).video === null) return null;
   const shape = shapeOf(frame);
   if (preset.shapes.includes(shape)) return null;
   const want = preset.shapes.join(" or ");
