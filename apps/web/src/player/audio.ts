@@ -7,7 +7,7 @@ import { CLEAN, cleanNode, loadClean } from "./clean";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
- * (CLAUDE.md, ADR-001): the viewer asks heardTime() what the listener hears
+ * (ADR-001): the viewer asks heardTime() what the listener hears
  * now and shows the matching frame. Decoding runs a few seconds ahead of
  * the playhead and each decoded block is scheduled at its exact context
  * time, so long files never decode all at once.
