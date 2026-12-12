@@ -166,6 +166,9 @@ pub struct ClipView {
     pub lut_mix: u16,
     /// Green or blue screen removal; `None` when never set.
     pub key: Option<ChromaKey>,
+    /// A shape that keeps part of the picture (or, inverted, cuts it out);
+    /// `None` when never set.
+    pub mask: Option<ClipMask>,
     /// Blur, sharpen and vignette; all zero when never set.
     pub effects: ClipEffects,
     /// Animated transform: keyframes at times in the clip's media (source
@@ -383,6 +386,33 @@ impl ChromaKey {
         softness: 100,
         spill: 500,
     };
+}
+
+/// A rectangle or ellipse over the clip's picture, in thousandths of the
+/// picture (so it moves, turns and scales with the clip). Inside shows,
+/// outside is see-through, unless inverted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClipMask {
+    pub ellipse: bool,
+    /// Centre, 0..=1000 across and down.
+    pub x: u16,
+    pub y: u16,
+    /// Size, 1..=1000 of the picture's width and height.
+    pub width: u16,
+    pub height: u16,
+    /// Soft edge inward from the shape, 0..=500 thousandths of the width.
+    pub feather: u16,
+    pub invert: bool,
+}
+
+impl ClipMask {
+    pub fn is_valid(&self) -> bool {
+        self.x <= 1000
+            && self.y <= 1000
+            && (1..=1000).contains(&self.width)
+            && (1..=1000).contains(&self.height)
+            && self.feather <= 500
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 import type {
   ChromaKey,
+  ClipMask,
   ClipEffects,
   DissolveKind,
   LevelKey,
@@ -244,6 +245,15 @@ export class ProjectSession {
   }
 
   /** Set a clip's chroma key; null takes it off. */
+  /** Set or (null) remove a clip's shape mask. */
+  setClipMask(clip: string, m: ClipMask | null): void {
+    this.edit(() =>
+      m
+        ? this.core.setClipMask(clip, true, m.shape === "ellipse", m.x, m.y, m.width, m.height, m.feather, m.invert)
+        : this.core.setClipMask(clip, false, false, 0, 0, 1, 1, 0, false),
+    );
+  }
+
   setClipKey(clip: string, key: ChromaKey | null): void {
     this.edit(() => (key ? this.core.setClipKey(clip, key.color, key.tolerance, key.softness, key.spill) : this.core.setClipKey(clip, -1, 0, 0, 0)));
   }

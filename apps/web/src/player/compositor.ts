@@ -1,4 +1,4 @@
-import type { BlendMode, ChromaKey, ClipEffects, Grade, Transform } from "@framewright/engine-wasm";
+import type { BlendMode, ChromaKey, ClipEffects, ClipMask, Grade, Transform } from "@framewright/engine-wasm";
 import { lutFor } from "./luts";
 
 /**
@@ -24,6 +24,41 @@ export interface Layer {
   key?: ChromaKey | undefined;
   /** Blur, sharpen, vignette (GPU path only). */
   effects?: ClipEffects | undefined;
+  /** Shape mask over the picture (GPU path only). */
+  mask?: ClipMask | undefined;
+}
+
+/**
+ * Mask values as the shader takes them: centre x, y and half width, height
+ * (picture fractions), then on, ellipse, feather (fraction of the width)
+ * and invert.
+ */
+export function maskUniform(m: ClipMask | undefined): Float32Array {
+  if (!m) return new Float32Array(8);
+  return new Float32Array([m.x / 1000, m.y / 1000, m.width / 2000, m.height / 2000, 1, m.shape === "ellipse" ? 1 : 0, m.feather / 1000, m.invert ? 1 : 0]);
+}
+
+/**
+ * How much of the picture a mask keeps at picture point `uv` (0..1, y down)
+ * of a picture `aspect` (height / width): 1 well inside, 0 outside, a ramp
+ * over the feather inside the edge. The CPU twin of mask() in the shader.
+ */
+export function maskAt(uv: readonly [number, number], m: ClipMask, aspect: number): number {
+  const u = maskUniform(m);
+  const [cx, cy, hw, hh, , ellipse, feather, invert] = u as unknown as number[];
+  const dx = Math.abs(uv[0] - cx!);
+  const dy = Math.abs(uv[1] - cy!) * aspect;
+  const hy = hh! * aspect;
+  let sd: number;
+  if (ellipse) {
+    sd = (Math.hypot(dx / hw!, dy / hy) - 1) * Math.min(hw!, hy);
+  } else {
+    const qx = dx - hw!;
+    const qy = dy - hy;
+    sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
+  }
+  const a = feather! > 0 ? Math.min(1, Math.max(0, -sd / feather!)) : sd <= 0 ? 1 : 0;
+  return invert ? 1 - a : a;
 }
 
 /**
@@ -162,7 +197,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -243,6 +278,25 @@ fn fetch(su: vec2f) -> vec4f {
   return c;
 }
 
+// m0 = centre x, y, half width, half height (picture fractions);
+// m1 = on, ellipse, feather (fraction of width), invert. Keep in step with maskAt().
+fn mask(su: vec2f) -> f32 {
+  if (p.m1.x == 0.0) { return 1.0; }
+  let size = vec2f(textureDimensions(fg));
+  let aspect = size.y / size.x;
+  let d = vec2f(abs(su.x - p.m0.x), abs(su.y - p.m0.y) * aspect);
+  let h = vec2f(p.m0.z, p.m0.w * aspect);
+  var sd: f32;
+  if (p.m1.y > 0.0) {
+    sd = (length(d / h) - 1.0) * min(h.x, h.y);
+  } else {
+    let q = d - h;
+    sd = length(max(q, vec2f(0))) + min(max(q.x, q.y), 0.0);
+  }
+  var a = select(select(0.0, 1.0, sd <= 0.0), clamp(-sd / p.m1.z, 0.0, 1.0), p.m1.z > 0.0);
+  return select(a, 1.0 - a, p.m1.w > 0.0);
+}
+
 // t0 = x, y (frame fractions, y up), scale, rotation (radians, anticlockwise);
 // t1 = crop left, right, top, bottom. Keep in step with sourceUv() in this file.
 fn src_uv(uv: vec2f) -> vec2f {
@@ -258,7 +312,7 @@ fn src_uv(uv: vec2f) -> vec2f {
   let su = src_uv(v.uv);
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
   var f4 = fetch(su);
-  f4.a = select(0.0, f4.a, inside);
+  f4.a = select(0.0, f4.a, inside) * mask(su);
   if (p.k0.w > 0.0) {
     let k = key(f4.rgb);
     f4 = vec4f(k.rgb, f4.a * k.a);
@@ -502,6 +556,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 80, new Float32Array([lut ? layer.lut!.mix : 0, lut ? lut.width : 2, 0, 0]));
       device.queue.writeBuffer(params, 96, keyUniform(layer.key));
       device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
+      device.queue.writeBuffer(params, 144, maskUniform(layer.mask));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -584,7 +639,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 176, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }
