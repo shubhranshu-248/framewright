@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../styles/shapes.css";
 import { shapePreset } from "../../player/shapes";
+import { PARTICLE_NAMES } from "../../player/particles";
 import { create } from "zustand";
-import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TrackView } from "@framewright/engine-wasm";
+import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TitleParticles, type TitleStyle, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
 import { rateFor, stretchLimits } from "../../timeline/rate";
@@ -47,6 +48,20 @@ const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "line", label: "Line" },
   { kind: "arrow", label: "Arrow" },
 ];
+const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust"];
+
+/** 5 seconds of particles over the whole frame at the playhead, selected. */
+export function addParticlesAtPlayhead(kind: TitleParticles): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const style: TitleStyle = { text: "", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, particles: kind, particleCount: kind === "dust" ? 60 : kind === "confetti" ? 160 : 140, particleColor: "" };
+    const id = s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), "Add particles", useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
 
 /** A 5-second shape (or lower third) at the playhead, selected for editing. */
 export function addShapeAtPlayhead(kind: ShapeKind): void {
@@ -603,7 +618,7 @@ export function Timeline() {
             +T
           </button>
           <details className="tl__shapes">
-            <summary className="tl__label tl__add" title="Add a shape or lower third at the playhead" aria-label="Add a shape at the playhead">
+            <summary className="tl__label tl__add" title="Add a shape, lower third or particles at the playhead" aria-label="Add a shape at the playhead">
               +S
             </summary>
             <div className="tl__shapes-menu" role="menu">
@@ -618,6 +633,20 @@ export function Timeline() {
                   }}
                 >
                   {m.label}
+                </button>
+              ))}
+              <hr />
+              {PARTICLE_MENU.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                    addParticlesAtPlayhead(k);
+                  }}
+                >
+                  {PARTICLE_NAMES[k]}
                 </button>
               ))}
             </div>

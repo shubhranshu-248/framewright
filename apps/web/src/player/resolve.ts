@@ -278,6 +278,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     transform = a.transform;
     title = a.style;
   }
+  if (title?.particles && title.particles !== "none") title = { ...title, particlesAt: t - startSecs };
   return {
     clipId: c.id,
     mediaId: c.media,
