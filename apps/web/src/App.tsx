@@ -7,6 +7,7 @@ import { warmAllPages } from "./shell/preload";
 import { RecoveryBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
+import { ProjectsDialog } from "./shell/Projects";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
@@ -20,6 +21,7 @@ export function App() {
       <StatusLine />
       <ShortcutsHelp />
       <ProjectSettingsDialog />
+      <ProjectsDialog />
     </div>
   );
 }
