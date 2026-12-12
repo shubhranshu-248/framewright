@@ -4,6 +4,7 @@ import type {
   ClipCurves,
   ClipQualifier,
   LumaKey,
+  MaskKey,
   ClipEffects,
   DissolveKind,
   LevelKey,
@@ -384,6 +385,11 @@ export class ProjectSession {
     const chosen = tracks.find((t) => t.id === trackId && free(t)) ?? [...tracks].reverse().find(free);
     const track = chosen?.id ?? this.addNextTrack("video");
     return this.edit(() => this.core.insertTitle(track, at, duration, text));
+  }
+
+  /** Replace a clip's tracked mask path (empty stops tracking). One undo step. */
+  setMaskPath(clip: string, keys: readonly MaskKey[]): void {
+    this.edit(() => this.core.setMaskPath(clip, Float64Array.from(keys.flatMap((k) => [k.at, k.x, k.y]))));
   }
 
   /**
