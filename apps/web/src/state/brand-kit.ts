@@ -1,0 +1,148 @@
+import { create } from "zustand";
+import type { TitleAnimation, TitleStyle } from "@framewright/engine-wasm";
+
+/**
+ * Brand kit (8.9): title and caption looks and colours the user keeps
+ * across every project on this device. Saved in local storage; can be
+ * exported to a file and imported on another machine.
+ */
+
+/** A title's look without its words. */
+export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord">;
+
+export interface BrandStyle {
+  name: string;
+  look: TitleLook;
+}
+
+export interface BrandKit {
+  styles: BrandStyle[];
+  /** "#rrggbb", lower case. */
+  colours: string[];
+}
+
+export const MAX_STYLES = 24;
+export const MAX_COLOURS = 12;
+const KEY = "fw.brandKit";
+
+const FONTS = new Set(["sans", "serif", "mono"]);
+const ALIGNS = new Set(["left", "center", "right"]);
+const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke"]);
+const HEX = /^#[0-9a-f]{6}$/;
+
+const num = (v: unknown, lo: number, hi: number): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined;
+
+/** The look of a title: everything but its text (and the drawing-only fields). */
+export function lookOf(style: TitleStyle): TitleLook {
+  const { text: _text, wordsShown: _w, activeWord: _a, ...look } = style;
+  return look;
+}
+
+/** A look from untrusted data (an imported file), or null when it is not one. Values are clamped to the engine's ranges. */
+export function cleanLook(v: unknown): TitleLook | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const size = num(o.size, 8, 400);
+  const x = num(o.x, 0, 1000);
+  const y = num(o.y, 0, 1000);
+  const color = typeof o.color === "string" ? o.color.toLowerCase() : "";
+  if (size === undefined || x === undefined || y === undefined || !HEX.test(color)) return null;
+  const look: TitleLook = { size, x, y, color, backdrop: o.backdrop === true };
+  if (typeof o.font === "string" && FONTS.has(o.font)) look.font = o.font as TitleLook["font"];
+  const weight = num(o.weight, 300, 900);
+  if (weight !== undefined) look.weight = Math.round(weight / 100) * 100;
+  if (typeof o.align === "string" && ALIGNS.has(o.align)) look.align = o.align as TitleLook["align"];
+  const outline = num(o.outline, 0, 40);
+  if (outline !== undefined) look.outline = outline;
+  if (typeof o.animation === "string" && ANIMS.has(o.animation as TitleAnimation)) look.animation = o.animation as TitleAnimation;
+  return look;
+}
+
+/** A kit from untrusted data: bad entries are dropped, names trimmed and made unique, lists capped. */
+export function cleanKit(v: unknown): BrandKit {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const styles: BrandStyle[] = [];
+  const names = new Set<string>();
+  for (const s of Array.isArray(o.styles) ? o.styles : []) {
+    const e = (s ?? {}) as Record<string, unknown>;
+    const name = typeof e.name === "string" ? e.name.trim().slice(0, 40) : "";
+    const look = cleanLook(e.look);
+    if (!name || !look || names.has(name.toLowerCase())) continue;
+    names.add(name.toLowerCase());
+    styles.push({ name, look });
+    if (styles.length >= MAX_STYLES) break;
+  }
+  const colours: string[] = [];
+  for (const c of Array.isArray(o.colours) ? o.colours : []) {
+    const hex = typeof c === "string" ? c.toLowerCase() : "";
+    if (HEX.test(hex) && !colours.includes(hex)) colours.push(hex);
+    if (colours.length >= MAX_COLOURS) break;
+  }
+  return { styles, colours };
+}
+
+/** Add or replace (by name, ignoring case) a style; newest first. */
+export function withStyle(kit: BrandKit, name: string, look: TitleLook): BrandKit {
+  const n = name.trim().slice(0, 40);
+  if (!n) return kit;
+  const rest = kit.styles.filter((s) => s.name.toLowerCase() !== n.toLowerCase());
+  return { ...kit, styles: [{ name: n, look }, ...rest].slice(0, MAX_STYLES) };
+}
+
+export function withColour(kit: BrandKit, colour: string): BrandKit {
+  const hex = colour.toLowerCase();
+  if (!HEX.test(hex) || kit.colours.includes(hex)) return kit;
+  return { ...kit, colours: [...kit.colours, hex].slice(-MAX_COLOURS) };
+}
+
+function load(): BrandKit {
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY);
+    return raw ? cleanKit(JSON.parse(raw)) : { styles: [], colours: [] };
+  } catch {
+    return { styles: [], colours: [] };
+  }
+}
+
+function save(kit: BrandKit): void {
+  try {
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(kit));
+  } catch {
+    // Storage full or blocked: the kit still works for this session.
+  }
+}
+
+interface KitStore extends BrandKit {
+  saveStyle(name: string, look: TitleLook): void;
+  removeStyle(name: string): void;
+  addColour(hex: string): void;
+  removeColour(hex: string): void;
+  /** Merge a kit file in; returns how many styles and colours it brought. */
+  importKit(json: string): { styles: number; colours: number };
+  exportKit(): string;
+}
+
+export const useBrandKit = create<KitStore>((set, get) => {
+  const update = (kit: BrandKit) => {
+    save(kit);
+    set(kit);
+  };
+  const kit = (): BrandKit => ({ styles: get().styles, colours: get().colours });
+  return {
+    ...load(),
+    saveStyle: (name, look) => update(withStyle(kit(), name, look)),
+    removeStyle: (name) => update({ ...kit(), styles: kit().styles.filter((s) => s.name !== name) }),
+    addColour: (hex) => update(withColour(kit(), hex)),
+    removeColour: (hex) => update({ ...kit(), colours: kit().colours.filter((c) => c !== hex) }),
+    importKit: (json) => {
+      const incoming = cleanKit(JSON.parse(json));
+      let next = kit();
+      for (const s of [...incoming.styles].reverse()) next = withStyle(next, s.name, s.look);
+      for (const c of incoming.colours) next = withColour(next, c);
+      update(next);
+      return { styles: incoming.styles.length, colours: incoming.colours.length };
+    },
+    exportKit: () => JSON.stringify({ framewrightBrandKit: 1, ...kit() }, null, 2),
+  };
+});

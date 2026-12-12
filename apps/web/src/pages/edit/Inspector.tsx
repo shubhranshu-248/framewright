@@ -9,6 +9,7 @@ import { syncSelectedBySound, useSync } from "../../state/sync";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
+import { BrandColours, BrandStyles } from "./BrandKit";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
@@ -375,11 +376,11 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         />
         <output className="timecode">{size}px</output>
       </label>
-      <label className="inspector__row">
+      <div className="inspector__row">
         <span>Colour</span>
-        <input type="color" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
-        <span />
-      </label>
+        <input type="color" aria-label="Title colour" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
+        <BrandColours colour={style.color} onPick={(color) => commit({ color })} />
+      </div>
       <div className="inspector__row inspector__row--wide">
         <span>Style</span>
         <div className="inspector__buttons">
@@ -390,6 +391,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           ))}
         </div>
       </div>
+      <BrandStyles style={style} apply={commit} />
       <label className="inspector__row">
         <span>Font</span>
         <select value={look.font} onChange={(e) => commit({ font: e.target.value as "sans" | "serif" | "mono" })}>
