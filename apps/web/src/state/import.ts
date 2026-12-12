@@ -4,6 +4,7 @@ import { ensureProxy, ensureThumbnail } from "./media-cache";
 import { registerFile } from "./media-files";
 import { STILL_SECONDS, isImageFile, probeStill } from "./stills";
 import { SUBTITLE_STYLE, isSubtitleFile, parseSubtitles } from "./subtitles";
+import { isTimelineFile, parseTimeline, planImport } from "./timeline-import";
 
 export interface ImportOutcome {
   added: string[];
@@ -35,7 +36,13 @@ export async function importFiles(
       out.failed.push({ name: file.name, reason: e instanceof Error ? e.message : String(e) });
     }
   }
-  const media = all.map((file, i) => ({ file, handle: handles[i] ?? null })).filter(({ file }) => !isSubtitleFile(file));
+  const timelines = all.filter(isTimelineFile);
+  const media = all.map((file, i) => ({ file, handle: handles[i] ?? null })).filter(({ file }) => !isSubtitleFile(file) && !isTimelineFile(file));
+  if (media.length === 0 && timelines.length > 0) {
+    // Subtitles were added above; the timeline's message says the rest.
+    await importTimelines(timelines, out);
+    return out;
+  }
   if (media.length === 0) {
     useProject.setState({
       notice:
@@ -79,6 +86,11 @@ export async function importFiles(
     }
   });
   for (const id of await Promise.all(jobs)) if (id) out.added.push(id);
+  // Timelines go last, so media dropped with them is there to match.
+  if (timelines.length > 0) {
+    await importTimelines(timelines, out);
+    return out;
+  }
   const n = out.added.length;
   const subs = lines > 0 ? ` and ${lines} subtitle${lines === 1 ? "" : "s"}` : "";
   const notice =
@@ -86,5 +98,32 @@ export async function importFiles(
       ? `Imported ${n} file${n === 1 ? "" : "s"}${subs}`
       : `Imported ${n}, could not read ${out.failed.map((f) => f.name).join(", ")}`;
   useProject.setState({ notice });
+  return out;
+}
+
+/**
+ * Add each timeline file as new tracks, matching clips to media in the pool
+ * by file name. Sets the notice.
+ */
+export async function importTimelines(files: readonly File[], out: ImportOutcome = { added: [], failed: [] }): Promise<ImportOutcome> {
+  const session = useProject.getState().session;
+  if (!session) return out;
+  const said: string[] = [];
+  for (const file of files) {
+    try {
+      const view = session.view();
+      const plan = planImport(parseTimeline(file.name, await file.text(), view.fpsNum / view.fpsDen), view);
+      const missing = plan.missing.length > 0 ? `; not in the project: ${plan.missing.slice(0, 4).join(", ")}${plan.missing.length > 4 ? ` and ${plan.missing.length - 4} more` : ""} (import those files, then the timeline again)` : "";
+      if (plan.clips === 0) throw new Error(`no clips matched media in the project${missing}`);
+      session.importTimeline(plan.timeline);
+      const t = plan.timeline.tracks.length;
+      said.push(`${file.name}: ${plan.clips} clip${plan.clips === 1 ? "" : "s"} on ${t} new track${t === 1 ? "" : "s"}${missing}`);
+    } catch (e) {
+      out.failed.push({ name: file.name, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  const media = out.added.length > 0 ? `Imported ${out.added.length} file${out.added.length === 1 ? "" : "s"}. ` : "";
+  const failed = out.failed.map((f) => `could not read ${f.name}: ${f.reason}`).join("; ");
+  useProject.setState({ notice: `${media}${said.join(". ")}${said.length && failed ? ". " : ""}${failed}` || "Nothing imported" });
   return out;
 }

@@ -12,6 +12,7 @@ import type {
   ClipView,
   Flicks,
   Grade,
+  ImportTimeline,
   ProjectCore,
   ProjectFactory,
   ProjectSettings,
@@ -267,6 +268,11 @@ export class ProjectSession {
     this.edit(() =>
       this.core.applyLook(clip, JSON.stringify(look.grade), JSON.stringify(look.curves), Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow, fx.grain]), label),
     );
+  }
+
+  /** Another editor's timeline as new tracks with their clips and markers, in one undo step. Returns the new tracks' ids. */
+  importTimeline(t: ImportTimeline): string[] {
+    return this.edit(() => this.core.importTimeline(JSON.stringify(t)));
   }
 
   /** Set a clip's chroma key; null takes it off. */

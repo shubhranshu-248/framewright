@@ -398,6 +398,7 @@ export interface ProjectCore {
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
+  importTimeline(json: string): string[];
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
   setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;
@@ -561,6 +562,25 @@ export const DEFAULT_MASK: ClipMask = { shape: "ellipse", x: 500, y: 500, width:
 export const GREEN_KEY: ChromaKey = { color: 0x00b140, tolerance: 200, softness: 100, spill: 500 };
 
 /** Picture effects in thousandths (0 = off). Blur 1000 is 2% of the picture's width. */
+/** A clip read from another editor's timeline file; times in flicks. */
+export interface ImportClip {
+  media: string;
+  start: Flicks;
+  /** As stored on a clip: for a reversed clip it counts from the media's end. */
+  sourceIn: Flicks;
+  duration: Flicks;
+  /** Thousandths; 1000 when left out. */
+  speed?: number;
+  reversed?: boolean;
+  dissolve?: Flicks;
+}
+
+/** Another editor's timeline, ready to add as new tracks (bottom video track first, as in a view). */
+export interface ImportTimeline {
+  tracks: { kind: TrackKind; name: string; clips: ImportClip[] }[];
+  markers: { at: Flicks; name: string }[];
+}
+
 export interface ClipEffects {
   blur: number;
   sharpen: number;

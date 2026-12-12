@@ -131,6 +131,25 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);
   });
 
+  it("imports another editor's timeline as new tracks in one undo step", () => {
+    const { s, media } = withClip();
+    const before = s.view().tracks.length;
+    const ids = s.importTimeline({
+      tracks: [{ kind: "video", name: "V1 (imported)", clips: [{ media, start: 0, sourceIn: S, duration: 2 * S }, { media, start: 2 * S, sourceIn: 0, duration: S, speed: 2000, dissolve: S / 4 }] }],
+      markers: [{ at: S, name: "Cut here" }],
+    });
+    expect(ids).toHaveLength(1);
+    const t = s.view().tracks.find((x) => x.id === ids[0])!;
+    expect(t.clips.map((c) => [c.start, c.sourceIn, c.duration, c.speed ?? 1000])).toEqual([
+      [0, S, 2 * S, 1000],
+      [2 * S, 0, S, 2000],
+    ]);
+    expect(s.view().markers?.map((m) => m.name)).toEqual(["Cut here"]);
+    expect(s.undo()).toBe("Import timeline");
+    expect(s.view().tracks).toHaveLength(before);
+    expect(() => s.importTimeline({ tracks: [{ kind: "video", name: "x", clips: [{ media: "nope", start: 0, sourceIn: 0, duration: S }] }], markers: [] })).toThrow();
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);

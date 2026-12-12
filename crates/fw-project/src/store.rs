@@ -7,7 +7,7 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
-    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LumaKey, LutInfo,
+    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, LumaKey, LutInfo,
     MAX_RAMP_STEPS, MarkerView, MaskKey, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
     SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
     Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
@@ -118,6 +118,8 @@ pub enum ProjectError {
     NoCues,
     #[error("subtitle cues must be in order and must not overlap")]
     CuesOverlap,
+    #[error("the timeline file has no clips this project can use")]
+    NothingToImport,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
@@ -880,6 +882,111 @@ impl Project {
         }
         self.commit("Import subtitles");
         Ok(track)
+    }
+
+    /// Add a timeline read from another editor's file as new tracks (in the
+    /// given order) with their clips, plus markers, as one undo step. A
+    /// clip's `source_in` is stored as is (for a reversed clip it counts from
+    /// the media's end, as `set_clip_reversed` stores it); its source span is
+    /// `duration * speed / 1000`. Everything is checked before anything
+    /// changes. Returns the new tracks' ids.
+    pub fn import_timeline(
+        &mut self,
+        tracks: &[ImportTrack],
+        markers: &[(Flicks, String)],
+    ) -> Result<Vec<String>> {
+        if tracks.iter().all(|t| t.clips.is_empty()) {
+            return Err(ProjectError::NothingToImport);
+        }
+        let view = self.view();
+        for t in tracks {
+            let mut end = Flicks::ZERO;
+            let mut first = true;
+            for c in &t.clips {
+                let info = view
+                    .media(&c.media)
+                    .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
+                check_kind(t.kind, info)?;
+                if c.start < Flicks::ZERO {
+                    return Err(ProjectError::NegativeStart);
+                }
+                if !(SPEED_MIN..=SPEED_MAX).contains(&c.speed) {
+                    return Err(ProjectError::InvalidSpeed);
+                }
+                if c.duration <= Flicks::ZERO {
+                    return Err(ProjectError::EmptyClip);
+                }
+                if !info.still {
+                    let span = c.duration * i64::from(c.speed) / i64::from(SPEED_NORMAL);
+                    check_range(info, c.source_in, span)?;
+                }
+                if c.dissolve < Flicks::ZERO || c.dissolve > c.duration {
+                    return Err(ProjectError::InvalidDissolve);
+                }
+                if !first && c.start < end {
+                    return Err(ProjectError::Overlap(c.media.clone()));
+                }
+                first = false;
+                end = c.start + c.duration;
+            }
+        }
+        if markers.iter().any(|(at, _)| *at < Flicks::ZERO) {
+            return Err(ProjectError::NegativeStart);
+        }
+        let order: LoroMovableList = self.doc.get_movable_list("tracks");
+        let mut ids = Vec::with_capacity(tracks.len());
+        for t in tracks {
+            let track = self.new_id("t");
+            order.push(track.as_str()).map_err(corrupt)?;
+            let m = self
+                .doc
+                .get_map("track_info")
+                .insert_container(&track, LoroMap::new())
+                .map_err(corrupt)?;
+            m.insert("kind", t.kind.as_str()).map_err(corrupt)?;
+            m.insert("name", t.name.as_str()).map_err(corrupt)?;
+            for c in &t.clips {
+                let still = view.media(&c.media).is_some_and(|i| i.still);
+                let id = self.new_id("c");
+                let m = self
+                    .doc
+                    .get_map("clips")
+                    .insert_container(&id, LoroMap::new())
+                    .map_err(corrupt)?;
+                m.insert("track", track.as_str()).map_err(corrupt)?;
+                m.insert("media", c.media.as_str()).map_err(corrupt)?;
+                m.insert("start", c.start.raw()).map_err(corrupt)?;
+                let source_in = if still { Flicks::ZERO } else { c.source_in };
+                m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+                m.insert("duration", c.duration.raw()).map_err(corrupt)?;
+                if still {
+                    m.insert("freeze", true).map_err(corrupt)?;
+                } else {
+                    if c.speed != SPEED_NORMAL {
+                        m.insert("speed", i64::from(c.speed)).map_err(corrupt)?;
+                    }
+                    if c.reversed {
+                        m.insert("reversed", true).map_err(corrupt)?;
+                    }
+                }
+                if c.dissolve > Flicks::ZERO {
+                    m.insert("dissolve", c.dissolve.raw()).map_err(corrupt)?;
+                }
+            }
+            ids.push(track);
+        }
+        for (at, name) in markers {
+            let id = self.new_id("k");
+            let m = self
+                .doc
+                .get_map("markers")
+                .insert_container(&id, LoroMap::new())
+                .map_err(corrupt)?;
+            m.insert("at", at.raw()).map_err(corrupt)?;
+            m.insert("name", name.as_str()).map_err(corrupt)?;
+        }
+        self.commit("Import timeline");
+        Ok(ids)
     }
 
     /// Move a clip to `start` on `track` (which may be its own track).
