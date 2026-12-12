@@ -209,18 +209,51 @@ export function gradeUniform(g: Grade | undefined): Float32Array {
   return new Float32Array([g.exposure, g.contrast, g.saturation, g.temperature, g.tint, g.lift, g.gamma, g.gain].map((v) => v / 1000));
 }
 
+/** A colour-wheel puck (thousandths) as a per-channel push that sums to zero: red at 0 degrees, green at 120, blue at 240. */
+export function wheelDir(x: number, y: number): [number, number, number] {
+  const a = x / 1000;
+  const b = (y / 1000) * (Math.sqrt(3) / 2);
+  return [a, -a / 2 + b, -a / 2 - b];
+}
+
+/**
+ * Lift, gain, gamma and offset as per-channel vectors (masters and colour
+ * wheels folded together), four vec4s the shader reads as w0..w3.
+ */
+export function wheelUniform(g: Grade | undefined): Float32Array {
+  const n = g ?? null;
+  const lift = n ? n.lift / 1000 : 0;
+  const gain = n ? n.gain / 1000 : 1;
+  const gamma = n ? n.gamma / 1000 : 1;
+  const offset = n ? (n.offset ?? 0) / 1000 : 0;
+  const dl = n ? wheelDir(n.liftX ?? 0, n.liftY ?? 0) : [0, 0, 0];
+  const dg = n ? wheelDir(n.gainX ?? 0, n.gainY ?? 0) : [0, 0, 0];
+  const dm = n ? wheelDir(n.gammaX ?? 0, n.gammaY ?? 0) : [0, 0, 0];
+  const dof = n ? wheelDir(n.offsetX ?? 0, n.offsetY ?? 0) : [0, 0, 0];
+  const out = new Float32Array(16);
+  for (let i = 0; i < 3; i++) {
+    out[i] = lift + 0.25 * dl[i]!;
+    out[4 + i] = gain * (1 + 0.5 * dg[i]!);
+    out[8 + i] = gamma * (1 + 0.5 * dm[i]!);
+    out[12 + i] = offset + 0.1 * dof[i]!;
+  }
+  return out;
+}
+
 /**
  * The same correction on one linear-light RGB value, on the CPU. Used by
  * tests to pin down the maths the shader implements.
  */
 export function gradeLinear(rgb: readonly [number, number, number], g: Grade): [number, number, number] {
-  const [exposure, contrast, saturation, temperature, tint, lift, gamma, gain] = gradeUniform(g) as unknown as number[];
+  const [exposure, contrast, saturation, temperature, tint] = gradeUniform(g) as unknown as number[];
+  const w = wheelUniform(g);
   const k = 2 ** exposure!;
   const wb = [1 + 0.25 * temperature!, 1 - 0.25 * tint!, 1 - 0.25 * temperature!];
   let c = rgb.map((v, i) => Math.max(0, v * k * wb[i]!));
   c = c.map((v) => 0.18 * Math.max(v / 0.18, 1e-6) ** contrast!);
-  c = c.map((v) => v * gain! + lift! * (1 - v));
-  c = c.map((v) => Math.max(v, 0) ** (1 / gamma!));
+  c = c.map((v, i) => v * w[4 + i]! + w[i]! * (1 - v));
+  c = c.map((v, i) => Math.max(v, 0) ** (1 / w[8 + i]!));
+  c = c.map((v, i) => v + w[12 + i]!);
   const l = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
   c = c.map((v) => Math.max(0, l + (v - l) * saturation!));
   return [c[0]!, c[1]!, c[2]!];
@@ -245,7 +278,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -267,14 +300,16 @@ fn to_srgb(c: vec3f) -> vec3f {
   return select(1.055 * pow(x, vec3f(1.0 / 2.4)) - 0.055, x * 12.92, x <= vec3f(0.0031308));
 }
 
-// g0 = exposure, contrast, saturation, temperature; g1 = tint, lift, gamma, gain.
+// g0 = exposure, contrast, saturation, temperature; g1.x = tint.
+// w0..w3 = per-channel lift, gain, gamma, offset (masters + colour wheels).
 // Keep in step with gradeLinear() in this file.
 fn grade(c0: vec3f) -> vec3f {
   let wb = vec3f(1.0 + 0.25 * p.g0.w, 1.0 - 0.25 * p.g1.x, 1.0 - 0.25 * p.g0.w);
   var c = max(c0 * exp2(p.g0.x) * wb, vec3f(0));
   c = 0.18 * pow(max(c / 0.18, vec3f(1e-6)), vec3f(p.g0.y));
-  c = c * p.g1.w + p.g1.y * (vec3f(1) - c);
-  c = pow(max(c, vec3f(0)), vec3f(1.0 / p.g1.z));
+  c = c * p.w1.rgb + p.w0.rgb * (vec3f(1) - c);
+  c = pow(max(c, vec3f(0)), vec3f(1.0) / p.w2.rgb);
+  c = c + p.w3.rgb;
   let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
   return max(vec3f(l) + (c - vec3f(l)) * p.g0.z, vec3f(0));
 }
@@ -665,6 +700,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 144, maskUniform(layer.mask));
       device.queue.writeBuffer(params, 176, lumaKeyUniform(layer.lumaKey));
       device.queue.writeBuffer(params, 192, grainUniform(layer.effects, layer.time));
+      device.queue.writeBuffer(params, 208, wheelUniform(layer.grade));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -747,7 +783,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 208, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 272, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

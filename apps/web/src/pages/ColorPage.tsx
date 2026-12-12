@@ -16,6 +16,7 @@ import { CurveEditor } from "../color/CurveEditor";
 import { QualifierControls } from "../color/QualifierControls";
 import "../styles/qualifier.css";
 import { LutControls } from "../color/LutControls";
+import { ColorWheels } from "../color/ColorWheels";
 
 interface Control {
   key: keyof Grade;
@@ -32,9 +33,6 @@ const CONTROLS: Control[] = [
   { key: "saturation", label: "Saturation", scale: 1000, unit: "", step: 10 },
   { key: "temperature", label: "Temperature", scale: 1000, unit: "", step: 10 },
   { key: "tint", label: "Tint", scale: 1000, unit: "", step: 10 },
-  { key: "lift", label: "Lift", scale: 1000, unit: "", step: 5 },
-  { key: "gamma", label: "Gamma", scale: 1000, unit: "", step: 10 },
-  { key: "gain", label: "Gain", scale: 1000, unit: "", step: 10 },
 ];
 
 /** Video clips in timeline order (top track wins at equal times), titles left out. */
@@ -127,8 +125,14 @@ function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<P
     player.current?.previewGrade(clip.id, g);
   };
 
+  const preview = (g: Grade) => {
+    setDraft(g);
+    player.current?.previewGrade(clip.id, g);
+  };
+
   return (
     <div className="grade">
+      <ColorWheels draft={draft} change={preview} commit={commit} />
       {CONTROLS.map((c) => {
         const [lo, hi] = GRADE_RANGE[c.key];
         const v = draft[c.key];
@@ -166,7 +170,7 @@ function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<P
         <CopyGrade grade={saved} />
       </div>
       <p className="inspector__hint">
-        Corrections work in linear light before the clip is blended, so they look the same in the viewer and the export. Double-click a slider to reset it.
+        Corrections work in linear light before the clip is blended, so they look the same in the viewer and the export. Drag a wheel's puck towards a colour to tint the shadows (Lift), mid-tones (Gamma), highlights (Gain) or everything (Offset). Double-click a wheel or slider to reset it.
       </p>
     </div>
   );

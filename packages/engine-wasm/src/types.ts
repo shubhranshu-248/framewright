@@ -83,6 +83,20 @@ export interface Grade {
   gamma: number;
   /** 0..4000, 1000 unchanged. */
   gain: number;
+  /** Shifts every level, -500..500. */
+  offset: number;
+  /**
+   * Colour wheels: each puck's position on its disc, -1000..1000 per axis.
+   * Red sits at 0 degrees, green at 120, blue at 240; 0,0 changes nothing.
+   */
+  liftX: number;
+  liftY: number;
+  gammaX: number;
+  gammaY: number;
+  gainX: number;
+  gainY: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 export const NEUTRAL_GRADE: Readonly<Grade> = Object.freeze({
@@ -94,6 +108,15 @@ export const NEUTRAL_GRADE: Readonly<Grade> = Object.freeze({
   lift: 0,
   gamma: 1000,
   gain: 1000,
+  offset: 0,
+  liftX: 0,
+  liftY: 0,
+  gammaX: 0,
+  gammaY: 0,
+  gainX: 0,
+  gainY: 0,
+  offsetX: 0,
+  offsetY: 0,
 });
 
 /** Allowed range of each grade value. */
@@ -106,6 +129,15 @@ export const GRADE_RANGE: Readonly<Record<keyof Grade, readonly [number, number]
   lift: [-500, 500],
   gamma: [200, 5000],
   gain: [0, 4000],
+  offset: [-500, 500],
+  liftX: [-1000, 1000],
+  liftY: [-1000, 1000],
+  gammaX: [-1000, 1000],
+  gammaY: [-1000, 1000],
+  gainX: [-1000, 1000],
+  gainY: [-1000, 1000],
+  offsetX: [-1000, 1000],
+  offsetY: [-1000, 1000],
 });
 
 /**
