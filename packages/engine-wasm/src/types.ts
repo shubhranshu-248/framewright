@@ -214,13 +214,22 @@ export interface Transform {
 export interface TransformKey {
   at: Flicks;
   transform: Transform;
+  /** How the transform moves on to the next key; absent means a straight line. */
+  ease?: KeyEase;
 }
+
+/** How a value travels from one keyframe to the next (set on the earlier key). */
+export type KeyEase = "linear" | "in" | "out" | "in-out" | "back" | "bounce" | "hold";
+
+export const KEY_EASES: readonly KeyEase[] = ["linear", "in", "out", "in-out", "back", "bounce", "hold"];
 
 /** A single-number keyframe at a time in the clip's media (flicks). */
 export interface LevelKey {
   at: Flicks;
   /** Opacity in thousandths, or volume in millibels. */
   value: number;
+  /** How the value moves on to the next key; absent means a straight line. */
+  ease?: KeyEase;
 }
 
 export type Level = "opacity" | "volume";
@@ -503,6 +512,7 @@ export interface ProjectCore {
   setClipLut(clip: string, lut: string | undefined, mix: number): void;
   setTransformKey(clip: string, at: number, transform: string): void;
   deleteTransformKey(clip: string, at?: number): void;
+  setKeyEase(clip: string, prop: string, at: number | undefined, ease: string): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;
   setLevelKeys(level: string, edits: string, label: string): void;
   setTransformKeys(clip: string, keys: string, label: string): void;

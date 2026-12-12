@@ -696,13 +696,16 @@ impl WasmProject {
     ) -> Result<(), JsError> {
         let parsed: Vec<KeyDto> = serde_json::from_str(keys)
             .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
-        let keys: Vec<fw_project::TransformKey> = parsed
+        let keys = parsed
             .into_iter()
-            .map(|k| fw_project::TransformKey {
-                at: Flicks(k.at),
-                transform: k.transform.into(),
+            .map(|k| {
+                Ok(fw_project::TransformKey {
+                    at: Flicks(k.at),
+                    transform: k.transform.into(),
+                    ease: parse_ease(&k.ease)?,
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>, JsError>>()?;
         self.inner
             .set_transform_keys(clip, &keys, label)
             .map_err(err)
@@ -716,20 +719,23 @@ impl WasmProject {
     pub fn set_level_keys(&mut self, level: &str, edits: &str, label: &str) -> Result<(), JsError> {
         let parsed: Vec<ClipKeysDto> = serde_json::from_str(edits)
             .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
-        let edits: Vec<(String, Vec<fw_project::LevelKey>)> = parsed
+        let edits = parsed
             .into_iter()
             .map(|c| {
                 let keys = c
                     .keys
                     .into_iter()
-                    .map(|k| fw_project::LevelKey {
-                        at: Flicks(k.at),
-                        value: k.value,
+                    .map(|k| {
+                        Ok(fw_project::LevelKey {
+                            at: Flicks(k.at),
+                            value: k.value,
+                            ease: parse_ease(&k.ease)?,
+                        })
                     })
-                    .collect();
-                (c.clip, keys)
+                    .collect::<Result<Vec<_>, JsError>>()?;
+                Ok((c.clip, keys))
             })
-            .collect();
+            .collect::<Result<Vec<_>, JsError>>()?;
         self.inner
             .set_level_keys(parse_level(level)?, &edits, label)
             .map_err(err)
@@ -758,6 +764,31 @@ impl WasmProject {
         } else {
             self.inner
                 .move_level_key(clip, parse_level(prop)?, from, to)
+                .map_err(err)
+        }
+    }
+
+    /// Set how a property moves on from its key at media time `at` (flicks),
+    /// or from every key when `at` is undefined. `prop` is "transform",
+    /// "opacity" or "volume"; `ease` one of the easing names.
+    #[wasm_bindgen(js_name = setKeyEase)]
+    pub fn set_key_ease(
+        &mut self,
+        clip: &str,
+        prop: &str,
+        at: Option<f64>,
+        ease: &str,
+    ) -> Result<(), JsError> {
+        let at = match at {
+            Some(a) => Some(flicks(a, "at")?),
+            None => None,
+        };
+        let ease = parse_ease(ease)?;
+        if prop == "transform" {
+            self.inner.set_transform_ease(clip, at, ease).map_err(err)
+        } else {
+            self.inner
+                .set_level_ease(clip, parse_level(prop)?, at, ease)
                 .map_err(err)
         }
     }
@@ -1359,6 +1390,20 @@ struct MaskKeyDto {
 struct LevelKeyDto {
     at: i64,
     value: i32,
+    #[serde(default = "linear", skip_serializing_if = "is_linear")]
+    ease: String,
+}
+
+fn linear() -> String {
+    "linear".into()
+}
+
+fn is_linear(ease: &str) -> bool {
+    ease == "linear"
+}
+
+fn parse_ease(ease: &str) -> Result<fw_project::Ease, JsError> {
+    fw_project::Ease::parse(ease).ok_or_else(|| JsError::new(&format!("unknown easing {ease:?}")))
 }
 
 #[derive(serde::Deserialize)]
@@ -1372,6 +1417,7 @@ fn level_dtos(keys: &[fw_project::LevelKey]) -> Vec<LevelKeyDto> {
         .map(|k| LevelKeyDto {
             at: k.at.raw(),
             value: k.value,
+            ease: k.ease.name().into(),
         })
         .collect()
 }
@@ -1385,6 +1431,8 @@ fn parse_level(level: &str) -> Result<fw_project::Level, JsError> {
 struct KeyDto {
     at: i64,
     transform: TransformDto,
+    #[serde(default = "linear", skip_serializing_if = "is_linear")]
+    ease: String,
 }
 
 #[derive(Serialize, serde::Deserialize, Default)]
@@ -1954,6 +2002,7 @@ fn view_json(v: &ProjectView) -> String {
                             .map(|k| KeyDto {
                                 at: k.at.raw(),
                                 transform: k.transform.into(),
+                                ease: k.ease.name().into(),
                             })
                             .collect(),
                         opacity_keys: level_dtos(&c.opacity_keys),

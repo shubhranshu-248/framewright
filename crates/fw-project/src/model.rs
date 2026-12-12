@@ -768,11 +768,66 @@ impl Level {
     }
 }
 
+/// How a value travels from one keyframe to the next. It belongs to the
+/// earlier key of the pair; the last key's easing is unused.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ease {
+    /// A straight line.
+    #[default]
+    Linear,
+    /// Starts slowly, arrives at speed.
+    In,
+    /// Leaves at speed, settles gently.
+    Out,
+    /// Slow at both ends.
+    InOut,
+    /// Overshoots the next key a little, then settles on it.
+    Back,
+    /// Bounces into the next key.
+    Bounce,
+    /// Holds the value until the next key, then jumps.
+    Hold,
+}
+
+/// Easing names, in the order of [`Ease`].
+pub const EASES: [&str; 7] = ["linear", "in", "out", "in-out", "back", "bounce", "hold"];
+
+impl Ease {
+    const ALL: [Self; 7] = [
+        Self::Linear,
+        Self::In,
+        Self::Out,
+        Self::InOut,
+        Self::Back,
+        Self::Bounce,
+        Self::Hold,
+    ];
+
+    pub fn parse(s: &str) -> Option<Self> {
+        EASES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
+    }
+
+    pub fn name(self) -> &'static str {
+        EASES[Self::ALL.iter().position(|e| *e == self).unwrap_or(0)]
+    }
+
+    /// The easing that looks the same played backwards.
+    pub fn mirrored(self) -> Self {
+        match self {
+            Self::In => Self::Out,
+            Self::Out => Self::In,
+            e => e,
+        }
+    }
+}
+
 /// One keyframe of a single number, at a time in the clip's media.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LevelKey {
     pub at: Flicks,
     pub value: i32,
+    /// How the value moves on to the next key.
+    pub ease: Ease,
 }
 
 /// One transform keyframe, at a time in the clip's media.
@@ -780,6 +835,8 @@ pub struct LevelKey {
 pub struct TransformKey {
     pub at: Flicks,
     pub transform: Transform,
+    /// How the transform moves on to the next key.
+    pub ease: Ease,
 }
 
 impl Default for Transform {

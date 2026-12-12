@@ -23,6 +23,7 @@ import type {
   TrackSwitches,
   TrackView,
   TrackKind,
+  KeyEase,
   Level,
   Transform,
   TransformKey,
@@ -443,6 +444,11 @@ export class ProjectSession {
   /** Move a transform, opacity or volume keyframe to another media time (one undo step). */
   moveKey(clip: string, prop: Level | "transform", from: Flicks, to: Flicks): void {
     this.edit(() => this.core.moveKey(clip, prop, from, to));
+  }
+
+  /** Set how a property moves on from its key at `at`, or from every key when `at` is left out (one undo step). */
+  setKeyEase(clip: string, prop: Level | "transform", ease: KeyEase, at?: Flicks): void {
+    this.edit(() => this.core.setKeyEase(clip, prop, at, ease));
   }
 
   /** Remove an opacity or volume keyframe at `at`, or all of that property's keys. */

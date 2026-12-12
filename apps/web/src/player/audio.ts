@@ -1,5 +1,6 @@
 import type { AudioBufferSink } from "mediabunny";
-import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
+import { flicksToSeconds, type KeyEase, type ProjectView } from "@framewright/engine-wasm";
+import { eased } from "./easing";
 import { timelineAt } from "./keyframes";
 import { keepPitch, type Block } from "./stretch";
 import { fadeLevel, speedOf } from "./resolve";
@@ -36,7 +37,7 @@ export interface AudioClip {
   /** Time-stretch so the pitch stays put; otherwise the pitch follows the speed, like tape. */
   keepPitch?: boolean;
   /** Volume keyframes at timeline seconds, in millibels; they replace `gain` when present. */
-  volumeKeys?: { t: number; mb: number }[];
+  volumeKeys?: { t: number; mb: number; ease?: KeyEase }[];
   /** Plays backwards: source times count from the end of the media, `mediaSecs` long. */
   reversed?: boolean;
   mediaSecs?: number;
@@ -127,7 +128,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
         ...(outBus ? { outBus } : {}),
         ...(sendBus ? { sendBus, sendGain: dbToGain((track.sendMb ?? 0) / 100) } : {}),
-        ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
+        ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value, ...(k.ease && k.ease !== "linear" ? { ease: k.ease } : {}) })) } : {}),
       });
     });
   }
@@ -188,14 +189,14 @@ function automateKeyedGain(param: AudioParam, clip: AudioClip, ctxAt: (t: number
   for (const t of times.slice(1)) param.linearRampToValueAtTime(t === end && clip.fadeOutSecs > 0 ? 0 : level(t), ctxAt(t));
 }
 
-/** Volume keys (timeline seconds, millibels) as linear gain at `t`: dB in a straight line between keys. */
-export function gainOfKeys(keys: readonly { t: number; mb: number }[], t: number): number {
+/** Volume keys (timeline seconds, millibels) as linear gain at `t`: dB eased between keys (a straight line by default). */
+export function gainOfKeys(keys: readonly { t: number; mb: number; ease?: KeyEase }[], t: number): number {
   if (t <= keys[0]!.t) return dbToGain(keys[0]!.mb / 100);
   for (let i = 1; i < keys.length; i++) {
     const b = keys[i]!;
     if (t <= b.t) {
       const a = keys[i - 1]!;
-      const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+      const f = b.t > a.t ? Math.min(1, eased(a.ease, (t - a.t) / (b.t - a.t))) : 1;
       return dbToGain((a.mb + (b.mb - a.mb) * f) / 100);
     }
   }

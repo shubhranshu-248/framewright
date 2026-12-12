@@ -1,3 +1,4 @@
+import { eased } from "./easing";
 import { flicksToSeconds, type LevelKey, type Transform, type TransformKey } from "@framewright/engine-wasm";
 
 const FIELDS = ["x", "y", "scale", "rotation", "cropLeft", "cropRight", "cropTop", "cropBottom"] as const;
@@ -11,7 +12,8 @@ export function lerpTransform(a: Transform, b: Transform, f: number): Transform 
 
 /**
  * The transform at media time `sourceSecs` from keyframes sorted by time:
- * held before the first and after the last, a straight line between.
+ * held before the first and after the last, eased between as the earlier
+ * key says (a straight line by default).
  */
 export function transformAt(keys: readonly TransformKey[], sourceSecs: number): Transform | undefined {
   if (keys.length === 0) return undefined;
@@ -23,7 +25,7 @@ export function transformAt(keys: readonly TransformKey[], sourceSecs: number): 
     if (sourceSecs <= tb) {
       const a = keys[i - 1]!;
       const ta = flicksToSeconds(a.at);
-      return lerpTransform(a.transform, b.transform, tb > ta ? (sourceSecs - ta) / (tb - ta) : 1);
+      return lerpTransform(a.transform, b.transform, eased(a.ease, tb > ta ? (sourceSecs - ta) / (tb - ta) : 1));
     }
   }
   return keys[keys.length - 1]!.transform;
@@ -31,7 +33,9 @@ export function transformAt(keys: readonly TransformKey[], sourceSecs: number): 
 
 /**
  * An opacity or volume value at media time `sourceSecs` from keys sorted by
- * time: held before the first and after the last, a straight line between.
+ * time: held before the first and after the last, eased between as the
+ * earlier key says. Levels never overshoot: an overshooting easing stops at
+ * the next key's value.
  */
 export function levelAt(keys: readonly LevelKey[], sourceSecs: number): number | undefined {
   if (keys.length === 0) return undefined;
@@ -43,7 +47,7 @@ export function levelAt(keys: readonly LevelKey[], sourceSecs: number): number |
     if (sourceSecs <= tb) {
       const a = keys[i - 1]!;
       const ta = flicksToSeconds(a.at);
-      return tb > ta ? a.value + (b.value - a.value) * ((sourceSecs - ta) / (tb - ta)) : b.value;
+      return tb > ta ? a.value + (b.value - a.value) * Math.min(1, eased(a.ease, (sourceSecs - ta) / (tb - ta))) : b.value;
     }
   }
   return keys[keys.length - 1]!.value;
