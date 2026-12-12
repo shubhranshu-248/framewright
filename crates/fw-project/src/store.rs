@@ -8,10 +8,10 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 use crate::model::{
     BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
     ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade,
-    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MarkerView,
-    MaskKey, MediaInfo, MediaMeta, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX,
-    SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
-    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
+    MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, ProjectSettings, ProjectView,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind,
+    TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -125,6 +125,12 @@ pub enum ProjectError {
     InvalidTitle,
     #[error("a subtitle file needs at least one cue")]
     NoCues,
+    #[error("no mix bus with id {0}")]
+    UnknownBus(String),
+    #[error("a project can have up to 16 mix buses, named in up to 40 characters")]
+    InvalidBus,
+    #[error("a track cannot send to the bus it already goes to")]
+    SendToOwnBus,
     #[error("subtitle cues must be in order and must not overlap")]
     CuesOverlap,
     #[error("the timeline file has no clips this project can use")]
@@ -742,22 +748,130 @@ impl Project {
 
     /// Set a track's EQ and compressor (one undo step).
     pub fn set_track_fx(&mut self, track: &str, fx: &TrackFx) -> Result<()> {
-        let ok = |v: i32| (-EQ_RANGE_MB..=EQ_RANGE_MB).contains(&v);
-        if !ok(fx.eq_low) || !ok(fx.eq_mid) || !ok(fx.eq_high) {
-            return Err(ProjectError::InvalidEq);
-        }
+        check_fx(fx)?;
         let t = self.track_map(track)?;
-        t.insert("eq_low", i64::from(fx.eq_low)).map_err(corrupt)?;
-        t.insert("eq_mid", i64::from(fx.eq_mid)).map_err(corrupt)?;
-        t.insert("eq_high", i64::from(fx.eq_high))
-            .map_err(corrupt)?;
-        t.insert("comp", fx.compressor).map_err(corrupt)?;
-        t.insert("clean", fx.clean).map_err(corrupt)?;
-        t.insert("deess", fx.de_ess).map_err(corrupt)?;
-        t.insert("reverb", fx.reverb).map_err(corrupt)?;
-        t.insert("limit", fx.limiter).map_err(corrupt)?;
+        write_fx(&t, fx)?;
         self.commit("Track EQ");
         Ok(())
+    }
+
+    /// Add a mix bus (at 0 dB, nothing routed to it yet); returns its id.
+    pub fn add_mix_bus(&mut self, name: &str) -> Result<String> {
+        let name = name.trim();
+        if name.is_empty()
+            || name.chars().count() > 40
+            || self.view().mix_buses.len() >= MIX_BUSES_MAX
+        {
+            return Err(ProjectError::InvalidBus);
+        }
+        let id = self.new_id("x");
+        let order: LoroMovableList = self.doc.get_movable_list("mix_bus_order");
+        order.push(id.as_str()).map_err(corrupt)?;
+        let m = self
+            .doc
+            .get_map("mix_buses")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("name", name).map_err(corrupt)?;
+        self.commit("Add bus");
+        Ok(id)
+    }
+
+    /// Rename a mix bus, move its fader or mute it.
+    pub fn set_mix_bus(
+        &mut self,
+        bus: &str,
+        name: &str,
+        volume_mb: i32,
+        muted: bool,
+    ) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 40 {
+            return Err(ProjectError::InvalidBus);
+        }
+        if !(VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&volume_mb) {
+            return Err(ProjectError::InvalidVolume(volume_mb));
+        }
+        let m = self.bus_map(bus)?;
+        m.insert("name", name).map_err(corrupt)?;
+        m.insert("volume", i64::from(volume_mb)).map_err(corrupt)?;
+        m.insert("muted", muted).map_err(corrupt)?;
+        self.commit("Bus");
+        Ok(())
+    }
+
+    /// Set a mix bus's EQ and processing switches.
+    pub fn set_mix_bus_fx(&mut self, bus: &str, fx: &TrackFx) -> Result<()> {
+        check_fx(fx)?;
+        let m = self.bus_map(bus)?;
+        write_fx(&m, fx)?;
+        self.commit("Bus EQ");
+        Ok(())
+    }
+
+    /// Delete a mix bus; tracks that went to it go to the master, and sends to it stop.
+    pub fn delete_mix_bus(&mut self, bus: &str) -> Result<()> {
+        self.bus_map(bus)?;
+        for t in self.view().tracks {
+            let m = self.track_map(&t.id)?;
+            if t.routing.out == bus {
+                m.insert("out_bus", "").map_err(corrupt)?;
+            }
+            if t.routing.send == bus {
+                m.insert("send_bus", "").map_err(corrupt)?;
+            }
+        }
+        let order: LoroMovableList = self.doc.get_movable_list("mix_bus_order");
+        let ids: Vec<String> = match order.get_deep_value() {
+            LoroValue::List(l) => l
+                .iter()
+                .filter_map(|v| match v {
+                    LoroValue::String(s) => Some(s.to_string()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        if let Some(i) = ids.iter().position(|id| id == bus) {
+            order.delete(i, 1).map_err(corrupt)?;
+        }
+        self.doc.get_map("mix_buses").delete(bus).map_err(corrupt)?;
+        self.commit("Delete bus");
+        Ok(())
+    }
+
+    /// Route a track: its output (a bus id, or "" for the master) and its
+    /// send (a bus id or "", at `send_mb` millibels).
+    pub fn route_track(&mut self, track: &str, routing: &TrackRouting) -> Result<()> {
+        let view = self.view();
+        view.track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        for b in [&routing.out, &routing.send] {
+            if !b.is_empty() && !view.mix_buses.iter().any(|x| &x.id == b) {
+                return Err(ProjectError::UnknownBus(b.clone()));
+            }
+        }
+        if !routing.send.is_empty() && routing.send == routing.out {
+            return Err(ProjectError::SendToOwnBus);
+        }
+        if !(VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&routing.send_mb) {
+            return Err(ProjectError::InvalidVolume(routing.send_mb));
+        }
+        let m = self.track_map(track)?;
+        m.insert("out_bus", routing.out.as_str()).map_err(corrupt)?;
+        m.insert("send_bus", routing.send.as_str())
+            .map_err(corrupt)?;
+        m.insert("send_mb", i64::from(routing.send_mb))
+            .map_err(corrupt)?;
+        self.commit("Track routing");
+        Ok(())
+    }
+
+    fn bus_map(&self, bus: &str) -> Result<LoroMap> {
+        match self.doc.get_map("mix_buses").get(bus) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Ok(m),
+            _ => Err(ProjectError::UnknownBus(bus.to_string())),
+        }
     }
 
     /// Place `duration` of `media`, starting `source_in` into the file, at
@@ -2818,7 +2932,7 @@ impl Project {
                 .collect(),
             _ => Vec::new(),
         };
-        let tracks = order
+        let tracks: Vec<TrackView> = order
             .into_iter()
             .filter_map(|id: String| {
                 let t = as_map(info.get(&id)?);
@@ -2837,15 +2951,13 @@ impl Project {
                     volume_mb: get_i64(&t, "volume")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
-                    fx: TrackFx {
-                        eq_low: eq_band(&t, "eq_low"),
-                        eq_mid: eq_band(&t, "eq_mid"),
-                        eq_high: eq_band(&t, "eq_high"),
-                        compressor: matches!(t.get("comp"), Some(LoroValue::Bool(true))),
-                        clean: matches!(t.get("clean"), Some(LoroValue::Bool(true))),
-                        de_ess: matches!(t.get("deess"), Some(LoroValue::Bool(true))),
-                        reverb: matches!(t.get("reverb"), Some(LoroValue::Bool(true))),
-                        limiter: matches!(t.get("limit"), Some(LoroValue::Bool(true))),
+                    fx: read_fx(&t),
+                    routing: TrackRouting {
+                        out: get_str(&t, "out_bus"),
+                        send: get_str(&t, "send_bus"),
+                        send_mb: get_i64(&t, "send_mb")
+                            .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+                            as i32,
                     },
                     id,
                 })
@@ -2905,7 +3017,47 @@ impl Project {
             .collect();
         bins.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
 
+        let bus_info = as_map(&self.doc.get_map("mix_buses").get_deep_value());
+        let mix_buses: Vec<MixBus> =
+            match self.doc.get_movable_list("mix_bus_order").get_deep_value() {
+                LoroValue::List(l) => l
+                    .iter()
+                    .filter_map(|v| match v {
+                        LoroValue::String(s) => Some(s.to_string()),
+                        _ => None,
+                    })
+                    .filter_map(|id| {
+                        let m = as_map(bus_info.get(&id)?);
+                        Some(MixBus {
+                            name: get_str(&m, "name"),
+                            volume_mb: get_i64(&m, "volume")
+                                .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+                                as i32,
+                            muted: matches!(m.get("muted"), Some(LoroValue::Bool(true))),
+                            fx: read_fx(&m),
+                            id,
+                        })
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+        // Routing to a bus that is gone reads as the master.
+        let tracks: Vec<TrackView> = tracks
+            .into_iter()
+            .map(|mut t: TrackView| {
+                let known = |b: &str| b.is_empty() || mix_buses.iter().any(|x| x.id == b);
+                if !known(&t.routing.out) {
+                    t.routing.out.clear();
+                }
+                if !known(&t.routing.send) || t.routing.send == t.routing.out {
+                    t.routing.send.clear();
+                }
+                t
+            })
+            .collect();
+
         ProjectView {
+            mix_buses,
             media_meta,
             bins,
             settings,
@@ -2923,6 +3075,40 @@ impl Project {
 }
 
 // ---- checks ----------------------------------------------------------------
+
+fn check_fx(fx: &TrackFx) -> Result<()> {
+    let ok = |v: i32| (-EQ_RANGE_MB..=EQ_RANGE_MB).contains(&v);
+    if !ok(fx.eq_low) || !ok(fx.eq_mid) || !ok(fx.eq_high) {
+        return Err(ProjectError::InvalidEq);
+    }
+    Ok(())
+}
+
+fn write_fx(t: &LoroMap, fx: &TrackFx) -> Result<()> {
+    t.insert("eq_low", i64::from(fx.eq_low)).map_err(corrupt)?;
+    t.insert("eq_mid", i64::from(fx.eq_mid)).map_err(corrupt)?;
+    t.insert("eq_high", i64::from(fx.eq_high))
+        .map_err(corrupt)?;
+    t.insert("comp", fx.compressor).map_err(corrupt)?;
+    t.insert("clean", fx.clean).map_err(corrupt)?;
+    t.insert("deess", fx.de_ess).map_err(corrupt)?;
+    t.insert("reverb", fx.reverb).map_err(corrupt)?;
+    t.insert("limit", fx.limiter).map_err(corrupt)?;
+    Ok(())
+}
+
+fn read_fx(t: &HashMap<String, LoroValue>) -> TrackFx {
+    TrackFx {
+        eq_low: eq_band(t, "eq_low"),
+        eq_mid: eq_band(t, "eq_mid"),
+        eq_high: eq_band(t, "eq_high"),
+        compressor: matches!(t.get("comp"), Some(LoroValue::Bool(true))),
+        clean: matches!(t.get("clean"), Some(LoroValue::Bool(true))),
+        de_ess: matches!(t.get("deess"), Some(LoroValue::Bool(true))),
+        reverb: matches!(t.get("reverb"), Some(LoroValue::Bool(true))),
+        limiter: matches!(t.get("limit"), Some(LoroValue::Bool(true))),
+    }
+}
 
 /// A smart bin's name and search, trimmed and checked.
 fn bin_ok<'a>(name: &'a str, query: &'a str) -> Result<(&'a str, &'a str)> {

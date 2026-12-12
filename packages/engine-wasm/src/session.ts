@@ -208,6 +208,32 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], bits));
   }
 
+  /** Add a mix bus; returns its id. */
+  addMixBus(name: string): string {
+    return this.edit(() => this.core.addMixBus(name));
+  }
+
+  /** Rename a mix bus, set its fader (millibels) or mute it. */
+  setMixBus(bus: string, name: string, millibels: number, muted: boolean): void {
+    this.edit(() => this.core.setMixBus(bus, name, millibels, muted));
+  }
+
+  /** A mix bus's EQ and processing switches, as setTrackFx. */
+  setMixBusFx(bus: string, eq: [number, number, number], compressor: boolean, clean = false, more: TrackSwitches = {}): void {
+    const bits = (compressor ? 1 : 0) | (clean ? 2 : 0) | (more.deEss ? 4 : 0) | (more.reverb ? 8 : 0) | (more.limiter ? 16 : 0);
+    this.edit(() => this.core.setMixBusFx(bus, eq[0], eq[1], eq[2], bits));
+  }
+
+  /** Delete a mix bus; its tracks go back to the master in the same step. */
+  deleteMixBus(bus: string): void {
+    this.edit(() => this.core.deleteMixBus(bus));
+  }
+
+  /** Route a track to a bus ("" = master) and send it to another ("" = none) at `sendMb` millibels. */
+  routeTrack(track: string, out: string, send = "", sendMb = 0): void {
+    this.edit(() => this.core.routeTrack(track, out, send, sendMb));
+  }
+
   setTrackVolume(track: string, millibels: number): void {
     this.edit(() => this.core.setTrackVolume(track, millibels));
   }
