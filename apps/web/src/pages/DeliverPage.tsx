@@ -11,6 +11,7 @@ import { flicksToSeconds, secondsToFlicks } from "@framewright/engine-wasm";
 import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } from "../export/subtitles";
 import type { ExportQuality } from "../export/render";
 import { cancelRunning, clearFinished, jobLabel, queueExport, removeJob, runQueue, useRenderQueue, type JobSettings, type QueueJob } from "../state/render-queue";
+import { edlTracks, toEdl, toOtio } from "../export/interchange";
 import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
 
 const QUALITIES: { id: ExportQuality; label: string }[] = [
@@ -80,6 +81,54 @@ function SubtitlesPanel({ name, from, to }: { name: string; from: number; to: nu
         </button>
         <button type="button" className="btn" onClick={() => save("vtt")}>
           Save .vtt
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Save a text file the browser downloads. */
+function download(text: string, file: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  useProject.setState({ notice: `Saved ${file}` });
+}
+
+/** The cut as an OpenTimelineIO file or an EDL, to finish in another editor. */
+function InterchangePanel({ name }: { name: string }) {
+  const view = useProjectView();
+  const [track, setTrack] = useState<string | null>(null);
+  if (!view) return null;
+  const tracks = edlTracks(view);
+  const chosen = tracks.some((t) => t.id === track) ? track! : (tracks[0]?.id ?? "");
+  const empty = !view.tracks.some((t) => t.clips.length > 0);
+  return (
+    <div className="chapters">
+      <p className="inspector__hint">
+        Send the cut to DaVinci Resolve, Premiere Pro or another editor. The file lists the cuts and names each media file, so keep the media next to it; titles, colour and effects stay here.
+      </p>
+      {tracks.length > 1 ? (
+        <label className="deliver__row">
+          <span>EDL track</span>
+          <select value={chosen} onChange={(e) => setTrack(e.target.value)} aria-label="EDL track">
+            {tracks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <div className="grade__actions">
+        <button type="button" className="btn" disabled={empty} onClick={() => download(toOtio(view), `${name}.otio`, "application/json")} title="Every track, with gaps, dissolves, speed changes and markers">
+          Save .otio
+        </button>
+        <button type="button" className="btn" disabled={!chosen} onClick={() => download(toEdl(view, chosen), `${name}.edl`, "text/plain")} title="One video track as a CMX 3600 edit list">
+          Save .edl
         </button>
       </div>
     </div>
@@ -286,6 +335,8 @@ export default function DeliverPage() {
         <ChaptersPanel />
         <h3 className="deliver__sub">Subtitles</h3>
         <SubtitlesPanel name={fileName.trim() || defaultName} from={from} to={rangeTo} />
+        <h3 className="deliver__sub">Other editors</h3>
+        <InterchangePanel name={fileName.trim() || defaultName} />
       </Panel>
       <Panel title="Render queue">
         <RenderQueue jobs={jobs} />
