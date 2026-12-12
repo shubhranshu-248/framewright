@@ -22,6 +22,7 @@ import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } fro
 import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
 import { ClipLabelRow } from "./ClipLabel";
+import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
@@ -296,6 +297,7 @@ export function Inspector() {
           <LevelKeyButtons clip={clip} level="volume" state={volKeys} value={Math.round(db * 100)} onEdit={tryEdit} />
         </label>
       ) : null}
+      {hasSound ? <NormaliseRow /> : null}
       {hasSound ? (
         <div className="inspector__row">
           <span>Pan</span>
