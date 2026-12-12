@@ -6,6 +6,7 @@ import markUrl from "./mark.svg";
 import { useShortcutsHelp } from "./ShortcutsHelp";
 import { useProjectView } from "../state/project";
 import { useProjectSettings } from "./ProjectSettings";
+import { useProjectsDialog } from "./Projects";
 
 export function goToPage(page: PageId, startedAt?: number): void {
   const view = useView.getState();
@@ -48,6 +49,9 @@ export function TopBar() {
           {projectName}
         </button>
         <span className="topbar__saved">Saved</span>
+        <button type="button" className="btn topbar__projects" title="Projects: new, open, save a copy, templates" onClick={() => useProjectsDialog.getState().set(true)}>
+          Projects
+        </button>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Pages" onKeyDown={onKeyDown}>

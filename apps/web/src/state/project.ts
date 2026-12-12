@@ -30,19 +30,70 @@ export const useProject = create<ProjectState>(() => ({
 
 export interface StartDeps {
   loadFactory?: () => Promise<ProjectFactory>;
-  openDir?: () => Promise<Dir>;
+  /** The autosave folder of project `id`. */
+  openDir?: (id: string) => Promise<Dir>;
   autosaveMs?: number;
 }
 
 let factory: ProjectFactory | null = null;
 let autosave: Autosave | null = null;
 let detach: (() => void) | null = null;
+let openDirFn: (id: string) => Promise<Dir> = defaultDir;
+let autosaveMs = 2000;
 
-async function defaultDir(): Promise<Dir> {
+/** The first project ever opened lives in "current"; others get their own folders. */
+export const FIRST_PROJECT = "current";
+const LAST_KEY = "fw.lastProject";
+let currentId = FIRST_PROJECT;
+
+/** Id of the open project's autosave folder. */
+export function projectId(): string {
+  return currentId;
+}
+
+function lastProject(): string {
+  try {
+    return globalThis.localStorage?.getItem(LAST_KEY) || FIRST_PROJECT;
+  } catch {
+    return FIRST_PROJECT;
+  }
+}
+
+function rememberLast(id: string): void {
+  try {
+    globalThis.localStorage?.setItem(LAST_KEY, id);
+  } catch {
+    /* private mode: the first project opens next time */
+  }
+}
+
+async function defaultDir(id: string): Promise<Dir> {
   if (typeof navigator !== "undefined" && "storage" in navigator && "getDirectory" in navigator.storage) {
-    return OpfsDir.open(["projects", "current"]);
+    return OpfsDir.open(["projects", id]);
   }
   return new MemoryDir();
+}
+
+/**
+ * Close the open project cleanly and open project `id`: from `seed` bytes
+ * when given (a file or a template), as a new empty project when `seed` is
+ * a name, else from its newest autosave, else empty.
+ */
+export async function switchProject(id: string, seed?: Uint8Array | { name: string }, notice: string | null = null): Promise<void> {
+  if (!factory) throw new Error("the engine is not loaded");
+  // Check the seed before closing anything, so a bad file leaves the open project alone.
+  const seeded = seed instanceof Uint8Array ? ProjectSession.open(factory, seed) : seed ? ProjectSession.create(factory, seed) : null;
+  detach?.();
+  detach = null;
+  await autosave?.close();
+  const dir = await openDirFn(id);
+  autosave = new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs });
+  const { snapshots } = await autosave.open();
+  currentId = id;
+  rememberLast(id);
+  const newest = snapshots[0];
+  const session = seeded ?? (newest ? ProjectSession.open(factory, newest.bytes) : ProjectSession.create(factory));
+  attach(session, notice, !!seeded || !newest);
 }
 
 /**
@@ -53,8 +104,11 @@ async function defaultDir(): Promise<Dir> {
 export async function startProject(deps: StartDeps = {}): Promise<void> {
   try {
     factory = await (deps.loadFactory ?? loadEngine)();
-    const dir = await (deps.openDir ?? defaultDir)();
-    autosave = new Autosave(dir, () => current().toBytes(), { intervalMs: deps.autosaveMs ?? 2000 });
+    openDirFn = deps.openDir ?? defaultDir;
+    autosaveMs = deps.autosaveMs ?? 2000;
+    currentId = lastProject();
+    const dir = await openDirFn(currentId);
+    autosave = new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs });
     const { crashed, snapshots } = await autosave.open();
     if (crashed && snapshots.length > 0) {
       useProject.setState({ status: "recovery", snapshots });
