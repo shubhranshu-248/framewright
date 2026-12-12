@@ -173,6 +173,11 @@ export class ProjectSession {
     this.edit(() => this.core.rippleDeleteClips(JSON.stringify(ids)));
   }
 
+  /** Remove `from..to` from every unlocked track: extract closes the gap, lift leaves it. Returns clips touched. */
+  removeRange(from: Flicks, to: Flicks, closeGap: boolean): number {
+    return this.edit(() => this.core.removeRange(from, to, closeGap));
+  }
+
   /** Cut `clip` at timeline time `at`; returns the right part's id. */
   splitClip(clip: string, at: Flicks): string {
     return this.edit(() => this.core.splitClip(clip, at));

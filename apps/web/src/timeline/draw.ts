@@ -88,6 +88,8 @@ export interface Scene {
   /** Pictures and waveforms by media id, when built. */
   strips?: ReadonlyMap<string, Filmstrip>;
   peaks?: ReadonlyMap<string, Uint8Array>;
+  /** The timeline In and Out (seconds), either may be unset. */
+  range?: { in: number | null; out: number | null };
 }
 
 const PEAK_RATE = 100;
@@ -245,6 +247,41 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     ctx.lineTo(x, height);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+  if (scene.range) drawRange(ctx, scene.range, vp, width, height, theme);
+  ctx.restore();
+}
+
+/** In/Out: a shaded band over every track when both are set, and a bracket on the ruler at each. */
+function drawRange(
+  ctx: CanvasRenderingContext2D,
+  r: { in: number | null; out: number | null },
+  vp: Viewport,
+  width: number,
+  height: number,
+  theme: Theme,
+): void {
+  const xi = r.in === null ? null : Math.round(xOf(vp, r.in));
+  const xo = r.out === null ? null : Math.round(xOf(vp, r.out));
+  ctx.save();
+  if (xi !== null && xo !== null && xo > xi) {
+    const a = Math.max(-1, xi);
+    const b = Math.min(width + 1, xo);
+    if (b > a) {
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(a, RULER_H, b - a, height - RULER_H);
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(a, RULER_H - 3, b - a, 3);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = theme.accent;
+  for (const [x, dir] of [[xi, 1], [xo, -1]] as const) {
+    if (x === null || x < -8 || x > width + 8) continue;
+    ctx.fillRect(dir > 0 ? x : x - 2, 2, 2, RULER_H - 2);
+    ctx.fillRect(dir > 0 ? x : x - 6, 2, 6, 2);
+    ctx.fillRect(dir > 0 ? x : x - 6, RULER_H - 2, 6, 2);
   }
   ctx.restore();
 }

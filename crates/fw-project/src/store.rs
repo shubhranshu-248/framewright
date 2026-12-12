@@ -17,6 +17,7 @@ use crate::model::{
 
 mod attributes;
 mod magnetic;
+mod range_edit;
 pub use magnetic::magnetic_slot;
 
 /// Version of the document layout. Older files are migrated on open; newer
