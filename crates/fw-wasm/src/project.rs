@@ -621,6 +621,16 @@ impl WasmProject {
     }
 
     /// Add a marker at `at` flicks; returns its id.
+    /// Replace the project's beats (timeline flicks); empty clears them.
+    #[wasm_bindgen(js_name = setBeats)]
+    pub fn set_beats(&mut self, beats: &[f64]) -> Result<(), JsError> {
+        let beats = beats
+            .iter()
+            .map(|&t| flicks(t, "beat"))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.inner.set_beats(&beats).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = addMarker)]
     pub fn add_marker(&mut self, at: f64, name: &str) -> Result<String, JsError> {
         self.inner
@@ -748,6 +758,7 @@ struct ViewDto<'a> {
     tracks: Vec<TrackDto<'a>>,
     markers: Vec<MarkerDto<'a>>,
     luts: Vec<LutDto<'a>>,
+    beats: Vec<i64>,
 }
 
 #[derive(Serialize)]
@@ -1131,6 +1142,7 @@ fn view_json(v: &ProjectView) -> String {
                     .collect(),
             })
             .collect(),
+        beats: v.beats.iter().map(|b| b.raw()).collect(),
         markers: v
             .markers
             .iter()

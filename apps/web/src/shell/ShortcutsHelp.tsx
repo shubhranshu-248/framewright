@@ -27,6 +27,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Ctrl+/", "Loop the selected clips, or the whole timeline"],
       ["Ctrl+F", "Program viewer full screen (Esc to leave)"],
       ["M", "Add a marker at the playhead"],
+      ["B", "Mark the beats of the selected clip's music (edges snap to them)"],
       ["Shift+M / Ctrl+Shift+M", "Next / previous marker"],
       ["◐ / M / S on a track", "Hide its picture / mute / solo"],
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],

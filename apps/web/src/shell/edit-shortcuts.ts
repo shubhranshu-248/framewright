@@ -171,6 +171,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());
       return;
     }
+    if (key === "b" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/beats").then((m) => m.markBeatsOfSelected());
+      return;
+    }
     if (key === "m" && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
       if (plain) {
         e.preventDefault();

@@ -173,6 +173,11 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden, next.locked));
   }
 
+  /** Replace the beats (timeline flicks); an empty list clears them. One undo step. */
+  setBeats(beats: readonly Flicks[]): void {
+    this.edit(() => this.core.setBeats(Float64Array.from(beats)));
+  }
+
   /** Add a marker; returns its id. */
   addMarker(at: Flicks, name: string): string {
     return this.edit(() => this.core.addMarker(at, name));

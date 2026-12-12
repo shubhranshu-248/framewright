@@ -6,10 +6,10 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES,
-    Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings,
-    ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind,
-    TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BEATS_MAX, BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade,
+    LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL,
+    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
+    TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -91,6 +91,8 @@ pub enum ProjectError {
     TrackLocked(String),
     #[error("only a clip of a moving picture or sound can play backwards")]
     CannotReverse,
+    #[error("too many beats ({0}); the most is 14400")]
+    TooManyBeats(usize),
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -431,6 +433,36 @@ impl Project {
         m.insert("at", at.raw()).map_err(corrupt)?;
         m.insert("name", name).map_err(corrupt)?;
         self.commit("Edit marker");
+        Ok(())
+    }
+
+    /// Replace the project's beats (timeline times; an empty list clears
+    /// them). Sorted, repeats and negative times dropped. One undo step.
+    pub fn set_beats(&mut self, beats: &[Flicks]) -> Result<()> {
+        let mut b: Vec<Flicks> = beats
+            .iter()
+            .copied()
+            .filter(|t| *t >= Flicks::ZERO)
+            .collect();
+        b.sort();
+        b.dedup();
+        if b.len() > BEATS_MAX {
+            return Err(ProjectError::TooManyBeats(b.len()));
+        }
+        let text = b
+            .iter()
+            .map(|t| t.raw().to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        self.doc
+            .get_map("meta")
+            .insert("beats", text.as_str())
+            .map_err(corrupt)?;
+        self.commit(if b.is_empty() {
+            "Clear beats"
+        } else {
+            "Mark beats"
+        });
         Ok(())
     }
 
@@ -2198,6 +2230,11 @@ impl Project {
             tracks,
             markers,
             luts,
+            beats: get_str(&meta, "beats")
+                .split(',')
+                .filter_map(|s| s.parse::<i64>().ok())
+                .map(Flicks)
+                .collect(),
         }
     }
 }

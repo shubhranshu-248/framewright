@@ -608,7 +608,13 @@ pub struct ProjectView {
     /// Colour look-up tables stored in the project, by id (data not included;
     /// read it with `Project::lut_data`).
     pub luts: Vec<LutInfo>,
+    /// Beats of the music, as timeline times, ascending: drawn on the ruler
+    /// and snapped to. Empty when none were marked.
+    pub beats: Vec<Flicks>,
 }
+
+/// Most beats a project keeps (an hour at 240 BPM).
+pub const BEATS_MAX: usize = 14_400;
 
 /// A 3D colour look-up table kept in the project.
 #[derive(Clone, Debug, PartialEq, Eq)]
