@@ -8,6 +8,7 @@ import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { syncSelectedBySound, useSync } from "../../state/sync";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
+import { ReplaceMedia, replaceChoices } from "../media/ReplaceMedia";
 import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
@@ -112,6 +113,29 @@ export function Inspector() {
           <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p>
           <SyncButton />
         </>
+      ) : null}
+      {!clip.title && !clip.adjustment && view ? (
+        <label className="inspector__row">
+          <span>Media</span>
+          <ReplaceMedia
+            choices={replaceChoices(view.media, found.trackKind === "audio" ? "audio" : "video", clip.media)}
+            label="Replace clip media with"
+            title={`Swap the media of ${count > 1 ? "the selected clips" : "this clip"}, keeping place, look, effects and keyframes (one undo step)`}
+            onPick={(id) =>
+              tryEdit(() => {
+                // Selected clips of the same kind as this one; titles and adjustment layers have no media.
+                const pick = new Set(useSelection.getState().clips);
+                const ids = view.tracks
+                  .filter((t) => t.kind === found.trackKind)
+                  .flatMap((t) => t.clips)
+                  .filter((c) => (pick.has(c.id) || c.id === clip.id) && !c.title && !c.adjustment)
+                  .map((c) => c.id);
+                const n = session()?.replaceClipMedia(ids, id) ?? 0;
+                useProject.setState({ notice: `Replaced the media of ${n} clip${n === 1 ? "" : "s"}` });
+              })
+            }
+          />
+        </label>
       ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {isVideo ? (

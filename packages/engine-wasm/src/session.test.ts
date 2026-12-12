@@ -212,6 +212,19 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks.find((x) => x.id === audio)!.outBus).toBe(dx);
   });
 
+  it("swaps a clip's media, keeping its place", () => {
+    const { s, media, clip } = withClip();
+    const real = s.addMedia({ name: "real.mp4", fingerprint: "v1:bb", duration: 20 * S, hasVideo: true, hasAudio: true });
+    s.setClipOpacity(clip, 400);
+    expect(s.replaceMedia(media, real)).toBe(1);
+    const c = s.view().tracks[0]!.clips[0]!;
+    expect([c.media, c.opacity]).toEqual([real, 400]);
+    expect(s.undo()).toBe("Replace media");
+    expect(s.replaceClipMedia([clip], real)).toBe(1);
+    expect(s.undo()).toBe("Replace clip");
+    expect(() => s.replaceClipMedia([clip], "nope")).toThrow(EditError);
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);
