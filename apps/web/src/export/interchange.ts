@@ -127,8 +127,8 @@ export function linkedSound(view: ProjectView): TrackView[] {
 /** The whole timeline as OpenTimelineIO JSON (Resolve, Premiere, Avid and others import it). */
 export function toOtio(view: ProjectView): string {
   const rate = frameRate(view);
-  // OTIO stacks list the bottom track first; Framewright's video tracks are top first.
-  const video = view.tracks.filter((t) => t.kind === "video").reverse();
+  // OTIO stacks list the bottom track first, as Framewright's view does.
+  const video = view.tracks.filter((t) => t.kind === "video");
   const audio = view.tracks.filter((t) => t.kind === "audio");
   const markers = (view.markers ?? []).map((m) => ({
     OTIO_SCHEMA: "Marker.2",

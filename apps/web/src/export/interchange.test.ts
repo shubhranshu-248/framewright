@@ -16,7 +16,6 @@ const view = {
   ],
   markers: [{ id: "m1", at: 2 * S, name: "Intro" }],
   tracks: [
-    { id: "v2", kind: "video", name: "V2", clips: [clip({ id: "t", media: "", start: 0, duration: S, title: { text: "Hello\nthere" } })] },
     {
       id: "v1",
       kind: "video",
@@ -27,6 +26,7 @@ const view = {
         clip({ id: "c3", media: "a", start: 8 * S, duration: 2 * S, sourceIn: 3 * S, reversed: true }),
       ],
     },
+    { id: "v2", kind: "video", name: "V2", clips: [clip({ id: "t", media: "", start: 0, duration: S, title: { text: "Hello\nthere" } })] },
     { id: "a1", kind: "audio", name: "A1", clips: [clip({ id: "s", media: "a", start: S, duration: 3 * S })] },
   ],
 } as unknown as ProjectView;
@@ -41,7 +41,7 @@ describe("interchange", () => {
   });
 
   it("maps reversed and fast clips to real media frames", () => {
-    const [c2, , c3] = view.tracks[1]!.clips;
+    const [c2, , c3] = view.tracks[0]!.clips;
     expect(sourceFrames(c2!, view.media[1], view)).toEqual({ start: 25, length: 100 });
     // Reversed: plays 2 s backwards from 3 s before the end of a 20 s file: media 15 s to 17 s.
     expect(sourceFrames(c3!, view.media[0], view)).toEqual({ start: 375, length: 50 });

@@ -112,8 +112,8 @@ function trackXml(ctx: Ctx, track: TrackView, kind: "video" | "audio"): string {
 /** The whole timeline as FCP 7 XML. */
 export function toFcpXml(view: ProjectView): string {
   const ctx: Ctx = { view, rate: xmlRate(view), files: new Set(), next: 1 };
-  // FCP lists video tracks bottom first (V1 first); Framewright's are top first.
-  const video = view.tracks.filter((t) => t.kind === "video").reverse();
+  // FCP lists video tracks bottom first (V1 first), as Framewright's view does.
+  const video = view.tracks.filter((t) => t.kind === "video");
   const audio = [...linkedSound(view), ...view.tracks.filter((t) => t.kind === "audio")];
   let end = 0;
   for (const t of view.tracks) for (const c of t.clips) end = Math.max(end, toFrames(c.start + c.duration, view));

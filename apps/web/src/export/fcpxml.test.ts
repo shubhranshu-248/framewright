@@ -17,7 +17,6 @@ const view = {
   ],
   markers: [{ id: "m1", at: 2 * S, name: "Intro" }],
   tracks: [
-    { id: "v2", kind: "video", name: "V2", clips: [clip({ id: "t", media: "", start: 0, duration: S, title: { text: "Hello" } })] },
     {
       id: "v1",
       kind: "video",
@@ -28,6 +27,7 @@ const view = {
         clip({ id: "c3", media: "a", start: 8 * S, duration: 2 * S, sourceIn: 3 * S, reversed: true }),
       ],
     },
+    { id: "v2", kind: "video", name: "V2", clips: [clip({ id: "t", media: "", start: 0, duration: S, title: { text: "Hello" } })] },
     { id: "a1", kind: "audio", name: "A1", muted: true, clips: [clip({ id: "s", media: "w", start: S, duration: 3 * S })] },
   ],
 } as unknown as ProjectView;
