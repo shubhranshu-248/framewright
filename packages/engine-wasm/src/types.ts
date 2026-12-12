@@ -238,6 +238,11 @@ export type EffectLevel = "blur" | "sharpen" | "vignette" | "glow" | "grain";
 export const EFFECT_LEVELS: readonly EffectLevel[] = ["blur", "sharpen", "vignette", "glow", "grain"];
 
 /** Pan keys run PAN_MIN (-100, left) to 100 (right). */
+/** Groups of clip settings that Paste attributes copies. */
+export type ClipAttribute = "motion" | "opacity" | "color" | "effects" | "keying" | "audio";
+
+export const CLIP_ATTRIBUTES: readonly ClipAttribute[] = ["motion", "opacity", "color", "effects", "keying", "audio"];
+
 export type Level = "opacity" | "volume" | "pan" | EffectLevel;
 
 /** A 3D LUT kept in the project. */
@@ -492,6 +497,7 @@ export interface ProjectCore {
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipPan(clips: string, pan: number): void;
+  pasteAttributes(from: string, to: string, attributes: string): void;
   setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;

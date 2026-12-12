@@ -9,6 +9,7 @@ import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
+import { PasteAttributesDialog } from "./shell/PasteAttributes";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
@@ -24,6 +25,7 @@ export function App() {
       <ProjectSettingsDialog />
       <ProjectsDialog />
       <LibraryDialog />
+      <PasteAttributesDialog />
     </div>
   );
 }

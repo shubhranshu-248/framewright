@@ -95,3 +95,9 @@ export function duplicateSelected(): boolean {
   if (!clip) return false;
   return place(id, clip.start + clip.duration, "Duplicated the clip");
 }
+
+/** The clip "Paste attributes" copies from: the first copied clip still in the project. */
+export function attributeSource(view: ProjectView | null): string | null {
+  if (!view) return null;
+  return copied.find((id) => view.tracks.some((t) => t.clips.some((c) => c.id === id))) ?? null;
+}

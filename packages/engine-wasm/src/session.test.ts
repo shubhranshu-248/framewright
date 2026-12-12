@@ -411,6 +411,22 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]!.clips[0]!.panKeys).toBeUndefined();
   });
 
+  it("pastes chosen attributes from one clip onto another", () => {
+    const { s, clip } = withClip();
+    const v = s.view();
+    const track = v.tracks[0]!.id;
+    const [copy] = s.pasteClips([{ clip, track, start: 10 * S }]);
+    s.setClipVolume(clip, -600);
+    s.setClipOpacity(clip, 400);
+    s.pasteAttributes(clip, [copy!], ["audio"]);
+    const c = () => s.view().tracks[0]!.clips.find((x) => x.id === copy)!;
+    expect(c().volumeMb).toBe(-600);
+    expect(c().opacity).toBe(1000);
+    expect(s.undo()).toBe("Paste attributes");
+    expect(c().volumeMb).toBe(0);
+    expect(() => s.pasteAttributes(clip, [copy!], ["smell" as never])).toThrow(/attribute/);
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();
