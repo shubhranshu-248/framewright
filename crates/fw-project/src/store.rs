@@ -634,6 +634,9 @@ impl Project {
             .map_err(corrupt)?;
         t.insert("comp", fx.compressor).map_err(corrupt)?;
         t.insert("clean", fx.clean).map_err(corrupt)?;
+        t.insert("deess", fx.de_ess).map_err(corrupt)?;
+        t.insert("reverb", fx.reverb).map_err(corrupt)?;
+        t.insert("limit", fx.limiter).map_err(corrupt)?;
         self.commit("Track EQ");
         Ok(())
     }
@@ -2514,6 +2517,9 @@ impl Project {
                         eq_high: eq_band(&t, "eq_high"),
                         compressor: matches!(t.get("comp"), Some(LoroValue::Bool(true))),
                         clean: matches!(t.get("clean"), Some(LoroValue::Bool(true))),
+                        de_ess: matches!(t.get("deess"), Some(LoroValue::Bool(true))),
+                        reverb: matches!(t.get("reverb"), Some(LoroValue::Bool(true))),
+                        limiter: matches!(t.get("limit"), Some(LoroValue::Bool(true))),
                     },
                     id,
                 })

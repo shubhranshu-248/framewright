@@ -517,7 +517,7 @@ async function mixAudio(
 ): Promise<AudioBuffer> {
   const rate = view.sampleRate;
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * rate)), rate);
-  if (clips.some((c) => c.trackFx?.clean)) await loadClean(ctx);
+  if (clips.some((c) => c.trackFx?.clean || c.trackFx?.deEss)) await loadClean(ctx);
   const buses = trackBuses(ctx, ctx.destination, clips);
   for (const clip of clips) {
     const o = await open(clip.mediaId);

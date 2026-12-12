@@ -5,7 +5,7 @@ import { Panel } from "./Panel";
 import { Ducking } from "./mix/Ducking";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
-import { EQ_BANDS, dbToGain, type StereoPeak } from "../player/audio";
+import { EQ_BANDS, dbToGain, type StereoPeak, type TrackFx } from "../player/audio";
 import { useProject, useProjectView } from "../state/project";
 import { useView } from "../state/view";
 
@@ -173,18 +173,34 @@ const BANDS = [
   { label: "High", hint: `High shelf at ${EQ_BANDS.high / 1000} kHz: air and hiss` },
 ] as const;
 
-/** Three EQ bands and a voice compressor for one track; changes are heard while playing and saved on release. */
+type Switch = "compressor" | "clean" | "deEss" | "reverb" | "limiter";
+
+const SWITCHES: { key: Switch; label: string; name: string; hint: string }[] = [
+  { key: "clean", label: "Clean", name: "clean up", hint: "Clean up: cuts rumble below 80 Hz and turns background noise down between words (up to 18 dB)" },
+  { key: "deEss", label: "De-ess", name: "de-esser", hint: "De-esser: turns down sharp \"s\" and \"sh\" sounds above 4.5 kHz only while they happen (up to 12 dB)" },
+  { key: "compressor", label: "Comp", name: "voice compressor", hint: "Voice compressor: evens out loud and quiet words (4:1 above -24 dB)" },
+  { key: "reverb", label: "Verb", name: "reverb", hint: "Reverb: a little room around the sound (1.6 s, mixed in quietly)" },
+  { key: "limiter", label: "Limit", name: "limiter", hint: "Limiter: holds peaks under about -1 dBFS so the track never clips" },
+];
+
+/** Three EQ bands and the track's processing switches; changes are heard while playing and saved on release. */
 function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<Player | null> }) {
   const saved = track.eq ?? [0, 0, 0];
   const [eq, setEq] = useState<[number, number, number]>(saved);
   const key = saved.join(",");
   useEffect(() => setEq(track.eq ?? [0, 0, 0]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const comp = !!track.compressor;
-  const clean = !!track.clean;
-  const commit = (next: [number, number, number], compressor: boolean, cleanUp = clean) => {
-    if (next.join(",") === key && compressor === comp && cleanUp === clean) return;
+  const on: Record<Switch, boolean> = {
+    compressor: !!track.compressor,
+    clean: !!track.clean,
+    deEss: !!track.deEss,
+    reverb: !!track.reverb,
+    limiter: !!track.limiter,
+  };
+  const fxOf = (e: [number, number, number], sw: Record<Switch, boolean>): TrackFx => ({ eq: e, ...sw });
+  const commit = (next: [number, number, number], sw: Record<Switch, boolean> = on) => {
+    if (next.join(",") === key && SWITCHES.every((x) => sw[x.key] === on[x.key])) return;
     try {
-      useProject.getState().session?.setTrackFx(track.id, next, compressor, cleanUp);
+      useProject.getState().session?.setTrackFx(track.id, next, sw.compressor, sw.clean, { deEss: sw.deEss, reverb: sw.reverb, limiter: sw.limiter });
     } catch (e) {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }
@@ -193,7 +209,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
     const next = [...eq] as [number, number, number];
     next[i] = v;
     setEq(next);
-    player.current?.setTrackFx(track.id, { eq: next, compressor: comp, clean });
+    player.current?.setTrackFx(track.id, fxOf(next, on));
   };
   return (
     <div className="eq" role="group" aria-label={`${track.name} EQ`}>
@@ -208,14 +224,14 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
             value={eq[i]}
             aria-label={`${track.name} ${b.label} EQ`}
             onChange={(e) => change(i, Number(e.target.value))}
-            onPointerUp={() => commit(eq, comp)}
-            onKeyUp={() => commit(eq, comp)}
+            onPointerUp={() => commit(eq)}
+            onKeyUp={() => commit(eq)}
             onDoubleClick={() => {
               const next = [...eq] as [number, number, number];
               next[i] = 0;
               setEq(next);
-              player.current?.setTrackFx(track.id, { eq: next, compressor: comp, clean });
-              commit(next, comp);
+              player.current?.setTrackFx(track.id, fxOf(next, on));
+              commit(next);
             }}
           />
           <output className="timecode">
@@ -225,32 +241,23 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
         </label>
       ))}
       <div className="eq__switches">
-      <button
-        type="button"
-        className="tl__switch eq__comp"
-        aria-pressed={comp}
-        aria-label={`${track.name} voice compressor`}
-        title="Voice compressor: evens out loud and quiet words (4:1 above -24 dB)"
-        onClick={() => {
-          player.current?.setTrackFx(track.id, { eq, compressor: !comp, clean });
-          commit(eq, !comp);
-        }}
-      >
-        Comp
-      </button>
-      <button
-        type="button"
-        className="tl__switch eq__comp"
-        aria-pressed={clean}
-        aria-label={`${track.name} clean up`}
-        title="Clean up: cuts rumble below 80 Hz and turns background noise down between words (up to 18 dB)"
-        onClick={() => {
-          player.current?.setTrackFx(track.id, { eq, compressor: comp, clean: !clean });
-          commit(eq, comp, !clean);
-        }}
-      >
-        Clean
-      </button>
+        {SWITCHES.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            className="tl__switch eq__comp"
+            aria-pressed={on[x.key]}
+            aria-label={`${track.name} ${x.name}`}
+            title={x.hint}
+            onClick={() => {
+              const sw = { ...on, [x.key]: !on[x.key] };
+              player.current?.setTrackFx(track.id, fxOf(eq, sw));
+              commit(eq, sw);
+            }}
+          >
+            {x.label}
+          </button>
+        ))}
       </div>
     </div>
   );

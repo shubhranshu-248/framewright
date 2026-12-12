@@ -762,8 +762,9 @@ impl WasmProject {
             .map_err(err)
     }
 
-    /// Track EQ (millibels per band, -1500..=1500), voice compressor and
-    /// clean-up (rumble cut and noise gate).
+    /// Track EQ (millibels per band, -1500..=1500), then switches as
+    /// bits: 1 voice compressor, 2 clean-up (rumble cut and noise gate),
+    /// 4 de-esser, 8 reverb, 16 limiter.
     #[wasm_bindgen(js_name = setTrackFx)]
     pub fn set_track_fx(
         &mut self,
@@ -771,9 +772,9 @@ impl WasmProject {
         eq_low: i32,
         eq_mid: i32,
         eq_high: i32,
-        compressor: bool,
-        clean: bool,
+        switches: u32,
     ) -> Result<(), JsError> {
+        let on = |bit: u32| switches & bit != 0;
         self.inner
             .set_track_fx(
                 track,
@@ -781,8 +782,11 @@ impl WasmProject {
                     eq_low,
                     eq_mid,
                     eq_high,
-                    compressor,
-                    clean,
+                    compressor: on(1),
+                    clean: on(2),
+                    de_ess: on(4),
+                    reverb: on(8),
+                    limiter: on(16),
                 },
             )
             .map_err(err)
@@ -1003,6 +1007,9 @@ struct TrackDto<'a> {
     eq: [i32; 3],
     compressor: bool,
     clean: bool,
+    de_ess: bool,
+    reverb: bool,
+    limiter: bool,
     clips: Vec<ClipDto<'a>>,
 }
 
@@ -1408,6 +1415,9 @@ fn view_json(v: &ProjectView) -> String {
                 eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
                 compressor: t.fx.compressor,
                 clean: t.fx.clean,
+                de_ess: t.fx.de_ess,
+                reverb: t.fx.reverb,
+                limiter: t.fx.limiter,
                 clips: t
                     .clips
                     .iter()
