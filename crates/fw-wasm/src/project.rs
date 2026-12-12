@@ -339,6 +339,30 @@ impl WasmProject {
         self.inner.set_clip_pan(&ids, pan).map_err(err)
     }
 
+    /// Copy groups of settings ("motion", "opacity", "color", "effects",
+    /// "keying", "audio"; JSON list) from one clip onto others (JSON list of
+    /// ids), keyframes included, in one undo step.
+    #[wasm_bindgen(js_name = pasteAttributes)]
+    pub fn paste_attributes(
+        &mut self,
+        from: &str,
+        to: &str,
+        attributes: &str,
+    ) -> Result<(), JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(to).map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        let names: Vec<String> = serde_json::from_str(attributes)
+            .map_err(|e| JsError::new(&format!("bad attribute list: {e}")))?;
+        let attrs = names
+            .iter()
+            .map(|n| {
+                fw_project::Attribute::parse(n)
+                    .ok_or_else(|| JsError::new(&format!("unknown attribute {n}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.inner.paste_attributes(from, &ids, &attrs).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipVolume)]
     pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<(), JsError> {
         self.inner.set_clip_volume(clip, millibels).map_err(err)

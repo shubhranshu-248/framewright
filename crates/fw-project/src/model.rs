@@ -1265,3 +1265,46 @@ impl MediaMeta {
             && self.note.chars().count() <= NOTE_CHARS_MAX
     }
 }
+
+/// Groups of clip settings that "Paste attributes" copies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attribute {
+    /// Position, scale, rotation, crop, anchor and their keyframes.
+    Motion,
+    /// Opacity, blend mode and opacity keyframes.
+    Opacity,
+    /// Grade, curves, qualifier and LUT.
+    Color,
+    /// Blur, sharpen, vignette, glow, grain and their keyframes.
+    Effects,
+    /// Chroma key, luma key and shape mask.
+    Keying,
+    /// Volume, pan, clip sound and their keyframes.
+    Audio,
+}
+
+impl Attribute {
+    pub const ALL: [Attribute; 6] = [
+        Self::Motion,
+        Self::Opacity,
+        Self::Color,
+        Self::Effects,
+        Self::Keying,
+        Self::Audio,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Motion => "motion",
+            Self::Opacity => "opacity",
+            Self::Color => "color",
+            Self::Effects => "effects",
+            Self::Keying => "keying",
+            Self::Audio => "audio",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.name() == s)
+    }
+}

@@ -15,6 +15,8 @@ use crate::model::{
     TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
+mod attributes;
+
 /// Version of the document layout. Older files are migrated on open; newer
 /// ones are refused rather than silently downgraded (ADR-004).
 pub const SCHEMA_VERSION: i64 = 1;

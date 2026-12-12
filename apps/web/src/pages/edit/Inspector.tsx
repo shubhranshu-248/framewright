@@ -121,6 +121,12 @@ export function Inspector() {
           <SyncButton />
         </>
       ) : null}
+      <div className="inspector__row">
+        <span>Attributes</span>
+        <button type="button" className="btn btn--small" title="Copy a clip first (Ctrl+C), then choose which of its settings land on the selected clips (Ctrl+Alt+V)" onClick={() => void import("../../shell/PasteAttributes").then((m) => m.openPasteAttributes())}>
+          Paste attributes…
+        </button>
+      </div>
       {!clip.title && !clip.adjustment && view ? (
         <label className="inspector__row">
           <span>Media</span>

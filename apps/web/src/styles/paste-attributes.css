@@ -1,0 +1,8 @@
+.paste-attrs { width: min(440px, 94vw); }
+.paste-attrs__note { margin: var(--fw-space-1) 0 var(--fw-space-2); font-size: var(--fw-size-xs); }
+.paste-attrs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.paste-attrs__list label { display: flex; align-items: flex-start; gap: var(--fw-space-2); padding: 6px 8px; border: 1px solid var(--fw-border); border-radius: 6px; cursor: pointer; }
+.paste-attrs__list input { accent-color: var(--fw-accent); margin-top: 3px; }
+.paste-attrs__list span { display: flex; flex-direction: column; }
+.paste-attrs__list .muted { font-size: var(--fw-size-xs); }
+.paste-attrs__actions { display: flex; justify-content: space-between; margin-top: var(--fw-space-2); }

@@ -209,6 +209,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       splitAtPlayhead();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("./PasteAttributes").then((m) => m.openPasteAttributes());
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
     if (!e.shiftKey && key === "/") {
       e.preventDefault();

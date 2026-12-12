@@ -1,4 +1,5 @@
 import type {
+  ClipAttribute,
   ChromaKey,
   ClipMask,
   ClipCurves,
@@ -171,6 +172,12 @@ export class ProjectSession {
   setClipPan(clips: string | readonly string[], pan: number): void {
     const ids = typeof clips === "string" ? [clips] : clips;
     this.edit(() => this.core.setClipPan(JSON.stringify(ids), Math.round(pan)));
+  }
+
+  /** Copy the chosen groups of settings from one clip onto others, keyframes included; one undo step. */
+  pasteAttributes(from: string, to: readonly string[], attributes: readonly ClipAttribute[]): void {
+    if (!to.length || !attributes.length) return;
+    this.edit(() => this.core.pasteAttributes(from, JSON.stringify(to), JSON.stringify(attributes)));
   }
 
   /** A track's stereo position, -100 (left) to 100 (right). */
