@@ -1,4 +1,4 @@
-import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, Transform } from "@framewright/engine-wasm";
+import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, LumaKey, Transform } from "@framewright/engine-wasm";
 import { bakeLook } from "../color/curves";
 import { lutFor } from "./luts";
 
@@ -23,6 +23,8 @@ export interface Layer {
   lut?: { id: string; mix: number } | undefined;
   /** Green/blue screen removal (GPU path only). */
   key?: ChromaKey | undefined;
+  /** Luma key (GPU path only). */
+  lumaKey?: LumaKey | undefined;
   /** Blur, sharpen, vignette (GPU path only). */
   effects?: ClipEffects | undefined;
   /** Shape mask over the picture (GPU path only). */
@@ -124,6 +126,22 @@ export function keyPixel(rgb: readonly [number, number, number], k: ChromaKey): 
   return { rgb: out.map((v) => Math.min(1, Math.max(0, v))) as [number, number, number], alpha };
 }
 
+/** Luma key values as the shader takes them: low, high, softness (0..1), on. */
+export function lumaKeyUniform(k: LumaKey | undefined): Float32Array {
+  return k ? new Float32Array([k.low / 1000, k.high / 1000, k.softness / 1000, 1]) : new Float32Array(4);
+}
+
+/** How opaque a display-coded colour stays under a luma key. The CPU twin of the shader's lk step. */
+export function lumaKeyAlpha(rgb: readonly [number, number, number], k: LumaKey): number {
+  const [lo, hi, soft] = lumaKeyUniform(k);
+  const y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const s = Math.max(soft!, 1e-4);
+  const c = (v: number) => Math.min(1, Math.max(0, v));
+  const below = lo! <= 0 ? 1 : c((y - lo!) / s + 0.5);
+  const above = hi! >= 1 ? 1 : c((hi! - y) / s + 0.5);
+  return below * above;
+}
+
 /**
  * Transform values as the shader takes them: x and y in frame fractions (y
  * up), scale, rotation in radians (anticlockwise), then crop left, right,
@@ -204,7 +222,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -323,6 +341,15 @@ fn src_uv(uv: vec2f) -> vec2f {
   if (p.k0.w > 0.0) {
     let k = key(f4.rgb);
     f4 = vec4f(k.rgb, f4.a * k.a);
+  }
+  // lk = low, high, softness (brightness 0..1), on. Keep in step with lumaKeyAlpha().
+  if (p.lk.w > 0.0) {
+    let y = dot(f4.rgb, vec3f(0.2126, 0.7152, 0.0722));
+    let s = max(p.lk.z, 1e-4);
+    // The soft edge is centred on each limit; a limit at 0 or 1 cuts nothing.
+    let lo = select(clamp((y - p.lk.x) / s + 0.5, 0.0, 1.0), 1.0, p.lk.x <= 0.0);
+    let hi = select(clamp((p.lk.y - y) / s + 0.5, 0.0, 1.0), 1.0, p.lk.y >= 1.0);
+    f4.a = f4.a * lo * hi;
   }
   var f = grade(to_linear(f4.rgb));
   // lut = mix, points per side. A LUT works on display (sRGB-coded) values.
@@ -571,6 +598,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 96, keyUniform(layer.key));
       device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
       device.queue.writeBuffer(params, 144, maskUniform(layer.mask));
+      device.queue.writeBuffer(params, 176, lumaKeyUniform(layer.lumaKey));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -653,7 +681,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 176, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 192, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

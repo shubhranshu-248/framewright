@@ -3,6 +3,7 @@ import type {
   ClipMask,
   ClipCurves,
   ClipQualifier,
+  LumaKey,
   ClipEffects,
   DissolveKind,
   LevelKey,
@@ -268,6 +269,11 @@ export class ProjectSession {
 
   setClipKey(clip: string, key: ChromaKey | null): void {
     this.edit(() => (key ? this.core.setClipKey(clip, key.color, key.tolerance, key.softness, key.spill) : this.core.setClipKey(clip, -1, 0, 0, 0)));
+  }
+
+  /** Set a clip's luma key; null takes it off. */
+  setClipLumaKey(clip: string, key: LumaKey | null): void {
+    this.edit(() => this.core.setClipLumaKey(clip, !!key, key?.low ?? 0, key?.high ?? 0, key?.softness ?? 0));
   }
 
   setClipKeepPitch(clip: string, keep: boolean): void {

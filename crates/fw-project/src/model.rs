@@ -166,6 +166,9 @@ pub struct ClipView {
     pub lut_mix: u16,
     /// Green or blue screen removal; `None` when never set.
     pub key: Option<ChromaKey>,
+    /// Brightness key: keeps the picture between two brightness levels and
+    /// makes the rest see-through; `None` when never set.
+    pub luma_key: Option<LumaKey>,
     /// A shape that keeps part of the picture (or, inverted, cuts it out);
     /// `None` when never set.
     pub mask: Option<ClipMask>,
@@ -392,6 +395,29 @@ impl ChromaKey {
         softness: 100,
         spill: 500,
     };
+}
+
+/// A luma key: the picture stays where its brightness is from `low` to
+/// `high` (thousandths) and fades to see-through over `softness` beyond
+/// either end. Keying out black is `low` > 0 with `high` 1000.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LumaKey {
+    pub low: u16,
+    pub high: u16,
+    pub softness: u16,
+}
+
+impl LumaKey {
+    /// Keep the bright parts, drop near-black (light leaks, fire, sparks on black).
+    pub const BLACK: Self = Self {
+        low: 80,
+        high: 1000,
+        softness: 120,
+    };
+
+    pub fn is_valid(&self) -> bool {
+        self.low <= self.high && self.high <= 1000 && self.softness <= 500
+    }
 }
 
 /// Tone curves: each a list of (input, output) points in thousandths,

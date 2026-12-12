@@ -11,6 +11,7 @@ import { Scopes } from "../color/Scopes";
 import { EffectsControls } from "../color/EffectsControls";
 import { KeyControls } from "../color/KeyControls";
 import { MaskControls } from "../color/MaskControls";
+import { LumaKeyControls } from "../color/LumaKeyControls";
 import { CurveEditor } from "../color/CurveEditor";
 import { QualifierControls } from "../color/QualifierControls";
 import "../styles/qualifier.css";
@@ -86,6 +87,7 @@ export default function ColorPage() {
             <QualifierControls clip={clip} player={player} />
             <LutControls clip={clip} />
             <KeyControls clip={clip} />
+            <LumaKeyControls clip={clip} />
             <MaskControls clip={clip} />
             <EffectsControls clip={clip} />
           </>

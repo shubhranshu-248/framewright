@@ -352,6 +352,25 @@ impl WasmProject {
         self.inner.set_clip_key(clip, key).map_err(err)
     }
 
+    /// Luma key: keep brightness `low`..=`high` (thousandths) with a soft
+    /// edge 0..=500; `on` false takes it off.
+    #[wasm_bindgen(js_name = setClipLumaKey)]
+    pub fn set_clip_luma_key(
+        &mut self,
+        clip: &str,
+        on: bool,
+        low: u16,
+        high: u16,
+        softness: u16,
+    ) -> Result<(), JsError> {
+        let key = on.then_some(fw_project::LumaKey {
+            low,
+            high,
+            softness,
+        });
+        self.inner.set_clip_luma_key(clip, key).map_err(err)
+    }
+
     /// Tone curves as JSON `{"master": [[x, y], ...], "red": ..., "green":
     /// ..., "blue": ...}`, points in thousandths; empty lists are straight.
     #[wasm_bindgen(js_name = setClipCurves)]
@@ -931,6 +950,7 @@ struct ClipDto<'a> {
     lut: &'a str,
     lut_mix: u16,
     key: Option<KeyerDto>,
+    luma_key: Option<LumaKeyDto>,
     mask: Option<MaskDto>,
     curves: CurvesDto,
     qualifier: Option<QualifierDto>,
@@ -1002,6 +1022,13 @@ struct QualifierDto {
     hue_shift: i16,
     sat: u16,
     luma: i16,
+}
+
+#[derive(Serialize)]
+struct LumaKeyDto {
+    low: u16,
+    high: u16,
+    softness: u16,
 }
 
 #[derive(Serialize)]
@@ -1254,6 +1281,11 @@ fn view_json(v: &ProjectView) -> String {
                             tolerance: k.tolerance,
                             softness: k.softness,
                             spill: k.spill,
+                        }),
+                        luma_key: c.luma_key.map(|k| LumaKeyDto {
+                            low: k.low,
+                            high: k.high,
+                            softness: k.softness,
                         }),
                         curves: CurvesDto {
                             master: c.curves.master.clone(),
