@@ -14,7 +14,7 @@ async function speechOn(view: ProjectView, voice: TrackView): Promise<Span[]> {
   const spans: Span[] = [];
   for (const c of voice.clips) {
     const m = view.media.find((x) => x.id === c.media);
-    if (!m?.hasAudio) continue;
+    if (!m?.hasAudio || c.silent || c.freeze) continue;
     const peaks = await loadPeaks(m.fingerprint, flicksToSeconds(m.duration));
     if (peaks) spans.push(...clipSpans(c, peaks, PEAKS_RATE, DUCK_DEFAULTS));
   }

@@ -110,6 +110,31 @@ export function freezeAtPlayhead(): boolean {
   }
 }
 
+/** Detach the sound of the selected video clips (Ctrl+Shift+L), one undo step each. */
+export function detachSelectedAudio(): number {
+  const session = useProject.getState().session;
+  if (!session) return 0;
+  const view = session.view();
+  const sel = useSelection.getState();
+  const ids = sel.clips.length ? sel.clips : sel.clip ? [sel.clip] : [];
+  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
+  const clips = view.tracks
+    .filter((t) => t.kind === "video")
+    .flatMap((t) => t.clips)
+    .filter((c) => ids.includes(c.id) && withSound.has(c.media) && !c.title && !c.freeze && !c.silent);
+  if (!clips.length) {
+    useProject.setState({ notice: "Select a video clip with sound to detach it" });
+    return 0;
+  }
+  try {
+    for (const c of clips) session.detachAudio(c.id);
+    useProject.setState({ notice: `Detached the sound of ${clips.length} clip${clips.length === 1 ? "" : "s"}` });
+  } catch (err) {
+    useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
+  }
+  return clips.length;
+}
+
 function isTyping(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null;
   return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
@@ -185,6 +210,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       const ids = useProject.getState().session!.view().tracks.flatMap((t) => t.clips.map((c) => c.id));
       useSelection.getState().selectMany(ids);
       useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"}` });
+      return;
+    }
+    if (e.shiftKey && key === "l" && useProject.getState().session) {
+      e.preventDefault();
+      detachSelectedAudio();
       return;
     }
     if (!e.shiftKey && (key === "c" || key === "v" || key === "d") && useProject.getState().session) {

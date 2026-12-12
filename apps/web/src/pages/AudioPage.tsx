@@ -18,7 +18,7 @@ export function soundTracks(view: ProjectView | null): TrackView[] {
   const withAudio = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
   // Mixer order: audio tracks first (A1, A2…), then the sound of video tracks.
   const audio = view.tracks.filter((t) => t.kind === "audio");
-  const video = view.tracks.filter((t) => t.kind === "video" && t.clips.some((c) => withAudio.has(c.media)));
+  const video = view.tracks.filter((t) => t.kind === "video" && t.clips.some((c) => withAudio.has(c.media) && !c.silent && !c.freeze));
   return [...audio, ...video];
 }
 

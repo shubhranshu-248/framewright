@@ -161,7 +161,9 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         y: row.y,
         colour: clip.title ? theme.title : colour,
         label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : (scene.names.get(clip.media) ?? "clip"),
-        badge: clip.freeze ? (scene.stills?.has(clip.media) ? "" : "Freeze") : badge(clip.opacity, clip.blend, clip.speed ?? 1000),
+        badge: clip.freeze
+          ? scene.stills?.has(clip.media) ? "" : "Freeze"
+          : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
         width,

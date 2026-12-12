@@ -85,6 +85,8 @@ pub enum ProjectError {
     NoCut,
     #[error("titles have no media to slip")]
     CannotSlip,
+    #[error("only a video clip with sound, not yet detached, can have its sound detached")]
+    CannotDetach,
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -851,6 +853,83 @@ impl Project {
             .map_err(corrupt)?;
         self.commit("Slide");
         Ok(())
+    }
+
+    /// Detach a video clip's sound: the clip goes silent and an audio clip of
+    /// the same media, time, speed, volume and fades goes on the first audio
+    /// track with room (a new one if none has). Returns the audio clip's id.
+    /// One undo step; undo puts the sound back on the video clip.
+    pub fn detach_audio(&mut self, clip: &str) -> Result<String> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let info = view.media(&c.media);
+        if t.kind != TrackKind::Video
+            || c.title.is_some()
+            || c.freeze
+            || c.silent
+            || !info.is_some_and(|m| m.has_audio)
+        {
+            return Err(ProjectError::CannotDetach);
+        }
+        let track = match view.tracks.iter().find(|a| {
+            a.kind == TrackKind::Audio && check_free(a, None, c.start, c.duration).is_ok()
+        }) {
+            Some(a) => a.id.clone(),
+            None => {
+                let n = view
+                    .tracks
+                    .iter()
+                    .filter(|a| a.kind == TrackKind::Audio)
+                    .count()
+                    + 1;
+                let id = self.new_id("t");
+                let order: LoroMovableList = self.doc.get_movable_list("tracks");
+                order.push(id.as_str()).map_err(corrupt)?;
+                let info = self
+                    .doc
+                    .get_map("track_info")
+                    .insert_container(&id, LoroMap::new())
+                    .map_err(corrupt)?;
+                info.insert("kind", TrackKind::Audio.as_str())
+                    .map_err(corrupt)?;
+                info.insert("name", format!("A{n}").as_str())
+                    .map_err(corrupt)?;
+                id
+            }
+        };
+        let id = self.new_id("c");
+        let m = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("track", track.as_str()).map_err(corrupt)?;
+        m.insert("media", c.media.as_str()).map_err(corrupt)?;
+        m.insert("start", c.start.raw()).map_err(corrupt)?;
+        m.insert("source_in", c.source_in.raw()).map_err(corrupt)?;
+        m.insert("duration", c.duration.raw()).map_err(corrupt)?;
+        m.insert("volume", i64::from(c.volume_mb))
+            .map_err(corrupt)?;
+        m.insert("fade_in", c.fade_in.raw()).map_err(corrupt)?;
+        m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
+        if c.speed != SPEED_NORMAL {
+            m.insert("speed", i64::from(c.speed)).map_err(corrupt)?;
+        }
+        if !c.keep_pitch {
+            m.insert("keep_pitch", false).map_err(corrupt)?;
+        }
+        let keys = level_keys(c, Level::Volume);
+        if !keys.is_empty() {
+            m.insert(Level::Volume.field(), encode_level_keys(keys).as_str())
+                .map_err(corrupt)?;
+        }
+        self.clip_map(clip)?
+            .insert("silent", true)
+            .map_err(corrupt)?;
+        self.commit("Detach audio");
+        Ok(id)
     }
 
     /// Check a clip's new source range; titles have no source, so any
@@ -1624,6 +1703,9 @@ impl Project {
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
+        if c.silent {
+            m.insert("silent", true).map_err(corrupt)?;
+        }
         if !c.lut.is_empty() {
             m.insert("lut", c.lut.as_str()).map_err(corrupt)?;
             m.insert("lut_mix", i64::from(c.lut_mix)).map_err(corrupt)?;
@@ -1877,6 +1959,7 @@ impl Project {
                         _ => SPEED_NORMAL,
                     },
                     freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
+                    silent: matches!(c.get("silent"), Some(LoroValue::Bool(true))),
                     lut: get_str(&c, "lut"),
                     lut_mix: match c.get("lut_mix") {
                         Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
