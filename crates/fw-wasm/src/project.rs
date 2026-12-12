@@ -363,6 +363,15 @@ impl WasmProject {
         self.inner.paste_attributes(from, &ids, &attrs).map_err(err)
     }
 
+    /// Colour label for clips (JSON list of ids): "red", "orange", "yellow",
+    /// "green", "cyan", "blue", "purple", "pink", or "" for none.
+    #[wasm_bindgen(js_name = setClipLabel)]
+    pub fn set_clip_label(&mut self, clips: &str, label: &str) -> Result<(), JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner.set_clip_label(&ids, label).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipVolume)]
     pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<(), JsError> {
         self.inner.set_clip_volume(clip, millibels).map_err(err)
@@ -1434,6 +1443,8 @@ struct ClipDto<'a> {
     pan: i16,
     #[serde(skip_serializing_if = "Option::is_none")]
     sound_fx: Option<SoundFxDto>,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    label: &'a str,
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
@@ -2033,6 +2044,7 @@ fn view_json(v: &ProjectView) -> String {
                         volume_mb: c.volume_mb,
                         pan: c.pan,
                         sound_fx: sound_fx_dto(&c.sound_fx),
+                        label: c.label.as_str(),
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),

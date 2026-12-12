@@ -1,4 +1,5 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
+import { clipColour } from "./labels";
 import { SHAPE_NAMES } from "../player/shapes";
 import { PARTICLE_NAMES } from "../player/particles";
 
@@ -185,7 +186,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         x0: xOf(vp, s.start),
         x1: xOf(vp, s.end),
         y: row.y,
-        colour: clip.title ? theme.title : clip.adjustment ? theme.adjust : colour,
+        tagged: !!clip.label,
+        colour: clipColour(clip.label, clip.title ? theme.title : clip.adjustment ? theme.adjust : colour),
         label: clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
@@ -281,6 +283,8 @@ interface ClipBox {
   /** Width of the dissolve into this clip, 0 for a straight cut. */
   dissolvePx: number;
   accent: string;
+  /** Has a colour label: a thicker colour bar along the top. */
+  tagged?: boolean;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
@@ -298,7 +302,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   if (b.peaks) drawPeaks(ctx, b, x, w, y + 3, h - 4);
   drawFades(ctx, b, y + 3, h - 4);
   ctx.fillStyle = b.colour;
-  ctx.fillRect(x, y, w, 3);
+  ctx.fillRect(x, y, w, b.tagged ? 6 : 3);
   ctx.strokeStyle = b.selected ? theme.accent : b.colour;
   ctx.lineWidth = b.selected ? 2 : 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
