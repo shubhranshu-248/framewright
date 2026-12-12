@@ -3,6 +3,7 @@ import { PRESETS, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
+import { ThumbnailPanel } from "./ThumbnailPanel";
 import { useProject, useProjectView } from "../state/project";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
@@ -331,6 +332,8 @@ export default function DeliverPage() {
             </button>
           </div>
         </form>
+        <h3 className="deliver__sub">Thumbnail</h3>
+        <ThumbnailPanel name={fileName.trim() || defaultName} />
         <h3 className="deliver__sub">YouTube chapters</h3>
         <ChaptersPanel />
         <h3 className="deliver__sub">Subtitles</h3>

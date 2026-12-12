@@ -1,0 +1,27 @@
+.thumb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fw-space-2);
+}
+.thumb__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--fw-space-2);
+}
+.thumb__preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.thumb__preview--vertical {
+  width: auto;
+  max-width: 100%;
+  max-height: 360px;
+  margin: 0 auto;
+}
+.thumb__preview--square {
+  max-width: 320px;
+  margin: 0 auto;
+}
