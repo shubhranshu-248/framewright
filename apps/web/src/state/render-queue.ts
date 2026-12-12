@@ -102,11 +102,12 @@ export async function runQueue(): Promise<void> {
       try {
         const writable = job.handle ? await job.handle.createWritable() : undefined;
         const { exportTimeline } = await import("../export/render");
-        const { quality, format, size, range, loudness } = job.settings;
+        const { quality, format, size, range, loudness, fileName } = job.settings;
         const result = await exportTimeline(session.view(), exportSource, {
           quality,
           format,
           size,
+          fileName,
           ...(range ? { range } : {}),
           ...(loudness !== undefined ? { loudness } : {}),
           ...(writable ? { writable: writable as unknown as WritableStream } : {}),
