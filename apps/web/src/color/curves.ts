@@ -1,5 +1,6 @@
-import type { ClipCurves, CurvePoint } from "@framewright/engine-wasm";
+import type { ClipCurves, ClipQualifier, CurvePoint } from "@framewright/engine-wasm";
 import type { LutData } from "../player/luts";
+import { applyQualifier } from "./qualifier";
 
 /** Points the editor starts a curve from: the straight line's two ends. */
 export const STRAIGHT: CurvePoint[] = [
@@ -93,12 +94,31 @@ export const CURVE_LUT_SIZE = 33;
  * compositor's existing LUT stage applies both on the GPU.
  */
 export function bakeCurves(c: ClipCurves, lut: LutData | null, mix: number, n = CURVE_LUT_SIZE): LutData {
+  return bakeLook({ curves: c, lut, mix }, n);
+}
+
+/** What one baked LUT holds, applied in this order. */
+export interface Look {
+  curves?: ClipCurves | undefined;
+  qualifier?: ClipQualifier | undefined;
+  /** Show the qualifier's selection instead of the finished look (viewer only). */
+  highlight?: boolean | undefined;
+  lut?: LutData | null | undefined;
+  mix?: number | undefined;
+}
+
+/** Curves, then the qualifier, then a LUT at its mix, as one 3D LUT. */
+export function bakeLook(look: Look, n = CURVE_LUT_SIZE): LutData {
   const data = new Uint16Array(n * n * n * 3);
+  const { curves, qualifier, highlight, lut } = look;
+  const mix = look.mix ?? 0;
   for (let b = 0; b < n; b++)
     for (let g = 0; g < n; g++)
       for (let r = 0; r < n; r++) {
-        let v = applyCurves([r / (n - 1), g / (n - 1), b / (n - 1)], c);
-        if (lut && mix > 0) {
+        let v: [number, number, number] = [r / (n - 1), g / (n - 1), b / (n - 1)];
+        if (curves) v = applyCurves(v, curves);
+        if (qualifier) v = applyQualifier(v, qualifier, highlight);
+        if (lut && mix > 0 && !highlight) {
           const looked = sample(lut, v);
           v = [v[0] + (looked[0] - v[0]) * mix, v[1] + (looked[1] - v[1]) * mix, v[2] + (looked[2] - v[2]) * mix];
         }

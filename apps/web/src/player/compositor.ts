@@ -1,5 +1,5 @@
-import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, Grade, Transform } from "@framewright/engine-wasm";
-import { bakeCurves } from "../color/curves";
+import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, Transform } from "@framewright/engine-wasm";
+import { bakeLook } from "../color/curves";
 import { lutFor } from "./luts";
 
 /**
@@ -29,6 +29,10 @@ export interface Layer {
   mask?: ClipMask | undefined;
   /** Tone curves, baked with the LUT into one 3D LUT (GPU path only). */
   curves?: ClipCurves | undefined;
+  /** HSL qualifier, baked into the same LUT (GPU path only). */
+  qualifier?: ClipQualifier | undefined;
+  /** Show the qualifier's selection instead of the look (viewer only). */
+  highlight?: boolean | undefined;
 }
 
 /**
@@ -556,12 +560,13 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
       device.queue.writeBuffer(params, 48, transformUniform(layer.transform));
       // Curves are baked together with the LUT (at its mix) into one LUT used at full strength.
-      const lut = layer.curves
-        ? this.curveTexture(layer.curves, layer.lut)
+      const baked = !!(layer.curves || layer.qualifier);
+      const lut = baked
+        ? this.curveTexture(layer)
         : layer.lut && layer.lut.mix > 0
           ? this.lutTexture(layer.lut.id)
           : null;
-      const lutMix = layer.curves ? 1 : (layer.lut?.mix ?? 0);
+      const lutMix = baked ? 1 : (layer.lut?.mix ?? 0);
       device.queue.writeBuffer(params, 80, new Float32Array([lut ? lutMix : 0, lut ? lut.width : 2, 0, 0]));
       device.queue.writeBuffer(params, 96, keyUniform(layer.key));
       device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
@@ -680,12 +685,13 @@ class GpuCompositor implements Compositor {
 
   private curveLuts = new Map<string, GPUTexture>();
 
-  /** A baked curves (+ LUT) texture, kept for the last few looks in use. */
-  private curveTexture(curves: ClipCurves, lut: { id: string; mix: number } | undefined): GPUTexture {
-    const key = JSON.stringify([curves, lut?.id ?? "", lut?.mix ?? 0]);
+  /** A baked curves + qualifier (+ LUT) texture, kept for the last few looks in use. */
+  private curveTexture(layer: Layer): GPUTexture {
+    const { curves, qualifier, highlight, lut } = layer;
+    const key = JSON.stringify([curves ?? null, qualifier ?? null, !!highlight, lut?.id ?? "", lut?.mix ?? 0]);
     let tex = this.curveLuts.get(key);
     if (!tex) {
-      const baked = bakeCurves(curves, lut ? lutFor(lut.id) : null, lut?.mix ?? 0);
+      const baked = bakeLook({ curves, qualifier, highlight, lut: lut ? lutFor(lut.id) : null, mix: lut?.mix ?? 0 });
       tex = this.makeLut(baked.size, baked.data);
       this.curveLuts.set(key, tex);
       if (this.curveLuts.size > 16) {
