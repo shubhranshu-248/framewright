@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type DissolveKind, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
@@ -234,7 +234,7 @@ export function Inspector() {
       </div>
       {isVideo ? (
         <label className="inspector__row">
-          <span>Dissolve</span>
+          <span>Transition</span>
           <input
             type="number"
             min={0}
@@ -244,7 +244,7 @@ export function Inspector() {
             onChange={(e) => setDissolve(e.target.value)}
             onBlur={commitDissolve}
             onKeyDown={(e) => e.key === "Enter" && commitDissolve()}
-            title={found.afterCut ? "Seconds of cross-dissolve from the clip before" : "Needs a clip right before this one on the track"}
+            title={found.afterCut ? "Seconds of transition from the clip before" : "Needs a clip right before this one on the track"}
           />
         </label>
       ) : null}
@@ -253,11 +253,23 @@ export function Inspector() {
           <span>Look</span>
           <select
             value={clip.dissolveKind ?? "cross"}
-            onChange={(e) => tryEdit(() => session()?.setDissolveKind(clip.id, e.target.value as "cross" | "black" | "white"))}
+            onChange={(e) => tryEdit(() => session()?.setDissolveKind(clip.id, e.target.value as DissolveKind))}
           >
-            <option value="cross">Cross dissolve</option>
-            <option value="black">Dip to black</option>
-            <option value="white">Dip to white</option>
+            <optgroup label="Blend">
+              <option value="cross">Cross dissolve</option>
+              <option value="black">Dip to black</option>
+              <option value="white">Dip to white</option>
+              <option value="zoom">Zoom in</option>
+            </optgroup>
+            {(["wipe", "slide", "push"] as const).map((style) => (
+              <optgroup key={style} label={MOVE_NAME[style]}>
+                {(["left", "right", "up", "down"] as const).map((dir) => (
+                  <option key={dir} value={`${style}-${dir}`}>
+                    {MOVE_NAME[style]} {dir}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
           <span />
         </label>
@@ -273,6 +285,8 @@ export function Inspector() {
 }
 
 /** Text commits on blur (one undo step per edit); the rest commit on change. */
+const MOVE_NAME = { wipe: "Wipe", slide: "Slide", push: "Push" } as const;
+
 const WEIGHT_NAME: Record<number, string> = { 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra bold", 900: "Black" };
 
 /** One-click looks; each sets size, place and look together. */

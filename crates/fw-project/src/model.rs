@@ -135,8 +135,8 @@ pub struct ClipView {
     /// clip fades up over it. Zero for a straight cut. Never longer than the
     /// clip.
     pub dissolve: Flicks,
-    /// How the dissolve looks: "cross" (blend), "black" or "white" (dip
-    /// through a colour). "cross" when never set.
+    /// How the transition looks: one of `DISSOLVE_KINDS`. "cross" when
+    /// never set.
     pub dissolve_kind: String,
     /// Primary colour correction; neutral when never set.
     pub grade: Grade,
@@ -202,8 +202,28 @@ pub struct TitleStyle {
     pub animation: String,
 }
 
-/// The kinds of dissolve a clip can start with.
-pub const DISSOLVE_KINDS: [&str; 3] = ["cross", "black", "white"];
+/// The kinds of transition a clip can start with: blends ("cross"), dips
+/// through a colour ("black", "white"), and moves named by the direction the
+/// new picture travels: wipes reveal it, slides bring it in over the old
+/// one, pushes shove the old one out; "zoom" grows it from the centre.
+pub const DISSOLVE_KINDS: [&str; 16] = [
+    "cross",
+    "black",
+    "white",
+    "wipe-left",
+    "wipe-right",
+    "wipe-up",
+    "wipe-down",
+    "slide-left",
+    "slide-right",
+    "slide-up",
+    "slide-down",
+    "push-left",
+    "push-right",
+    "push-up",
+    "push-down",
+    "zoom",
+];
 
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];

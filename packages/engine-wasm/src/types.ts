@@ -144,7 +144,27 @@ export interface LutView {
   size: number;
 }
 
-export type DissolveKind = "cross" | "black" | "white";
+/** Transition looks; moves are named by the direction the new picture travels. */
+export const DISSOLVE_KINDS = [
+  "cross",
+  "black",
+  "white",
+  "wipe-left",
+  "wipe-right",
+  "wipe-up",
+  "wipe-down",
+  "slide-left",
+  "slide-right",
+  "slide-up",
+  "slide-down",
+  "push-left",
+  "push-right",
+  "push-up",
+  "push-down",
+  "zoom",
+] as const;
+
+export type DissolveKind = (typeof DISSOLVE_KINDS)[number];
 
 export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
   x: 0,

@@ -519,7 +519,8 @@ impl WasmProject {
         self.inner.move_track(track, to as usize).map_err(err)
     }
 
-    /// "cross", "black" or "white".
+    /// "cross", "black", "white", a wipe, slide or push ("wipe-left" ...)
+    /// or "zoom".
     #[wasm_bindgen(js_name = setDissolveKind)]
     pub fn set_dissolve_kind(&mut self, clip: &str, kind: &str) -> Result<(), JsError> {
         self.inner.set_dissolve_kind(clip, kind).map_err(err)

@@ -107,3 +107,63 @@ describe("dip transitions", () => {
     expect(videoLayersAt(view, 6.5).map((h) => h.clipId)).toEqual(["b"]);
   });
 });
+
+describe("moving transitions", () => {
+  const base = { opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+  const withKind = (kind: string) =>
+    ({
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: false }],
+      tracks: [{ id: "t", kind: "video", name: "V1", clips: [
+        { id: "a", media: "m", start: 0, sourceIn: 0, duration: 4 * S, ...base, dissolve: 0 },
+        { id: "b", media: "m", start: 4 * S, sourceIn: 0, duration: 4 * S, ...base, dissolve: 2 * S, dissolveKind: kind },
+      ] }],
+    }) as unknown as ProjectView;
+
+  it("pushes the old picture out as the new one comes in, both whole", () => {
+    const [a, b] = videoLayersAt(withKind("push-left"), 5);
+    expect([a!.clipId, b!.clipId]).toEqual(["a", "b"]);
+    expect(b!.opacity).toBe(1);
+    // Halfway (eased): the old picture is half a frame left, the new one half a frame right.
+    expect(a!.transform!.x).toBe(-500);
+    expect(b!.transform!.x).toBe(500);
+  });
+
+  it("slides the new picture over a still old one", () => {
+    const [a, b] = videoLayersAt(withKind("slide-up"), 4.5);
+    expect(a!.transform).toBeUndefined();
+    expect(b!.transform!.y).toBeLessThan(0);
+    expect(b!.transform!.x).toBe(0);
+  });
+
+  it("wipes by cropping the new picture from the side it travels towards", () => {
+    const [, b] = videoLayersAt(withKind("wipe-left"), 5);
+    expect(b!.transform!.cropLeft).toBe(500);
+    expect(b!.transform!.cropRight).toBe(0);
+    const [, down] = videoLayersAt(withKind("wipe-down"), 5);
+    expect(down!.transform!.cropBottom).toBe(500);
+  });
+
+  it("zooms the new picture up from the centre", () => {
+    const [, b] = videoLayersAt(withKind("zoom"), 5);
+    expect(b!.transform!.scale).toBe(500);
+    expect(videoLayersAt(withKind("zoom"), 6.5).map((h) => h.clipId)).toEqual(["b"]);
+  });
+
+  it("is over once the transition ends", () => {
+    const after = videoLayersAt(withKind("push-right"), 6);
+    expect(after.map((h) => h.clipId)).toEqual(["b"]);
+    expect(after[0]!.transform).toBeUndefined();
+  });
+});
+
+describe("transitionMove", () => {
+  it("keeps clip crops and offsets under the move", async () => {
+    const { moveTransform, transitionMove } = await import("./resolve");
+    const m = transitionMove("wipe-right", 0.5)!;
+    const t = moveTransform({ x: 100, y: 0, scale: 800, rotation: 0, cropLeft: 200, cropRight: 0, cropTop: 0, cropBottom: 0 }, m.incoming);
+    expect(t).toMatchObject({ x: 100, scale: 800, cropLeft: 200, cropRight: 500 });
+    expect(transitionMove("cross", 0.5)).toBeNull();
+    expect(transitionMove("black", 0.5)).toBeNull();
+  });
+});

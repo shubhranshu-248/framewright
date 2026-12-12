@@ -95,12 +95,15 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
       const dissolve = prev && prev.start + prev.duration === c.start ? flicksToSeconds(c.dissolve ?? 0) : 0;
       const kind = c.dissolveKind ?? "cross";
       const f = dissolve > 0 ? Math.min(1, (t - start) / dissolve) : 1;
-      const dipping = dissolve > 0 && kind !== "cross" && f < 1;
+      const dipping = dissolve > 0 && (kind === "black" || kind === "white") && f < 1;
+      const move = dissolve > 0 && f < 1 ? transitionMove(kind, f) : null;
       // Inside a dissolve the clip before the cut carries on underneath
       // (for a dip, only until the colour covers it, halfway).
       if (prev && dissolve > 0 && t < start + dissolve && (!dipping || f < 0.5)) {
         const pStart = flicksToSeconds(prev.start);
-        out.push(hitFor(view, prev, pStart, start + dissolve, t, opacityAt(prev, t)));
+        const under = hitFor(view, prev, pStart, start + dissolve, t, opacityAt(prev, t));
+        if (move?.outgoing) under.transform = moveTransform(under.transform, move.outgoing);
+        out.push(under);
       }
       if (dipping) {
         // The colour rises over the old picture, then the new picture rises over it.
@@ -109,23 +112,89 @@ export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
       }
       const next = clips[i + 1];
       const tail = next && c.start + c.duration === next.start ? flicksToSeconds(next.dissolve ?? 0) : 0;
-      const ramp = dissolve > 0 ? (dipping ? Math.max(0, 2 * f - 1) : f) : 1;
-      out.push(
-        hitFor(
-          view,
-          c,
-          start,
-          end + tail,
-          t,
-          opacityAt(c, t) *
-            ramp *
-            fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
-        ),
+      // Moves bring the new picture in whole; only blends and dips fade it.
+      const ramp = dissolve > 0 && !move ? (dipping ? Math.max(0, 2 * f - 1) : f) : move ? move.opacity : 1;
+      const hit = hitFor(
+        view,
+        c,
+        start,
+        end + tail,
+        t,
+        opacityAt(c, t) * ramp * fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
       );
+      if (move) hit.transform = moveTransform(hit.transform, move.incoming);
+      out.push(hit);
       break;
     }
   }
   return out;
+}
+
+/** Offsets (thousandths of the frame, y up), extra crop and scale for one side of a move. */
+export interface MoveStep {
+  x: number;
+  y: number;
+  cropLeft: number;
+  cropRight: number;
+  cropTop: number;
+  cropBottom: number;
+  /** Scale factor (1 = unchanged). */
+  scale: number;
+}
+
+const STILL: MoveStep = { x: 0, y: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0, scale: 1 };
+
+/**
+ * How a moving transition places the incoming picture (and the outgoing one,
+ * for pushes) at progress `f` (0..1). Null for blends and dips. Directions
+ * name where the new picture travels: "slide-left" comes in from the right.
+ */
+export function transitionMove(kind: string, f: number): { incoming: MoveStep; outgoing?: MoveStep; opacity: number } | null {
+  const e = f * f * (3 - 2 * f); // ease in and out
+  const rest = 1 - e;
+  const [style, dir] = kind.split("-") as [string, string | undefined];
+  if (style === "zoom") return { incoming: { ...STILL, scale: Math.max(0.01, e) }, opacity: Math.min(1, f * 3) };
+  // Unit vector of travel, in frame thousandths with y up.
+  const v = dir === "left" ? [-1, 0] : dir === "right" ? [1, 0] : dir === "up" ? [0, 1] : dir === "down" ? [0, -1] : null;
+  if (!v) return null;
+  const [vx, vy] = v as [number, number];
+  if (style === "wipe") {
+    // The edge travels in the move's direction, uncovering the new picture behind it.
+    const cut = Math.round(rest * 1000);
+    return {
+      incoming: {
+        ...STILL,
+        cropLeft: vx < 0 ? cut : 0,
+        cropRight: vx > 0 ? cut : 0,
+        cropTop: vy > 0 ? cut : 0,
+        cropBottom: vy < 0 ? cut : 0,
+      },
+      opacity: 1,
+    };
+  }
+  if (style !== "slide" && style !== "push") return null;
+  const incoming = { ...STILL, x: Math.round(-vx * rest * 1000), y: Math.round(-vy * rest * 1000) };
+  if (style === "slide") return { incoming, opacity: 1 };
+  return { incoming, outgoing: { ...STILL, x: Math.round(vx * e * 1000), y: Math.round(vy * e * 1000) }, opacity: 1 };
+}
+
+/** A clip transform with a move step applied on top. */
+export function moveTransform(t: Transform | undefined, m: MoveStep): Transform {
+  const b = t ?? { x: 0, y: 0, scale: 1000, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 };
+  const left = Math.max(b.cropLeft, m.cropLeft);
+  const right = Math.min(Math.max(b.cropRight, m.cropRight), 1000 - left);
+  const top = Math.max(b.cropTop, m.cropTop);
+  const bottom = Math.min(Math.max(b.cropBottom, m.cropBottom), 1000 - top);
+  return {
+    x: b.x + m.x,
+    y: b.y + m.y,
+    scale: Math.max(1, Math.round(b.scale * m.scale)),
+    rotation: b.rotation,
+    cropLeft: left,
+    cropRight: right,
+    cropTop: top,
+    cropBottom: bottom,
+  };
 }
 
 /** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */

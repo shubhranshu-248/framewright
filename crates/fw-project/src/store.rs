@@ -849,7 +849,7 @@ impl Project {
         Ok(())
     }
 
-    /// Choose how a clip's dissolve looks: "cross", "black" or "white".
+    /// Choose how a clip's transition looks: one of `DISSOLVE_KINDS`.
     pub fn set_dissolve_kind(&mut self, clip: &str, kind: &str) -> Result<()> {
         if !DISSOLVE_KINDS.contains(&kind) {
             return Err(ProjectError::InvalidDissolve);

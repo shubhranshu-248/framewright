@@ -1176,6 +1176,8 @@ fn dissolve_kind_is_checked_and_saved() {
     assert_eq!(p.view().clip(&a).unwrap().1.dissolve_kind, "cross");
     p.set_dissolve_kind(&a, "black").unwrap();
     assert_eq!(p.view().clip(&a).unwrap().1.dissolve_kind, "black");
+    p.set_dissolve_kind(&a, "push-left").unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.dissolve_kind, "push-left");
     assert_eq!(
         p.set_dissolve_kind(&a, "wipe"),
         Err(ProjectError::InvalidDissolve)

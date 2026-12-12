@@ -1,6 +1,7 @@
 import type {
   ChromaKey,
   ClipEffects,
+  DissolveKind,
   LevelKey,
   BlendMode,
   ClipView,
@@ -241,7 +242,7 @@ export class ProjectSession {
   }
 
   /** How a clip's dissolve looks. */
-  setDissolveKind(clip: string, kind: "cross" | "black" | "white"): void {
+  setDissolveKind(clip: string, kind: DissolveKind): void {
     this.edit(() => this.core.setDissolveKind(clip, kind));
   }
 
