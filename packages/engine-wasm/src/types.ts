@@ -446,6 +446,8 @@ export interface ProjectCore {
   importTimeline(json: string): string[];
   applyLookTo(clipsJson: string, lookJson: string, label: string): void;
   setMediaMeta(media: string, rating: number, tagsJson: string, note: string): void;
+  replaceMedia(old: string, media: string): number;
+  replaceClipMedia(clips: string, media: string, label: string): number;
   addBin(name: string, query: string): string;
   setBin(bin: string, name: string, query: string): void;
   deleteBin(bin: string): void;

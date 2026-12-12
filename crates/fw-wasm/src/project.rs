@@ -165,6 +165,33 @@ impl WasmProject {
     }
 
     /// Save a media pool search as a smart bin; returns its id.
+    /// Swap the media every clip of `old` uses for `new`, as one undo step;
+    /// returns how many clips changed.
+    #[wasm_bindgen(js_name = replaceMedia)]
+    pub fn replace_media(&mut self, old: &str, new: &str) -> Result<u32, JsError> {
+        self.inner
+            .replace_media(old, new)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
+    /// Swap the media of the clips in `clips` (a JSON array of ids) for
+    /// `media`, as one undo step named `label`; returns how many changed.
+    #[wasm_bindgen(js_name = replaceClipMedia)]
+    pub fn replace_clip_media(
+        &mut self,
+        clips: &str,
+        media: &str,
+        label: &str,
+    ) -> Result<u32, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        self.inner
+            .replace_clip_media(&ids, media, label)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = addBin)]
     pub fn add_bin(&mut self, name: &str, query: &str) -> Result<String, JsError> {
         self.inner.add_bin(name, query).map_err(err)
