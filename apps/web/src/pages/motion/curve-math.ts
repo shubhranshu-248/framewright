@@ -1,13 +1,13 @@
-import { IDENTITY_TRANSFORM, type ClipView, type KeyEase, type Transform } from "@framewright/engine-wasm";
+import { IDENTITY_TRANSFORM, type ClipView, type EffectLevel, type KeyEase, type Transform } from "@framewright/engine-wasm";
 import { eased } from "../../player/easing";
-import { levelAt, transformAt } from "../../player/keyframes";
+import { fixedLevel, levelAt, levelKeysOf, transformAt } from "../../player/keyframes";
 import { TRANSFORM_CONTROLS } from "../edit/TransformEditor";
 
 const SECOND = 705_600_000;
 
 /** A property the curve editor can show: opacity, volume or one transform field. */
 export interface CurveProp {
-  id: "opacity" | "volume" | keyof Transform;
+  id: "opacity" | "volume" | EffectLevel | keyof Transform;
   label: string;
   min: number;
   max: number;
@@ -24,8 +24,21 @@ export const VOLUME_PROP: CurveProp = {
 };
 export const TRANSFORM_PROPS: CurveProp[] = TRANSFORM_CONTROLS.map((c) => ({ id: c.key, label: c.label, min: c.min, max: c.max, show: c.show }));
 
+const percent = (v: number) => `${Math.round(v / 10)}%`;
+
+/** The picture effects, as curve properties (thousandths shown as percent). */
+export const EFFECT_PROPS: CurveProp[] = [
+  { id: "blur", label: "Blur", min: 0, max: 1000, show: percent },
+  { id: "sharpen", label: "Sharpen", min: 0, max: 1000, show: percent },
+  { id: "vignette", label: "Vignette", min: 0, max: 1000, show: percent },
+  { id: "glow", label: "Glow", min: 0, max: 1000, show: percent },
+  { id: "grain", label: "Grain", min: 0, max: 1000, show: percent },
+];
+
+const LEVEL_IDS = new Set<string>(["opacity", "volume", ...EFFECT_PROPS.map((p) => p.id)]);
+
 export function isTransformProp(id: CurveProp["id"]): id is keyof Transform {
-  return id !== "opacity" && id !== "volume";
+  return !LEVEL_IDS.has(id);
 }
 
 /** A key of one property: media time (flicks) and value. */
@@ -38,15 +51,16 @@ export interface CurveKey {
 
 /** The keys of one property on a clip, sorted by media time. */
 export function keysOf(clip: ClipView, id: CurveProp["id"]): CurveKey[] {
-  if (id === "opacity") return (clip.opacityKeys ?? []).map((k) => ({ at: k.at, value: k.value, ease: k.ease ?? "linear" }));
-  if (id === "volume") return (clip.volumeKeys ?? []).map((k) => ({ at: k.at, value: k.value, ease: k.ease ?? "linear" }));
+  if (!isTransformProp(id)) return levelKeysOf(clip, id).map((k) => ({ at: k.at, value: k.value, ease: k.ease ?? "linear" }));
   return (clip.transformKeys ?? []).map((k) => ({ at: k.at, value: k.transform[id], ease: k.ease ?? "linear" }));
 }
 
 /** The property's value at media time `at` (flicks): from its keys, or the clip's fixed value. */
 export function valueAt(clip: ClipView, id: CurveProp["id"], at: number): number {
-  if (id === "opacity") return clip.opacityKeys?.length ? levelAt(clip.opacityKeys, at / SECOND)! : (clip.opacity ?? 1000);
-  if (id === "volume") return clip.volumeKeys?.length ? levelAt(clip.volumeKeys, at / SECOND)! : (clip.volumeMb ?? 0);
+  if (!isTransformProp(id)) {
+    const keys = levelKeysOf(clip, id);
+    return keys.length ? levelAt(keys, at / SECOND)! : fixedLevel(clip, id);
+  }
   const keys = clip.transformKeys ?? [];
   return (keys.length ? transformAt(keys, at / SECOND)! : (clip.transform ?? IDENTITY_TRANSFORM))[id];
 }

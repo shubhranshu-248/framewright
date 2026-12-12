@@ -232,7 +232,12 @@ export interface LevelKey {
   ease?: KeyEase;
 }
 
-export type Level = "opacity" | "volume";
+/** A picture effect that can be keyframed, in thousandths (0..1000). */
+export type EffectLevel = "blur" | "sharpen" | "vignette" | "glow" | "grain";
+
+export const EFFECT_LEVELS: readonly EffectLevel[] = ["blur", "sharpen", "vignette", "glow", "grain"];
+
+export type Level = "opacity" | "volume" | EffectLevel;
 
 /** A 3D LUT kept in the project. */
 export interface LutView {
@@ -347,6 +352,8 @@ export interface ClipView {
   opacityKeys?: LevelKey[];
   /** Volume keyframes (millibels) at media times; empty = fixed volume. Older views may omit it. */
   volumeKeys?: LevelKey[];
+  /** Effect keyframes (thousandths) at media times, by effect; an effect without keys keeps its fixed amount. */
+  effectKeys?: Partial<Record<EffectLevel, LevelKey[]>>;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
   /** An adjustment layer: no picture; its look applies to the tracks below. */

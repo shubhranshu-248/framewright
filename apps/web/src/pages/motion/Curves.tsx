@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IDENTITY_TRANSFORM, KEY_EASES, flicksToSeconds, type ClipView, type KeyEase, type ProjectView, type Transform } from "@framewright/engine-wasm";
+import { IDENTITY_TRANSFORM, KEY_EASES, flicksToSeconds, type ClipView, type KeyEase, type Level, type ProjectView, type Transform } from "@framewright/engine-wasm";
 import { EASE_LABELS } from "../../player/easing";
 import "../../styles/easing.css";
 import { player, usePlayback } from "../../player/playback-store";
@@ -9,6 +9,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import {
   easedSegment,
+  EFFECT_PROPS,
   OPACITY_PROP,
   TRANSFORM_PROPS,
   VOLUME_PROP,
@@ -53,7 +54,8 @@ function findClip(view: ProjectView | null, id: string | null): Found | null {
 export function propsFor(view: ProjectView | null, found: Found | null): CurveProp[] {
   if (!found) return [];
   const sound = !found.clip.title && !found.clip.silent && !!view?.media.find((m) => m.id === found.clip.media)?.hasAudio;
-  return [...(found.trackKind === "video" ? [OPACITY_PROP, ...TRANSFORM_PROPS] : []), ...(sound ? [VOLUME_PROP] : [])];
+  const picture = found.trackKind === "video" ? [OPACITY_PROP, ...TRANSFORM_PROPS, ...EFFECT_PROPS] : [];
+  return [...picture, ...(sound ? [VOLUME_PROP] : [])];
 }
 
 function useEdit() {
@@ -273,13 +275,13 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
     if (isTransformProp(p.id)) {
       const values = Object.fromEntries(FIELDS.map((k) => [k, Math.round(valueAt(clip, k, at))])) as unknown as Transform;
       edit(() => session()?.setTransformKey(clip.id, at, values));
-    } else edit(() => session()?.setLevelKey(clip.id, p.id as "opacity" | "volume", at, Math.round(valueAt(clip, p.id, at))));
+    } else edit(() => session()?.setLevelKey(clip.id, p.id as Level, at, Math.round(valueAt(clip, p.id, at))));
     setPicked(at);
   };
 
   const pickedKey = picked === null ? null : (keys.find((k) => k.at === picked) ?? null);
   const kind = isTransformProp(p.id) ? "transform" : p.id;
-  const setEase = (ease: KeyEase, at?: number) => edit(() => session()?.setKeyEase(clip.id, kind as "transform" | "opacity" | "volume", ease, at));
+  const setEase = (ease: KeyEase, at?: number) => edit(() => session()?.setKeyEase(clip.id, kind as "transform" | Level, ease, at));
 
   return (
     <div ref={wrap} className="curves">
@@ -360,7 +362,7 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
             e.preventDefault();
             e.stopPropagation();
             edit(() =>
-              isTransformProp(p.id) ? session()?.deleteTransformKey(clip.id, picked) : session()?.deleteLevelKey(clip.id, p.id as "opacity" | "volume", picked),
+              isTransformProp(p.id) ? session()?.deleteTransformKey(clip.id, picked) : session()?.deleteLevelKey(clip.id, p.id as Level, picked),
             );
             setPicked(null);
           }

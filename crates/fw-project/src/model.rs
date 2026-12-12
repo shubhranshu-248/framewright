@@ -196,6 +196,9 @@ pub struct ClipView {
     /// Animated volume (millibels) at times in the clip's media, sorted.
     /// Empty means the fixed `volume_mb` applies.
     pub volume_keys: Vec<LevelKey>,
+    /// Animated picture effects (thousandths) at times in the clip's media,
+    /// sorted. An empty list means that effect's fixed amount applies.
+    pub effect_keys: EffectKeys,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
     /// An adjustment layer: no picture of its own; its grade, look and
@@ -744,14 +747,64 @@ pub enum Level {
     Opacity,
     /// Millibels, VOLUME_MIN_MB..=VOLUME_MAX_MB.
     Volume,
+    /// The picture effects, each in thousandths (0..=1000) like ClipEffects.
+    Blur,
+    Sharpen,
+    Vignette,
+    Glow,
+    Grain,
+}
+
+/// Animated picture effects: keys for each of ClipEffects' amounts.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EffectKeys {
+    pub blur: Vec<LevelKey>,
+    pub sharpen: Vec<LevelKey>,
+    pub vignette: Vec<LevelKey>,
+    pub glow: Vec<LevelKey>,
+    pub grain: Vec<LevelKey>,
+}
+
+impl EffectKeys {
+    pub fn is_empty(&self) -> bool {
+        [
+            &self.blur,
+            &self.sharpen,
+            &self.vignette,
+            &self.glow,
+            &self.grain,
+        ]
+        .iter()
+        .all(|k| k.is_empty())
+    }
 }
 
 impl Level {
+    /// Every keyable level, in a fixed order.
+    pub const ALL: [Level; 7] = [
+        Self::Opacity,
+        Self::Volume,
+        Self::Blur,
+        Self::Sharpen,
+        Self::Vignette,
+        Self::Glow,
+        Self::Grain,
+    ];
+
     pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "opacity" => Some(Self::Opacity),
-            "volume" => Some(Self::Volume),
-            _ => None,
+        Self::ALL.into_iter().find(|l| l.name() == s)
+    }
+
+    /// The name used in the app ("opacity", "blur"...).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Opacity => "opacity",
+            Self::Volume => "volume",
+            Self::Blur => "blur",
+            Self::Sharpen => "sharpen",
+            Self::Vignette => "vignette",
+            Self::Glow => "glow",
+            Self::Grain => "grain",
         }
     }
 
@@ -760,6 +813,11 @@ impl Level {
         match self {
             Self::Opacity => "op_keys",
             Self::Volume => "vol_keys",
+            Self::Blur => "blur_keys",
+            Self::Sharpen => "sharpen_keys",
+            Self::Vignette => "vignette_keys",
+            Self::Glow => "glow_keys",
+            Self::Grain => "grain_keys",
         }
     }
 
@@ -767,6 +825,7 @@ impl Level {
         match self {
             Self::Opacity => (0..=i32::from(OPACITY_FULL)).contains(&value),
             Self::Volume => (VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&value),
+            _ => (0..=1000).contains(&value),
         }
     }
 }

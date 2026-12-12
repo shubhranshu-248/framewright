@@ -7,12 +7,12 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
-    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, Grade,
-    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
-    MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, PAN_MAX, PAN_MIN,
-    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle,
-    TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey, TrimEdge,
-    VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, EffectKeys,
+    Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS,
+    MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, PAN_MAX,
+    PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
+    TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -1975,7 +1975,7 @@ impl Project {
             m.insert("mask_path", encode_mask_path(&keys).as_str())
                 .map_err(corrupt)?;
         }
-        for level in [Level::Opacity, Level::Volume] {
+        for level in Level::ALL {
             let old = level_keys(c, level);
             if old.is_empty() {
                 continue;
@@ -2816,7 +2816,7 @@ impl Project {
             m.insert("tf_keys", encode_keys(&c.transform_keys).as_str())
                 .map_err(corrupt)?;
         }
-        for level in [Level::Opacity, Level::Volume] {
+        for level in Level::ALL {
             let keys = level_keys(&c, level);
             if !keys.is_empty() {
                 m.insert(level.field(), encode_level_keys(keys).as_str())
@@ -3145,6 +3145,13 @@ impl Project {
                     transform_keys: read_keys(&c),
                     opacity_keys: read_level_keys(&c, Level::Opacity),
                     volume_keys: read_level_keys(&c, Level::Volume),
+                    effect_keys: EffectKeys {
+                        blur: read_level_keys(&c, Level::Blur),
+                        sharpen: read_level_keys(&c, Level::Sharpen),
+                        vignette: read_level_keys(&c, Level::Vignette),
+                        glow: read_level_keys(&c, Level::Glow),
+                        grain: read_level_keys(&c, Level::Grain),
+                    },
                     speed: match c.get("speed") {
                         Some(LoroValue::I64(v)) => {
                             (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
@@ -3715,6 +3722,11 @@ fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
     match level {
         Level::Opacity => &c.opacity_keys,
         Level::Volume => &c.volume_keys,
+        Level::Blur => &c.effect_keys.blur,
+        Level::Sharpen => &c.effect_keys.sharpen,
+        Level::Vignette => &c.effect_keys.vignette,
+        Level::Glow => &c.effect_keys.glow,
+        Level::Grain => &c.effect_keys.grain,
     }
 }
 

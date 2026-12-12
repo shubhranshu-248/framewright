@@ -389,6 +389,18 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Clip sound");
   });
 
+  it("keyframes picture effects", () => {
+    const { s, clip } = withClip();
+    s.setLevelKey(clip, "blur", 0, 800);
+    s.setLevelKey(clip, "blur", S, 0);
+    const c = () => s.view().tracks[0]!.clips[0]!;
+    expect(c().effectKeys?.blur?.map((k) => k.value)).toEqual([800, 0]);
+    expect(c().effectKeys?.glow).toBeUndefined();
+    expect(() => s.setLevelKey(clip, "grain", 0, 1200)).toThrow(EditError);
+    s.deleteLevelKey(clip, "blur");
+    expect(c().effectKeys).toBeUndefined();
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();
