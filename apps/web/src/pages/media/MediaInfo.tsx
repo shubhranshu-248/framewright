@@ -8,6 +8,8 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { useSource } from "../../state/source";
 import { useView } from "../../state/view";
+import { MediaMetaEditor } from "./MediaMetaEditor";
+import { tagBinKey, useBinPick } from "../../state/bins";
 
 /** Details of the media open in the clip viewer: name, streams, file state and where it is used. */
 export function MediaInfo() {
@@ -76,6 +78,7 @@ export function MediaInfo() {
           }}
         />
       </label>
+      <MediaMetaEditor media={media} onTag={(t) => useBinPick.getState().pick(tagBinKey(t))} />
       <dl className="media-info__facts">
         <dt>Duration</dt>
         <dd className="timecode">{tc(flicksToSeconds(media.duration))}</dd>
