@@ -234,6 +234,23 @@ impl WasmProject {
         self.inner.detach_audio(clip).map_err(err)
     }
 
+    /// J or L cut between `left` and the clip right after it: `offset`
+    /// flicks, positive for an L cut, negative for a J cut. Returns the two
+    /// sound clips' ids.
+    #[wasm_bindgen(js_name = splitEdit)]
+    pub fn split_edit(
+        &mut self,
+        left: &str,
+        right: &str,
+        offset: f64,
+    ) -> Result<Vec<String>, JsError> {
+        let (a, b) = self
+            .inner
+            .split_edit(left, right, flicks(offset, "offset")?)
+            .map_err(err)?;
+        Ok(vec![a, b])
+    }
+
     #[wasm_bindgen(js_name = deleteClip)]
     pub fn delete_clip(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.delete_clip(clip).map_err(err)

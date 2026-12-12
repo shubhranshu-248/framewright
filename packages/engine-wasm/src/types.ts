@@ -405,6 +405,7 @@ export interface ProjectCore {
   setClipMask(clip: string, on: boolean, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, invert: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   detachAudio(clip: string): string;
+  splitEdit(left: string, right: string, offset: number): string[];
   addLut(name: string, size: number, data: Uint16Array): string;
   lutData(id: string): Uint16Array | undefined;
   removeLut(id: string): void;

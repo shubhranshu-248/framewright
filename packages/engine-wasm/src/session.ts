@@ -241,6 +241,16 @@ export class ProjectSession {
     return this.edit(() => this.core.detachAudio(clip));
   }
 
+  /**
+   * J or L cut at the cut between `left` and the clip right after it: both
+   * clips' sound is detached and the sound cut moves `offset` flicks
+   * (positive: L cut, the left sound runs on; negative: J cut, the right
+   * sound starts early). Returns the left and right sound clips' ids.
+   */
+  splitEdit(left: string, right: string, offset: Flicks): [string, string] {
+    return this.edit(() => this.core.splitEdit(left, right, offset) as [string, string]);
+  }
+
   freezeFrame(clip: string, at: Flicks, hold: Flicks): string {
     return this.edit(() => this.core.freezeFrame(clip, at, hold));
   }
