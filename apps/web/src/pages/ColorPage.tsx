@@ -11,6 +11,7 @@ import { Scopes } from "../color/Scopes";
 import { EffectsControls } from "../color/EffectsControls";
 import { KeyControls } from "../color/KeyControls";
 import { MaskControls } from "../color/MaskControls";
+import { CurveEditor } from "../color/CurveEditor";
 import { LutControls } from "../color/LutControls";
 
 interface Control {
@@ -79,6 +80,7 @@ export default function ColorPage() {
         {clip ? (
           <>
             <Primaries key={clip.id} clip={clip} player={player} />
+            <CurveEditor clip={clip} />
             <LutControls clip={clip} />
             <KeyControls clip={clip} />
             <MaskControls clip={clip} />

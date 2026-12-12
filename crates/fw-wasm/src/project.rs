@@ -5,8 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, ChromaKey, ClipEffects, ClipMask, Flicks, MediaInfo, Project, ProjectSettings,
-    ProjectView, TrackKind, TrimEdge,
+    BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, Flicks, MediaInfo, Project,
+    ProjectSettings, ProjectView, TrackKind, TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -350,6 +350,21 @@ impl WasmProject {
             spill,
         });
         self.inner.set_clip_key(clip, key).map_err(err)
+    }
+
+    /// Tone curves as JSON `{"master": [[x, y], ...], "red": ..., "green":
+    /// ..., "blue": ...}`, points in thousandths; empty lists are straight.
+    #[wasm_bindgen(js_name = setClipCurves)]
+    pub fn set_clip_curves(&mut self, clip: &str, json: &str) -> Result<(), JsError> {
+        let dto: CurvesDto =
+            serde_json::from_str(json).map_err(|e| JsError::new(&format!("curves: {e}")))?;
+        let curves = ClipCurves {
+            master: dto.master,
+            red: dto.red,
+            green: dto.green,
+            blue: dto.blue,
+        };
+        self.inner.set_clip_curves(clip, &curves).map_err(err)
     }
 
     /// Shape mask: centre and size in thousandths of the picture, feather
@@ -896,6 +911,7 @@ struct ClipDto<'a> {
     lut_mix: u16,
     key: Option<KeyerDto>,
     mask: Option<MaskDto>,
+    curves: CurvesDto,
     effects: EffectsDto,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
@@ -940,6 +956,15 @@ struct EffectsDto {
     blur: u16,
     sharpen: u16,
     vignette: u16,
+}
+
+#[derive(Serialize, serde::Deserialize, Default)]
+#[serde(default)]
+struct CurvesDto {
+    master: Vec<(u16, u16)>,
+    red: Vec<(u16, u16)>,
+    green: Vec<(u16, u16)>,
+    blue: Vec<(u16, u16)>,
 }
 
 #[derive(Serialize)]
@@ -1193,6 +1218,12 @@ fn view_json(v: &ProjectView) -> String {
                             softness: k.softness,
                             spill: k.spill,
                         }),
+                        curves: CurvesDto {
+                            master: c.curves.master.clone(),
+                            red: c.curves.red.clone(),
+                            green: c.curves.green.clone(),
+                            blue: c.curves.blue.clone(),
+                        },
                         mask: c.mask.map(|k| MaskDto {
                             shape: if k.ellipse { "ellipse" } else { "rect" },
                             x: k.x,

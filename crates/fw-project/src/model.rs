@@ -169,6 +169,9 @@ pub struct ClipView {
     /// A shape that keeps part of the picture (or, inverted, cuts it out);
     /// `None` when never set.
     pub mask: Option<ClipMask>,
+    /// Master and red, green, blue tone curves on display values; straight
+    /// lines when never set.
+    pub curves: ClipCurves,
     /// Blur, sharpen and vignette; all zero when never set.
     pub effects: ClipEffects,
     /// Animated transform: keyframes at times in the clip's media (source
@@ -386,6 +389,37 @@ impl ChromaKey {
         softness: 100,
         spill: 500,
     };
+}
+
+/// Tone curves: each a list of (input, output) points in thousandths,
+/// inputs strictly rising. An empty list is the straight line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClipCurves {
+    pub master: Vec<(u16, u16)>,
+    pub red: Vec<(u16, u16)>,
+    pub green: Vec<(u16, u16)>,
+    pub blue: Vec<(u16, u16)>,
+}
+
+impl ClipCurves {
+    pub const MAX_POINTS: usize = 16;
+
+    pub fn is_identity(&self) -> bool {
+        self.all().iter().all(|c| c.is_empty())
+    }
+
+    pub fn all(&self) -> [&Vec<(u16, u16)>; 4] {
+        [&self.master, &self.red, &self.green, &self.blue]
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.all().iter().all(|c| {
+            c.is_empty()
+                || ((2..=Self::MAX_POINTS).contains(&c.len())
+                    && c.iter().all(|&(x, y)| x <= 1000 && y <= 1000)
+                    && c.windows(2).all(|w| w[0].0 < w[1].0))
+        })
+    }
 }
 
 /// A rectangle or ellipse over the clip's picture, in thousandths of the

@@ -395,3 +395,8 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .btn-record { background: #d6455d; color: #fff; border-color: transparent; }
 .voiceover__meter { height: 6px; margin: 4px 0 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .voiceover__meter span { display: block; height: 100%; background: var(--fw-accent); transition: width 80ms linear; }
+/* Colour curves */
+.curves__tabs { flex-wrap: wrap; margin-bottom: var(--fw-space-2); }
+.curves__graph { display: block; width: 100%; max-width: 260px; aspect-ratio: 1; background: #111316; border: 1px solid var(--fw-border); border-radius: 4px; touch-action: none; cursor: crosshair; }
+.curves__grid { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1; }
+.curves__point { fill: #111316; stroke-width: 2; cursor: grab; }
