@@ -246,7 +246,8 @@ export type EffectLevel = "blur" | "sharpen" | "vignette" | "glow" | "grain";
 
 export const EFFECT_LEVELS: readonly EffectLevel[] = ["blur", "sharpen", "vignette", "glow", "grain"];
 
-export type Level = "opacity" | "volume" | EffectLevel;
+/** Pan keys run PAN_MIN (-100, left) to 100 (right). */
+export type Level = "opacity" | "volume" | "pan" | EffectLevel;
 
 /** A 3D LUT kept in the project. */
 export interface LutView {
@@ -314,6 +315,8 @@ export interface ClipView {
   volumeMb: number;
   /** Stereo position, -100 (left) to 100 (right); absent = centre. */
   pan?: number;
+  /** The clip's own sound processing, before its track's; absent = flat and off. */
+  soundFx?: { eq: [number, number, number]; compressor: boolean; clean: boolean; deEss: boolean; reverb: boolean; limiter: boolean };
   fadeIn: Flicks;
   fadeOut: Flicks;
   /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
@@ -359,6 +362,8 @@ export interface ClipView {
   opacityKeys?: LevelKey[];
   /** Volume keyframes (millibels) at media times; empty = fixed volume. Older views may omit it. */
   volumeKeys?: LevelKey[];
+  /** Pan keyframes (-100 left..100 right) at media times; empty = fixed pan. */
+  panKeys?: LevelKey[];
   /** Effect keyframes (thousandths) at media times, by effect; an effect without keys keeps its fixed amount. */
   effectKeys?: Partial<Record<EffectLevel, LevelKey[]>>;
   /** Set on title clips, which have no media (media is ""). */
@@ -547,6 +552,7 @@ export interface ProjectCore {
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
+  setClipSoundFx(clips: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
   addMixBus(name: string): string;
   setMixBus(bus: string, name: string, millibels: number, muted: boolean): void;
   setMixBusFx(bus: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;

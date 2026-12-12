@@ -1729,6 +1729,10 @@ impl Project {
         if c.pan != 0 {
             m.insert("pan", i64::from(c.pan)).map_err(corrupt)?;
         }
+        if c.sound_fx != TrackFx::default() {
+            m.insert("sound_fx", encode_sound_fx(&c.sound_fx).as_str())
+                .map_err(corrupt)?;
+        }
         m.insert("fade_in", c.fade_in.raw()).map_err(corrupt)?;
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if c.speed != SPEED_NORMAL {
@@ -1792,6 +1796,28 @@ impl Project {
         let m = self.clip_map(clip)?;
         m.insert("volume", i64::from(millibels)).map_err(corrupt)?;
         self.commit("Volume");
+        Ok(())
+    }
+
+    /// Give clips their own sound processing (the same for each), in one
+    /// undo step; flat and off clears it.
+    pub fn set_clip_sound_fx(&mut self, clips: &[String], fx: &TrackFx) -> Result<()> {
+        check_fx(fx)?;
+        let maps = clips
+            .iter()
+            .map(|c| self.clip_map(c))
+            .collect::<Result<Vec<_>>>()?;
+        for m in maps {
+            if *fx == TrackFx::default() {
+                if m.get("sound_fx").is_some() {
+                    m.delete("sound_fx").map_err(corrupt)?;
+                }
+            } else {
+                m.insert("sound_fx", encode_sound_fx(fx).as_str())
+                    .map_err(corrupt)?;
+            }
+        }
+        self.commit("Clip sound");
         Ok(())
     }
 
@@ -2773,6 +2799,10 @@ impl Project {
         if c.pan != 0 {
             m.insert("pan", i64::from(c.pan)).map_err(corrupt)?;
         }
+        if c.sound_fx != TrackFx::default() {
+            m.insert("sound_fx", encode_sound_fx(&c.sound_fx).as_str())
+                .map_err(corrupt)?;
+        }
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
@@ -3102,6 +3132,7 @@ impl Project {
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
                     pan: get_i64(&c, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
+                    sound_fx: read_sound_fx(&get_str(&c, "sound_fx")),
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
@@ -3114,6 +3145,7 @@ impl Project {
                     transform_keys: read_keys(&c),
                     opacity_keys: read_level_keys(&c, Level::Opacity),
                     volume_keys: read_level_keys(&c, Level::Volume),
+                    pan_keys: read_level_keys(&c, Level::Pan),
                     effect_keys: EffectKeys {
                         blur: read_level_keys(&c, Level::Blur),
                         sharpen: read_level_keys(&c, Level::Sharpen),
@@ -3328,6 +3360,45 @@ fn write_fx(t: &LoroMap, fx: &TrackFx) -> Result<()> {
     t.insert("reverb", fx.reverb).map_err(corrupt)?;
     t.insert("limit", fx.limiter).map_err(corrupt)?;
     Ok(())
+}
+
+/// A clip's sound processing as text: `low,mid,high,switches` where the
+/// switches are bits (1 compressor, 2 clean, 4 de-ess, 8 reverb, 16 limiter).
+fn encode_sound_fx(fx: &TrackFx) -> String {
+    let bits = [fx.compressor, fx.clean, fx.de_ess, fx.reverb, fx.limiter]
+        .iter()
+        .enumerate()
+        .fold(0u8, |b, (i, on)| if *on { b | (1 << i) } else { b });
+    format!("{},{},{},{bits}", fx.eq_low, fx.eq_mid, fx.eq_high)
+}
+
+/// Sound processing from text; anything malformed or out of range is flat.
+fn read_sound_fx(text: &str) -> TrackFx {
+    let parts: Vec<&str> = text.split(',').collect();
+    let [low, mid, high, bits] = parts.as_slice() else {
+        return TrackFx::default();
+    };
+    let band = |s: &str| {
+        s.trim()
+            .parse::<i32>()
+            .ok()
+            .filter(|v| (-EQ_RANGE_MB..=EQ_RANGE_MB).contains(v))
+    };
+    let (Some(eq_low), Some(eq_mid), Some(eq_high), Ok(bits)) =
+        (band(low), band(mid), band(high), bits.trim().parse::<u8>())
+    else {
+        return TrackFx::default();
+    };
+    TrackFx {
+        eq_low,
+        eq_mid,
+        eq_high,
+        compressor: bits & 1 != 0,
+        clean: bits & 2 != 0,
+        de_ess: bits & 4 != 0,
+        reverb: bits & 8 != 0,
+        limiter: bits & 16 != 0,
+    }
 }
 
 fn read_fx(t: &HashMap<String, LoroValue>) -> TrackFx {
@@ -3662,6 +3733,7 @@ fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
         Level::Vignette => &c.effect_keys.vignette,
         Level::Glow => &c.effect_keys.glow,
         Level::Grain => &c.effect_keys.grain,
+        Level::Pan => &c.pan_keys,
     }
 }
 

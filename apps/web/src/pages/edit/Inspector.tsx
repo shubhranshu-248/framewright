@@ -21,6 +21,7 @@ import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
+import { FxPanel } from "../AudioPage";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -51,6 +52,7 @@ export function Inspector() {
   useEffect(() => setDissolve(flicksToSeconds(clip?.dissolve ?? 0).toFixed(2)), [clip?.id, clip?.dissolve]);
   const opKeys = useLevelKeys(clip, "opacity");
   const volKeys = useLevelKeys(clip, "volume");
+  const panKeys = useLevelKeys(clip, "pan");
   useEffect(() => setOpacity(Math.round(opKeys.value / 10)), [clip?.id, opKeys.value]);
   useEffect(() => setDb(volKeys.value / 100), [clip?.id, volKeys.value]);
   useEffect(() => {
@@ -289,7 +291,18 @@ export function Inspector() {
       {hasSound ? (
         <div className="inspector__row">
           <span>Pan</span>
-          <PanSlider value={clip.pan ?? 0} label="Clip pan" onCommit={(p) => tryEdit(() => session()?.setClipPan(clip.id, p))} />
+          <PanSlider value={panKeys.value} label="Clip pan" onCommit={(p) => commitLevel(clip, "pan", panKeys, p, () => session()?.setClipPan(clip.id, p), tryEdit)} />
+          <LevelKeyButtons clip={clip} level="pan" state={panKeys} value={panKeys.value} onEdit={tryEdit} />
+        </div>
+      ) : null}
+      {hasSound ? (
+        <div className="inspector__row inspector__row--sound">
+          <span title="EQ and processing for this clip only, before the track's own">Clip sound</span>
+          <FxPanel
+            target={{ name: "Clip", ...clip.soundFx }}
+            live={() => undefined}
+            save={(eq, sw) => tryEdit(() => session()?.setClipSoundFx(clip.id, eq, sw))}
+          />
         </div>
       ) : null}
       <div className="inspector__row inspector__row--fades">

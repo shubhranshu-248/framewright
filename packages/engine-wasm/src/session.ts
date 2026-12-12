@@ -220,6 +220,13 @@ export class ProjectSession {
     this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], bits));
   }
 
+  /** Clips' own EQ and processing, in one undo step; all flat and off clears it. */
+  setClipSoundFx(clips: string | readonly string[], eq: [number, number, number], sw: TrackSwitches & { compressor?: boolean; clean?: boolean } = {}): void {
+    const ids = typeof clips === "string" ? [clips] : clips;
+    const bits = (sw.compressor ? 1 : 0) | (sw.clean ? 2 : 0) | (sw.deEss ? 4 : 0) | (sw.reverb ? 8 : 0) | (sw.limiter ? 16 : 0);
+    this.edit(() => this.core.setClipSoundFx(JSON.stringify(ids), eq[0], eq[1], eq[2], bits));
+  }
+
   /** Add a mix bus; returns its id. */
   addMixBus(name: string): string {
     return this.edit(() => this.core.addMixBus(name));

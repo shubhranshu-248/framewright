@@ -918,6 +918,24 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Clips' own sound processing (JSON list of ids), EQ and switch bits as
+    /// for `setTrackFx`; all flat and off clears it. One undo step.
+    #[wasm_bindgen(js_name = setClipSoundFx)]
+    pub fn set_clip_sound_fx(
+        &mut self,
+        clips: &str,
+        eq_low: i32,
+        eq_mid: i32,
+        eq_high: i32,
+        switches: u32,
+    ) -> Result<(), JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner
+            .set_clip_sound_fx(&ids, &track_fx(eq_low, eq_mid, eq_high, switches))
+            .map_err(err)
+    }
+
     /// Add a mix bus; returns its id.
     #[wasm_bindgen(js_name = addMixBus)]
     pub fn add_mix_bus(&mut self, name: &str) -> Result<String, JsError> {
@@ -1295,6 +1313,28 @@ struct MediaDto<'a> {
     note: &'a str,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SoundFxDto {
+    eq: [i32; 3],
+    compressor: bool,
+    clean: bool,
+    de_ess: bool,
+    reverb: bool,
+    limiter: bool,
+}
+
+fn sound_fx_dto(fx: &fw_project::TrackFx) -> Option<SoundFxDto> {
+    (*fx != fw_project::TrackFx::default()).then_some(SoundFxDto {
+        eq: [fx.eq_low, fx.eq_mid, fx.eq_high],
+        compressor: fx.compressor,
+        clean: fx.clean,
+        de_ess: fx.de_ess,
+        reverb: fx.reverb,
+        limiter: fx.limiter,
+    })
+}
+
 fn is_centre(v: &i16) -> bool {
     *v == 0
 }
@@ -1350,6 +1390,8 @@ struct ClipDto<'a> {
     volume_mb: i32,
     #[serde(skip_serializing_if = "is_centre")]
     pan: i16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sound_fx: Option<SoundFxDto>,
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
@@ -1372,6 +1414,8 @@ struct ClipDto<'a> {
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pan_keys: Vec<LevelKeyDto>,
     /// Effect keys by effect name; effects with no keys are left out.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     effect_keys: std::collections::BTreeMap<&'static str, Vec<LevelKeyDto>>,
@@ -1952,6 +1996,7 @@ fn view_json(v: &ProjectView) -> String {
                         blend: c.blend.as_str(),
                         volume_mb: c.volume_mb,
                         pan: c.pan,
+                        sound_fx: sound_fx_dto(&c.sound_fx),
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),
@@ -2016,6 +2061,7 @@ fn view_json(v: &ProjectView) -> String {
                             .collect(),
                         opacity_keys: level_dtos(&c.opacity_keys),
                         volume_keys: level_dtos(&c.volume_keys),
+                        pan_keys: level_dtos(&c.pan_keys),
                         effect_keys: [
                             (fw_project::Level::Blur, &c.effect_keys.blur),
                             (fw_project::Level::Sharpen, &c.effect_keys.sharpen),

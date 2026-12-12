@@ -127,6 +127,9 @@ pub struct ClipView {
     pub volume_mb: i32,
     /// Stereo position, PAN_MIN (left) ..= PAN_MAX (right); 0 is centre.
     pub pan: i16,
+    /// The clip's own sound processing (EQ, clean-up, de-esser, compressor,
+    /// reverb, limiter), before its track's; flat and off when never set.
+    pub sound_fx: TrackFx,
     /// Fade from black / silence at the start, and to it at the end. Picture
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
@@ -193,6 +196,9 @@ pub struct ClipView {
     /// Animated volume (millibels) at times in the clip's media, sorted.
     /// Empty means the fixed `volume_mb` applies.
     pub volume_keys: Vec<LevelKey>,
+    /// Animated stereo position (PAN_MIN..=PAN_MAX) at times in the clip's
+    /// media, sorted. Empty means the fixed `pan` applies.
+    pub pan_keys: Vec<LevelKey>,
     /// Animated picture effects (thousandths) at times in the clip's media,
     /// sorted. An empty list means that effect's fixed amount applies.
     pub effect_keys: EffectKeys,
@@ -758,6 +764,8 @@ pub enum Level {
     Vignette,
     Glow,
     Grain,
+    /// Stereo position, PAN_MIN..=PAN_MAX.
+    Pan,
 }
 
 /// Animated picture effects: keys for each of ClipEffects' amounts.
@@ -786,7 +794,7 @@ impl EffectKeys {
 
 impl Level {
     /// Every keyable level, in a fixed order.
-    pub const ALL: [Level; 7] = [
+    pub const ALL: [Level; 8] = [
         Self::Opacity,
         Self::Volume,
         Self::Blur,
@@ -794,6 +802,7 @@ impl Level {
         Self::Vignette,
         Self::Glow,
         Self::Grain,
+        Self::Pan,
     ];
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -810,6 +819,7 @@ impl Level {
             Self::Vignette => "vignette",
             Self::Glow => "glow",
             Self::Grain => "grain",
+            Self::Pan => "pan",
         }
     }
 
@@ -823,6 +833,7 @@ impl Level {
             Self::Vignette => "vignette_keys",
             Self::Glow => "glow_keys",
             Self::Grain => "grain_keys",
+            Self::Pan => "pan_keys",
         }
     }
 
@@ -830,6 +841,7 @@ impl Level {
         match self {
             Self::Opacity => (0..=i32::from(OPACITY_FULL)).contains(&value),
             Self::Volume => (VOLUME_MIN_MB..=VOLUME_MAX_MB).contains(&value),
+            Self::Pan => (i32::from(PAN_MIN)..=i32::from(PAN_MAX)).contains(&value),
             _ => (0..=1000).contains(&value),
         }
     }
