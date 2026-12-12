@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
+import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
@@ -60,8 +61,8 @@ type Drag =
   | {
       /** slip = Alt+drag a clip's body (other media, same place); slide = Alt+Shift+drag (move between neighbours). */
       mode: "move" | "head" | "tail" | "slip" | "slide";
-      /** Edge drags: plain trim, Alt = ripple trim, Ctrl/Cmd = roll the cut. */
-      edit: "trim" | "ripple" | "roll";
+      /** Edge drags: plain trim, Alt = ripple trim, Ctrl/Cmd = roll the cut, Shift on the end = rate stretch. */
+      edit: "trim" | "ripple" | "roll" | "rate";
       /** For a roll, the clip on the other side of the cut. */
       partner?: ClipView;
       clip: ClipView;
@@ -289,7 +290,9 @@ export function Timeline() {
         : hit.part === "tail"
           ? hit.track.clips.find((o) => o.start === c.start + c.duration && o.id !== c.id)
           : undefined;
-    const edit = hit.part === "body" ? "trim" : e.altKey ? "ripple" : (e.ctrlKey || e.metaKey) && partner ? "roll" : "trim";
+    const stretchable = !c.title && !c.adjustment && !c.freeze;
+    const edit =
+      hit.part === "body" ? "trim" : hit.part === "tail" && e.shiftKey && stretchable ? "rate" : e.altKey ? "ripple" : (e.ctrlKey || e.metaKey) && partner ? "roll" : "trim";
     drag.current = {
       mode: hit.part === "body" ? "move" : hit.part,
       edit,
@@ -377,6 +380,15 @@ export function Timeline() {
         snap: shift !== 0 && start === edge ? edge : null,
       };
     }
+    if (d.edit === "rate") {
+      // The same media plays faster or slower to fill the new length; later clips move with it.
+      const [shortest, longest] = stretchLimits((s.end - s.start) * speed);
+      const end = Math.min(Math.max(edge, s.start + Math.max(shortest, frame)), s.start + longest);
+      return {
+        ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end, ok: true },
+        snap: shift !== 0 && end === edge ? edge : null,
+      };
+    }
     let max = d.clip.title || d.clip.adjustment ? Infinity : s.start + (mediaLen - sourceIn) / speed; // the media's last frame
     let low = s.start + frame;
     // Rolling into the clip after: it keeps a frame and cannot open before its media.
@@ -454,6 +466,15 @@ export function Timeline() {
       } else {
         const delta = secondsToFlicks(g.end) - (c.start + c.duration);
         if (delta === 0) return;
+        if (d.edit === "rate") {
+          const s = span(c);
+          const speed = rateFor((s.end - s.start) * ((c.speed ?? 1000) / 1000), g.end - s.start);
+          if (speed !== (c.speed ?? 1000)) {
+            session.setClipSpeed(c.id, speed);
+            useProject.setState({ notice: `Speed ${speed / 10}% (Shift+drag the end to stretch; Undo to put it back)` });
+          }
+          return;
+        }
         if (d.edit === "roll") session.rollEdit(c.id, delta);
         else if (d.edit === "ripple") session.rippleTrim(c.id, "tail", delta);
         else session.trimClip(c.id, "tail", delta);

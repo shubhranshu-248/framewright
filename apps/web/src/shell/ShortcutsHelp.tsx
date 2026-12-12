@@ -33,6 +33,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],
       ["Alt+drag an edge", "Ripple trim: the rest of the track follows"],
       ["Ctrl+drag a cut", "Roll: move the cut between two clips"],
+      ["Shift+drag a clip's end", "Rate stretch: the same footage plays faster or slower to fill the new length"],
       ["Alt+drag a clip", "Slip: show another part of its media in the same place"],
       ["Alt+Shift+drag a clip", "Slide: move it between its neighbours, which trim to fit"],
       ["Alt+← / Alt+→", "Slip the selected clip one frame"],
