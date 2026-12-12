@@ -330,6 +330,15 @@ impl WasmProject {
     }
 
     /// Clip gain in millibels (-6000..=1200).
+    /// Stereo position of clips (JSON list of ids), -100 (left) to 100
+    /// (right), in one undo step.
+    #[wasm_bindgen(js_name = setClipPan)]
+    pub fn set_clip_pan(&mut self, clips: &str, pan: i16) -> Result<(), JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner.set_clip_pan(&ids, pan).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipVolume)]
     pub fn set_clip_volume(&mut self, clip: &str, millibels: i32) -> Result<(), JsError> {
         self.inner.set_clip_volume(clip, millibels).map_err(err)
@@ -942,6 +951,12 @@ impl WasmProject {
     }
 
     /// Track fader in millibels (-6000..=1200).
+    /// Track stereo position, -100 (left) to 100 (right).
+    #[wasm_bindgen(js_name = setTrackPan)]
+    pub fn set_track_pan(&mut self, track: &str, pan: i16) -> Result<(), JsError> {
+        self.inner.set_track_pan(track, pan).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setTrackVolume)]
     pub fn set_track_volume(&mut self, track: &str, millibels: i32) -> Result<(), JsError> {
         self.inner.set_track_volume(track, millibels).map_err(err)
@@ -1249,6 +1264,10 @@ struct MediaDto<'a> {
     note: &'a str,
 }
 
+fn is_centre(v: &i16) -> bool {
+    *v == 0
+}
+
 fn is_zero_u8(v: &u8) -> bool {
     *v == 0
 }
@@ -1271,6 +1290,8 @@ struct TrackDto<'a> {
     hidden: bool,
     locked: bool,
     volume_mb: i32,
+    #[serde(skip_serializing_if = "is_centre")]
+    pan: i16,
     eq: [i32; 3],
     compressor: bool,
     clean: bool,
@@ -1296,6 +1317,8 @@ struct ClipDto<'a> {
     opacity: u16,
     blend: &'static str,
     volume_mb: i32,
+    #[serde(skip_serializing_if = "is_centre")]
+    pan: i16,
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
@@ -1849,6 +1872,7 @@ fn view_json(v: &ProjectView) -> String {
                 hidden: t.flags.hidden,
                 locked: t.flags.locked,
                 volume_mb: t.volume_mb,
+                pan: t.pan,
                 eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
                 compressor: t.fx.compressor,
                 clean: t.fx.clean,
@@ -1870,6 +1894,7 @@ fn view_json(v: &ProjectView) -> String {
                         opacity: c.opacity,
                         blend: c.blend.as_str(),
                         volume_mb: c.volume_mb,
+                        pan: c.pan,
                         fade_in: c.fade_in.raw(),
                         fade_out: c.fade_out.raw(),
                         dissolve: c.dissolve.raw(),

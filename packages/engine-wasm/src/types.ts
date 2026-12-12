@@ -289,6 +289,8 @@ export interface ClipView {
   blend: BlendMode;
   /** Gain in millibels (hundredths of a dB), -6000..1200; 0 = unchanged. */
   volumeMb: number;
+  /** Stereo position, -100 (left) to 100 (right); absent = centre. */
+  pan?: number;
   fadeIn: Flicks;
   fadeOut: Flicks;
   /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
@@ -362,6 +364,8 @@ export interface TrackView {
   locked?: boolean;
   /** Fader in millibels, -6000..1200; 0 = unchanged. */
   volumeMb?: number;
+  /** Stereo position, -100 (left) to 100 (right); absent = centre. */
+  pan?: number;
   /** EQ low shelf, mid bell, high shelf in millibels (-1500..1500). Older views may omit it. */
   eq?: [number, number, number];
   /** Voice compressor on. */
@@ -466,6 +470,8 @@ export interface ProjectCore {
   slideClip(clip: string, delta: number): void;
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
+  setClipPan(clips: string, pan: number): void;
+  setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;

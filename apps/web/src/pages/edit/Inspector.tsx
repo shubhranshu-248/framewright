@@ -19,6 +19,7 @@ import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
+import { PanSlider } from "../mix/Pan";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -283,6 +284,12 @@ export function Inspector() {
           <output className="timecode">{formatDb(db)}</output>
           <LevelKeyButtons clip={clip} level="volume" state={volKeys} value={Math.round(db * 100)} onEdit={tryEdit} />
         </label>
+      ) : null}
+      {hasSound ? (
+        <div className="inspector__row">
+          <span>Pan</span>
+          <PanSlider value={clip.pan ?? 0} label="Clip pan" onCommit={(p) => tryEdit(() => session()?.setClipPan(clip.id, p))} />
+        </div>
       ) : null}
       <div className="inspector__row inspector__row--fades">
         <span>Fades</span>

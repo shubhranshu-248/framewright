@@ -26,6 +26,9 @@ export interface AudioClip {
   /** The track it plays on, and that track's fader as linear gain. */
   trackId: string;
   trackGain: number;
+  /** Stereo position of the clip and of its track, -1 (left) to 1 (right); omitted = centre. */
+  pan?: number;
+  trackPan?: number;
   /** The track's EQ (millibels: low shelf, mid, high shelf) and compressor. */
   trackFx?: TrackFx;
   /** Source seconds per timeline second. */
@@ -116,6 +119,8 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
+        ...(c.pan ? { pan: c.pan / 100 } : {}),
+        ...(track.pan ? { trackPan: track.pan / 100 } : {}),
         trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean, deEss: !!track.deEss, reverb: !!track.reverb, limiter: !!track.limiter },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
@@ -391,9 +396,18 @@ interface Bus {
   out: string;
   sendTo: string;
   send: GainNode | null;
+  /** The track's stereo position, first in its chain. */
+  panner?: StereoPannerNode;
 }
 
-function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: boolean, fx?: TrackFx): Bus | { input: AudioNode; gain: GainNode } {
+function makeBus(
+  ctx: BaseAudioContext,
+  to: AudioNode,
+  level: number,
+  metered: boolean,
+  fx?: TrackFx,
+  pan?: number,
+): Bus | { input: AudioNode; gain: GainNode } {
   const gain = ctx.createGain();
   // Mono sources sound in both ears and show on both meters.
   gain.channelCount = 2;
@@ -402,7 +416,14 @@ function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: b
   gain.gain.value = level;
   gain.connect(to);
   const chain = fx ? makeFx(ctx, gain, fx) : null;
-  const input = chain?.input ?? gain;
+  let input: AudioNode = chain?.input ?? gain;
+  let panner: StereoPannerNode | undefined;
+  if (pan !== undefined) {
+    panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(input);
+    input = panner;
+  }
   if (!metered) return { input, gain };
   const split = ctx.createChannelSplitter(2);
   gain.connect(split);
@@ -412,7 +433,7 @@ function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: b
     split.connect(a, ch);
     return a;
   }) as [AnalyserNode, AnalyserNode];
-  return { input, fx: chain, gain, meters, split, out: "", sendTo: "", send: null };
+  return { input, fx: chain, gain, meters, split, out: "", sendTo: "", send: null, ...(panner ? { panner } : {}) };
 }
 
 /** Point a bus's fader at `to` (and its meter), and its send at `send` when given. */
@@ -441,6 +462,19 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
   }) as StereoPeak;
 }
 
+/** Send a clip's gain stage to `to`, through a stereo panner when the clip is panned. */
+export function clipOut(ctx: BaseAudioContext, gain: AudioNode, clip: Pick<AudioClip, "pan">, to: AudioNode): AudioNode | null {
+  if (!clip.pan) {
+    gain.connect(to);
+    return null;
+  }
+  const p = ctx.createStereoPanner();
+  p.pan.value = clip.pan;
+  gain.connect(p);
+  p.connect(to);
+  return p;
+}
+
 /**
  * Route each clip through its track's EQ, compressor and fader into its mix
  * bus or `to`, with its send, and each mix bus through its own processing
@@ -459,7 +493,7 @@ export function trackBuses(ctx: BaseAudioContext, to: AudioNode, clips: readonly
   const buses = new Map<string, AudioNode>();
   for (const c of clips) {
     if (buses.has(c.trackId)) continue;
-    const bus = makeBus(ctx, c.outBus ? mixInput(c.outBus) : to, c.trackGain, false, c.trackFx ?? { eq: [0, 0, 0], compressor: false });
+    const bus = makeBus(ctx, c.outBus ? mixInput(c.outBus) : to, c.trackGain, false, c.trackFx ?? { eq: [0, 0, 0], compressor: false }, c.trackPan ?? 0);
     if (c.sendBus) {
       const send = ctx.createGain();
       send.gain.value = c.sendGain ?? 1;
@@ -479,7 +513,7 @@ export class AudioEngine {
   private mixBuses = new Map<string, Bus>();
   private scratch = new Float32Array(2048);
   private nodes = new Set<AudioBufferSourceNode>();
-  private clipGains = new Set<GainNode>();
+  private clipGains = new Set<AudioNode>();
   private run = 0;
   private ctxStart = 0;
   private t0 = 0;
@@ -559,14 +593,15 @@ export class AudioEngine {
     return b;
   }
 
-  private bus(trackId: string, level: number, fx?: TrackFx, route?: Pick<AudioClip, "outBus" | "sendBus" | "sendGain">): Bus {
+  private bus(trackId: string, level: number, fx?: TrackFx, route?: Pick<AudioClip, "outBus" | "sendBus" | "sendGain" | "trackPan">): Bus {
     let b = this.buses.get(trackId);
     if (!b) {
-      b = makeBus(this.ctx!, this.gain!, level, true, fx ?? { eq: [0, 0, 0], compressor: false }) as Bus;
+      b = makeBus(this.ctx!, this.gain!, level, true, fx ?? { eq: [0, 0, 0], compressor: false }, route?.trackPan ?? 0) as Bus;
       this.buses.set(trackId, b);
     } else {
       b.gain.gain.value = level;
       if (b.fx && fx) applyFx(b.fx, fx, null);
+      if (b.panner) b.panner.pan.value = route?.trackPan ?? 0;
     }
     if (route) {
       const out = route.outBus ? this.mixBus(route.outBus) : null;
@@ -592,6 +627,13 @@ export class AudioEngine {
     if (b?.fx && this.ctx) applyFx(b.fx, fx, this.ctx);
   }
 
+  /** Move a track's pan (-1 left to 1 right) while playing, smoothly. */
+  setTrackPan(trackId: string, pan: number): void {
+    const b = this.buses.get(trackId);
+    if (!b?.panner || !this.ctx) return;
+    b.panner.pan.setTargetAtTime(pan, this.ctx.currentTime, 0.015);
+  }
+
   /** Move a track's fader while playing (linear gain), with a short ramp so it does not click. */
   setTrackGain(trackId: string, level: number): void {
     const b = this.buses.get(trackId);
@@ -615,8 +657,9 @@ export class AudioEngine {
     if (!sink || run !== this.run) return;
     // Volume and fades ride on one gain node per clip.
     const clipGain = ctx.createGain();
-    clipGain.connect(this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
+    const panner = clipOut(ctx, clipGain, clip, this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
     this.clipGains.add(clipGain);
+    if (panner) this.clipGains.add(panner);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
     const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;
