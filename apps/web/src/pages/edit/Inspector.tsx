@@ -433,6 +433,8 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="rise">Rise up</option>
           <option value="pop">Pop</option>
           <option value="type">Type on</option>
+          <option value="words">Word by word</option>
+          <option value="karaoke">Karaoke (spoken word lit up)</option>
         </select>
         <span />
       </label>
@@ -441,7 +443,34 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <input type="checkbox" checked={style.backdrop} onChange={(e) => commit({ backdrop: e.target.checked })} />
         <span />
       </label>
+      <RestyleCaptions clipId={clipId} style={style} onEdit={onEdit} />
     </>
+  );
+}
+
+/** For caption tracks: give every title on the track this one's look, keeping each one's words. */
+function RestyleCaptions({ clipId, style, onEdit }: { clipId: string; style: TitleStyle; onEdit: (fn: () => void) => void }) {
+  const view = useProjectView();
+  const track = view?.tracks.find((t) => t.clips.some((c) => c.id === clipId));
+  const others = (track?.clips.filter((c) => c.title).length ?? 0) - 1;
+  if (others < 1) return null;
+  return (
+    <div className="inspector__row">
+      <span />
+      <button
+        type="button"
+        className="btn"
+        title="Font, size, colour, position, box and animation go to every title on this track; each keeps its own words. One undo puts them back."
+        onClick={() =>
+          onEdit(() => {
+            const n = useProject.getState().session?.restyleTitlesLike(clipId, style) ?? 0;
+            useProject.setState({ notice: n ? `Restyled ${n} caption${n === 1 ? "" : "s"} on ${track!.name}` : "Every caption on this track already looks like this" });
+          })
+        }
+      >
+        Use this look for all {others + 1} captions
+      </button>
+    </div>
   );
 }
 

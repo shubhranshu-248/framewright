@@ -122,10 +122,54 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     ctx.lineWidth = ((look.outline * height) / 1080) * 2;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "rgba(0,0,0,0.9)";
-    lines.forEach((l, i) => ctx.strokeText(l, cx, top + i * lineH));
+    if (style.wordsShown === undefined) lines.forEach((l, i) => ctx.strokeText(l, cx, top + i * lineH));
+    else eachWord(ctx, lines, cx, top, lineH, look.align, (word, x, y, i) => i < style.wordsShown! && ctx.strokeText(word, x, y));
     ctx.shadowColor = "transparent";
   }
   ctx.fillStyle = style.color;
-  lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));
+  if (style.wordsShown === undefined && style.activeWord === undefined) {
+    lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));
+  } else {
+    const shown = style.wordsShown ?? Infinity;
+    const active = style.activeWord ?? -1;
+    eachWord(ctx, lines, cx, top, lineH, look.align, (word, x, y, i) => {
+      if (i >= shown) return;
+      ctx.fillStyle = i === active ? KARAOKE_COLOR : style.color;
+      ctx.fillText(word, x, y);
+    });
+  }
   ctx.shadowColor = "transparent";
+}
+
+/** Brand amber for the spoken word of karaoke captions. */
+export const KARAOKE_COLOR = "#F0A63A";
+
+/**
+ * Visit each word of the caption where it sits when the whole line is laid
+ * out, so words drawn one at a time (word-by-word or karaoke captions) keep
+ * their places and nothing shifts as more appear.
+ */
+function eachWord(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly string[],
+  cx: number,
+  top: number,
+  lineH: number,
+  align: CanvasTextAlign,
+  paint: (word: string, x: number, y: number, index: number) => unknown,
+): void {
+  ctx.textAlign = "left";
+  let index = 0;
+  lines.forEach((line, li) => {
+    const w = ctx.measureText(line).width;
+    let x = align === "left" ? cx : align === "right" ? cx - w : cx - w / 2;
+    // Spaces and words in turn, measured as runs of the line so kerning matches.
+    for (const part of line.split(/(\s+)/)) {
+      if (!part) continue;
+      const pw = ctx.measureText(part).width;
+      if (!/^\s+$/.test(part)) paint(part, x, top + li * lineH, index++);
+      x += pw;
+    }
+  });
+  ctx.textAlign = align;
 }

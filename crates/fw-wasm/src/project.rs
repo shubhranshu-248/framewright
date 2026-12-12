@@ -870,6 +870,17 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Give every title on `clip`'s track the look of `style` (JSON, as for
+    /// setTitle), each keeping its text; returns how many changed.
+    #[wasm_bindgen(js_name = restyleTitlesLike)]
+    pub fn restyle_titles_like(&mut self, clip: &str, style: &str) -> Result<u32, JsError> {
+        let style = parse_title(style)?;
+        self.inner
+            .restyle_titles_like(clip, &style)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
     /// Change a title; `style` is JSON {text, size, color, x, y, backdrop}.
     #[wasm_bindgen(js_name = setTitle)]
     pub fn set_title(&mut self, clip: &str, style: &str) -> Result<(), JsError> {

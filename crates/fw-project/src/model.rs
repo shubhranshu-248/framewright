@@ -231,7 +231,9 @@ pub struct TitleStyle {
     /// Dark outline width in pixels of a 1080-line frame, 0 to 40.
     pub outline: u16,
     /// How the title comes on and goes off: "none", "fade", "rise", "pop"
-    /// or "type" (letters appear one by one, then it fades off).
+    /// "type" (letters appear one by one, then it fades off), "words"
+    /// (words appear one by one, paced over the clip like speech) or
+    /// "karaoke" (all words shown, the one being spoken lit up).
     pub animation: String,
 }
 
@@ -261,7 +263,8 @@ pub const DISSOLVE_KINDS: [&str; 16] = [
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];
     pub const ALIGNS: [&'static str; 3] = ["left", "center", "right"];
-    pub const ANIMATIONS: [&'static str; 5] = ["none", "fade", "rise", "pop", "type"];
+    pub const ANIMATIONS: [&'static str; 7] =
+        ["none", "fade", "rise", "pop", "type", "words", "karaoke"];
 }
 
 impl Default for TitleStyle {
