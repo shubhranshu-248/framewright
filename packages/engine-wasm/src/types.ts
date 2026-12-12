@@ -601,12 +601,16 @@ export interface ImportClip {
   speed?: number;
   reversed?: boolean;
   dissolve?: Flicks;
+  /** Picture only: the clip's sound is left out. */
+  silent?: boolean;
 }
 
 /** Another editor's timeline, ready to add as new tracks (bottom video track first, as in a view). */
 export interface ImportTimeline {
   tracks: { kind: TrackKind; name: string; clips: ImportClip[] }[];
   markers: { at: Flicks; name: string }[];
+  /** Undo step name; "Import timeline" when left out. */
+  label?: string;
 }
 
 /** A clip's whole colour look, as kept in the stills gallery; lut "" = none. */

@@ -27,6 +27,7 @@ fn clip(media: &str, start: i64, source_in: i64, duration: i64) -> ImportClip {
         speed: 1000,
         reversed: false,
         dissolve: Flicks::ZERO,
+        silent: false,
     }
 }
 

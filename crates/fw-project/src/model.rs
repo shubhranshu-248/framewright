@@ -971,6 +971,9 @@ pub struct ImportClip {
     pub speed: u32,
     pub reversed: bool,
     pub dissolve: Flicks,
+    /// Picture only: the clip's sound is left out (a multicam cut takes
+    /// its sound from the angles).
+    pub silent: bool,
 }
 
 /// A track read from another editor's timeline file; clips in time order.

@@ -986,6 +986,7 @@ impl WasmProject {
                         speed: c.speed,
                         reversed: c.reversed,
                         dissolve: Flicks(c.dissolve),
+                        silent: c.silent,
                     })
                     .collect();
                 Ok(fw_project::ImportTrack {
@@ -1000,7 +1001,8 @@ impl WasmProject {
             .into_iter()
             .map(|m| (Flicks(m.at), m.name))
             .collect();
-        self.inner.import_timeline(&tracks, &markers).map_err(err)
+        let label = d.label.as_deref().unwrap_or("Import timeline");
+        self.inner.add_tracks(&tracks, &markers, label).map_err(err)
     }
 
     #[wasm_bindgen(js_name = importSubtitles)]
@@ -1509,6 +1511,9 @@ struct TimelineDto {
     tracks: Vec<ImportTrackDto>,
     #[serde(default)]
     markers: Vec<ImportMarkerDto>,
+    /// Undo step name; "Import timeline" when left out.
+    #[serde(default)]
+    label: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -1531,6 +1536,8 @@ struct ImportClipDto {
     reversed: bool,
     #[serde(default)]
     dissolve: i64,
+    #[serde(default)]
+    silent: bool,
 }
 
 fn normal_speed() -> u32 {
