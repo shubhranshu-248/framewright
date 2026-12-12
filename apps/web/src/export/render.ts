@@ -104,6 +104,19 @@ interface Walker {
   current: WrappedCanvas | null;
   next: WrappedCanvas | null;
   done: boolean;
+  /** Scratch canvas for frame blending, made on first use. */
+  mix?: HTMLCanvasElement | OffscreenCanvas;
+}
+
+/**
+ * How much of the next frame to mix in at source time `t`, between a frame
+ * shown at `a` and the next at `b` (0 = all of the first). Only for clips
+ * slower than their media: at normal speed or faster every output frame
+ * already has a source frame of its own.
+ */
+export function blendWeight(a: number, b: number, t: number, speed: number): number {
+  if (speed <= 0 || speed >= 1 || !(b > a)) return 0;
+  return Math.min(1, Math.max(0, (t - a) / (b - a)));
 }
 
 /** The frames to export: first frame index and count, from an optional range. */
@@ -486,8 +499,29 @@ async function frameFor(
       w.next = null;
       continue;
     }
+    if (hit.frameBlend && !hit.reversed && w.current && w.next) {
+      const f = blendWeight(w.current.timestamp, w.next.timestamp, hit.sourceSecs, hit.speed);
+      if (f > 0.01) return mixFrames(w, w.current, w.next, f);
+    }
     return w.current;
   }
+}
+
+/** `a` with `f` (0..1) of `b` over it, in the walker's scratch canvas. */
+function mixFrames(w: Walker, a: WrappedCanvas, b: WrappedCanvas, f: number): WrappedCanvas {
+  const { width, height } = a.canvas;
+  if (!w.mix || w.mix.width !== width || w.mix.height !== height) {
+    w.mix = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+  }
+  const ctx = w.mix.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (!ctx) return a;
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(a.canvas, 0, 0);
+  ctx.globalAlpha = f;
+  ctx.drawImage(b.canvas, 0, 0);
+  ctx.globalAlpha = 1;
+  return { ...a, canvas: w.mix };
 }
 
 /** Scale a buffer in place to the target loudness, keeping peaks under -1 dBFS. */

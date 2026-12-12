@@ -344,6 +344,8 @@ export interface ClipView {
   speed?: number;
   /** Keep the sound's pitch at speeds other than normal; true when never set. Older views may omit it. */
   keepPitch?: boolean;
+  /** Slow motion mixes the two nearest frames; absent when off. */
+  frameBlend?: boolean;
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
   freeze?: boolean;
   /** The clip's own sound is off (detached to an audio track). Older views may omit it. */
@@ -528,6 +530,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
+  setClipFrameBlend(clip: string, on: boolean): void;
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;

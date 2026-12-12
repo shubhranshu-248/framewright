@@ -660,6 +660,11 @@ impl WasmProject {
     }
 
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
+    #[wasm_bindgen(js_name = setClipFrameBlend)]
+    pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
+        self.inner.set_clip_frame_blend(clip, on).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipKeepPitch)]
     pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<(), JsError> {
         self.inner.set_clip_keep_pitch(clip, keep).map_err(err)
@@ -1462,6 +1467,8 @@ struct ClipDto<'a> {
     transform: TransformDto,
     speed: u32,
     keep_pitch: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    frame_blend: bool,
     freeze: bool,
     silent: bool,
     reversed: bool,
@@ -2068,6 +2075,7 @@ fn view_json(v: &ProjectView) -> String {
                         transform: c.transform.into(),
                         speed: c.speed,
                         keep_pitch: c.keep_pitch,
+                        frame_blend: c.frame_blend,
                         freeze: c.freeze,
                         silent: c.silent,
                         reversed: c.reversed,

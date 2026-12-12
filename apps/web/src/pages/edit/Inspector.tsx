@@ -272,6 +272,22 @@ export function Inspector() {
           </label>
         </div>
       ) : null}
+      {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
+        <div className="inspector__row">
+          <span>Slow motion</span>
+          <label className="inspector__check">
+            <input
+              type="checkbox"
+              checked={!!clip.frameBlend}
+              onChange={(e) => {
+                const on = e.target.checked;
+                tryEdit(() => session()?.setClipFrameBlend(clip.id, on));
+              }}
+            />
+            Blend frames (smoother; applied on export)
+          </label>
+        </div>
+      ) : null}
       {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
       {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
       {hasSound ? (
