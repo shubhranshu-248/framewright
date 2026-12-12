@@ -394,6 +394,17 @@ impl WasmProject {
     /// Ramp a clip's speed through `speeds` (thousandths), one part per
     /// value, each playing an equal share of its media; one undo step.
     /// Returns the parts' ids in order.
+    /// Cut a clip at several timeline times (flicks) as one undo step;
+    /// returns the new clips' ids, earliest first.
+    #[wasm_bindgen(js_name = splitClipAt)]
+    pub fn split_clip_at(&mut self, clip: &str, times: &[f64]) -> Result<Vec<String>, JsError> {
+        let times = times
+            .iter()
+            .map(|&t| flicks(t, "times"))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.inner.split_clip_at(clip, &times).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = speedRamp)]
     pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>, JsError> {
         self.inner.speed_ramp(clip, speeds).map_err(err)

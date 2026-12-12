@@ -365,6 +365,11 @@ export class ProjectSession {
    * to 10000), each playing an equal share of the clip's media. One undo
    * step; returns the parts' ids in order.
    */
+  /** Cut a clip at several timeline times (flicks) in one undo step; new ids earliest first. */
+  splitClipAt(clip: string, times: readonly Flicks[]): string[] {
+    return this.edit(() => this.core.splitClipAt(clip, Float64Array.from(times)));
+  }
+
   speedRamp(clip: string, speeds: readonly number[]): string[] {
     return this.edit(() => this.core.speedRamp(clip, Uint32Array.from(speeds)));
   }

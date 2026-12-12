@@ -1669,6 +1669,38 @@ impl Project {
         Ok(id)
     }
 
+    /// Cut a clip at several timeline times at once (scene cuts, beats), as
+    /// one undo step. Times outside the clip, or repeated, are skipped.
+    /// Returns the new clips' ids, earliest first.
+    pub fn split_clip_at(&mut self, clip: &str, times: &[Flicks]) -> Result<Vec<String>> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut cuts: Vec<Flicks> = times
+            .iter()
+            .copied()
+            .filter(|&t| t > c.start && t < c.end())
+            .collect();
+        cuts.sort();
+        cuts.dedup();
+        if cuts.is_empty() {
+            return Err(ProjectError::SplitOutside);
+        }
+        // Latest first: the left part keeps the clip's id each time.
+        let mut ids = Vec::with_capacity(cuts.len());
+        for &at in cuts.iter().rev() {
+            ids.push(self.split_uncommitted(clip, at)?);
+        }
+        ids.reverse();
+        self.commit(if ids.len() == 1 {
+            "Split clip"
+        } else {
+            "Split at cuts"
+        });
+        Ok(ids)
+    }
+
     /// Hold the frame of `clip` at timeline time `at` for `hold`: the clip is
     /// cut there, a still of that frame goes in, and the rest of the track
     /// moves later by `hold`. One undo step. Returns the still's id.

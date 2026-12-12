@@ -7,6 +7,7 @@ import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { titleLook } from "../../player/title";
+import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -182,6 +183,7 @@ export function Inspector() {
           </label>
         </div>
       ) : null}
+      {isVideo && !title && !clip.freeze && media && !media.still ? <SceneCutsButton /> : null}
       {isVideo && hasSound && !clip.freeze ? (
         <div className="inspector__row">
           <span />
@@ -477,6 +479,25 @@ function SpeedRow({ clipId, speed, onEdit }: { clipId: string; speed: number; on
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** Find the shots in the selected clip and cut it at each one. */
+function SceneCutsButton() {
+  const { busy, progress } = useSceneCuts();
+  return (
+    <div className="inspector__row">
+      <span />
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="Look through the clip for changes of shot and split it at each one (one undo step)"
+        onClick={() => void splitSelectedAtSceneCuts()}
+      >
+        {busy ? `Finding cuts… ${Math.round(progress * 100)}%` : "Split at scene cuts"}
+      </button>
     </div>
   );
 }
