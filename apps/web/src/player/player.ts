@@ -372,7 +372,7 @@ export class Player {
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
       const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
-      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, effects: h.effects });
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, effects: h.effects, mask: h.mask });
     });
     this.compose(layers);
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !isDrawn(hits[i]!)) });
@@ -391,7 +391,7 @@ export class Player {
     for (const hit of hits) {
       if (isDrawn(hit)) {
         const image = drawnImage(hit, this.canvas.width, this.canvas.height);
-        if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+        if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
@@ -407,7 +407,7 @@ export class Player {
         s.shown = next;
         changed = true;
       }
-      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask });
       this.pump(s);
     }
     if (changed || layers.length === 0) {

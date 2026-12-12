@@ -150,7 +150,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
   try {
     const layers: Layer[] = [];
     for (const hit of videoLayersAt(view, t)) {
-      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects };
+      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask };
       if (isDrawn(hit)) {
         if (hit.picture) await loadPicture(hit.picture);
         const image = drawnImage(hit, width, height);
@@ -266,11 +266,11 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
         if (isDrawn(hit)) {
           if (hit.picture) await loadPicture(hit.picture);
           const image = drawnImage(hit, width, height);
-          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects });
+        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask });
       }
       compositor.render(layers);
       await video.add(i / fps, 1 / fps);

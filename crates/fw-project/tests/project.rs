@@ -1,6 +1,6 @@
 use fw_project::{
-    ChromaKey, ClipEffects, Flicks, Grade, Level, LevelKey, MediaInfo, Project, ProjectError,
-    ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
+    ChromaKey, ClipEffects, ClipMask, Flicks, Grade, Level, LevelKey, MediaInfo, Project,
+    ProjectError, ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -1729,4 +1729,43 @@ fn beats_are_kept_sorted_saved_and_undone() {
         p.set_beats(&many),
         Err(ProjectError::TooManyBeats(_))
     ));
+}
+
+#[test]
+fn mask_is_checked_saved_split_and_undone() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.mask, None);
+    let oval = ClipMask {
+        ellipse: true,
+        x: 400,
+        y: 500,
+        width: 300,
+        height: 600,
+        feather: 50,
+        invert: true,
+    };
+    p.set_clip_mask(&a, Some(oval)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.mask, Some(oval));
+    let b = p.split_clip(&a, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&b).unwrap().1.mask, Some(oval));
+    for bad in [
+        ClipMask { width: 0, ..oval },
+        ClipMask { x: 1001, ..oval },
+        ClipMask {
+            feather: 501,
+            ..oval
+        },
+    ] {
+        assert_eq!(
+            p.set_clip_mask(&a, Some(bad)),
+            Err(ProjectError::InvalidMask)
+        );
+    }
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.set_clip_mask(&a, None).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.mask, None);
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Remove mask"));
+    assert_eq!(p.view().clip(&a).unwrap().1.mask, Some(oval));
 }

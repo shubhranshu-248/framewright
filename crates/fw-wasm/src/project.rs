@@ -5,8 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, ChromaKey, ClipEffects, Flicks, MediaInfo, Project, ProjectSettings, ProjectView,
-    TrackKind, TrimEdge,
+    BlendMode, ChromaKey, ClipEffects, ClipMask, Flicks, MediaInfo, Project, ProjectSettings,
+    ProjectView, TrackKind, TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -350,6 +350,34 @@ impl WasmProject {
             spill,
         });
         self.inner.set_clip_key(clip, key).map_err(err)
+    }
+
+    /// Shape mask: centre and size in thousandths of the picture, feather
+    /// 0..=500. `on` false takes it off.
+    #[wasm_bindgen(js_name = setClipMask)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_clip_mask(
+        &mut self,
+        clip: &str,
+        on: bool,
+        ellipse: bool,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        feather: u16,
+        invert: bool,
+    ) -> Result<(), JsError> {
+        let mask = on.then_some(ClipMask {
+            ellipse,
+            x,
+            y,
+            width,
+            height,
+            feather,
+            invert,
+        });
+        self.inner.set_clip_mask(clip, mask).map_err(err)
     }
 
     /// Blur, sharpen and vignette for a clip, each in thousandths (0 = off).
@@ -844,6 +872,7 @@ struct ClipDto<'a> {
     lut: &'a str,
     lut_mix: u16,
     key: Option<KeyerDto>,
+    mask: Option<MaskDto>,
     effects: EffectsDto,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
@@ -888,6 +917,17 @@ struct EffectsDto {
     blur: u16,
     sharpen: u16,
     vignette: u16,
+}
+
+#[derive(Serialize)]
+struct MaskDto {
+    shape: &'static str,
+    x: u16,
+    y: u16,
+    width: u16,
+    height: u16,
+    feather: u16,
+    invert: bool,
 }
 
 #[derive(Serialize)]
@@ -1129,6 +1169,15 @@ fn view_json(v: &ProjectView) -> String {
                             tolerance: k.tolerance,
                             softness: k.softness,
                             spill: k.spill,
+                        }),
+                        mask: c.mask.map(|k| MaskDto {
+                            shape: if k.ellipse { "ellipse" } else { "rect" },
+                            x: k.x,
+                            y: k.y,
+                            width: k.width,
+                            height: k.height,
+                            feather: k.feather,
+                            invert: k.invert,
                         }),
                         transform_keys: c
                             .transform_keys

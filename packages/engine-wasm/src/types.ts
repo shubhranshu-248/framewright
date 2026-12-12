@@ -227,6 +227,8 @@ export interface ClipView {
   lutMix?: number;
   /** Green/blue screen removal; absent when off. */
   key?: ChromaKey;
+  /** Shape mask, when set. Older views may omit it. */
+  mask?: ClipMask;
   /** Blur, sharpen and vignette; NO_EFFECTS when never set. Older views may omit it. */
   effects?: ClipEffects;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
@@ -331,6 +333,7 @@ export interface ProjectCore {
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
+  setClipMask(clip: string, on: boolean, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, invert: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   detachAudio(clip: string): string;
   addLut(name: string, size: number, data: Uint16Array): string;
@@ -390,6 +393,25 @@ export interface ChromaKey {
   softness: number;
   spill: number;
 }
+
+/**
+ * A rectangle or ellipse over a clip's picture: centre and size in
+ * thousandths of the picture (so it follows the clip's transform), a soft
+ * edge of `feather` thousandths of the width (0..500) inward, and `invert`
+ * to cut the shape out instead of keeping it.
+ */
+export interface ClipMask {
+  shape: "rect" | "ellipse";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  feather: number;
+  invert: boolean;
+}
+
+/** A centred oval that suits a spotlight or a face. */
+export const DEFAULT_MASK: ClipMask = { shape: "ellipse", x: 500, y: 500, width: 500, height: 700, feather: 60, invert: false };
 
 /** A green screen with settings that suit most footage (same as the engine's ChromaKey::GREEN). */
 export const GREEN_KEY: ChromaKey = { color: 0x00b140, tolerance: 200, softness: 100, spill: 500 };

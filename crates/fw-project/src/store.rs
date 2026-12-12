@@ -6,10 +6,11 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BEATS_MAX, BlendMode, ChromaKey, ClipEffects, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade,
-    LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL,
-    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
-    TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    BEATS_MAX, BlendMode, ChromaKey, ClipEffects, ClipMask, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB,
+    Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo,
+    OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
+    TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
+    VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -65,6 +66,8 @@ pub enum ProjectError {
     InvalidLut,
     #[error("a chroma key needs a colour 0xRRGGBB and settings from 0 to 1000")]
     InvalidKey,
+    #[error("a mask needs a centre 0 to 1000, a size 1 to 1000 and a feather 0 to 500")]
+    InvalidMask,
     #[error("effect amounts must be from 0 to 1000")]
     InvalidEffect,
     #[error("unknown LUT {0}")]
@@ -304,6 +307,21 @@ impl Project {
         m.insert("lut", lut.unwrap_or("")).map_err(corrupt)?;
         m.insert("lut_mix", i64::from(mix)).map_err(corrupt)?;
         self.commit("LUT");
+        Ok(())
+    }
+
+    /// Set a clip's shape mask (`None` takes it off).
+    pub fn set_clip_mask(&mut self, clip: &str, mask: Option<ClipMask>) -> Result<()> {
+        if mask.is_some_and(|k| !k.is_valid()) {
+            return Err(ProjectError::InvalidMask);
+        }
+        let m = self.clip_map(clip)?;
+        write_mask(&m, mask)?;
+        self.commit(if mask.is_some() {
+            "Mask"
+        } else {
+            "Remove mask"
+        });
         Ok(())
     }
 
@@ -1854,6 +1872,9 @@ impl Project {
         if c.key.is_some() {
             write_key(&m, c.key)?;
         }
+        if c.mask.is_some() {
+            write_mask(&m, c.mask)?;
+        }
         if c.effects != ClipEffects::default() {
             write_effects(&m, c.effects)?;
         }
@@ -2202,6 +2223,7 @@ impl Project {
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     key: read_key(&c),
+                    mask: read_mask(&c),
                     effects: ClipEffects {
                         blur: read_amount(&c, "fx_blur"),
                         sharpen: read_amount(&c, "fx_sharp"),
@@ -2613,6 +2635,61 @@ fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+const MASK_FIELDS: [&str; 7] = [
+    "mask_ellipse",
+    "mask_x",
+    "mask_y",
+    "mask_w",
+    "mask_h",
+    "mask_feather",
+    "mask_invert",
+];
+
+fn write_mask(m: &LoroMap, mask: Option<ClipMask>) -> Result<()> {
+    match mask {
+        Some(k) => {
+            m.insert("mask_ellipse", k.ellipse).map_err(corrupt)?;
+            for (f, v) in [
+                ("mask_x", k.x),
+                ("mask_y", k.y),
+                ("mask_w", k.width),
+                ("mask_h", k.height),
+                ("mask_feather", k.feather),
+            ] {
+                m.insert(f, i64::from(v)).map_err(corrupt)?;
+            }
+            m.insert("mask_invert", k.invert).map_err(corrupt)?;
+        }
+        None => {
+            for f in MASK_FIELDS {
+                if m.get(f).is_some() {
+                    m.delete(f).map_err(corrupt)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn read_mask(c: &HashMap<String, LoroValue>) -> Option<ClipMask> {
+    let LoroValue::Bool(ellipse) = c.get("mask_ellipse")? else {
+        return None;
+    };
+    let part = |f: &str, lo: i64, hi: i64| match c.get(f) {
+        Some(LoroValue::I64(v)) => (*v).clamp(lo, hi) as u16,
+        _ => lo as u16,
+    };
+    Some(ClipMask {
+        ellipse: *ellipse,
+        x: part("mask_x", 0, 1000),
+        y: part("mask_y", 0, 1000),
+        width: part("mask_w", 1, 1000),
+        height: part("mask_h", 1, 1000),
+        feather: part("mask_feather", 0, 500),
+        invert: get_bool(c, "mask_invert"),
+    })
 }
 
 fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
