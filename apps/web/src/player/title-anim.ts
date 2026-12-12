@@ -10,7 +10,11 @@ const easeOut = (x: number) => 1 - (1 - x) ** 3;
 /** Overshoots a little past 1 before settling, for "pop". */
 const easeOutBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
 
-function letters(text: string): string[] {
+/** Seconds each letter takes to rise and fade in, for "letters". */
+export const LETTER_SECS = 0.3;
+
+/** Graphemes (what a reader calls letters, Devanagari clusters included) of a text. */
+export function letters(text: string): string[] {
   const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
   return Seg ? Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment) : Array.from(text);
 }
@@ -78,6 +82,13 @@ export function animateTitle(
     const i = wordAt(times, tIn);
     const shown = anim === "words" ? { wordsShown: i + 1 } : { activeWord: i };
     return { opacity: easeOut(fout), transform, style: { ...style, ...shown } };
+  }
+  if (anim === "letters") {
+    // Each letter rises and fades in a moment after the one before; spaces count too, so words breathe.
+    const n = letters(style.text.replace(/\n/g, "")).length;
+    const stagger = Math.min(0.06, (len * 0.5) / Math.max(1, n));
+    const done = tIn >= (n - 1) * stagger + LETTER_SECS;
+    return { opacity: easeOut(fout), transform, style: done ? style : { ...style, lettersAt: { t: tIn, stagger } } };
   }
   if (anim === "type") {
     const all = letters(style.text);

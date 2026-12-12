@@ -47,6 +47,14 @@ export interface TitleStyle {
   outline?: number;
   /** How it comes on and goes off; "none" when never set. */
   animation?: TitleAnimation;
+  /** "#rrggbb" the fill fades to at the bottom, or "" for one colour. Older projects may omit it. */
+  color2?: string;
+  /** "#rrggbb" of the outline; black when omitted. */
+  outlineColor?: string;
+  /** Drop shadow strength under text without a backdrop, 0..100; 60 when omitted. */
+  shadow?: number;
+  /** Set while drawing per-letter animation (never stored): seconds since the title started, and between letters. */
+  lettersAt?: { t: number; stagger: number };
   /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */
   wordsShown?: number;
   /** Set while drawing karaoke captions (never stored): the word lit up, counted from 0. */
@@ -60,7 +68,7 @@ export interface SubtitleCue {
   text: string;
 }
 
-export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke";
+export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters";
 
 /**
  * Primary colour correction, each value in thousandths (applied in linear
