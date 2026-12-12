@@ -44,7 +44,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
     if (!trackHeard(track, anySolo)) continue;
     const clips = [...track.clips].sort((a, b) => a.start - b.start);
     clips.forEach((c, i) => {
-      if (!hasAudio.get(c.media) || c.freeze) return;
+      if (!hasAudio.get(c.media) || c.freeze || c.silent) return;
       const prev = clips[i - 1];
       const next = clips[i + 1];
       const startSecs = flicksToSeconds(c.start);

@@ -153,6 +153,9 @@ pub struct ClipView {
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,
+    /// The clip's own sound is off because it was detached to an audio
+    /// track (or the user silenced it); the picture plays on.
+    pub silent: bool,
     /// Id of a LUT applied after the grade, or empty.
     pub lut: String,
     /// How much of the LUT, in thousandths (1000 = all of it).

@@ -48,7 +48,7 @@ function findClip(view: ProjectView | null, id: string | null): Found | null {
 /** The properties a clip can animate: picture ones on video tracks, volume when it has sound. */
 export function propsFor(view: ProjectView | null, found: Found | null): CurveProp[] {
   if (!found) return [];
-  const sound = !found.clip.title && !!view?.media.find((m) => m.id === found.clip.media)?.hasAudio;
+  const sound = !found.clip.title && !found.clip.silent && !!view?.media.find((m) => m.id === found.clip.media)?.hasAudio;
   return [...(found.trackKind === "video" ? [OPACITY_PROP, ...TRANSFORM_PROPS] : []), ...(sound ? [VOLUME_PROP] : [])];
 }
 

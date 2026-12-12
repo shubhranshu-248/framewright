@@ -204,6 +204,11 @@ export class ProjectSession {
   }
 
   /** Hold the frame at timeline time `at` for `hold`; later clips on the track move. Returns the still's id. */
+  /** Move a video clip's sound to an audio clip (a new audio track if none has room); returns its id. */
+  detachAudio(clip: string): string {
+    return this.edit(() => this.core.detachAudio(clip));
+  }
+
   freezeFrame(clip: string, at: Flicks, hold: Flicks): string {
     return this.edit(() => this.core.freezeFrame(clip, at, hold));
   }

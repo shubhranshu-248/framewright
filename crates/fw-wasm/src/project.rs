@@ -228,6 +228,12 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Move a video clip's sound to an audio clip; returns its id.
+    #[wasm_bindgen(js_name = detachAudio)]
+    pub fn detach_audio(&mut self, clip: &str) -> Result<String, JsError> {
+        self.inner.detach_audio(clip).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = deleteClip)]
     pub fn delete_clip(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.delete_clip(clip).map_err(err)
@@ -781,6 +787,7 @@ struct ClipDto<'a> {
     speed: u32,
     keep_pitch: bool,
     freeze: bool,
+    silent: bool,
     lut: &'a str,
     lut_mix: u16,
     key: Option<KeyerDto>,
@@ -1054,6 +1061,7 @@ fn view_json(v: &ProjectView) -> String {
                         speed: c.speed,
                         keep_pitch: c.keep_pitch,
                         freeze: c.freeze,
+                        silent: c.silent,
                         lut: c.lut.as_str(),
                         lut_mix: c.lut_mix,
                         effects: EffectsDto {

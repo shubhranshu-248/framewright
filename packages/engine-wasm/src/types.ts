@@ -214,6 +214,8 @@ export interface ClipView {
   keepPitch?: boolean;
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
   freeze?: boolean;
+  /** The clip's own sound is off (detached to an audio track). Older views may omit it. */
+  silent?: boolean;
   /** Id of a LUT applied after the grade, or "" (older views may omit it). */
   lut?: string;
   /** How much of the LUT, thousandths. */
@@ -320,6 +322,7 @@ export interface ProjectCore {
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   freezeFrame(clip: string, at: number, hold: number): string;
+  detachAudio(clip: string): string;
   addLut(name: string, size: number, data: Uint16Array): string;
   lutData(id: string): Uint16Array | undefined;
   removeLut(id: string): void;

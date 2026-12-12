@@ -158,3 +158,18 @@ describe("clip speed", () => {
     expect(late.offset).toBeCloseTo(1);
   });
 });
+
+describe("detached sound", () => {
+  it("skips video clips whose sound was detached", () => {
+    const base = { opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0, dissolve: 0, start: 0, sourceIn: 0, duration: 4 * S, media: "m" };
+    const view = {
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: true }],
+      tracks: [
+        { id: "v", kind: "video", name: "V1", clips: [{ ...base, id: "pic", silent: true }] },
+        { id: "a", kind: "audio", name: "A1", clips: [{ ...base, id: "snd" }] },
+      ],
+    } as unknown as ProjectView;
+    expect(audioClipsFrom(view, 0)).toHaveLength(1);
+  });
+});

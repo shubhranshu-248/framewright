@@ -1530,3 +1530,48 @@ fn slide_moves_a_clip_between_its_neighbours() {
     ));
     assert_eq!(p.undo().unwrap().as_deref(), Some("Slide"));
 }
+
+#[test]
+fn detach_audio_moves_the_sound_to_an_audio_track() {
+    let (mut p, m, v1) = setup();
+    let a = p.insert_clip(&v1, &m, secs(2), secs(10), secs(4)).unwrap();
+    p.set_clip_volume(&a, -600).unwrap();
+    p.set_clip_speed(&a, 2000).unwrap();
+    // No audio track yet: one is made.
+    let s = p.detach_audio(&a).unwrap();
+    let v = p.view();
+    let (t, sound) = v.clip(&s).unwrap();
+    assert_eq!((t.kind, t.name.as_str()), (TrackKind::Audio, "A1"));
+    let (_, pic) = v.clip(&a).unwrap();
+    assert!(pic.silent && !sound.silent);
+    assert_eq!(
+        (
+            sound.start,
+            sound.source_in,
+            sound.duration,
+            sound.speed,
+            sound.volume_mb
+        ),
+        (pic.start, pic.source_in, pic.duration, 2000, -600)
+    );
+    // Twice is refused; split halves stay silent.
+    assert_eq!(p.detach_audio(&a), Err(ProjectError::CannotDetach));
+    let b = p.split_clip(&a, secs(3)).unwrap();
+    assert!(p.view().clip(&b).unwrap().1.silent);
+    // A second clip at the same time goes on a new track; a later one reuses A1.
+    let v2 = p.add_track(TrackKind::Video, "V2").unwrap();
+    let c = p.insert_clip(&v2, &m, secs(2), secs(0), secs(2)).unwrap();
+    let cs = p.detach_audio(&c).unwrap();
+    assert_eq!(p.view().clip(&cs).unwrap().0.name, "A2");
+    let d = p.insert_clip(&v2, &m, secs(20), secs(0), secs(2)).unwrap();
+    let ds = p.detach_audio(&d).unwrap();
+    assert_eq!(p.view().clip(&ds).unwrap().0.name, "A1");
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    // Undo restores the sound and removes the audio clip.
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Detach audio"));
+    assert!(!p.view().clip(&d).unwrap().1.silent);
+    assert!(p.view().clip(&ds).is_none());
+    let title = p.insert_title(&v1, secs(40), secs(2), "Hi").unwrap();
+    assert_eq!(p.detach_audio(&title), Err(ProjectError::CannotDetach));
+}

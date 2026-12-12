@@ -93,7 +93,7 @@ export function Inspector() {
   };
   const isVideo = found.trackKind === "video";
   const title = clip.title ?? null;
-  const hasSound = !!media?.hasAudio;
+  const hasSound = !!media?.hasAudio && !clip.silent;
 
   return (
     <div className="inspector">
@@ -165,6 +165,22 @@ export function Inspector() {
             Freeze frame at playhead
           </button>
         </div>
+      ) : null}
+      {isVideo && hasSound && !clip.freeze ? (
+        <div className="inspector__row">
+          <span />
+          <button
+            type="button"
+            className="btn"
+            title="Put this clip's sound on an audio track of its own, to move, trim or mix it separately (Ctrl+Shift+L)"
+            onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.detachSelectedAudio())}
+          >
+            Detach audio
+          </button>
+        </div>
+      ) : null}
+      {isVideo && clip.silent && media?.hasAudio ? (
+        <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
       ) : null}
       {hasSound && !clip.freeze && (clip.speed ?? 1000) !== 1000 ? (
         <div className="inspector__row">
