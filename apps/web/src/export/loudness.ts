@@ -10,7 +10,7 @@ interface Biquad {
   a: [number, number, number];
 }
 
-function highShelf(rate: number, fc = 1500, gainDb = 4.0, q = Math.SQRT1_2): Biquad {
+export function highShelf(rate: number, fc = 1500, gainDb = 4.0, q = Math.SQRT1_2): Biquad {
   const A = 10 ** (gainDb / 40);
   const w0 = (2 * Math.PI * fc) / rate;
   const alpha = Math.sin(w0) / (2 * q);
@@ -22,14 +22,14 @@ function highShelf(rate: number, fc = 1500, gainDb = 4.0, q = Math.SQRT1_2): Biq
   };
 }
 
-function highPass(rate: number, fc = 38, q = 0.5): Biquad {
+export function highPass(rate: number, fc = 38, q = 0.5): Biquad {
   const w0 = (2 * Math.PI * fc) / rate;
   const alpha = Math.sin(w0) / (2 * q);
   const c = Math.cos(w0);
   return { b: [(1 + c) / 2, -(1 + c), (1 + c) / 2], a: [1 + alpha, -2 * c, 1 - alpha] };
 }
 
-function filter(x: Float32Array, f: Biquad): Float32Array {
+export function filter(x: Float32Array, f: Biquad): Float32Array {
   const [b0, b1, b2] = f.b.map((v) => v / f.a[0]) as [number, number, number];
   const a1 = f.a[1] / f.a[0];
   const a2 = f.a[2] / f.a[0];
