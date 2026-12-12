@@ -10,6 +10,7 @@ import { useSelection } from "../../state/selection";
 import {
   easedSegment,
   EFFECT_PROPS,
+  PAN_PROP,
   OPACITY_PROP,
   TRANSFORM_PROPS,
   VOLUME_PROP,
@@ -55,7 +56,7 @@ export function propsFor(view: ProjectView | null, found: Found | null): CurvePr
   if (!found) return [];
   const sound = !found.clip.title && !found.clip.silent && !!view?.media.find((m) => m.id === found.clip.media)?.hasAudio;
   const picture = found.trackKind === "video" ? [OPACITY_PROP, ...TRANSFORM_PROPS, ...EFFECT_PROPS] : [];
-  return [...picture, ...(sound ? [VOLUME_PROP] : [])];
+  return [...picture, ...(sound ? [VOLUME_PROP, PAN_PROP] : [])];
 }
 
 function useEdit() {

@@ -1414,6 +1414,8 @@ struct ClipDto<'a> {
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pan_keys: Vec<LevelKeyDto>,
     /// Effect keys by effect name; effects with no keys are left out.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     effect_keys: std::collections::BTreeMap<&'static str, Vec<LevelKeyDto>>,
@@ -2053,6 +2055,7 @@ fn view_json(v: &ProjectView) -> String {
                             .collect(),
                         opacity_keys: level_dtos(&c.opacity_keys),
                         volume_keys: level_dtos(&c.volume_keys),
+                        pan_keys: level_dtos(&c.pan_keys),
                         effect_keys: [
                             (fw_project::Level::Blur, &c.effect_keys.blur),
                             (fw_project::Level::Sharpen, &c.effect_keys.sharpen),

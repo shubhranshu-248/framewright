@@ -7,7 +7,7 @@ const SECOND = 705_600_000;
 
 /** A property the curve editor can show: opacity, volume or one transform field. */
 export interface CurveProp {
-  id: "opacity" | "volume" | EffectLevel | keyof Transform;
+  id: "opacity" | "volume" | "pan" | EffectLevel | keyof Transform;
   label: string;
   min: number;
   max: number;
@@ -22,6 +22,13 @@ export const VOLUME_PROP: CurveProp = {
   max: 1200,
   show: (v) => (v <= -6000 ? "-∞ dB" : `${v > 0 ? "+" : ""}${(v / 100).toFixed(1)} dB`),
 };
+export const PAN_PROP: CurveProp = {
+  id: "pan",
+  label: "Pan",
+  min: -100,
+  max: 100,
+  show: (v) => (Math.round(v) === 0 ? "C" : `${v < 0 ? "L" : "R"}${Math.abs(Math.round(v))}`),
+};
 export const TRANSFORM_PROPS: CurveProp[] = TRANSFORM_CONTROLS.map((c) => ({ id: c.key, label: c.label, min: c.min, max: c.max, show: c.show }));
 
 const percent = (v: number) => `${Math.round(v / 10)}%`;
@@ -35,7 +42,7 @@ export const EFFECT_PROPS: CurveProp[] = [
   { id: "grain", label: "Grain", min: 0, max: 1000, show: percent },
 ];
 
-const LEVEL_IDS = new Set<string>(["opacity", "volume", ...EFFECT_PROPS.map((p) => p.id)]);
+const LEVEL_IDS = new Set<string>(["opacity", "volume", "pan", ...EFFECT_PROPS.map((p) => p.id)]);
 
 export function isTransformProp(id: CurveProp["id"]): id is keyof Transform {
   return !LEVEL_IDS.has(id);

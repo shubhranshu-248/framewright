@@ -539,7 +539,7 @@ async function mixAudio(
     const o = await open(clip.mediaId);
     if (!o?.audio) continue;
     const gain = ctx.createGain();
-    clipOut(ctx, gain, clip, buses.get(clip.trackId) ?? ctx.destination);
+    clipOut(ctx, gain, clip, buses.get(clip.trackId) ?? ctx.destination, { ctxAt: (t) => t, from: 0 });
     automateClipGain(gain.gain, clip, (t) => t, 0);
     const srcEnd = clip.sourceInSecs + clip.durationSecs * clip.speed;
     if (clip.keepPitch) {

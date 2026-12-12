@@ -401,6 +401,16 @@ describe("ProjectSession over the real engine", () => {
     expect(c().effectKeys).toBeUndefined();
   });
 
+  it("keyframes clip pan", () => {
+    const { s, clip } = withClip();
+    s.setLevelKey(clip, "pan", 0, -100);
+    s.setLevelKey(clip, "pan", S, 100);
+    expect(s.view().tracks[0]!.clips[0]!.panKeys?.map((k) => k.value)).toEqual([-100, 100]);
+    expect(() => s.setLevelKey(clip, "pan", 0, 120)).toThrow(EditError);
+    s.deleteLevelKey(clip, "pan");
+    expect(s.view().tracks[0]!.clips[0]!.panKeys).toBeUndefined();
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();
