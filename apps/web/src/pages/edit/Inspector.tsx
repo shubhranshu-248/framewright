@@ -5,6 +5,7 @@ import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
+import { syncSelectedBySound, useSync } from "../../state/sync";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
@@ -101,7 +102,12 @@ export function Inspector() {
   return (
     <div className="inspector">
       <p className="inspector__name">{title ? "Title" : (media?.name ?? "Clip")}</p>
-      {count > 1 ? <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p> : null}
+      {count > 1 ? (
+        <>
+          <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p>
+          <SyncButton />
+        </>
+      ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {isVideo ? (
         <>
@@ -507,6 +513,24 @@ function SceneCutsButton() {
 }
 
 /** Cut the pauses out of the selected clip's speech. */
+function SyncButton() {
+  const { busy } = useSync();
+  return (
+    <div className="inspector__row">
+      <span>Sync</span>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="Line up the selected clips by matching their sound, such as a camera and a separate microphone. The first clip you picked stays put (one undo step)"
+        onClick={() => void syncSelectedBySound()}
+      >
+        {busy ? "Listening…" : "Sync by sound"}
+      </button>
+    </div>
+  );
+}
+
 function PauseButton() {
   const { busy } = useSilences();
   return (
