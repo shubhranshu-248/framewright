@@ -1751,6 +1751,9 @@ impl Project {
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
         }
+        if c.frame_blend {
+            m.insert("frame_blend", true).map_err(corrupt)?;
+        }
         if c.reversed {
             m.insert("reversed", true).map_err(corrupt)?;
         }
@@ -1996,6 +1999,16 @@ impl Project {
     }
 
     /// Choose whether a sped-up or slowed clip keeps its pitch.
+    /// Blend neighbouring frames when a clip plays slower than its media
+    /// (smoother slow motion), or show whole frames. One undo step.
+    pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<()> {
+        self.clip_map(clip)?
+            .insert("frame_blend", on)
+            .map_err(corrupt)?;
+        self.commit(if on { "Frame blending" } else { "Whole frames" });
+        Ok(())
+    }
+
     pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<()> {
         self.clip_map(clip)?
             .insert("keep_pitch", keep)
@@ -2834,6 +2847,9 @@ impl Project {
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
         }
+        if c.frame_blend {
+            m.insert("frame_blend", true).map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -3254,6 +3270,7 @@ impl Project {
                         _ => 1000,
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
+                    frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
                     key: read_key(&c),
                     luma_key: read_luma_key(&c),
                     mask: read_mask(&c),

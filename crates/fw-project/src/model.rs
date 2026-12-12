@@ -158,6 +158,8 @@ pub struct ClipView {
     /// At speeds other than normal, keep the sound's pitch (time-stretch)
     /// rather than letting it rise and fall like tape. True when never set.
     pub keep_pitch: bool,
+    /// Slow motion mixes the two nearest frames instead of repeating one.
+    pub frame_blend: bool,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

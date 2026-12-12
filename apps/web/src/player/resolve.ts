@@ -94,6 +94,8 @@ export interface LayerHit extends VideoHit {
   highlight?: boolean | undefined;
   /** Blur, sharpen, vignette, when any is set. */
   effects?: ClipEffects | undefined;
+  /** Export mixes the two nearest source frames (smoother slow motion). */
+  frameBlend?: boolean;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -306,6 +308,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     clipEndSecs: endSecs,
     speed: speedOf(c),
     ...reversal(view, c),
+    ...(c.frameBlend && !c.freeze ? { frameBlend: true } : {}),
     opacity,
     blend: c.blend ?? "normal",
     title,

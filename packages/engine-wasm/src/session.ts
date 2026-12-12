@@ -427,6 +427,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipKeepPitch(clip, keep));
   }
 
+  /** Smoother slow motion: mix the two nearest frames. */
+  setClipFrameBlend(clip: string, on: boolean): void {
+    this.edit(() => this.core.setClipFrameBlend(clip, on));
+  }
+
   setClipReversed(clip: string, reversed: boolean): void {
     this.edit(() => this.core.setClipReversed(clip, reversed));
   }
