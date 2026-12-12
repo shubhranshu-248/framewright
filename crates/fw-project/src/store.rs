@@ -8,9 +8,9 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 use crate::model::{
     BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
     DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LumaKey, LutInfo,
-    MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX,
-    SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform,
-    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    MAX_RAMP_STEPS, MarkerView, MaskKey, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
+    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -351,10 +351,46 @@ impl Project {
         }
         let m = self.clip_map(clip)?;
         write_mask(&m, mask)?;
+        // Taking the mask off ends its tracking too.
+        if mask.is_none() && m.get("mask_path").is_some() {
+            m.delete("mask_path").map_err(corrupt)?;
+        }
         self.commit(if mask.is_some() {
             "Mask"
         } else {
             "Remove mask"
+        });
+        Ok(())
+    }
+
+    /// Replace a clip's tracked mask path (empty stops tracking; the mask
+    /// stays where it is set). One undo step.
+    pub fn set_mask_path(&mut self, clip: &str, keys: &[MaskKey]) -> Result<()> {
+        if keys
+            .iter()
+            .any(|k| k.at < Flicks::ZERO || k.x > 1000 || k.y > 1000)
+        {
+            return Err(ProjectError::InvalidMask);
+        }
+        let mut keys = keys.to_vec();
+        keys.sort_by_key(|k| k.at);
+        keys.dedup_by_key(|k| k.at);
+        if keys.len() > MAX_KEYS {
+            return Err(ProjectError::TooManyKeys);
+        }
+        let m = self.clip_map(clip)?;
+        if keys.is_empty() {
+            if m.get("mask_path").is_some() {
+                m.delete("mask_path").map_err(corrupt)?;
+            }
+        } else {
+            m.insert("mask_path", encode_mask_path(&keys).as_str())
+                .map_err(corrupt)?;
+        }
+        self.commit(if keys.is_empty() {
+            "Stop mask tracking"
+        } else {
+            "Track mask"
         });
         Ok(())
     }
@@ -1242,6 +1278,19 @@ impl Project {
             m.insert("tf_keys", encode_keys(&keys).as_str())
                 .map_err(corrupt)?;
         }
+        if !c.mask_path.is_empty() {
+            let mut keys: Vec<MaskKey> = c
+                .mask_path
+                .iter()
+                .map(|k| MaskKey {
+                    at: flip(k.at),
+                    ..*k
+                })
+                .collect();
+            keys.reverse();
+            m.insert("mask_path", encode_mask_path(&keys).as_str())
+                .map_err(corrupt)?;
+        }
         for level in [Level::Opacity, Level::Volume] {
             let old = level_keys(c, level);
             if old.is_empty() {
@@ -1991,6 +2040,10 @@ impl Project {
         if c.mask.is_some() {
             write_mask(&m, c.mask)?;
         }
+        if !c.mask_path.is_empty() {
+            m.insert("mask_path", encode_mask_path(&c.mask_path).as_str())
+                .map_err(corrupt)?;
+        }
         if !c.curves.is_identity() {
             write_curves(&m, &c.curves)?;
         }
@@ -2363,6 +2416,7 @@ impl Project {
                     },
                     title: read_title(&c),
                     adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
+                    mask_path: read_mask_path(&c),
                 }));
         }
 
@@ -2613,6 +2667,35 @@ fn read_keys(c: &HashMap<String, LoroValue>) -> Vec<TransformKey> {
             let arr: [i32; 8] = nums.try_into().ok()?;
             let transform = Transform::from_values(arr);
             (at >= Flicks::ZERO && transform.is_valid()).then_some(TransformKey { at, transform })
+        })
+        .collect();
+    keys.sort_by_key(|k| k.at);
+    keys.dedup_by_key(|k| k.at);
+    keys.truncate(MAX_KEYS);
+    keys
+}
+
+/// Mask path as text: `at:x,y` joined by `;`.
+fn encode_mask_path(keys: &[MaskKey]) -> String {
+    keys.iter()
+        .map(|k| format!("{}:{},{}", k.at.raw(), k.x, k.y))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Mask path from text; a malformed or out-of-range key is dropped.
+fn read_mask_path(c: &HashMap<String, LoroValue>) -> Vec<MaskKey> {
+    let mut keys: Vec<MaskKey> = get_str(c, "mask_path")
+        .split(';')
+        .filter_map(|part| {
+            let (at, xy) = part.split_once(':')?;
+            let (x, y) = xy.split_once(',')?;
+            let k = MaskKey {
+                at: Flicks(at.trim().parse::<i64>().ok()?),
+                x: x.trim().parse::<u16>().ok()?,
+                y: y.trim().parse::<u16>().ok()?,
+            };
+            (k.at >= Flicks::ZERO && k.x <= 1000 && k.y <= 1000).then_some(k)
         })
         .collect();
     keys.sort_by_key(|k| k.at);

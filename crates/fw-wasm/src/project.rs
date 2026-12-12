@@ -407,6 +407,28 @@ impl WasmProject {
         self.inner.set_clip_qualifier(clip, q).map_err(err)
     }
 
+    /// Tracked mask path as flat `[at, x, y, ...]` (flicks, thousandths);
+    /// empty stops tracking.
+    #[wasm_bindgen(js_name = setMaskPath)]
+    pub fn set_mask_path(&mut self, clip: &str, flat: &[f64]) -> Result<(), JsError> {
+        if flat.len() % 3 != 0 {
+            return Err(JsError::new("a mask path needs time, x and y per key"));
+        }
+        let keys: Vec<fw_project::MaskKey> = flat
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|k| {
+                Ok(fw_project::MaskKey {
+                    at: flicks(k[0], "time")?,
+                    x: k[1].round().clamp(0.0, 1000.0) as u16,
+                    y: k[2].round().clamp(0.0, 1000.0) as u16,
+                })
+            })
+            .collect::<Result<_, JsError>>()?;
+        self.inner.set_mask_path(clip, &keys).map_err(err)
+    }
+
     /// Shape mask: centre and size in thousandths of the picture, feather
     /// 0..=500. `on` false takes it off.
     #[wasm_bindgen(js_name = setClipMask)]
@@ -978,6 +1000,15 @@ struct ClipDto<'a> {
     title: Option<TitleDto<'a>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     adjustment: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    mask_path: Vec<MaskKeyDto>,
+}
+
+#[derive(Serialize)]
+struct MaskKeyDto {
+    at: i64,
+    x: u16,
+    y: u16,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -1357,6 +1388,15 @@ fn view_json(v: &ProjectView) -> String {
                             animation: t.animation.as_str().into(),
                         }),
                         adjustment: c.adjustment,
+                        mask_path: c
+                            .mask_path
+                            .iter()
+                            .map(|k| MaskKeyDto {
+                                at: k.at.raw(),
+                                x: k.x,
+                                y: k.y,
+                            })
+                            .collect(),
                     })
                     .collect(),
             })

@@ -196,6 +196,17 @@ pub struct ClipView {
     /// An adjustment layer: no picture of its own; its grade, look and
     /// effects apply to everything on the tracks below it while it plays.
     pub adjustment: bool,
+    /// Where a tracked mask's centre is at times in the clip's media,
+    /// sorted. Empty means the mask stays where `mask` puts it.
+    pub mask_path: Vec<MaskKey>,
+}
+
+/// A tracked mask centre (0..=1000 across and down) at a time in the media.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaskKey {
+    pub at: Flicks,
+    pub x: u16,
+    pub y: u16,
 }
 
 /// A text title. Position is the text's centre in thousandths of the frame

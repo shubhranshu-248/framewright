@@ -249,6 +249,14 @@ export interface ClipView {
   title?: TitleStyle | null;
   /** An adjustment layer: no picture; its look applies to the tracks below. */
   adjustment?: boolean;
+  /** Tracked mask centre (thousandths) at media times, sorted; omitted when the mask is still. */
+  maskPath?: MaskKey[];
+}
+
+export interface MaskKey {
+  at: Flicks;
+  x: number;
+  y: number;
 }
 
 export interface TrackView {
@@ -378,6 +386,7 @@ export interface ProjectCore {
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   insertAdjustment(track: string, start: number, duration: number): string;
+  setMaskPath(clip: string, flat: Float64Array): void;
   speedRamp(clip: string, speeds: Uint32Array): string[];
   splitClipAt(clip: string, times: Float64Array): string[];
   cutRanges(clip: string, ranges: Float64Array): number;

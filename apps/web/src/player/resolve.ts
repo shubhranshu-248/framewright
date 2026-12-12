@@ -3,6 +3,7 @@ import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
+import { trackedMask } from "./mask-path";
 
 export interface VideoHit {
   clipId: string;
@@ -292,7 +293,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     lut: c.lut ? { id: c.lut, mix: (c.lutMix ?? 1000) / 1000 } : undefined,
     key: c.key,
     lumaKey: c.lumaKey ?? undefined,
-    mask: c.mask,
+    mask: trackedMask(c.mask, c.maskPath, c.freeze ? keySecs(c, t) : sourceSecs),
     curves: c.curves && (c.curves.master.length || c.curves.red.length || c.curves.green.length || c.curves.blue.length) ? c.curves : undefined,
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),
