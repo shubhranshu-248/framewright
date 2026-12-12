@@ -1,16 +1,16 @@
 /** What Deliver can write. Video codecs are tried with the device's encoder before an export starts. */
-export type ExportFormat = "mp4-h264" | "mp4-hevc" | "mp4-av1" | "webm-vp9" | "gif" | "webp" | "png-seq" | "wav";
+export type ExportFormat = "mp4-h264" | "mp4-hevc" | "mp4-av1" | "webm-vp9" | "gif" | "webp" | "png-seq" | "wav" | "flac" | "m4a";
 
 export interface FormatInfo {
   id: ExportFormat;
   label: string;
   ext: string;
   mime: string;
-  container: "mp4" | "webm" | "gif" | "webp" | "zip" | "wav";
+  container: "mp4" | "webm" | "gif" | "webp" | "zip" | "wav" | "flac";
   /** WebCodecs codec for the picture ("gif", "webp" and "png" are written by the app); null for sound only. */
   video: "avc" | "hevc" | "av1" | "vp9" | "gif" | "webp" | "png" | null;
   /** Audio codecs in order of preference. */
-  audio: readonly ("aac" | "opus" | "pcm-s24")[];
+  audio: readonly ("aac" | "opus" | "pcm-s24" | "flac")[];
   note: string;
 }
 
@@ -23,6 +23,8 @@ export const FORMATS: readonly FormatInfo[] = [
   { id: "webp", label: "Animated WebP", ext: "webp", mime: "image/webp", container: "webp", video: "webp", audio: [], note: "Silent and looping like a GIF, but full colour and much smaller; up to 24 fps and 1280 pixels on the longer side." },
   { id: "png-seq", label: "PNG sequence (ZIP)", ext: "zip", mime: "application/zip", container: "zip", video: "png", audio: [], note: "Every frame as a lossless PNG with transparency where nothing covers the picture, for compositing or titles in other apps. Large: a few MB per frame." },
   { id: "wav", label: "Sound only, WAV", ext: "wav", mime: "audio/wav", container: "wav", video: null, audio: ["pcm-s24"], note: "Uncompressed 24-bit sound of the mix, for podcasts and music." },
+  { id: "flac", label: "Sound only, FLAC", ext: "flac", mime: "audio/flac", container: "flac", video: null, audio: ["flac"], note: "Lossless 24-bit sound of the mix at about half the size of WAV; for archiving and music." },
+  { id: "m4a", label: "Sound only, M4A (AAC)", ext: "m4a", mime: "audio/mp4", container: "mp4", video: null, audio: ["aac", "opus"], note: "Small compressed sound of the mix that plays everywhere; for podcasts and voice-overs." },
 ];
 
 export function formatInfo(id: ExportFormat): FormatInfo {
@@ -57,6 +59,6 @@ export function outputSize(project: { width: number; height: number }, size: Siz
 
 /** A file name with the format's extension (replacing a known one the user typed). */
 export function withExtension(name: string, format: ExportFormat): string {
-  const base = name.replace(/\.(mp4|webm|gif|webp|zip|wav|mov|m4a)$/i, "");
+  const base = name.replace(/\.(mp4|webm|gif|webp|zip|wav|flac|mov|m4a)$/i, "");
   return `${base}.${formatInfo(format).ext}`;
 }

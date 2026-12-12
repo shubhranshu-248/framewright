@@ -33,6 +33,7 @@ import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
 import { GifWriter, gifPlan } from "./gif";
 import { WebpAnimWriter, webpPlan } from "./webp";
+import { encodeFlac } from "./flac";
 import { ZipWriter, frameName } from "./zip";
 
 /**
@@ -190,6 +191,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   const to = Math.min(end, (first + frames) / fps);
   const fmt = formatInfo(opts.format ?? "mp4-h264");
   if (fmt.container === "gif" || fmt.container === "webp" || fmt.container === "zip") return exportAnimated(fmt.container === "zip" ? "png" : fmt.container, view, source, opts, first, frames, fps);
+  if (fmt.container === "flac") return exportFlac(view, source, opts, from, to, frames);
   const { width, height } = opts.size ?? view;
   let codec: string | null = null;
   if (fmt.video === "avc") {
@@ -228,6 +230,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   let audioCodec: "aac" | "opus" | "pcm-s24" | null = null;
   if (clips.length > 0) {
     for (const c of fmt.audio) {
+      if (c === "flac") continue;
       if (c === "pcm-s24" || (await canEncodeAudio(c, { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: c === "aac" ? 192_000 : 160_000 }))) {
         audioCodec = c;
         break;
@@ -303,6 +306,37 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   } finally {
     for (const w of walkers.values()) void w.it.return();
     compositor?.dispose();
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
+/** The mix of the range as a lossless FLAC file, encoded by the app. */
+async function exportFlac(view: ProjectView, source: ExportSource, opts: ExportOptions, from: number, to: number, frames: number): Promise<ExportResult> {
+  const check = () => {
+    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
+  };
+  const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
+  if (clips.length === 0) throw new Error("there is no sound in this range");
+  const { open, opened } = opener(view, source);
+  try {
+    opts.onProgress?.(0, "Mixing sound");
+    const mixed = await mixAudio(view, clips, to, open, check);
+    const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
+    const loudness = opts.loudness !== undefined ? normalise(part, opts.loudness) : null;
+    check();
+    opts.onProgress?.(0.5, "Encoding FLAC");
+    const channels = Array.from({ length: part.numberOfChannels }, (_, c) => part.getChannelData(c));
+    const blob = encodeFlac(channels, part.sampleRate, 24);
+    if (opts.writable) {
+      const w = (opts.writable as WritableStream<unknown>).getWriter();
+      await w.write({ type: "write", data: new Uint8Array(await blob.arrayBuffer()), position: 0 } as unknown);
+      await w.close();
+    }
+    let usedProxies = 0;
+    for (const p of opened.values()) if ((await p)?.proxy) usedProxies++;
+    opts.onProgress?.(1, "Done");
+    return { blob: opts.writable ? null : blob, frames, seconds: to - from, usedProxies, codec: "none", width: 0, height: 0, audioCodec: "flac", silent: false, loudness };
+  } finally {
     for (const p of opened.values()) void p.then((o) => o?.input.dispose());
   }
 }
