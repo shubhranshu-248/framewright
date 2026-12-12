@@ -36,6 +36,7 @@ export function sourceFrames(clip: ClipView, media: MediaView | undefined, view:
 
 function mediaName(view: ProjectView, clip: ClipView): string {
   if (clip.title) return clip.title.text.split("\n")[0]!.trim() || "Title";
+  if (clip.adjustment) return "Adjustment layer";
   return view.media.find((m) => m.id === clip.media)?.name ?? "Missing media";
 }
 
@@ -172,7 +173,7 @@ export function reelName(name: string): string {
 
 /** Video tracks that have clips, top first, for choosing which one goes in the EDL. */
 export function edlTracks(view: ProjectView): TrackView[] {
-  return view.tracks.filter((t) => t.kind === "video" && t.clips.some((c) => !c.title));
+  return view.tracks.filter((t) => t.kind === "video" && t.clips.some((c) => !c.title && !c.adjustment));
 }
 
 /**
@@ -188,7 +189,7 @@ export function toEdl(view: ProjectView, trackId: string): string {
   const lines = [`TITLE: ${view.name.toUpperCase().slice(0, 70)}`, "FCM: NON-DROP FRAME", ""];
   if (!track) return lines.join("\n");
   let n = 0;
-  const clips = [...track.clips].filter((c) => !c.title).sort((a, b) => a.start - b.start);
+  const clips = [...track.clips].filter((c) => !c.title && !c.adjustment).sort((a, b) => a.start - b.start);
   for (const clip of clips) {
     const media = view.media.find((m) => m.id === clip.media);
     const dur = toFrames(clip.duration, view);

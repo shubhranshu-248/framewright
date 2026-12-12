@@ -790,6 +790,23 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Add an adjustment layer on video track `track`; returns its id.
+    #[wasm_bindgen(js_name = insertAdjustment)]
+    pub fn insert_adjustment(
+        &mut self,
+        track: &str,
+        start: f64,
+        duration: f64,
+    ) -> Result<String, JsError> {
+        self.inner
+            .insert_adjustment(
+                track,
+                flicks(start, "start")?,
+                flicks(duration, "duration")?,
+            )
+            .map_err(err)
+    }
+
     /// Change a title; `style` is JSON {text, size, color, x, y, backdrop}.
     #[wasm_bindgen(js_name = setTitle)]
     pub fn set_title(&mut self, clip: &str, style: &str) -> Result<(), JsError> {
@@ -959,6 +976,8 @@ struct ClipDto<'a> {
     opacity_keys: Vec<LevelKeyDto>,
     volume_keys: Vec<LevelKeyDto>,
     title: Option<TitleDto<'a>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    adjustment: bool,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -1337,6 +1356,7 @@ fn view_json(v: &ProjectView) -> String {
                             outline: t.outline,
                             animation: t.animation.as_str().into(),
                         }),
+                        adjustment: c.adjustment,
                     })
                     .collect(),
             })

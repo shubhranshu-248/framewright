@@ -386,6 +386,20 @@ export class ProjectSession {
     return this.edit(() => this.core.insertTitle(track, at, duration, text));
   }
 
+  /**
+   * Add an adjustment layer at `at` lasting `duration`, placed like a
+   * title: on `trackId` when free there, else the highest video track with
+   * room, else a new video track on top.
+   */
+  addAdjustment(at: Flicks, duration: Flicks, trackId?: string): string {
+    const free = (t: TrackView) =>
+      t.kind === "video" && t.clips.every((c) => at + duration <= c.start || at >= c.start + c.duration);
+    const tracks = this.view().tracks;
+    const chosen = tracks.find((t) => t.id === trackId && free(t)) ?? [...tracks].reverse().find(free);
+    const track = chosen?.id ?? this.addNextTrack("video");
+    return this.edit(() => this.core.insertAdjustment(track, at, duration));
+  }
+
   setTitle(clip: string, style: TitleStyle): void {
     this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
   }

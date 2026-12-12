@@ -36,6 +36,18 @@ export function addTitleAtPlayhead(): void {
   }
 }
 
+/** A 5-second adjustment layer at the playhead, selected for grading. */
+export function addAdjustmentAtPlayhead(): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const id = s.addAdjustment(secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /** Zoom and scroll outlive page switches, like the rest of the edit page. */
 const useViewport = create<Viewport & { set: (vp: Viewport) => void }>((set) => ({
   pxPerSec: 24,
@@ -352,12 +364,12 @@ export function Timeline() {
     const pSpeed = p ? (p.speed ?? 1000) / 1000 : 1;
     if (d.mode === "head") {
       // A title has no source, so it can grow back to zero.
-      let min = d.clip.title ? 0 : s.start - sourceIn / speed; // the media's first frame
+      let min = d.clip.title || d.clip.adjustment ? 0 : s.start - sourceIn / speed; // the media's first frame
       let max = s.end - frame;
       // Rolling into the clip before: it keeps a frame and cannot run past its media.
       if (pSpan) {
         min = Math.max(min, pSpan.start + frame);
-        if (!p!.title && pMedia) max = Math.min(max, pSpan.start + (flicksToSeconds(pMedia.duration) - pIn) / pSpeed);
+        if (!p!.title && !p!.adjustment && pMedia) max = Math.min(max, pSpan.start + (flicksToSeconds(pMedia.duration) - pIn) / pSpeed);
       }
       const start = Math.min(Math.max(edge, min, 0), max);
       return {
@@ -365,12 +377,12 @@ export function Timeline() {
         snap: shift !== 0 && start === edge ? edge : null,
       };
     }
-    let max = d.clip.title ? Infinity : s.start + (mediaLen - sourceIn) / speed; // the media's last frame
+    let max = d.clip.title || d.clip.adjustment ? Infinity : s.start + (mediaLen - sourceIn) / speed; // the media's last frame
     let low = s.start + frame;
     // Rolling into the clip after: it keeps a frame and cannot open before its media.
     if (pSpan) {
       max = Math.min(max, pSpan.end - frame);
-      if (!p!.title) low = Math.max(low, pSpan.start - pIn / pSpeed);
+      if (!p!.title && !p!.adjustment) low = Math.max(low, pSpan.start - pIn / pSpeed);
     }
     const end = Math.max(Math.min(edge, max), low);
     return {
@@ -543,6 +555,15 @@ export function Timeline() {
             onClick={() => addTitleAtPlayhead()}
           >
             +T
+          </button>
+          <button
+            type="button"
+            className="tl__label tl__add"
+            title="Add an adjustment layer at the playhead: its grade and effects apply to every track below"
+            aria-label="Add an adjustment layer at the playhead"
+            onClick={() => addAdjustmentAtPlayhead()}
+          >
+            +Adj
           </button>
           <button
             type="button"

@@ -35,6 +35,12 @@ export interface Layer {
   qualifier?: ClipQualifier | undefined;
   /** Show the qualifier's selection instead of the look (viewer only). */
   highlight?: boolean | undefined;
+  /**
+   * An adjustment layer: `image` is ignored and the picture built so far
+   * (every layer below) is graded, looked and masked in its place (GPU
+   * path only; the 2D path skips it).
+   */
+  adjust?: boolean | undefined;
 }
 
 /**
@@ -338,6 +344,8 @@ fn src_uv(uv: vec2f) -> vec2f {
   let su = src_uv(v.uv);
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
   var f4 = fetch(su);
+  // _a bit 0: an adjustment layer reading the (linear) picture below.
+  if ((p._a & 1u) != 0u) { f4 = vec4f(to_srgb(f4.rgb), f4.a); }
   f4.a = select(0.0, f4.a, inside) * mask(su);
   if (p.k0.w > 0.0) {
     let k = key(f4.rgb);
@@ -597,13 +605,14 @@ class GpuCompositor implements Compositor {
     }).end();
     let src = 0;
     layers.forEach((layer, i) => {
-      const tex = this.layer(i);
-      this.upload(layer.image, tex);
+      // An adjustment layer reads the picture so far instead of an upload.
+      const tex = layer.adjust ? this.acc[src]! : this.layer(i);
+      if (!layer.adjust) this.upload(layer.image, tex);
       const params = this.param(i);
       device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
-      device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend]]));
+      device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend], layer.adjust ? 1 : 0]));
       device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
-      device.queue.writeBuffer(params, 48, transformUniform(layer.transform));
+      device.queue.writeBuffer(params, 48, transformUniform(layer.adjust ? undefined : layer.transform));
       // Curves are baked together with the LUT (at its mix) into one LUT used at full strength.
       const baked = !!(layer.curves || layer.qualifier);
       const lut = baked
@@ -823,6 +832,7 @@ class Canvas2dCompositor implements Compositor {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     for (const l of layers) {
+      if (l.adjust) continue;
       ctx.globalAlpha = l.opacity;
       ctx.globalCompositeOperation = COMPOSITE_OP[l.blend];
       ctx.filter = cssGrade(l.grade);

@@ -102,6 +102,7 @@ export default function ColorPage() {
 }
 
 function nameOf(view: ProjectView | null, clip: ClipView): string {
+  if (clip.adjustment) return "Adjustment layer";
   return view?.media.find((m) => m.id === clip.media)?.name ?? "Clip";
 }
 
@@ -238,7 +239,7 @@ function ClipStrip({ current }: { current: string | null }) {
                     {track} · {timecode(flicksToSeconds(clip.start), view?.fpsNum ?? 30, view?.fpsDen ?? 1)}
                   </span>
                   <span className="clipstrip__name">
-                    {media?.name ?? "Clip"}
+                    {clip.adjustment ? "Adjustment layer" : (media?.name ?? "Clip")}
                     {isNeutral(clip.grade) ? "" : " ●"}
                   </span>
                 </button>

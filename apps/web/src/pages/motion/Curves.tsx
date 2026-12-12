@@ -38,7 +38,7 @@ function findClip(view: ProjectView | null, id: string | null): Found | null {
   for (const t of view.tracks) {
     const clip = t.clips.find((c) => c.id === id);
     if (clip) {
-      const name = clip.title ? `Title: ${clip.title.text}` : (view.media.find((m) => m.id === clip.media)?.name ?? "Clip");
+      const name = clip.title ? `Title: ${clip.title.text}` : clip.adjustment ? "Adjustment layer" : (view.media.find((m) => m.id === clip.media)?.name ?? "Clip");
       return { clip, trackKind: t.kind, trackName: t.name, name };
     }
   }
