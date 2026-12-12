@@ -378,6 +378,17 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.setKeyEase(clip, "opacity", "wobble" as never, S)).toThrow(/easing/);
   });
 
+  it("gives clips their own sound processing", () => {
+    const { s, clip } = withClip();
+    expect(s.view().tracks[0]!.clips[0]!.soundFx).toBeUndefined();
+    s.setClipSoundFx([clip], [-300, 0, 200], { clean: true, limiter: true });
+    expect(s.view().tracks[0]!.clips[0]!.soundFx).toEqual({ eq: [-300, 0, 200], compressor: false, clean: true, deEss: false, reverb: false, limiter: true });
+    expect(() => s.setClipSoundFx(clip, [0, 0, 5000])).toThrow(EditError);
+    s.setClipSoundFx(clip, [0, 0, 0]);
+    expect(s.view().tracks[0]!.clips[0]!.soundFx).toBeUndefined();
+    expect(s.undo()).toBe("Clip sound");
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();

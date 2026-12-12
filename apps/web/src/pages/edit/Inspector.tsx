@@ -20,6 +20,7 @@ import { shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { PanSlider } from "../mix/Pan";
+import { FxPanel } from "../AudioPage";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -289,6 +290,16 @@ export function Inspector() {
         <div className="inspector__row">
           <span>Pan</span>
           <PanSlider value={clip.pan ?? 0} label="Clip pan" onCommit={(p) => tryEdit(() => session()?.setClipPan(clip.id, p))} />
+        </div>
+      ) : null}
+      {hasSound ? (
+        <div className="inspector__row inspector__row--sound">
+          <span title="EQ and processing for this clip only, before the track's own">Clip sound</span>
+          <FxPanel
+            target={{ name: "Clip", ...clip.soundFx }}
+            live={() => undefined}
+            save={(eq, sw) => tryEdit(() => session()?.setClipSoundFx(clip.id, eq, sw))}
+          />
         </div>
       ) : null}
       <div className="inspector__row inspector__row--fades">

@@ -300,6 +300,8 @@ export interface ClipView {
   volumeMb: number;
   /** Stereo position, -100 (left) to 100 (right); absent = centre. */
   pan?: number;
+  /** The clip's own sound processing, before its track's; absent = flat and off. */
+  soundFx?: { eq: [number, number, number]; compressor: boolean; clean: boolean; deEss: boolean; reverb: boolean; limiter: boolean };
   fadeIn: Flicks;
   fadeOut: Flicks;
   /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
@@ -531,6 +533,7 @@ export interface ProjectCore {
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
+  setClipSoundFx(clips: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
   addMixBus(name: string): string;
   setMixBus(bus: string, name: string, millibels: number, muted: boolean): void;
   setMixBusFx(bus: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
