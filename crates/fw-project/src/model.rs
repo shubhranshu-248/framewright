@@ -934,6 +934,27 @@ impl ProjectView {
     }
 }
 
+/// A clip read from another editor's timeline file (see `Project::import_timeline`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportClip {
+    pub media: String,
+    pub start: Flicks,
+    pub source_in: Flicks,
+    pub duration: Flicks,
+    /// Thousandths, 1000 = normal.
+    pub speed: u32,
+    pub reversed: bool,
+    pub dissolve: Flicks,
+}
+
+/// A track read from another editor's timeline file; clips in time order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportTrack {
+    pub kind: TrackKind,
+    pub name: String,
+    pub clips: Vec<ImportClip>,
+}
+
 /// A clip's whole colour look, as kept in the stills gallery: grade, curves,
 /// effects, qualifier and LUT (`lut` empty = none).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

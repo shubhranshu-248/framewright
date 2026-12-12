@@ -918,6 +918,51 @@ impl WasmProject {
     /// step; returns the track id. `cues` is JSON
     /// `[{"start": flicks, "duration": flicks, "text": "..."}]` and `style`
     /// is a title style JSON (its text is ignored).
+    /// Another editor's timeline as JSON `{"tracks": [{"kind", "name",
+    /// "clips": [{"media", "start", "sourceIn", "duration", "speed",
+    /// "reversed", "dissolve"}]}], "markers": [{"at", "name"}]}` (times in
+    /// flicks), added as new tracks in one undo step. Returns their ids.
+    #[wasm_bindgen(js_name = importTimeline)]
+    pub fn import_timeline(&mut self, json: &str) -> Result<Vec<String>, JsError> {
+        let d: TimelineDto =
+            serde_json::from_str(json).map_err(|e| JsError::new(&format!("timeline: {e}")))?;
+        let tracks: Vec<fw_project::ImportTrack> = d
+            .tracks
+            .into_iter()
+            .map(|t| {
+                let kind = match t.kind.as_str() {
+                    "video" => TrackKind::Video,
+                    "audio" => TrackKind::Audio,
+                    _ => return Err(JsError::new("track kind must be \"video\" or \"audio\"")),
+                };
+                let clips = t
+                    .clips
+                    .into_iter()
+                    .map(|c| fw_project::ImportClip {
+                        media: c.media,
+                        start: Flicks(c.start),
+                        source_in: Flicks(c.source_in),
+                        duration: Flicks(c.duration),
+                        speed: c.speed,
+                        reversed: c.reversed,
+                        dissolve: Flicks(c.dissolve),
+                    })
+                    .collect();
+                Ok(fw_project::ImportTrack {
+                    kind,
+                    name: t.name,
+                    clips,
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let markers: Vec<(Flicks, String)> = d
+            .markers
+            .into_iter()
+            .map(|m| (Flicks(m.at), m.name))
+            .collect();
+        self.inner.import_timeline(&tracks, &markers).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = importSubtitles)]
     pub fn import_subtitles(
         &mut self,
@@ -1396,6 +1441,45 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         outline: t.outline,
         animation: t.animation.into_owned(),
     })
+}
+
+#[derive(serde::Deserialize)]
+struct TimelineDto {
+    tracks: Vec<ImportTrackDto>,
+    #[serde(default)]
+    markers: Vec<ImportMarkerDto>,
+}
+
+#[derive(serde::Deserialize)]
+struct ImportTrackDto {
+    kind: String,
+    name: String,
+    clips: Vec<ImportClipDto>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportClipDto {
+    media: String,
+    start: i64,
+    source_in: i64,
+    duration: i64,
+    #[serde(default = "normal_speed")]
+    speed: u32,
+    #[serde(default)]
+    reversed: bool,
+    #[serde(default)]
+    dissolve: i64,
+}
+
+fn normal_speed() -> u32 {
+    1000
+}
+
+#[derive(serde::Deserialize)]
+struct ImportMarkerDto {
+    at: i64,
+    name: String,
 }
 
 #[derive(serde::Deserialize)]
