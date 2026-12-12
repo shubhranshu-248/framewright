@@ -520,6 +520,7 @@ export interface ProjectCore {
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipPan(clips: string, pan: number): void;
+  setTransitions(items: string): void;
   setClipVolumes(items: string, label: string): void;
   setClipLabel(clips: string, label: string): void;
   pasteAttributes(from: string, to: string, attributes: string): void;

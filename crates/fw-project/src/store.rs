@@ -1929,6 +1929,32 @@ impl Project {
         Ok(())
     }
 
+    /// Set many transitions at once (clip, length, look from
+    /// `DISSOLVE_KINDS`), in one undo step; nothing changes if any is
+    /// invalid.
+    pub fn set_transitions(&mut self, items: &[(String, Flicks, String)]) -> Result<()> {
+        let view = self.view();
+        let mut maps = Vec::with_capacity(items.len());
+        for (clip, length, kind) in items {
+            let (_, c) = view
+                .clip(clip)
+                .ok_or_else(|| ProjectError::UnknownClip(clip.clone()))?;
+            if *length < Flicks::ZERO
+                || *length > c.duration
+                || !DISSOLVE_KINDS.contains(&kind.as_str())
+            {
+                return Err(ProjectError::InvalidDissolve);
+            }
+            maps.push((self.clip_map(clip)?, *length, kind.as_str()));
+        }
+        for (m, length, kind) in maps {
+            m.insert("dissolve", length.raw()).map_err(corrupt)?;
+            m.insert("dissolve_kind", kind).map_err(corrupt)?;
+        }
+        self.commit("Transitions");
+        Ok(())
+    }
+
     /// Choose how a clip's transition looks: one of `DISSOLVE_KINDS`.
     pub fn set_dissolve_kind(&mut self, clip: &str, kind: &str) -> Result<()> {
         if !DISSOLVE_KINDS.contains(&kind) {
