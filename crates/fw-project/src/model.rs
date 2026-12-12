@@ -307,6 +307,19 @@ pub struct Grade {
     pub gamma: i32,
     /// Scales the whites, 0..=4000; 1000 is unchanged.
     pub gain: i32,
+    /// Shifts every level by the same amount, -500..=500.
+    pub offset: i32,
+    /// Colour wheels: where each wheel's puck sits on its disc, x then y,
+    /// -1000..=1000 each. Red is at 0 degrees, green at 120, blue at 240;
+    /// the centre changes nothing.
+    pub lift_x: i32,
+    pub lift_y: i32,
+    pub gamma_x: i32,
+    pub gamma_y: i32,
+    pub gain_x: i32,
+    pub gain_y: i32,
+    pub offset_x: i32,
+    pub offset_y: i32,
 }
 
 impl Default for Grade {
@@ -320,6 +333,15 @@ impl Default for Grade {
             lift: 0,
             gamma: 1000,
             gain: 1000,
+            offset: 0,
+            lift_x: 0,
+            lift_y: 0,
+            gamma_x: 0,
+            gamma_y: 0,
+            gain_x: 0,
+            gain_y: 0,
+            offset_x: 0,
+            offset_y: 0,
         }
     }
 }
@@ -327,7 +349,7 @@ impl Default for Grade {
 impl Grade {
     /// Allowed range of each field, in declaration order, with its key in
     /// the document.
-    pub const FIELDS: [(&'static str, i32, i32); 8] = [
+    pub const FIELDS: [(&'static str, i32, i32); 17] = [
         ("grade_exposure", -4000, 4000),
         ("grade_contrast", 0, 2000),
         ("grade_saturation", 0, 2000),
@@ -336,9 +358,18 @@ impl Grade {
         ("grade_lift", -500, 500),
         ("grade_gamma", 200, 5000),
         ("grade_gain", 0, 4000),
+        ("grade_offset", -500, 500),
+        ("grade_lift_x", -1000, 1000),
+        ("grade_lift_y", -1000, 1000),
+        ("grade_gamma_x", -1000, 1000),
+        ("grade_gamma_y", -1000, 1000),
+        ("grade_gain_x", -1000, 1000),
+        ("grade_gain_y", -1000, 1000),
+        ("grade_offset_x", -1000, 1000),
+        ("grade_offset_y", -1000, 1000),
     ];
 
-    pub fn values(&self) -> [i32; 8] {
+    pub fn values(&self) -> [i32; 17] {
         [
             self.exposure,
             self.contrast,
@@ -348,10 +379,19 @@ impl Grade {
             self.lift,
             self.gamma,
             self.gain,
+            self.offset,
+            self.lift_x,
+            self.lift_y,
+            self.gamma_x,
+            self.gamma_y,
+            self.gain_x,
+            self.gain_y,
+            self.offset_x,
+            self.offset_y,
         ]
     }
 
-    pub fn from_values(v: [i32; 8]) -> Self {
+    pub fn from_values(v: [i32; 17]) -> Self {
         Self {
             exposure: v[0],
             contrast: v[1],
@@ -361,6 +401,15 @@ impl Grade {
             lift: v[5],
             gamma: v[6],
             gain: v[7],
+            offset: v[8],
+            lift_x: v[9],
+            lift_y: v[10],
+            gamma_x: v[11],
+            gamma_y: v[12],
+            gain_x: v[13],
+            gain_y: v[14],
+            offset_x: v[15],
+            offset_y: v[16],
         }
     }
 

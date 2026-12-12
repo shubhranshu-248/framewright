@@ -1208,6 +1208,7 @@ impl From<TransformDto> for fw_project::Transform {
 }
 
 #[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct GradeDto {
     exposure: i32,
     contrast: i32,
@@ -1217,6 +1218,24 @@ struct GradeDto {
     lift: i32,
     gamma: i32,
     gain: i32,
+    #[serde(default)]
+    offset: i32,
+    #[serde(default)]
+    lift_x: i32,
+    #[serde(default)]
+    lift_y: i32,
+    #[serde(default)]
+    gamma_x: i32,
+    #[serde(default)]
+    gamma_y: i32,
+    #[serde(default)]
+    gain_x: i32,
+    #[serde(default)]
+    gain_y: i32,
+    #[serde(default)]
+    offset_x: i32,
+    #[serde(default)]
+    offset_y: i32,
 }
 
 impl From<fw_project::Grade> for GradeDto {
@@ -1230,6 +1249,15 @@ impl From<fw_project::Grade> for GradeDto {
             lift: g.lift,
             gamma: g.gamma,
             gain: g.gain,
+            offset: g.offset,
+            lift_x: g.lift_x,
+            lift_y: g.lift_y,
+            gamma_x: g.gamma_x,
+            gamma_y: g.gamma_y,
+            gain_x: g.gain_x,
+            gain_y: g.gain_y,
+            offset_x: g.offset_x,
+            offset_y: g.offset_y,
         }
     }
 }
@@ -1245,6 +1273,15 @@ impl From<GradeDto> for fw_project::Grade {
             lift: g.lift,
             gamma: g.gamma,
             gain: g.gain,
+            offset: g.offset,
+            lift_x: g.lift_x,
+            lift_y: g.lift_y,
+            gamma_x: g.gamma_x,
+            gamma_y: g.gamma_y,
+            gain_x: g.gain_x,
+            gain_y: g.gain_y,
+            offset_x: g.offset_x,
+            offset_y: g.offset_y,
         }
     }
 }
