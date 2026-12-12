@@ -57,6 +57,9 @@ describe("ProjectSession over the real engine", () => {
     s.setTitle(t, { text: "Glow", size: 120, color: "#ffffff", x: 500, y: 500, backdrop: false, color2: "#f0a63a", outlineColor: "#5fb4d6", shadow: 20, animation: "letters" });
     expect(s.view().tracks.flatMap((x) => x.clips).find((c) => c.id === t)!.title).toMatchObject({ color2: "#f0a63a", outlineColor: "#5fb4d6", shadow: 20, animation: "letters" });
     expect(() => s.setTitle(t, { text: "x", size: 96, color: "#ffffff", x: 0, y: 0, backdrop: false, shadow: 300 })).toThrow(EditError);
+    s.setTitle(t, { text: "Ring", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, path: "circle", bend: -20 });
+    expect(s.view().tracks.flatMap((x) => x.clips).find((c) => c.id === t)!.title).toMatchObject({ path: "circle", bend: -20 });
+    expect(() => s.setTitle(t, { text: "x", size: 96, color: "#ffffff", x: 0, y: 0, backdrop: false, bend: 500 })).toThrow(EditError);
   });
 
   it("imports subtitle cues onto a new top track in one undo step", () => {

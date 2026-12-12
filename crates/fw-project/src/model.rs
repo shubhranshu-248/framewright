@@ -242,6 +242,12 @@ pub struct TitleStyle {
     pub outline_color: String,
     /// Drop shadow strength under text without a backdrop, 0 (none) to 100.
     pub shadow: u16,
+    /// The line the text sits on: "none" (straight), "arc", "wave" or
+    /// "circle" (round a ring centred on the title's position).
+    pub path: String,
+    /// How strongly the path bends, -100 to 100; for an arc, positive
+    /// bulges up and negative sags like a smile.
+    pub bend: i16,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -275,6 +281,7 @@ impl TitleStyle {
     ];
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
+    pub const PATHS: [&'static str; 4] = ["none", "arc", "wave", "circle"];
 }
 
 impl Default for TitleStyle {
@@ -294,6 +301,8 @@ impl Default for TitleStyle {
             color2: String::new(),
             outline_color: "#000000".into(),
             shadow: Self::SHADOW_DEFAULT,
+            path: "none".into(),
+            bend: 0,
         }
     }
 }

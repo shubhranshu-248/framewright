@@ -3202,6 +3202,8 @@ fn title_ok(style: &TitleStyle) -> bool {
         && (style.color2.is_empty() || is_hex(&style.color2))
         && is_hex(&style.outline_color)
         && style.shadow <= 100
+        && TitleStyle::PATHS.contains(&style.path.as_str())
+        && (-100..=100).contains(&style.bend)
         && TitleStyle::FONTS.contains(&style.font.as_str())
         && TitleStyle::ALIGNS.contains(&style.align.as_str())
         && (300..=900).contains(&style.weight)
@@ -3234,6 +3236,8 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
         .map_err(corrupt)?;
     m.insert("title_shadow", i64::from(t.shadow))
         .map_err(corrupt)?;
+    m.insert("title_path", t.path.as_str()).map_err(corrupt)?;
+    m.insert("title_bend", i64::from(t.bend)).map_err(corrupt)?;
     Ok(())
 }
 
@@ -3428,6 +3432,14 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => d.outline_color,
         },
         shadow: num("title_shadow", d.shadow, 100),
+        path: match get_str(c, "title_path") {
+            p if TitleStyle::PATHS.contains(&p.as_str()) => p,
+            _ => d.path,
+        },
+        bend: match c.get("title_bend") {
+            Some(LoroValue::I64(v)) => (*v).clamp(-100, 100) as i16,
+            _ => 0,
+        },
     })
 }
 

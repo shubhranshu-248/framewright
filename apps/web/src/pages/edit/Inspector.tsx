@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitlePath, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -459,6 +459,31 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <span>Shadow</span>
           <input type="range" min={0} max={100} step={5} aria-label="Shadow" value={shadowOf(style)} onChange={(e) => commit({ shadow: Number(e.target.value) })} />
           <output className="timecode">{shadowOf(style)}%</output>
+        </label>
+      ) : null}
+      <label className="inspector__row">
+        <span>Path</span>
+        <select
+          value={style.path ?? "none"}
+          aria-label="Text path"
+          title="The line the text sits on"
+          onChange={(e) => {
+            const path = e.target.value as TitlePath;
+            // A ring is as tall as it is wide: start it in the middle of the frame.
+            commit({ path, bend: path === "none" || path === "circle" ? 0 : style.bend || 50, ...(path === "circle" ? { x: 500, y: 500 } : {}) });
+          }}
+        >
+          <option value="none">Straight</option>
+          <option value="arc">Arc</option>
+          <option value="wave">Wave</option>
+          <option value="circle">Circle</option>
+        </select>
+      </label>
+      {style.path && style.path !== "none" ? (
+        <label className="inspector__row" title={style.path === "circle" ? "Turns the ring" : style.path === "arc" ? "Up bulges, down sags like a smile" : "Height of the wave"}>
+          <span>{style.path === "circle" ? "Turn" : "Bend"}</span>
+          <input type="range" min={-100} max={100} step={5} aria-label="Bend" value={style.bend ?? 0} onChange={(e) => commit({ bend: Number(e.target.value) })} />
+          <output className="timecode">{style.bend ?? 0}</output>
         </label>
       ) : null}
       <label className="inspector__row">

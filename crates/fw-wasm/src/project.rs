@@ -1586,6 +1586,8 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         color2: t.color2.into_owned(),
         outline_color: t.outline_color.into_owned(),
         shadow: t.shadow,
+        path: t.path.into_owned(),
+        bend: t.bend,
     })
 }
 
@@ -1662,6 +1664,14 @@ struct TitleDto<'a> {
     outline_color: std::borrow::Cow<'a, str>,
     #[serde(default = "default_shadow")]
     shadow: u16,
+    #[serde(borrow, default = "default_path")]
+    path: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    bend: i16,
+}
+
+fn default_path() -> std::borrow::Cow<'static, str> {
+    "none".into()
 }
 
 fn default_outline_color() -> std::borrow::Cow<'static, str> {
@@ -1827,6 +1837,8 @@ fn view_json(v: &ProjectView) -> String {
                             color2: t.color2.as_str().into(),
                             outline_color: t.outline_color.as_str().into(),
                             shadow: t.shadow,
+                            path: t.path.as_str().into(),
+                            bend: t.bend,
                         }),
                         adjustment: c.adjustment,
                         mask_path: c
