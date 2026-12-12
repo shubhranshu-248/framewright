@@ -449,6 +449,16 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Clip colour");
   });
 
+  it("sets several clip volumes in one step", () => {
+    const { s, clip, media } = withClip();
+    const second = s.appendToTimeline(media);
+    s.setClipVolumes([{ clip, mb: -300 }, { clip: second, mb: 450 }], "Normalise loudness");
+    expect(s.view().tracks[0]!.clips.map((c) => c.volumeMb)).toEqual([-300, 450]);
+    expect(() => s.setClipVolumes([{ clip, mb: 99999 }], "x")).toThrow(EditError);
+    expect(s.undo()).toBe("Normalise loudness");
+    expect(s.view().tracks[0]!.clips.map((c) => c.volumeMb)).toEqual([0, 0]);
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();
