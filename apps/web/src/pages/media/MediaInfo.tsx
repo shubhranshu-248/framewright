@@ -9,6 +9,7 @@ import { useSelection } from "../../state/selection";
 import { useSource } from "../../state/source";
 import { useView } from "../../state/view";
 import { MediaMetaEditor } from "./MediaMetaEditor";
+import { ReplaceMedia, replaceChoices } from "./ReplaceMedia";
 import { tagBinKey, useBinPick } from "../../state/bins";
 
 /** Details of the media open in the clip viewer: name, streams, file state and where it is used. */
@@ -103,6 +104,24 @@ export function MediaInfo() {
           ))}
         </ul>
       )}
+      {uses.length > 0 ? (
+        <label className="inspector__row">
+          <span>Swap</span>
+          <ReplaceMedia
+            choices={replaceChoices(view.media, media.hasVideo ? "video" : "audio", media.id)}
+            label="Replace everywhere with"
+            title="Swap this media for another in every clip that uses it, keeping their places, looks and keyframes (one undo step). Use it to fill a template's placeholders."
+            onPick={(id) =>
+              tryEdit(() => {
+                const n = session()?.replaceMedia(media.id, id) ?? 0;
+                const to = view.media.find((m) => m.id === id)?.name ?? "it";
+                useProject.setState({ notice: `Replaced ${media.name} with ${to} in ${n} clip${n === 1 ? "" : "s"}` });
+                useSource.getState().show(id);
+              })
+            }
+          />
+        </label>
+      ) : null}
       <div className="grade__actions">
         <button
           type="button"

@@ -165,6 +165,33 @@ impl WasmProject {
     }
 
     /// Save a media pool search as a smart bin; returns its id.
+    /// Swap the media every clip of `old` uses for `new`, as one undo step;
+    /// returns how many clips changed.
+    #[wasm_bindgen(js_name = replaceMedia)]
+    pub fn replace_media(&mut self, old: &str, new: &str) -> Result<u32, JsError> {
+        self.inner
+            .replace_media(old, new)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
+    /// Swap the media of the clips in `clips` (a JSON array of ids) for
+    /// `media`, as one undo step named `label`; returns how many changed.
+    #[wasm_bindgen(js_name = replaceClipMedia)]
+    pub fn replace_clip_media(
+        &mut self,
+        clips: &str,
+        media: &str,
+        label: &str,
+    ) -> Result<u32, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        self.inner
+            .replace_clip_media(&ids, media, label)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = addBin)]
     pub fn add_bin(&mut self, name: &str, query: &str) -> Result<String, JsError> {
         self.inner.add_bin(name, query).map_err(err)
@@ -1618,6 +1645,8 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         shape_stroke: t.shape_stroke,
         shape_stroke_color: t.shape_stroke_color.into_owned(),
         radius: t.radius,
+        path: t.path.into_owned(),
+        bend: t.bend,
     })
 }
 
@@ -1713,6 +1742,10 @@ struct TitleDto<'a> {
     shape_stroke_color: std::borrow::Cow<'a, str>,
     #[serde(default)]
     radius: u16,
+    #[serde(borrow, default = "default_path")]
+    path: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    bend: i16,
 }
 
 fn default_shape() -> std::borrow::Cow<'static, str> {
@@ -1733,6 +1766,10 @@ fn default_shape_fill() -> std::borrow::Cow<'static, str> {
 
 fn default_shape_stroke_color() -> std::borrow::Cow<'static, str> {
     "#ffffff".into()
+}
+
+fn default_path() -> std::borrow::Cow<'static, str> {
+    "none".into()
 }
 
 fn default_outline_color() -> std::borrow::Cow<'static, str> {
@@ -1905,6 +1942,8 @@ fn view_json(v: &ProjectView) -> String {
                             shape_stroke: t.shape_stroke,
                             shape_stroke_color: t.shape_stroke_color.as_str().into(),
                             radius: t.radius,
+                            path: t.path.as_str().into(),
+                            bend: t.bend,
                         }),
                         adjustment: c.adjustment,
                         mask_path: c

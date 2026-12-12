@@ -303,6 +303,16 @@ export class ProjectSession {
   }
 
   /** Save a media pool search as a smart bin; returns its id. */
+  /** Swap the media every clip of `old` uses for `media` (one undo step); returns how many clips changed. */
+  replaceMedia(old: string, media: string): number {
+    return this.edit(() => this.core.replaceMedia(old, media));
+  }
+
+  /** Swap the media of `clips` for `media`, as one undo step named `label`; returns how many changed. */
+  replaceClipMedia(clips: string[], media: string, label = "Replace clip"): number {
+    return this.edit(() => this.core.replaceClipMedia(JSON.stringify(clips), media, label));
+  }
+
   addBin(name: string, query: string): string {
     return this.edit(() => this.core.addBin(name, query));
   }

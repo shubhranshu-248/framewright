@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -10,6 +10,7 @@ import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { SHAPE_NAMES } from "../../player/shapes";
+import { ReplaceMedia, replaceChoices } from "../media/ReplaceMedia";
 import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
@@ -114,6 +115,29 @@ export function Inspector() {
           <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p>
           <SyncButton />
         </>
+      ) : null}
+      {!clip.title && !clip.adjustment && view ? (
+        <label className="inspector__row">
+          <span>Media</span>
+          <ReplaceMedia
+            choices={replaceChoices(view.media, found.trackKind === "audio" ? "audio" : "video", clip.media)}
+            label="Replace clip media with"
+            title={`Swap the media of ${count > 1 ? "the selected clips" : "this clip"}, keeping place, look, effects and keyframes (one undo step)`}
+            onPick={(id) =>
+              tryEdit(() => {
+                // Selected clips of the same kind as this one; titles and adjustment layers have no media.
+                const pick = new Set(useSelection.getState().clips);
+                const ids = view.tracks
+                  .filter((t) => t.kind === found.trackKind)
+                  .flatMap((t) => t.clips)
+                  .filter((c) => (pick.has(c.id) || c.id === clip.id) && !c.title && !c.adjustment)
+                  .map((c) => c.id);
+                const n = session()?.replaceClipMedia(ids, id) ?? 0;
+                useProject.setState({ notice: `Replaced the media of ${n} clip${n === 1 ? "" : "s"}` });
+              })
+            }
+          />
+        </label>
       ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {isVideo ? (
@@ -464,6 +488,31 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         </label>
       ) : null}
       <ShapeControls style={style} commit={commit} />
+      <label className="inspector__row">
+        <span>Path</span>
+        <select
+          value={style.path ?? "none"}
+          aria-label="Text path"
+          title="The line the text sits on"
+          onChange={(e) => {
+            const path = e.target.value as TitlePath;
+            // A ring is as tall as it is wide: start it in the middle of the frame.
+            commit({ path, bend: path === "none" || path === "circle" ? 0 : style.bend || 50, ...(path === "circle" ? { x: 500, y: 500 } : {}) });
+          }}
+        >
+          <option value="none">Straight</option>
+          <option value="arc">Arc</option>
+          <option value="wave">Wave</option>
+          <option value="circle">Circle</option>
+        </select>
+      </label>
+      {style.path && style.path !== "none" ? (
+        <label className="inspector__row" title={style.path === "circle" ? "Turns the ring" : style.path === "arc" ? "Up bulges, down sags like a smile" : "Height of the wave"}>
+          <span>{style.path === "circle" ? "Turn" : "Bend"}</span>
+          <input type="range" min={-100} max={100} step={5} aria-label="Bend" value={style.bend ?? 0} onChange={(e) => commit({ bend: Number(e.target.value) })} />
+          <output className="timecode">{style.bend ?? 0}</output>
+        </label>
+      ) : null}
       <label className="inspector__row">
         <span>Animate</span>
         <select value={style.animation ?? "none"} onChange={(e) => commit({ animation: e.target.value as TitleAnimation })}>

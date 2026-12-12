@@ -256,6 +256,12 @@ pub struct TitleStyle {
     pub shape_stroke_color: String,
     /// Corner rounding of a rectangle, 0 (square) to 100 (fully round ends).
     pub radius: u16,
+    /// The line the text sits on: "none" (straight), "arc", "wave" or
+    /// "circle" (round a ring centred on the title's position).
+    pub path: String,
+    /// How strongly the path bends, -100 to 100; for an arc, positive
+    /// bulges up and negative sags like a smile.
+    pub bend: i16,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -290,6 +296,7 @@ impl TitleStyle {
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
     pub const SHAPES: [&'static str; 5] = ["none", "rect", "ellipse", "line", "arrow"];
+    pub const PATHS: [&'static str; 4] = ["none", "arc", "wave", "circle"];
 }
 
 impl Default for TitleStyle {
@@ -316,6 +323,8 @@ impl Default for TitleStyle {
             shape_stroke: 0,
             shape_stroke_color: "#ffffff".into(),
             radius: 0,
+            path: "none".into(),
+            bend: 0,
         }
     }
 }
