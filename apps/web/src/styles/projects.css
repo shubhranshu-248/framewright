@@ -1,0 +1,11 @@
+.projects { width: min(560px, 92vw); }
+.projects__actions { display: flex; gap: var(--fw-space-2); margin: var(--fw-space-3) 0 var(--fw-space-1); }
+.projects__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 32vh; overflow-y: auto; }
+.projects__item { display: flex; align-items: center; gap: 4px; }
+.projects__open { flex: 1; display: flex; justify-content: space-between; gap: var(--fw-space-2); padding: 6px 8px; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--fw-text); font: inherit; text-align: left; cursor: pointer; }
+.projects__open:hover:not(:disabled) { border-color: var(--fw-border); background: var(--fw-surface, rgba(255, 255, 255, 0.03)); }
+.projects__open:disabled { cursor: default; }
+.projects__item--open .projects__open { border-color: var(--fw-accent); }
+.projects__hint { font-size: var(--fw-size-xs); margin: 0; }
+.projects__save { display: flex; gap: var(--fw-space-2); margin-top: var(--fw-space-2); }
+.projects__save input { flex: 1; min-width: 0; height: 28px; padding: 0 var(--fw-space-2); background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
