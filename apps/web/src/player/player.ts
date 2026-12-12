@@ -1,6 +1,6 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
 import { onPictureLoaded } from "./pictures";
-import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
+import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
@@ -281,14 +281,27 @@ export class Player {
     if (!this.playing) void this.drawStill();
   }
 
+  private qualifierPreview: { clipId: string; qualifier: ClipQualifier | null; highlight: boolean } | null = null;
+
+  /**
+   * Show a clip with a qualifier that is not saved yet, or (highlight) show
+   * what the qualifier picks; null goes back to the project's own values.
+   */
+  previewQualifier(clipId: string | null, qualifier: ClipQualifier | null, highlight = false): void {
+    this.qualifierPreview = clipId ? { clipId, qualifier, highlight } : null;
+    if (!this.playing) void this.drawStill();
+  }
+
   private layersAt(view: ProjectView, t: number): LayerHit[] {
     const hits = videoLayersAt(view, t);
     const g = this.gradePreview;
     const tf = this.transformPreview;
+    const q = this.qualifierPreview;
     return hits.map((h) => ({
       ...h,
       ...(g && h.clipId === g.clipId ? { grade: g.grade } : {}),
       ...(tf && h.clipId === tf.clipId ? { transform: tf.transform } : {}),
+      ...(q && h.clipId === q.clipId ? { qualifier: q.qualifier ?? undefined, highlight: q.highlight && !!q.qualifier } : {}),
     }));
   }
 
@@ -372,7 +385,7 @@ export class Player {
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
       const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
-      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, effects: h.effects, mask: h.mask, curves: h.curves });
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, effects: h.effects, mask: h.mask, curves: h.curves, qualifier: h.qualifier, highlight: h.highlight });
     });
     this.compose(layers);
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !isDrawn(hits[i]!)) });
@@ -391,7 +404,7 @@ export class Player {
     for (const hit of hits) {
       if (isDrawn(hit)) {
         const image = drawnImage(hit, this.canvas.width, this.canvas.height);
-        if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask, curves: hit.curves });
+        if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
         continue;
       }
       const s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
@@ -407,7 +420,7 @@ export class Player {
         s.shown = next;
         changed = true;
       }
-      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask, curves: hit.curves });
+      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       this.pump(s);
     }
     if (changed || layers.length === 0) {

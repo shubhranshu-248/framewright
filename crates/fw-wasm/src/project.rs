@@ -5,8 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, Flicks, MediaInfo, Project,
-    ProjectSettings, ProjectView, TrackKind, TrimEdge,
+    BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Flicks, MediaInfo,
+    Project, ProjectSettings, ProjectView, TrackKind, TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -365,6 +365,27 @@ impl WasmProject {
             blue: dto.blue,
         };
         self.inner.set_clip_curves(clip, &curves).map_err(err)
+    }
+
+    /// HSL qualifier as JSON (`QualifierDto` fields, camelCase), or `null`
+    /// to take it off.
+    #[wasm_bindgen(js_name = setClipQualifier)]
+    pub fn set_clip_qualifier(&mut self, clip: &str, json: &str) -> Result<(), JsError> {
+        let dto: Option<QualifierDto> =
+            serde_json::from_str(json).map_err(|e| JsError::new(&format!("qualifier: {e}")))?;
+        let q = dto.map(|d| ClipQualifier {
+            hue: d.hue,
+            hue_width: d.hue_width,
+            sat_min: d.sat_min,
+            sat_max: d.sat_max,
+            luma_min: d.luma_min,
+            luma_max: d.luma_max,
+            soft: d.soft,
+            hue_shift: d.hue_shift,
+            sat: d.sat,
+            luma: d.luma,
+        });
+        self.inner.set_clip_qualifier(clip, q).map_err(err)
     }
 
     /// Shape mask: centre and size in thousandths of the picture, feather
@@ -912,6 +933,7 @@ struct ClipDto<'a> {
     key: Option<KeyerDto>,
     mask: Option<MaskDto>,
     curves: CurvesDto,
+    qualifier: Option<QualifierDto>,
     effects: EffectsDto,
     transform_keys: Vec<KeyDto>,
     opacity_keys: Vec<LevelKeyDto>,
@@ -965,6 +987,21 @@ struct CurvesDto {
     red: Vec<(u16, u16)>,
     green: Vec<(u16, u16)>,
     blue: Vec<(u16, u16)>,
+}
+
+#[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QualifierDto {
+    hue: u16,
+    hue_width: u16,
+    sat_min: u16,
+    sat_max: u16,
+    luma_min: u16,
+    luma_max: u16,
+    soft: u16,
+    hue_shift: i16,
+    sat: u16,
+    luma: i16,
 }
 
 #[derive(Serialize)]
@@ -1224,6 +1261,18 @@ fn view_json(v: &ProjectView) -> String {
                             green: c.curves.green.clone(),
                             blue: c.curves.blue.clone(),
                         },
+                        qualifier: c.qualifier.map(|q| QualifierDto {
+                            hue: q.hue,
+                            hue_width: q.hue_width,
+                            sat_min: q.sat_min,
+                            sat_max: q.sat_max,
+                            luma_min: q.luma_min,
+                            luma_max: q.luma_max,
+                            soft: q.soft,
+                            hue_shift: q.hue_shift,
+                            sat: q.sat,
+                            luma: q.luma,
+                        }),
                         mask: c.mask.map(|k| MaskDto {
                             shape: if k.ellipse { "ellipse" } else { "rect" },
                             x: k.x,

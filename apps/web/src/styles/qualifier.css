@@ -1,0 +1,40 @@
+/* HSL qualifier on the Color page. */
+.qualifier__hues {
+  flex-wrap: wrap;
+}
+.qualifier__swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.qualifier__sub {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fw-text-muted);
+}
+.inspector__row input[type="range"].qualifier__hue {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%));
+}
+.qualifier__hue::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fw-text);
+  border: 2px solid var(--fw-bg);
+}
+.qualifier__hue::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fw-text);
+  border: 2px solid var(--fw-bg);
+}

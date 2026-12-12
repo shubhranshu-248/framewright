@@ -6,11 +6,11 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipView, DISSOLVE_KINDS,
-    EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo,
-    OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
-    TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
-    VOLUME_MIN_MB,
+    BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
+    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS,
+    MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN,
+    SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -70,6 +70,10 @@ pub enum ProjectError {
     InvalidMask,
     #[error("each curve needs 2 to 16 points from 0 to 1000, inputs rising")]
     InvalidCurves,
+    #[error(
+        "a qualifier needs a hue 0 to 359, a width 1 to 180, ranges from 0 to 1000 and adjustments in range"
+    )]
+    InvalidQualifier,
     #[error("effect amounts must be from 0 to 1000")]
     InvalidEffect,
     #[error("unknown LUT {0}")]
@@ -320,6 +324,21 @@ impl Project {
         let m = self.clip_map(clip)?;
         write_curves(&m, curves)?;
         self.commit("Curves");
+        Ok(())
+    }
+
+    /// Set a clip's HSL qualifier and its correction (`None` takes it off).
+    pub fn set_clip_qualifier(&mut self, clip: &str, q: Option<ClipQualifier>) -> Result<()> {
+        if q.is_some_and(|q| !q.is_valid()) {
+            return Err(ProjectError::InvalidQualifier);
+        }
+        let m = self.clip_map(clip)?;
+        write_qualifier(&m, q)?;
+        self.commit(if q.is_some() {
+            "Qualifier"
+        } else {
+            "Remove qualifier"
+        });
         Ok(())
     }
 
@@ -1924,6 +1943,9 @@ impl Project {
         if !c.curves.is_identity() {
             write_curves(&m, &c.curves)?;
         }
+        if c.qualifier.is_some() {
+            write_qualifier(&m, c.qualifier)?;
+        }
         if c.effects != ClipEffects::default() {
             write_effects(&m, c.effects)?;
         }
@@ -2274,6 +2296,10 @@ impl Project {
                     key: read_key(&c),
                     mask: read_mask(&c),
                     curves: read_curves(&c),
+                    qualifier: c.get("qual").and_then(|v| match v {
+                        LoroValue::String(t) => ClipQualifier::from_text(t),
+                        _ => None,
+                    }),
                     effects: ClipEffects {
                         blur: read_amount(&c, "fx_blur"),
                         sharpen: read_amount(&c, "fx_sharp"),
@@ -2736,6 +2762,20 @@ const MASK_FIELDS: [&str; 7] = [
     "mask_feather",
     "mask_invert",
 ];
+
+fn write_qualifier(m: &LoroMap, q: Option<ClipQualifier>) -> Result<()> {
+    match q {
+        Some(q) => {
+            m.insert("qual", q.to_text().as_str()).map_err(corrupt)?;
+        }
+        None => {
+            if m.get("qual").is_some() {
+                m.delete("qual").map_err(corrupt)?;
+            }
+        }
+    }
+    Ok(())
+}
 
 fn write_mask(m: &LoroMap, mask: Option<ClipMask>) -> Result<()> {
     match mask {

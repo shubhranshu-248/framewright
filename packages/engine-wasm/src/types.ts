@@ -231,6 +231,8 @@ export interface ClipView {
   mask?: ClipMask;
   /** Tone curves; straight when never set. Older views may omit it. */
   curves?: ClipCurves;
+  /** HSL qualifier with its correction, when set. Older views may omit it. */
+  qualifier?: ClipQualifier | null;
   /** Blur, sharpen and vignette; NO_EFFECTS when never set. Older views may omit it. */
   effects?: ClipEffects;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
@@ -336,6 +338,7 @@ export interface ProjectCore {
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
+  setClipQualifier(clip: string, json: string): void;
   setClipMask(clip: string, on: boolean, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, invert: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   detachAudio(clip: string): string;
@@ -408,6 +411,39 @@ export interface ClipCurves {
   green: CurvePoint[];
   blue: CurvePoint[];
 }
+
+/**
+ * An HSL qualifier: the colours within a hue band (centre and half-width in
+ * degrees), a saturation range and a brightness range (thousandths), with a
+ * soft edge (thousandths, up to 500), get their own correction: hue shift in
+ * degrees (-180..180), saturation in thousandths (1000 unchanged, up to 2000)
+ * and a brightness offset in thousandths (-500..500).
+ */
+export interface ClipQualifier {
+  hue: number;
+  hueWidth: number;
+  satMin: number;
+  satMax: number;
+  lumaMin: number;
+  lumaMax: number;
+  soft: number;
+  hueShift: number;
+  sat: number;
+  luma: number;
+}
+
+export const DEFAULT_QUALIFIER: Readonly<ClipQualifier> = Object.freeze({
+  hue: 0,
+  hueWidth: 30,
+  satMin: 150,
+  satMax: 1000,
+  lumaMin: 0,
+  lumaMax: 1000,
+  soft: 100,
+  hueShift: 0,
+  sat: 1000,
+  luma: 0,
+});
 
 export const STRAIGHT_CURVES: Readonly<ClipCurves> = Object.freeze({ master: [], red: [], green: [], blue: [] });
 

@@ -172,6 +172,9 @@ pub struct ClipView {
     /// Master and red, green, blue tone curves on display values; straight
     /// lines when never set.
     pub curves: ClipCurves,
+    /// A secondary correction limited to one range of hue, saturation and
+    /// brightness; `None` when never set.
+    pub qualifier: Option<ClipQualifier>,
     /// Blur, sharpen and vignette; all zero when never set.
     pub effects: ClipEffects,
     /// Animated transform: keyframes at times in the clip's media (source
@@ -419,6 +422,81 @@ impl ClipCurves {
                     && c.iter().all(|&(x, y)| x <= 1000 && y <= 1000)
                     && c.windows(2).all(|w| w[0].0 < w[1].0))
         })
+    }
+}
+
+/// An HSL qualifier: picks the colours within a hue band (centre and
+/// half-width in degrees), a saturation range and a brightness range
+/// (thousandths), with a soft edge, and changes only those: hue shift in
+/// degrees, saturation in thousandths (1000 unchanged) and brightness
+/// offset in thousandths.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClipQualifier {
+    pub hue: u16,
+    pub hue_width: u16,
+    pub sat_min: u16,
+    pub sat_max: u16,
+    pub luma_min: u16,
+    pub luma_max: u16,
+    pub soft: u16,
+    pub hue_shift: i16,
+    pub sat: u16,
+    pub luma: i16,
+}
+
+impl ClipQualifier {
+    pub fn is_valid(&self) -> bool {
+        self.hue < 360
+            && (1..=180).contains(&self.hue_width)
+            && self.sat_min <= self.sat_max
+            && self.sat_max <= 1000
+            && self.luma_min <= self.luma_max
+            && self.luma_max <= 1000
+            && self.soft <= 500
+            && (-180..=180).contains(&self.hue_shift)
+            && self.sat <= 2000
+            && (-500..=500).contains(&self.luma)
+    }
+
+    fn fields(&self) -> [i64; 10] {
+        [
+            self.hue.into(),
+            self.hue_width.into(),
+            self.sat_min.into(),
+            self.sat_max.into(),
+            self.luma_min.into(),
+            self.luma_max.into(),
+            self.soft.into(),
+            self.hue_shift.into(),
+            self.sat.into(),
+            self.luma.into(),
+        ]
+    }
+
+    /// Stored form: ten numbers joined by ':'.
+    pub fn to_text(&self) -> String {
+        self.fields().map(|v| v.to_string()).join(":")
+    }
+
+    pub fn from_text(s: &str) -> Option<Self> {
+        let v: Vec<i64> = s
+            .split(':')
+            .map(|p| p.parse().ok())
+            .collect::<Option<_>>()?;
+        let [h, w, s0, s1, l0, l1, soft, shift, sat, luma] = v.try_into().ok()?;
+        let q = Self {
+            hue: u16::try_from(h).ok()?,
+            hue_width: u16::try_from(w).ok()?,
+            sat_min: u16::try_from(s0).ok()?,
+            sat_max: u16::try_from(s1).ok()?,
+            luma_min: u16::try_from(l0).ok()?,
+            luma_max: u16::try_from(l1).ok()?,
+            soft: u16::try_from(soft).ok()?,
+            hue_shift: i16::try_from(shift).ok()?,
+            sat: u16::try_from(sat).ok()?,
+            luma: i16::try_from(luma).ok()?,
+        };
+        q.is_valid().then_some(q)
     }
 }
 
