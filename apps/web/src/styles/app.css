@@ -378,3 +378,9 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .history__step[aria-current="step"] { background: var(--fw-accent); color: var(--fw-accent-on); }
 .history__step[data-future] { color: var(--fw-text-muted); font-style: italic; }
 .history__n { min-width: 2.5ch; font-family: var(--fw-font-mono); font-size: 11px; opacity: 0.7; text-align: right; }
+
+/* Program viewer guides, loop and full screen */
+.viewer__guides { position: absolute; pointer-events: none; fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; }
+.transport .btn[aria-pressed="true"] { background: var(--fw-accent); color: var(--fw-accent-on); border-color: transparent; }
+.viewer--program:fullscreen { background: #000; padding: var(--fw-space-2); }
+.viewer--program:fullscreen .viewer__canvas { width: 100%; height: 100%; object-fit: contain; }

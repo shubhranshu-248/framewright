@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
 import { Player } from "../../player/player";
@@ -6,6 +6,7 @@ import { attachPlayer, usePlayback } from "../../player/playback-store";
 import { timecode } from "../../player/resolve";
 import { useView } from "../../state/view";
 import type { PageId } from "../registry";
+import { currentLoop, toggleViewerFullscreen, useGuides, useLoop } from "../../state/loop";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -36,6 +37,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       playbackSource,
       (mediaId) => useProject.getState().session?.view().media.find((m) => m.id === mediaId)?.fingerprint ?? null,
     );
+    p.setLoop(currentLoop);
     playerRef.current = p;
     onPlayer?.(p);
     return () => {
@@ -61,6 +63,20 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
     if (active) playerRef.current?.refresh();
   }, [view, active]);
 
+  const loop = useLoop((s) => s.on);
+  const guides = useGuides((s) => s.on);
+  // Where the canvas is drawn inside the viewer, for the guides on top of it.
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || !guides) return;
+    const measure = () => setBox({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, [guides, cw, ch]);
+
   const tc = timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1);
   return (
     <div className="panel">
@@ -77,6 +93,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       </div>
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
+        {guides && box ? <SafeGuides box={box} /> : null}
         {offline ? <p className="viewer__note">Media offline: import the file again to play this clip.</p> : null}
         <div className="transport">
           <button
@@ -88,9 +105,47 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
           >
             {playing || rate !== 0 ? "❚❚" : "▶"}
           </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={loop}
+            title="Loop: repeat the selected clips, or the whole timeline (Ctrl+/)"
+            onClick={() => useLoop.getState().toggle()}
+          >
+            ⟲
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={guides}
+            title="Safe areas: action safe (93%) and title safe (90%), with the centre"
+            onClick={() => useGuides.getState().toggle()}
+          >
+            ⊡
+          </button>
+          <button type="button" className="btn" title="Full screen (Ctrl+F); Esc to leave" onClick={() => toggleViewerFullscreen()}>
+            ⛶
+          </button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Action-safe (93%) and title-safe (90%) frames and a centre cross over the picture. */
+function SafeGuides({ box }: { box: { left: number; top: number; width: number; height: number } }) {
+  const inset = (f: number) => ({ x: (box.width * (1 - f)) / 2, y: (box.height * (1 - f)) / 2, w: box.width * f, h: box.height * f });
+  const action = inset(0.93);
+  const title = inset(0.9);
+  const cx = box.width / 2;
+  const cy = box.height / 2;
+  const arm = Math.min(box.width, box.height) * 0.03;
+  return (
+    <svg className="viewer__guides" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden="true">
+      <rect x={action.x} y={action.y} width={action.w} height={action.h} />
+      <rect x={title.x} y={title.y} width={title.w} height={title.h} strokeDasharray="4 3" />
+      <path d={`M${cx - arm} ${cy}H${cx + arm}M${cx} ${cy - arm}V${cy + arm}`} />
+    </svg>
   );
 }
 

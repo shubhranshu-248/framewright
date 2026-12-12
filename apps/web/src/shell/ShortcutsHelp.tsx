@@ -24,6 +24,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["D", "Add or remove a dissolve at the nearest cut"],
       ["Shift+F", "Freeze the frame at the playhead for 2 seconds"],
       ["Ctrl+Shift+L", "Detach the selected clips' sound to an audio track"],
+      ["Ctrl+/", "Loop the selected clips, or the whole timeline"],
+      ["Ctrl+F", "Program viewer full screen (Esc to leave)"],
       ["M", "Add a marker at the playhead"],
       ["Shift+M / Ctrl+Shift+M", "Next / previous marker"],
       ["◐ / M / S on a track", "Hide its picture / mute / solo"],
