@@ -166,7 +166,7 @@ export default function DeliverPage() {
     let live = true;
     void import("mediabunny").then(async ({ canEncodeVideo }) => {
       const out: Record<string, boolean> = {};
-      for (const f of FORMATS) out[f.id] = f.video === null || f.video === "avc" || f.video === "gif" || (await canEncodeVideo(f.video, size).catch(() => false));
+      for (const f of FORMATS) out[f.id] = f.video === null || f.video === "avc" || f.video === "gif" || f.video === "webp" || (await canEncodeVideo(f.video, size).catch(() => false));
       if (live) setUsable(out);
     });
     return () => {
@@ -269,7 +269,7 @@ export default function DeliverPage() {
               </select>
             </label>
           ) : null}
-          {fmt.video && fmt.video !== "gif" ? (
+          {fmt.video && fmt.video !== "gif" && fmt.video !== "webp" ? (
             <label className="deliver__row">
               <span>Quality</span>
               <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)}>
@@ -281,7 +281,7 @@ export default function DeliverPage() {
               </select>
             </label>
           ) : null}
-          {fmt.container !== "gif" ? (
+          {fmt.container !== "gif" && fmt.container !== "webp" ? (
             <label className="deliver__row">
               <span>Loudness</span>
               <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)}>

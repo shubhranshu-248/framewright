@@ -1,14 +1,14 @@
 /** What Deliver can write. Video codecs are tried with the device's encoder before an export starts. */
-export type ExportFormat = "mp4-h264" | "mp4-hevc" | "mp4-av1" | "webm-vp9" | "gif" | "wav";
+export type ExportFormat = "mp4-h264" | "mp4-hevc" | "mp4-av1" | "webm-vp9" | "gif" | "webp" | "wav";
 
 export interface FormatInfo {
   id: ExportFormat;
   label: string;
   ext: string;
   mime: string;
-  container: "mp4" | "webm" | "gif" | "wav";
-  /** WebCodecs codec for the picture ("gif" is written by the app); null for sound only. */
-  video: "avc" | "hevc" | "av1" | "vp9" | "gif" | null;
+  container: "mp4" | "webm" | "gif" | "webp" | "wav";
+  /** WebCodecs codec for the picture ("gif" and "webp" are written by the app); null for sound only. */
+  video: "avc" | "hevc" | "av1" | "vp9" | "gif" | "webp" | null;
   /** Audio codecs in order of preference. */
   audio: readonly ("aac" | "opus" | "pcm-s24")[];
   note: string;
@@ -20,6 +20,7 @@ export const FORMATS: readonly FormatInfo[] = [
   { id: "mp4-av1", label: "MP4, AV1", ext: "mp4", mime: "video/mp4", container: "mp4", video: "av1", audio: ["aac", "opus"], note: "Smallest files; slow to encode without an AV1 encoder in the GPU." },
   { id: "webm-vp9", label: "WebM, VP9", ext: "webm", mime: "video/webm", container: "webm", video: "vp9", audio: ["opus"], note: "Open format for the web." },
   { id: "gif", label: "Animated GIF", ext: "gif", mime: "image/gif", container: "gif", video: "gif", audio: [], note: "Silent, looping, up to 15 fps and 960 pixels on the longer side; best for a few seconds." },
+  { id: "webp", label: "Animated WebP", ext: "webp", mime: "image/webp", container: "webp", video: "webp", audio: [], note: "Silent and looping like a GIF, but full colour and much smaller; up to 24 fps and 1280 pixels on the longer side." },
   { id: "wav", label: "Sound only, WAV", ext: "wav", mime: "audio/wav", container: "wav", video: null, audio: ["pcm-s24"], note: "Uncompressed 24-bit sound of the mix, for podcasts and music." },
 ];
 
@@ -55,6 +56,6 @@ export function outputSize(project: { width: number; height: number }, size: Siz
 
 /** A file name with the format's extension (replacing a known one the user typed). */
 export function withExtension(name: string, format: ExportFormat): string {
-  const base = name.replace(/\.(mp4|webm|gif|wav|mov|m4a)$/i, "");
+  const base = name.replace(/\.(mp4|webm|gif|webp|wav|mov|m4a)$/i, "");
   return `${base}.${formatInfo(format).ext}`;
 }
