@@ -31,6 +31,7 @@ import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
 import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
+import { GifWriter, gifPlan } from "./gif";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -184,13 +185,14 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   const from = first / fps;
   const to = Math.min(end, (first + frames) / fps);
   const fmt = formatInfo(opts.format ?? "mp4-h264");
+  if (fmt.container === "gif") return exportGif(view, source, opts, first, frames, fps);
   const { width, height } = opts.size ?? view;
   let codec: string | null = null;
   if (fmt.video === "avc") {
     // The default keeps working on builds without H.264 by falling back to VP9.
     codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
     if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
-  } else if (fmt.video) {
+  } else if (fmt.video && fmt.video !== "gif") {
     codec = (await canEncodeVideo(fmt.video, { width, height })) ? fmt.video : null;
     if (!codec) throw new Error(`this device has no ${fmt.label} encoder for ${width}×${height}`);
   }
@@ -297,6 +299,84 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   } finally {
     for (const w of walkers.values()) void w.it.return();
     compositor?.dispose();
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
+/**
+ * An animated GIF of the range: frames at up to 15 fps, scaled to at most
+ * 960 pixels on the longer side, each with its own palette. No sound.
+ */
+async function exportGif(view: ProjectView, source: ExportSource, opts: ExportOptions, first: number, frames: number, fps: number): Promise<ExportResult> {
+  const base = opts.size ?? view;
+  const plan = gifPlan(fps, base.width, base.height);
+  const { width, height } = plan;
+  const from = first / fps;
+  const seconds = frames / fps;
+  const count = Math.max(1, Math.round(seconds * plan.fps));
+  const check = () => {
+    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
+  };
+  const { open, opened } = opener(view, source);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const compositor = await createCompositor(canvas);
+  const copy = document.createElement("canvas");
+  copy.width = width;
+  copy.height = height;
+  const ctx = copy.getContext("2d", { willReadFrequently: true })!;
+  const gif = new GifWriter(width, height);
+  const walkers = new Map<string, Walker>();
+  try {
+    // Hundredths of a second per frame, spread so the total stays exact.
+    let shown = 0;
+    for (let i = 0; i < count; i++) {
+      check();
+      const t = from + i / plan.fps;
+      const hits = videoLayersAt(view, t);
+      const live = new Set(hits.map((h) => h.clipId));
+      for (const [id, w] of walkers) {
+        if (!live.has(id)) {
+          void w.it.return();
+          walkers.delete(id);
+        }
+      }
+      const layers: Layer[] = [];
+      for (const hit of hits) {
+        const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, effects: hit.effects };
+        if (isDrawn(hit)) {
+          if (hit.picture) await loadPicture(hit.picture);
+          const image = drawnImage(hit, width, height);
+          if (image) layers.push({ image, ...look });
+          continue;
+        }
+        const frame = await frameFor(hit, walkers, open, width, height);
+        if (frame) layers.push({ image: frame.canvas, ...look });
+      }
+      compositor.render(layers);
+      // A WebGPU canvas is only readable in the task that drew it: copy it now.
+      ctx.drawImage(canvas, 0, 0);
+      const until = Math.round(((i + 1) / plan.fps) * 100);
+      gif.add(ctx.getImageData(0, 0, width, height).data, until - shown);
+      shown = until;
+      if (i % 3 === 0) opts.onProgress?.(i / count, `Frame ${i + 1} of ${count}`);
+      // Let the page breathe: quantising is done on the main thread.
+      if (i % 10 === 9) await new Promise((r) => setTimeout(r, 0));
+    }
+    opts.onProgress?.(1, "Finishing the file");
+    const blob = gif.finish();
+    if (opts.writable) {
+      const w = (opts.writable as WritableStream<unknown>).getWriter();
+      await w.write({ type: "write", data: new Uint8Array(await blob.arrayBuffer()), position: 0 } as unknown);
+      await w.close();
+    }
+    let usedProxies = 0;
+    for (const p of opened.values()) if ((await p)?.proxy) usedProxies++;
+    return { blob: opts.writable ? null : blob, frames: count, seconds, usedProxies, codec: "gif", width, height, audioCodec: null, silent: false, loudness: null };
+  } finally {
+    for (const w of walkers.values()) void w.it.return();
+    compositor.dispose();
     for (const p of opened.values()) void p.then((o) => o?.input.dispose());
   }
 }

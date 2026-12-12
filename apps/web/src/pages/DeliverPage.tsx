@@ -180,7 +180,7 @@ export default function DeliverPage() {
     let live = true;
     void import("mediabunny").then(async ({ canEncodeVideo }) => {
       const out: Record<string, boolean> = {};
-      for (const f of FORMATS) out[f.id] = f.video === null || f.video === "avc" || (await canEncodeVideo(f.video, size).catch(() => false));
+      for (const f of FORMATS) out[f.id] = f.video === null || f.video === "avc" || f.video === "gif" || (await canEncodeVideo(f.video, size).catch(() => false));
       if (live) setUsable(out);
     });
     return () => {
@@ -280,7 +280,7 @@ export default function DeliverPage() {
               </select>
             </label>
           ) : null}
-          {fmt.video ? (
+          {fmt.video && fmt.video !== "gif" ? (
             <label className="deliver__row">
               <span>Quality</span>
               <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)} disabled={busy}>
@@ -292,16 +292,18 @@ export default function DeliverPage() {
               </select>
             </label>
           ) : null}
-          <label className="deliver__row">
-            <span>Loudness</span>
-            <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)} disabled={busy}>
-              {LOUDNESS.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {fmt.container !== "gif" ? (
+            <label className="deliver__row">
+              <span>Loudness</span>
+              <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)} disabled={busy}>
+                {LOUDNESS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <div className="deliver__row deliver__range">
             <span>Range</span>
             <select aria-label="From" value={from} onChange={(e) => setFrom(Number(e.target.value))} disabled={busy}>
