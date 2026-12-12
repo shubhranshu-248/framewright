@@ -9,6 +9,7 @@ import {
   Input,
   Mp4OutputFormat,
   WavOutputFormat,
+  Mp3OutputFormat,
   WebMOutputFormat,
   Output,
   QUALITY_HIGH,
@@ -217,6 +218,8 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     format:
       fmt.container === "wav"
         ? new WavOutputFormat()
+        : fmt.container === "mp3"
+          ? new Mp3OutputFormat()
         : fmt.container === "webm"
           ? new WebMOutputFormat()
           : new Mp4OutputFormat({ fastStart: opts.writable ? false : "in-memory" }),
@@ -227,18 +230,19 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
   if (!codec && clips.length === 0) throw new Error("there is no sound in this range");
   // AAC plays everywhere; Chromium builds without it get Opus, which MP4 also carries.
-  let audioCodec: "aac" | "opus" | "pcm-s24" | null = null;
+  let audioCodec: "aac" | "opus" | "pcm-s24" | "mp3" | null = null;
+  if (fmt.audio.includes("mp3") && clips.length > 0) await ensureMp3Encoder();
   if (clips.length > 0) {
     for (const c of fmt.audio) {
       if (c === "flac") continue;
-      if (c === "pcm-s24" || (await canEncodeAudio(c, { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: c === "aac" ? 192_000 : 160_000 }))) {
+      if (c === "pcm-s24" || (await canEncodeAudio(c, { numberOfChannels: 2, sampleRate: view.sampleRate, bitrate: c === "opus" ? 160_000 : 192_000 }))) {
         audioCodec = c;
         break;
       }
     }
   }
   const audio = audioCodec
-    ? new AudioBufferSource(audioCodec === "pcm-s24" ? { codec: audioCodec } : { codec: audioCodec, bitrate: audioCodec === "aac" ? 192_000 : 160_000 })
+    ? new AudioBufferSource(audioCodec === "pcm-s24" ? { codec: audioCodec } : { codec: audioCodec, bitrate: audioCodec === "opus" ? 160_000 : 192_000 })
     : null;
   if (audio) output.addAudioTrack(audio);
 
@@ -308,6 +312,16 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     compositor?.dispose();
     for (const p of opened.values()) void p.then((o) => o?.input.dispose());
   }
+}
+
+let mp3Registered = false;
+
+/** Browsers have no MP3 encoder; load LAME (LGPL, see ADR-010) only when an MP3 is asked for. */
+async function ensureMp3Encoder(): Promise<void> {
+  if (mp3Registered || (await canEncodeAudio("mp3").catch(() => false))) return;
+  const { registerMp3Encoder } = await import("@mediabunny/mp3-encoder");
+  registerMp3Encoder();
+  mp3Registered = true;
 }
 
 /** The mix of the range as a lossless FLAC file, encoded by the app. */
