@@ -4,6 +4,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
+import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
@@ -218,6 +219,7 @@ export function Inspector() {
           </label>
         </div>
       ) : null}
+      {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
       {hasSound ? (
         <label className="inspector__row">
           <span>Volume</span>
@@ -499,6 +501,25 @@ function SceneCutsButton() {
         onClick={() => void splitSelectedAtSceneCuts()}
       >
         {busy ? `Finding cuts… ${Math.round(progress * 100)}%` : "Split at scene cuts"}
+      </button>
+    </div>
+  );
+}
+
+/** Cut the pauses out of the selected clip's speech. */
+function PauseButton() {
+  const { busy } = useSilences();
+  return (
+    <div className="inspector__row">
+      <span>Pauses</span>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="Find gaps in the speech longer than 0.6 s and cut them out, closing up the clip (one undo step)"
+        onClick={() => void removePausesFromSelected()}
+      >
+        {busy ? "Listening…" : "Remove pauses"}
       </button>
     </div>
   );
