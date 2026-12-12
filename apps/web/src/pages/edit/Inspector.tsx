@@ -6,6 +6,7 @@ import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { syncSelectedBySound, useSync } from "../../state/sync";
+import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
@@ -226,6 +227,7 @@ export function Inspector() {
         </div>
       ) : null}
       {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
+      {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
       {hasSound ? (
         <label className="inspector__row">
           <span>Volume</span>
@@ -526,6 +528,24 @@ function SyncButton() {
         onClick={() => void syncSelectedBySound()}
       >
         {busy ? "Listening…" : "Sync by sound"}
+      </button>
+    </div>
+  );
+}
+
+function HighlightButton() {
+  const { busy } = useHighlights();
+  return (
+    <div className="inspector__row">
+      <span>Highlights</span>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="Listen for the liveliest stretches (cheers, laughter, action, the music kicking in) and put a marker at the start of each, best first"
+        onClick={() => void markHighlightsOfSelected()}
+      >
+        {busy ? "Listening…" : "Find highlights"}
       </button>
     </div>
   );
