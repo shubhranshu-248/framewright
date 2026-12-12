@@ -32,6 +32,8 @@ export interface AudioClip {
   /** Stereo position of the clip and of its track, -1 (left) to 1 (right); omitted = centre. */
   pan?: number;
   trackPan?: number;
+  /** Pan keyframes at timeline seconds, -1..1; they replace `pan` when present. */
+  panKeys?: { t: number; v: number; ease?: KeyEase }[];
   /** The track's EQ (millibels: low shelf, mid, high shelf) and compressor. */
   trackFx?: TrackFx;
   /** Source seconds per timeline second. */
@@ -131,6 +133,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
         ...(outBus ? { outBus } : {}),
         ...(sendBus ? { sendBus, sendGain: dbToGain((track.sendMb ?? 0) / 100) } : {}),
+        ...(c.panKeys?.length ? { panKeys: c.panKeys.map((k) => ({ t: timelineAt(c, k.at), v: k.value / 100, ...(k.ease && k.ease !== "linear" ? { ease: k.ease } : {}) })) } : {}),
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value, ...(k.ease && k.ease !== "linear" ? { ease: k.ease } : {}) })) } : {}),
       });
     });
@@ -204,6 +207,39 @@ export function gainOfKeys(keys: readonly { t: number; mb: number; ease?: KeyEas
     }
   }
   return dbToGain(keys[keys.length - 1]!.mb / 100);
+}
+
+/** Pan keys (timeline seconds, -1..1) at `t`, eased between keys. */
+export function panOfKeys(keys: readonly { t: number; v: number; ease?: KeyEase }[], t: number): number {
+  if (t <= keys[0]!.t) return keys[0]!.v;
+  for (let i = 1; i < keys.length; i++) {
+    const b = keys[i]!;
+    if (t <= b.t) {
+      const a = keys[i - 1]!;
+      const f = b.t > a.t ? Math.min(1, eased(a.ease, (t - a.t) / (b.t - a.t))) : 1;
+      return a.v + (b.v - a.v) * f;
+    }
+  }
+  return keys[keys.length - 1]!.v;
+}
+
+/** Write a clip's pan keys onto a panner's `pan`, from `from` to the clip's end, in 20 ms steps between keys. */
+export function automateClipPan(param: AudioParam, clip: Pick<AudioClip, "panKeys" | "startSecs" | "durationSecs">, ctxAt: (t: number) => number, from: number): void {
+  const keys = clip.panKeys;
+  if (!keys?.length) return;
+  const end = clip.startSecs + clip.durationSecs;
+  const t0 = Math.max(from, clip.startSecs);
+  if (t0 >= end) return;
+  const points = new Set<number>([t0, end]);
+  for (let i = 0; i < keys.length; i++) {
+    const a = keys[i]!;
+    const b = keys[i + 1];
+    points.add(a.t);
+    if (b && b.v !== a.v) for (let t = a.t + KEY_STEP_SECS; t < b.t; t += KEY_STEP_SECS) points.add(t);
+  }
+  const times = [...points].filter((t) => t >= t0 && t <= end).sort((a, b) => a - b);
+  param.setValueAtTime(panOfKeys(keys, times[0]!), ctxAt(times[0]!));
+  for (const t of times.slice(1)) param.linearRampToValueAtTime(panOfKeys(keys, t), ctxAt(t));
 }
 
 export interface Slot {
@@ -471,12 +507,19 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
  * it has some, then a stereo panner when it is panned. Returns the nodes
  * made, to disconnect later.
  */
-export function clipOut(ctx: BaseAudioContext, gain: AudioNode, clip: Pick<AudioClip, "pan" | "clipFx">, to: AudioNode): AudioNode[] {
+export function clipOut(
+  ctx: BaseAudioContext,
+  gain: AudioNode,
+  clip: Pick<AudioClip, "pan" | "clipFx"> & Partial<Pick<AudioClip, "panKeys" | "startSecs" | "durationSecs">>,
+  to: AudioNode,
+  at?: { ctxAt: (t: number) => number; from: number },
+): AudioNode[] {
   const made: AudioNode[] = [];
   let out = to;
-  if (clip.pan) {
+  if (clip.pan || clip.panKeys?.length) {
     const p = ctx.createStereoPanner();
-    p.pan.value = clip.pan;
+    p.pan.value = clip.pan ?? 0;
+    if (clip.panKeys?.length && at) automateClipPan(p.pan, { panKeys: clip.panKeys, startSecs: clip.startSecs ?? 0, durationSecs: clip.durationSecs ?? 0 }, at.ctxAt, at.from);
     p.connect(out);
     made.push(p);
     out = p;
@@ -672,7 +715,7 @@ export class AudioEngine {
     if (!sink || run !== this.run) return;
     // Volume and fades ride on one gain node per clip.
     const clipGain = ctx.createGain();
-    const made = clipOut(ctx, clipGain, clip, this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
+    const made = clipOut(ctx, clipGain, clip, this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input, { ctxAt: (t) => this.ctxStart + (t - this.t0), from: this.t0 });
     this.clipGains.add(clipGain);
     for (const n of made) this.clipGains.add(n);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);

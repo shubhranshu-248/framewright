@@ -3145,6 +3145,7 @@ impl Project {
                     transform_keys: read_keys(&c),
                     opacity_keys: read_level_keys(&c, Level::Opacity),
                     volume_keys: read_level_keys(&c, Level::Volume),
+                    pan_keys: read_level_keys(&c, Level::Pan),
                     effect_keys: EffectKeys {
                         blur: read_level_keys(&c, Level::Blur),
                         sharpen: read_level_keys(&c, Level::Sharpen),
@@ -3727,6 +3728,7 @@ fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
         Level::Vignette => &c.effect_keys.vignette,
         Level::Glow => &c.effect_keys.glow,
         Level::Grain => &c.effect_keys.grain,
+        Level::Pan => &c.pan_keys,
     }
 }
 

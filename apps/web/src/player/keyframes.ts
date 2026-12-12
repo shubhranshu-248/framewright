@@ -93,15 +93,17 @@ export function kenBurnsKeys(base: Transform): [Transform, Transform] {
 }
 
 /** A clip's keys for an opacity, volume or effect level (empty when it has none). */
-export function levelKeysOf(c: Pick<ClipView, "opacityKeys" | "volumeKeys" | "effectKeys">, level: Level): readonly LevelKey[] {
+export function levelKeysOf(c: Pick<ClipView, "opacityKeys" | "volumeKeys" | "panKeys" | "effectKeys">, level: Level): readonly LevelKey[] {
   if (level === "opacity") return c.opacityKeys ?? [];
+  if (level === "pan") return c.panKeys ?? [];
   if (level === "volume") return c.volumeKeys ?? [];
   return c.effectKeys?.[level] ?? [];
 }
 
 /** The value a level has when it is not animated. */
-export function fixedLevel(c: Pick<ClipView, "opacity" | "volumeMb" | "effects">, level: Level): number {
+export function fixedLevel(c: Pick<ClipView, "opacity" | "volumeMb" | "pan" | "effects">, level: Level): number {
   if (level === "opacity") return c.opacity ?? 1000;
+  if (level === "pan") return c.pan ?? 0;
   if (level === "volume") return c.volumeMb ?? 0;
   return (c.effects ?? NO_EFFECTS)[level] ?? 0;
 }
