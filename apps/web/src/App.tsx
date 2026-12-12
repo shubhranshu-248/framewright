@@ -8,6 +8,7 @@ import { RecoveryBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
+import { LibraryDialog } from "./shell/Library";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
@@ -22,6 +23,7 @@ export function App() {
       <ShortcutsHelp />
       <ProjectSettingsDialog />
       <ProjectsDialog />
+      <LibraryDialog />
     </div>
   );
 }

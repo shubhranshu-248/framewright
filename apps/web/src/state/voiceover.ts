@@ -3,6 +3,7 @@ import { secondsToFlicks, flicksToSeconds, type ProjectView } from "@framewright
 import { player, usePlayback } from "../player/playback-store";
 import { useProject } from "./project";
 import { encodeWav, joinChunks } from "./wav";
+import { keepFile } from "./keep";
 
 /**
  * Voice-over recording (8.13): the timeline plays from the playhead while
@@ -117,7 +118,7 @@ export async function stopVoiceover(): Promise<string | null> {
     const count = session.view().media.filter((m) => m.name.startsWith("Voice-over ")).length + 1;
     const name = `Voice-over ${count}.wav`;
     const blob = encodeWav(channels, rate);
-    const { file, handle } = await keep(name, blob);
+    const { file, handle } = await keepFile("recordings", name, blob, "audio/wav");
     const { importFiles } = await import("./import");
     const out = await importFiles([file], [handle]);
     const media = out.added[0];
@@ -143,20 +144,4 @@ export function freeAudioTrack(view: ProjectView, at: number, secs: number): str
   const e = secondsToFlicks(at + secs);
   const t = view.tracks.find((x) => x.kind === "audio" && !(x as { locked?: boolean }).locked && x.clips.every((c) => c.start + c.duration <= s || c.start >= e));
   return t?.id ?? null;
-}
-
-/** Save the take in the browser's private storage, so it reopens after a reload. */
-async function keep(name: string, blob: Blob): Promise<{ file: File; handle: FileSystemFileHandle | null }> {
-  try {
-    let dir = await navigator.storage.getDirectory();
-    dir = await dir.getDirectoryHandle("recordings", { create: true });
-    const handle = await dir.getFileHandle(`${Date.now()}-${name}`, { create: true });
-    const w = await handle.createWritable();
-    await w.write(blob);
-    await w.close();
-    const f = await handle.getFile();
-    return { file: new File([f], name, { type: "audio/wav" }), handle };
-  } catch {
-    return { file: new File([blob], name, { type: "audio/wav" }), handle: null };
-  }
 }
