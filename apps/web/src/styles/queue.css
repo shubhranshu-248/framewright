@@ -1,0 +1,7 @@
+/* Render queue on the Deliver page */
+.queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--fw-space-2); width: 100%; max-width: 520px; }
+.queue__job { display: grid; gap: var(--fw-space-1); justify-items: start; padding: var(--fw-space-2); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
+.queue__job--running { border-color: var(--fw-accent); }
+.queue__head { display: flex; align-items: baseline; gap: var(--fw-space-2); width: 100%; }
+.queue__label { color: var(--fw-text-muted); font-size: var(--fw-size-xs); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue__head .btn-icon { margin-left: auto; padding: 0 6px; line-height: 1.4; }

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PRESETS, shapeWarning } from "../export/presets";
-import { create } from "zustand";
 import { Panel } from "./Panel";
+import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
 import { useProject, useProjectView } from "../state/project";
 import { exportSource } from "../state/media-files";
@@ -9,17 +9,9 @@ import { timecode, timelineEnd } from "../player/resolve";
 import { usePlayback } from "../player/playback-store";
 import { flicksToSeconds, secondsToFlicks } from "@framewright/engine-wasm";
 import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } from "../export/subtitles";
-import type { ExportQuality, ExportResult } from "../export/render";
-import { FORMATS, SIZES, formatInfo, outputSize, withExtension, type ExportFormat, type SizeId } from "../export/formats";
-
-type Job =
-  | { state: "idle" }
-  | { state: "running"; progress: number; note: string; started: number }
-  | { state: "done"; result: ExportResult; ms: number; name: string; url: string | null }
-  | { state: "failed"; reason: string };
-
-/** The export job outlives page switches, so you can keep editing meanwhile. */
-const useJob = create<{ job: Job; abort: AbortController | null }>(() => ({ job: { state: "idle" }, abort: null }));
+import type { ExportQuality } from "../export/render";
+import { cancelRunning, clearFinished, jobLabel, queueExport, removeJob, runQueue, useRenderQueue, type JobSettings, type QueueJob } from "../state/render-queue";
+import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
 
 const QUALITIES: { id: ExportQuality; label: string }[] = [
   { id: "medium", label: "Good (small file)" },
@@ -27,7 +19,6 @@ const QUALITIES: { id: ExportQuality; label: string }[] = [
   { id: "very-high", label: "Very high (large file)" },
 ];
 
-type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle>;
 
 /** Save the frame at the playhead, full size, as a PNG. */
 async function saveStill(fileName: string): Promise<void> {
@@ -102,60 +93,6 @@ const LOUDNESS = [
   { id: "-23", label: "Broadcast EBU R128 (-23 LUFS)", lufs: -23 },
 ] as const;
 
-interface Job0 {
-  quality: ExportQuality;
-  format: ExportFormat;
-  size: { width: number; height: number };
-  fileName: string;
-  range?: { from: number; to: number };
-  loudness?: number;
-}
-
-async function runExport({ quality, format, size, fileName, range, loudness }: Job0): Promise<void> {
-  const session = useProject.getState().session;
-  if (!session) return;
-  const view = session.view();
-  const fmt = formatInfo(format);
-  const name = withExtension(fileName, format);
-  // Stream to a file the user picks where the browser allows it (Chrome,
-  // the desktop app); otherwise build in memory and offer a download.
-  const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
-  let writable: FileSystemWritableFileStream | undefined;
-  if (picker) {
-    try {
-      const handle = await picker({ suggestedName: name, types: [{ description: fmt.label, accept: { [fmt.mime]: [`.${fmt.ext}`] } }] });
-      writable = await handle.createWritable();
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return; // the user closed the dialog
-      writable = undefined;
-    }
-  }
-  const abort = new AbortController();
-  const started = performance.now();
-  useJob.setState({ abort, job: { state: "running", progress: 0, note: "Starting", started } });
-  try {
-    const { exportTimeline } = await import("../export/render");
-    const result = await exportTimeline(view, exportSource, {
-      quality,
-      format,
-      size,
-      ...(range ? { range } : {}),
-      ...(loudness !== undefined ? { loudness } : {}),
-      ...(writable ? { writable: writable as unknown as WritableStream } : {}),
-      signal: abort.signal,
-      onProgress: (progress, note) => useJob.setState({ job: { state: "running", progress, note, started } }),
-    });
-    const url = result.blob ? URL.createObjectURL(result.blob) : null;
-    useJob.setState({ abort: null, job: { state: "done", result, ms: performance.now() - started, name, url } });
-  } catch (e) {
-    const err = e as Error;
-    useJob.setState({
-      abort: null,
-      job: err.name === "ExportCancelledError" ? { state: "idle" } : { state: "failed", reason: err.message || String(e) },
-    });
-  }
-}
-
 function lufs(v: number): string {
   return Number.isFinite(v) ? `${v.toFixed(1)} LUFS` : "silence";
 }
@@ -167,7 +104,7 @@ function speed(seconds: number, ms: number): string {
 
 export default function DeliverPage() {
   const view = useProjectView();
-  const { job, abort } = useJob();
+  const { jobs } = useRenderQueue();
   const [quality, setQuality] = useState<ExportQuality>("high");
   const [fileName, setFileName] = useState("");
   const [format, setFormat] = useState<ExportFormat>("mp4-h264");
@@ -188,10 +125,8 @@ export default function DeliverPage() {
     };
   }, [size.width, size.height]);
   const [level, setLevel] = useState<(typeof LOUDNESS)[number]["id"]>("mixed");
-  const link = useRef<HTMLAnchorElement>(null);
   const end = view ? timelineEnd(view) : 0;
   const defaultName = (view?.name ?? "Untitled project").replace(/[\\/:*?"<>|]+/g, "-");
-  const busy = job.state === "running";
   // Range: the whole timeline, or between two markers (Start and End count as markers).
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState<number | null>(null);
@@ -211,6 +146,19 @@ export default function DeliverPage() {
     setQuality(p.quality);
     setLevel(p.loudness);
   }
+  function addJob(start: boolean) {
+    const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
+    const settings: JobSettings = {
+      quality,
+      format,
+      size,
+      fileName: fileName.trim() || defaultName,
+      ...(ranged ? { range: { from, to: rangeTo } } : {}),
+      ...(lufs !== undefined ? { loudness: lufs } : {}),
+    };
+    const label = jobLabel(settings, tc) + (preset ? ` (${preset.label})` : "");
+    return queueExport(settings, label, start);
+  }
   // Changing a setting by hand leaves the preset.
   const custom = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -224,20 +172,12 @@ export default function DeliverPage() {
           className="deliver"
           onSubmit={(e) => {
             e.preventDefault();
-            const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
-            void runExport({
-              quality,
-              format,
-              size,
-              fileName: fileName.trim() || defaultName,
-              ...(ranged ? { range: { from, to: rangeTo } } : {}),
-              ...(lufs !== undefined ? { loudness: lufs } : {}),
-            });
+            void addJob(true);
           }}
         >
           <label className="deliver__row">
             <span>Preset</span>
-            <select aria-label="Preset" value={presetId} onChange={(e) => choosePreset(e.target.value)} disabled={busy}>
+            <select aria-label="Preset" value={presetId} onChange={(e) => choosePreset(e.target.value)}>
               <option value="custom">Custom</option>
               {PRESETS.map((p) => (
                 <option key={p.id} value={p.id} disabled={usable[p.format] === false}>
@@ -254,11 +194,11 @@ export default function DeliverPage() {
           ) : null}
           <label className="deliver__row">
             <span>File name</span>
-            <input value={fileName} placeholder={defaultName} onChange={(e) => setFileName(e.target.value)} disabled={busy} />
+            <input value={fileName} placeholder={defaultName} onChange={(e) => setFileName(e.target.value)} />
           </label>
           <label className="deliver__row">
             <span>Format</span>
-            <select value={format} onChange={(e) => custom(setFormat)(e.target.value as ExportFormat)} disabled={busy}>
+            <select value={format} onChange={(e) => custom(setFormat)(e.target.value as ExportFormat)}>
               {FORMATS.map((f) => (
                 <option key={f.id} value={f.id} disabled={usable[f.id] === false}>
                   {f.label}
@@ -270,7 +210,7 @@ export default function DeliverPage() {
           {fmt.video ? (
             <label className="deliver__row">
               <span>Size</span>
-              <select value={sizeId} onChange={(e) => custom(setSizeId)(e.target.value as SizeId)} disabled={busy}>
+              <select value={sizeId} onChange={(e) => custom(setSizeId)(e.target.value as SizeId)}>
                 {SIZES.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -283,7 +223,7 @@ export default function DeliverPage() {
           {fmt.video && fmt.video !== "gif" ? (
             <label className="deliver__row">
               <span>Quality</span>
-              <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)} disabled={busy}>
+              <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)}>
                 {QUALITIES.map((q) => (
                   <option key={q.id} value={q.id}>
                     {q.label}
@@ -295,7 +235,7 @@ export default function DeliverPage() {
           {fmt.container !== "gif" ? (
             <label className="deliver__row">
               <span>Loudness</span>
-              <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)} disabled={busy}>
+              <select value={level} onChange={(e) => custom(setLevel)(e.target.value as typeof level)}>
                 {LOUDNESS.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.label}
@@ -306,7 +246,7 @@ export default function DeliverPage() {
           ) : null}
           <div className="deliver__row deliver__range">
             <span>Range</span>
-            <select aria-label="From" value={from} onChange={(e) => setFrom(Number(e.target.value))} disabled={busy}>
+            <select aria-label="From" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
               <option value={0}>Start</option>
               {marks.map((m) => (
                 <option key={`f${m.secs}`} value={m.secs}>
@@ -315,7 +255,7 @@ export default function DeliverPage() {
               ))}
             </select>
             <span aria-hidden="true">to</span>
-            <select aria-label="To" value={to ?? "end"} onChange={(e) => setTo(e.target.value === "end" ? null : Number(e.target.value))} disabled={busy}>
+            <select aria-label="To" value={to ?? "end"} onChange={(e) => setTo(e.target.value === "end" ? null : Number(e.target.value))}>
               {marks.map((m) => (
                 <option key={`t${m.secs}`} value={m.secs}>
                   {m.name || "Marker"} ({tc(m.secs)})
@@ -331,8 +271,11 @@ export default function DeliverPage() {
               : "Loading the engine…"}
           </p>
           <div className="grade__actions">
-            <button type="submit" className="btn btn-accent" disabled={busy || !view || end <= 0 || rangeTo <= from}>
+            <button type="submit" className="btn btn-accent" disabled={!view || end <= 0 || rangeTo <= from}>
               {end <= 0 ? "Add clips to export" : "Export"}
+            </button>
+            <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
+              Add to queue
             </button>
             <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveStill(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
               Save frame as PNG
@@ -345,52 +288,100 @@ export default function DeliverPage() {
         <SubtitlesPanel name={fileName.trim() || defaultName} from={from} to={rangeTo} />
       </Panel>
       <Panel title="Render queue">
-        <div className="deliver__job" aria-live="polite">
-          {job.state === "idle" ? <p>No jobs yet.</p> : null}
-          {job.state === "running" ? (
-            <>
-              <p>
-                {job.note}: {Math.round(job.progress * 100)}%
-              </p>
-              <progress max={1} value={job.progress} aria-label="Export progress" />
-              <button type="button" className="btn" onClick={() => abort?.abort()}>
-                Cancel
-              </button>
-            </>
-          ) : null}
-          {job.state === "done" ? (
-            <>
-              <p className="deliver__ok">
-                Exported {job.name}: {job.result.codec === "none" ? `${job.result.seconds.toFixed(1)} s of sound` : `${job.result.frames} frames at ${job.result.width}×${job.result.height}`} in {(job.ms / 1000).toFixed(1)} s (
-                {speed(job.result.seconds, job.ms)}× real time).
-              </p>
-              {job.result.loudness ? (
-                <p>
-                  Sound measured {lufs(job.result.loudness.measured)}, delivered at {lufs(job.result.loudness.result)}
-                  {job.result.loudness.limitedByPeak ? " (held back so peaks stay under -1 dB)" : ""}.
-                </p>
-              ) : null}
-              {job.result.silent ? (
-                <p className="deliver__warn">This device has no audio encoder, so the file has no sound.</p>
-              ) : null}
-              {job.result.usedProxies > 0 ? (
-                <p className="deliver__warn">
-                  {job.result.usedProxies} file(s) were not open this session, so their proxy was used. Import the originals
-                  again for full quality.
-                </p>
-              ) : null}
-              {job.url ? (
-                <a ref={link} className="btn btn-accent" href={job.url} download={job.name}>
-                  Download {job.name}
-                </a>
-              ) : (
-                <p>Saved where you chose.</p>
-              )}
-            </>
-          ) : null}
-          {job.state === "failed" ? <p className="deliver__warn">Export failed: {job.reason}</p> : null}
-        </div>
+        <RenderQueue jobs={jobs} />
       </Panel>
     </>
   );
+}
+
+/** Every export, waiting, running or done, with its result. */
+function RenderQueue({ jobs }: { jobs: QueueJob[] }) {
+  const waiting = jobs.filter((j) => j.state === "queued").length;
+  const runningNow = jobs.some((j) => j.state === "running");
+  const finished = jobs.some((j) => j.state !== "queued" && j.state !== "running");
+  return (
+    <div className="deliver__job" aria-live="polite">
+      {jobs.length === 0 ? <p>No jobs yet. Export renders now; Add to queue keeps a job for later.</p> : null}
+      <ol className="queue">
+        {jobs.map((job) => (
+          <li key={job.id} className={`queue__job queue__job--${job.state}`}>
+            <div className="queue__head">
+              <strong>{job.name}</strong>
+              <span className="queue__label">{job.label}</span>
+              {job.state !== "running" ? (
+                <button type="button" className="btn btn-icon" aria-label={`Remove ${job.name}`} title="Remove from the list" onClick={() => removeJob(job.id)}>
+                  ×
+                </button>
+              ) : null}
+            </div>
+            <JobBody job={job} />
+          </li>
+        ))}
+      </ol>
+      <div className="grade__actions">
+        {waiting > 0 && !runningNow ? (
+          <button type="button" className="btn btn-accent" onClick={() => void runQueue()}>
+            Render {waiting} job{waiting === 1 ? "" : "s"}
+          </button>
+        ) : null}
+        {finished ? (
+          <button type="button" className="btn" onClick={clearFinished}>
+            Clear finished
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function JobBody({ job }: { job: QueueJob }) {
+  switch (job.state) {
+    case "queued":
+      return <p>Waiting.</p>;
+    case "cancelled":
+      return <p>Cancelled.</p>;
+    case "failed":
+      return <p className="deliver__warn">Export failed: {job.reason}</p>;
+    case "running":
+      return (
+        <>
+          <p>
+            {job.note}: {Math.round(job.progress * 100)}%
+          </p>
+          <progress max={1} value={job.progress} aria-label={`Export progress of ${job.name}`} />
+          <button type="button" className="btn" onClick={cancelRunning}>
+            Cancel
+          </button>
+        </>
+      );
+    case "done": {
+      const r = job.result;
+      return (
+        <>
+          <p className="deliver__ok">
+            {r.codec === "none" ? `${r.seconds.toFixed(1)} s of sound` : `${r.frames} frames at ${r.width}×${r.height}`} in {(job.ms / 1000).toFixed(1)} s ({speed(r.seconds, job.ms)}× real time).
+          </p>
+          {r.loudness ? (
+            <p>
+              Sound measured {lufs(r.loudness.measured)}, delivered at {lufs(r.loudness.result)}
+              {r.loudness.limitedByPeak ? " (held back so peaks stay under -1 dB)" : ""}.
+            </p>
+          ) : null}
+          {r.silent ? <p className="deliver__warn">This device has no audio encoder, so the file has no sound.</p> : null}
+          {r.usedProxies > 0 ? (
+            <p className="deliver__warn">
+              {r.usedProxies} file(s) were not open this session, so their proxy was used. Import the originals again for full quality.
+            </p>
+          ) : null}
+          {job.url ? (
+            <a className="btn btn-accent" href={job.url} download={job.name}>
+              Download {job.name}
+            </a>
+          ) : (
+            <p>Saved where you chose.</p>
+          )}
+        </>
+      );
+    }
+  }
 }
