@@ -125,6 +125,8 @@ pub struct ClipView {
     pub blend: BlendMode,
     /// Gain in millibels; 0 (unchanged) when never set.
     pub volume_mb: i32,
+    /// Stereo position, PAN_MIN (left) ..= PAN_MAX (right); 0 is centre.
+    pub pan: i16,
     /// Fade from black / silence at the start, and to it at the end. Picture
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
@@ -730,6 +732,11 @@ pub struct Transform {
     pub crop_bottom: i32,
 }
 
+/// Hard left.
+pub const PAN_MIN: i16 = -100;
+/// Hard right.
+pub const PAN_MAX: i16 = 100;
+
 /// Which single-number property a level keyframe animates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
@@ -1010,6 +1017,8 @@ pub struct TrackView {
     pub flags: TrackFlags,
     /// Fader level in millibels (VOLUME_MIN_MB..=VOLUME_MAX_MB); 0 is unchanged.
     pub volume_mb: i32,
+    /// Stereo position of the track, PAN_MIN ..= PAN_MAX; 0 is centre.
+    pub pan: i16,
     /// Sound processing before the fader; flat and off for a new track.
     pub fx: TrackFx,
     /// Where the track's sound goes after its fader.

@@ -1,0 +1,19 @@
+.library { width: min(680px, 94vw); }
+.library__note { margin: var(--fw-space-1) 0 var(--fw-space-2); font-size: var(--fw-size-xs); }
+.library__bar { display: flex; justify-content: space-between; align-items: center; gap: var(--fw-space-2); margin-bottom: var(--fw-space-2); }
+.library__tabs { display: flex; gap: 4px; }
+.library__tabs [aria-selected="true"] { border-color: var(--fw-accent); color: var(--fw-accent); }
+.library__place { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fw-size-sm); }
+.library__place input { accent-color: var(--fw-accent); }
+.library__sfx { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 56vh; overflow-y: auto; }
+.library__sfx li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--fw-space-2); padding: 4px 6px; border: 1px solid var(--fw-border); border-radius: 6px; }
+.library__play { width: 30px; padding: 0; }
+.library__name { display: flex; flex-direction: column; min-width: 0; }
+.library__name .muted { font-size: var(--fw-size-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library__colors { display: flex; gap: 8px; margin-bottom: var(--fw-space-2); }
+.library__swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.library__swatch[aria-checked="true"] { border-color: var(--fw-text); box-shadow: 0 0 0 2px var(--fw-raised); }
+.library__stickers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 56vh; overflow-y: auto; }
+.library__sticker { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--fw-border); border-radius: 6px; color: var(--fw-text); font: inherit; font-size: var(--fw-size-xs); cursor: pointer; }
+.library__sticker:hover:not(:disabled) { border-color: var(--fw-accent); }
+.library__sticker img { pointer-events: none; }

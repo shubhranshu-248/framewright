@@ -1,0 +1,146 @@
+/**
+ * Stickers drawn by the app itself as vector shapes (no artwork licences),
+ * turned into transparent PNG stills when added.
+ */
+
+export interface Sticker {
+  id: string;
+  name: string;
+  /** SVG markup (512 x 512 view box) in the given colour. */
+  svg: (color: string) => string;
+}
+
+export const STICKER_COLORS: readonly { id: string; name: string; hex: string }[] = [
+  { id: "amber", name: "Amber", hex: "#F0A63A" },
+  { id: "signal", name: "Blue", hex: "#5FB4D6" },
+  { id: "paper", name: "White", hex: "#E6E8EB" },
+  { id: "red", name: "Red", hex: "#E5484D" },
+  { id: "green", name: "Green", hex: "#3DD68C" },
+];
+
+const OUTLINE = "#16181B";
+
+const wrap = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${body}</svg>`;
+
+/** Points of a star with `n` tips between radii `r1` and `r2`, centred. */
+export function starPoints(n: number, r1: number, r2: number, cx = 256, cy = 256): string {
+  const pts: string[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const r = i % 2 === 0 ? r1 : r2;
+    const a = (Math.PI * i) / n - Math.PI / 2;
+    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+  }
+  return pts.join(" ");
+}
+
+export const STICKERS: readonly Sticker[] = [
+  {
+    id: "arrow",
+    name: "Arrow",
+    svg: (c) =>
+      wrap(
+        `<path d="M70 400 C150 260 260 190 380 170" fill="none" stroke="${OUTLINE}" stroke-width="58" stroke-linecap="round"/>` +
+          `<path d="M70 400 C150 260 260 190 380 170" fill="none" stroke="${c}" stroke-width="38" stroke-linecap="round"/>` +
+          `<path d="M330 95 L460 160 L350 250 Z" fill="${c}" stroke="${OUTLINE}" stroke-width="12" stroke-linejoin="round"/>`,
+      ),
+  },
+  {
+    id: "ring",
+    name: "Circle it",
+    svg: (c) =>
+      wrap(
+        `<path d="M300 70 C430 90 480 210 430 320 C380 430 200 460 110 380 C30 300 60 150 170 95 C230 65 310 60 380 100" fill="none" stroke="${c}" stroke-width="26" stroke-linecap="round"/>`,
+      ),
+  },
+  {
+    id: "underline",
+    name: "Underline",
+    svg: (c) => wrap(`<path d="M40 300 C150 270 300 250 470 262 M90 345 C200 320 320 312 430 318" fill="none" stroke="${c}" stroke-width="22" stroke-linecap="round"/>`),
+  },
+  {
+    id: "burst",
+    name: "Burst",
+    svg: (c) => wrap(`<polygon points="${starPoints(14, 240, 165)}" fill="${c}" stroke="${OUTLINE}" stroke-width="12" stroke-linejoin="round"/>`),
+  },
+  {
+    id: "star",
+    name: "Star",
+    svg: (c) => wrap(`<polygon points="${starPoints(5, 230, 100, 256, 272)}" fill="${c}" stroke="${OUTLINE}" stroke-width="14" stroke-linejoin="round"/>`),
+  },
+  {
+    id: "sparkle",
+    name: "Sparkle",
+    svg: (c) =>
+      wrap(
+        `<path d="M220 40 C235 170 260 195 390 210 C260 225 235 250 220 380 C205 250 180 225 50 210 C180 195 205 170 220 40 Z" fill="${c}"/>` +
+          `<path d="M390 300 C396 360 408 372 468 378 C408 384 396 396 390 456 C384 396 372 384 312 378 C372 372 384 360 390 300 Z" fill="${c}"/>`,
+      ),
+  },
+  {
+    id: "bubble",
+    name: "Speech bubble",
+    svg: (c) =>
+      wrap(
+        `<path d="M96 70 H416 A60 60 0 0 1 476 130 V300 A60 60 0 0 1 416 360 H230 L130 450 L150 360 H96 A60 60 0 0 1 36 300 V130 A60 60 0 0 1 96 70 Z" fill="${c}" stroke="${OUTLINE}" stroke-width="14" stroke-linejoin="round"/>`,
+      ),
+  },
+  {
+    id: "check",
+    name: "Tick",
+    svg: (c) =>
+      wrap(
+        `<circle cx="256" cy="256" r="220" fill="${c}" stroke="${OUTLINE}" stroke-width="14"/>` +
+          `<path d="M150 265 L225 340 L370 175" fill="none" stroke="${OUTLINE}" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ),
+  },
+  {
+    id: "cross",
+    name: "Cross",
+    svg: (c) =>
+      wrap(
+        `<circle cx="256" cy="256" r="220" fill="${c}" stroke="${OUTLINE}" stroke-width="14"/>` +
+          `<path d="M170 170 L342 342 M342 170 L170 342" fill="none" stroke="${OUTLINE}" stroke-width="44" stroke-linecap="round"/>`,
+      ),
+  },
+  {
+    id: "heart",
+    name: "Heart",
+    svg: (c) =>
+      wrap(
+        `<path d="M256 450 C90 330 40 250 40 170 C40 100 95 55 160 55 C205 55 238 80 256 115 C274 80 307 55 352 55 C417 55 472 100 472 170 C472 250 422 330 256 450 Z" fill="${c}" stroke="${OUTLINE}" stroke-width="14" stroke-linejoin="round"/>`,
+      ),
+  },
+  {
+    id: "alert",
+    name: "Exclamation",
+    svg: (c) =>
+      wrap(
+        `<path d="M256 40 L480 450 H32 Z" fill="${c}" stroke="${OUTLINE}" stroke-width="14" stroke-linejoin="round"/>` +
+          `<path d="M256 170 V320" stroke="${OUTLINE}" stroke-width="44" stroke-linecap="round"/><circle cx="256" cy="390" r="26" fill="${OUTLINE}"/>`,
+      ),
+  },
+  {
+    id: "bolt",
+    name: "Lightning",
+    svg: (c) => wrap(`<path d="M300 30 L110 290 H240 L200 482 L400 210 H270 Z" fill="${c}" stroke="${OUTLINE}" stroke-width="14" stroke-linejoin="round"/>`),
+  },
+];
+
+/** A sticker as a transparent PNG, `size` pixels square. */
+export async function stickerPng(svg: string, size = 1024): Promise<Blob> {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image(size, size);
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("no 2D canvas");
+    g.drawImage(img, 0, 0, size, size);
+    return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("could not make the PNG"))), "image/png"));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

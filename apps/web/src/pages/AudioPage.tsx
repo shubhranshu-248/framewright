@@ -5,6 +5,7 @@ import { BusStrip, TrackRoute, nextBusName } from "./mix/Buses";
 import { Panel } from "./Panel";
 import { Ducking } from "./mix/Ducking";
 import { LoudnessPanel } from "./mix/LoudnessPanel";
+import { PanSlider } from "./mix/Pan";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
 import { EQ_BANDS, dbToGain, type StereoPeak, type TrackFx } from "../player/audio";
@@ -177,6 +178,19 @@ function Strip({ track, buses, meterRef, player }: { track: TrackView; buses: Mi
         />
       </div>
       <output className="strip__db timecode">{formatDb(db)} dB</output>
+      <PanSlider
+        className="strip__pan"
+        value={track.pan ?? 0}
+        label={`${track.name} pan`}
+        onLive={(p) => player.current?.setTrackPan(track.id, p)}
+        onCommit={(p) => {
+          try {
+            session()?.setTrackPan(track.id, p);
+          } catch (e) {
+            useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+          }
+        }}
+      />
       <div className="strip__switches">
         <button type="button" className="tl__switch tl__switch--muted" aria-pressed={!!track.muted} aria-label={`Mute ${track.name}`} onClick={() => flag("muted")}>
           M
