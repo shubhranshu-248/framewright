@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
+import { useLibrary } from "../../shell/Library";
 import { useSelection } from "../../state/selection";
 import { useSource } from "../../state/source";
 import { formatDuration } from "./time";
@@ -128,6 +129,9 @@ export function MediaPool() {
       <div className="pool__bar">
         <button type="button" className="btn" disabled={!view || busy} onClick={() => void onImportClick()}>
           {busy ? "Importing…" : "Import"}
+        </button>
+        <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
+          Library
         </button>
         {waiting.length > 0 ? (
           <button type="button" className="btn btn-accent" onClick={() => void reconnectFiles()}>
