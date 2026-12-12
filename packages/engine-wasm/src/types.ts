@@ -399,6 +399,7 @@ export interface ProjectCore {
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
   importTimeline(json: string): string[];
+  applyLookTo(clipsJson: string, lookJson: string, label: string): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
   setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;
@@ -579,6 +580,17 @@ export interface ImportClip {
 export interface ImportTimeline {
   tracks: { kind: TrackKind; name: string; clips: ImportClip[] }[];
   markers: { at: Flicks; name: string }[];
+}
+
+/** A clip's whole colour look, as kept in the stills gallery; lut "" = none. */
+export interface Look {
+  grade: Grade;
+  curves: ClipCurves;
+  effects: ClipEffects;
+  qualifier: ClipQualifier | null;
+  lut: string;
+  /** Thousandths. */
+  lutMix: number;
 }
 
 export interface ClipEffects {

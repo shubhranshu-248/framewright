@@ -404,18 +404,7 @@ impl WasmProject {
     pub fn set_clip_qualifier(&mut self, clip: &str, json: &str) -> Result<(), JsError> {
         let dto: Option<QualifierDto> =
             serde_json::from_str(json).map_err(|e| JsError::new(&format!("qualifier: {e}")))?;
-        let q = dto.map(|d| ClipQualifier {
-            hue: d.hue,
-            hue_width: d.hue_width,
-            sat_min: d.sat_min,
-            sat_max: d.sat_max,
-            luma_min: d.luma_min,
-            luma_max: d.luma_max,
-            soft: d.soft,
-            hue_shift: d.hue_shift,
-            sat: d.sat,
-            luma: d.luma,
-        });
+        let q = dto.map(ClipQualifier::from);
         self.inner.set_clip_qualifier(clip, q).map_err(err)
     }
 
@@ -524,6 +513,32 @@ impl WasmProject {
         self.inner
             .apply_look(clip, &g.into(), &curves, fx, label)
             .map_err(err)
+    }
+
+    /// A still's whole look (`LookDto` as JSON, camelCase) onto every clip in
+    /// `clips` (JSON list of ids), as one undo step named `label`.
+    #[wasm_bindgen(js_name = applyLookTo)]
+    pub fn apply_look_to(&mut self, clips: &str, look: &str, label: &str) -> Result<(), JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        let d: LookDto =
+            serde_json::from_str(look).map_err(|e| JsError::new(&format!("look: {e}")))?;
+        let look = fw_project::Look {
+            grade: d.grade.into(),
+            curves: d.curves.into(),
+            effects: ClipEffects {
+                blur: d.effects.blur,
+                sharpen: d.effects.sharpen,
+                vignette: d.effects.vignette,
+                glow: d.effects.glow,
+                grain: d.effects.grain,
+            },
+            qualifier: d.qualifier.map(ClipQualifier::from),
+            lut: d.lut,
+            lut_mix: d.lut_mix,
+        };
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        self.inner.apply_look_to(&refs, &look, label).map_err(err)
     }
 
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
@@ -1154,7 +1169,8 @@ struct KeyDto {
     transform: TransformDto,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize, Default)]
+#[serde(default)]
 struct EffectsDto {
     blur: u16,
     sharpen: u16,
@@ -1216,6 +1232,39 @@ struct QualifierDto {
     hue_shift: i16,
     sat: u16,
     luma: i16,
+}
+
+impl From<QualifierDto> for ClipQualifier {
+    fn from(d: QualifierDto) -> Self {
+        Self {
+            hue: d.hue,
+            hue_width: d.hue_width,
+            sat_min: d.sat_min,
+            sat_max: d.sat_max,
+            luma_min: d.luma_min,
+            luma_max: d.luma_max,
+            soft: d.soft,
+            hue_shift: d.hue_shift,
+            sat: d.sat,
+            luma: d.luma,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LookDto {
+    grade: GradeDto,
+    #[serde(default)]
+    curves: CurvesDto,
+    #[serde(default)]
+    effects: EffectsDto,
+    #[serde(default)]
+    qualifier: Option<QualifierDto>,
+    #[serde(default)]
+    lut: String,
+    #[serde(default)]
+    lut_mix: u16,
 }
 
 #[derive(Serialize)]

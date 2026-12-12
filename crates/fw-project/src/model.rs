@@ -954,3 +954,15 @@ pub struct ImportTrack {
     pub name: String,
     pub clips: Vec<ImportClip>,
 }
+
+/// A clip's whole colour look, as kept in the stills gallery: grade, curves,
+/// effects, qualifier and LUT (`lut` empty = none).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub grade: Grade,
+    pub curves: ClipCurves,
+    pub effects: ClipEffects,
+    pub qualifier: Option<ClipQualifier>,
+    pub lut: String,
+    pub lut_mix: u16,
+}

@@ -7,10 +7,10 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
-    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, LumaKey, LutInfo,
-    MAX_RAMP_STEPS, MarkerView, MaskKey, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView,
-    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey,
+    LutInfo, MAX_RAMP_STEPS, MarkerView, MaskKey, MediaInfo, OPACITY_FULL, ProjectSettings,
+    ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind,
+    TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -456,6 +456,49 @@ impl Project {
         write_grade(&m, grade)?;
         write_curves(&m, curves)?;
         write_effects(&m, fx)?;
+        self.commit(label);
+        Ok(())
+    }
+
+    /// Put a whole look (grade, curves, effects, qualifier and LUT) on every
+    /// clip in `clips`, as one undo step named `label`. Everything is checked
+    /// before anything changes.
+    pub fn apply_look_to(&mut self, clips: &[&str], look: &Look, label: &str) -> Result<()> {
+        if !look.grade.is_valid() {
+            return Err(ProjectError::InvalidGrade);
+        }
+        if !look.curves.is_valid() {
+            return Err(ProjectError::InvalidCurves);
+        }
+        if !look.effects.is_valid() {
+            return Err(ProjectError::InvalidEffect);
+        }
+        if look.qualifier.is_some_and(|q| !q.is_valid()) {
+            return Err(ProjectError::InvalidQualifier);
+        }
+        if look.lut_mix > 1000 {
+            return Err(ProjectError::InvalidLut);
+        }
+        let view = self.view();
+        if !look.lut.is_empty() && !view.luts.iter().any(|l| l.id == look.lut) {
+            return Err(ProjectError::UnknownLut(look.lut.clone()));
+        }
+        if let Some(c) = clips.iter().find(|c| view.clip(c).is_none()) {
+            return Err(ProjectError::UnknownClip((*c).to_string()));
+        }
+        if clips.is_empty() {
+            return Ok(());
+        }
+        for c in clips {
+            let m = self.clip_map(c)?;
+            write_grade(&m, &look.grade)?;
+            write_curves(&m, &look.curves)?;
+            write_effects(&m, look.effects)?;
+            write_qualifier(&m, look.qualifier)?;
+            m.insert("lut", look.lut.as_str()).map_err(corrupt)?;
+            m.insert("lut_mix", i64::from(look.lut_mix))
+                .map_err(corrupt)?;
+        }
         self.commit(label);
         Ok(())
     }

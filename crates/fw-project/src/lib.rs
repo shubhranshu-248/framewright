@@ -16,7 +16,7 @@ mod store;
 
 pub use model::{
     BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
-    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportClip, ImportTrack, LUT_SIZES, Level, LevelKey,
+    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportClip, ImportTrack, LUT_SIZES, Level, LevelKey, Look,
     LumaKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MaskKey, MediaInfo, OPACITY_FULL,
     ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
     TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,

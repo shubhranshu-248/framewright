@@ -150,6 +150,30 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.importTimeline({ tracks: [{ kind: "video", name: "x", clips: [{ media: "nope", start: 0, sourceIn: 0, duration: S }] }], markers: [] })).toThrow();
   });
 
+  it("puts a still's look on several clips in one undo step", () => {
+    const { s, media, clip } = withClip();
+    const second = s.appendToTimeline(media);
+    const look = {
+      grade: { ...NEUTRAL_GRADE, saturation: 1300, gainX: -50 },
+      curves: { master: [[0, 40], [1000, 960]] as [number, number][], red: [], green: [], blue: [], hueHue: [], hueSat: [], hueLum: [] },
+      effects: { blur: 0, sharpen: 0, vignette: 300, glow: 0, grain: 120 },
+      qualifier: null,
+      lut: "",
+      lutMix: 1000,
+    };
+    s.applyLookTo([clip, second], look, "Apply still");
+    for (const c of s.view().tracks[0]!.clips) {
+      expect(c.grade?.saturation).toBe(1300);
+      expect(c.grade?.gainX).toBe(-50);
+      expect(c.effects?.vignette).toBe(300);
+      expect(c.curves?.master).toEqual([[0, 40], [1000, 960]]);
+    }
+    expect(s.history().at(-1)).toBe("Apply still");
+    s.undo();
+    expect(s.view().tracks[0]!.clips[1]!.grade?.saturation).toBe(NEUTRAL_GRADE.saturation);
+    expect(() => s.applyLookTo([clip, "nope"], look, "x")).toThrow();
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);
