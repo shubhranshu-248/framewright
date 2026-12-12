@@ -49,7 +49,7 @@ export type TitleVisual = "none" | "bars" | "mirror" | "wave" | "ring";
 export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
 
 /** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
-export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow";
+export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow" | "progress";
 /** The line a title's text sits on. */
 export type TitlePath = "none" | "arc" | "wave" | "circle";
 
@@ -101,6 +101,9 @@ export interface TitleStyle {
   visualColor?: string;
   /** Drawing only: the sound's level in each frequency band (0..1, low to high) at this moment. */
   spectrum?: readonly number[];
+  /** Drawing only: how far through its clip a progress bar is (0..1), and its chapter marks as fractions of the bar. */
+  progress?: number;
+  progressTicks?: readonly number[];
   /** Drawing only: seconds into the clip, for moving particles. */
   particlesAt?: number;
   /** The line the text sits on; "none" (straight) when left out. */

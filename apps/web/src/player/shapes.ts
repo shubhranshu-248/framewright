@@ -43,7 +43,7 @@ export function arrowPoints(b: ShapeBox): [number, number][] {
   ];
 }
 
-export const SHAPE_NAMES: Record<NonNullable<TitleStyle["shape"]>, string> = { none: "None", rect: "Box", ellipse: "Ellipse", line: "Line", arrow: "Arrow" };
+export const SHAPE_NAMES: Record<NonNullable<TitleStyle["shape"]>, string> = { none: "None", rect: "Box", ellipse: "Ellipse", line: "Line", arrow: "Arrow", progress: "Progress bar" };
 
 export function hasShape(style: TitleStyle): boolean {
   return !!style.shape && style.shape !== "none";
@@ -57,6 +57,11 @@ export function drawShape(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   const edge = style.shapeStrokeColor ?? "#ffffff";
   ctx.save();
   ctx.shadowColor = "transparent";
+  if (style.shape === "progress") {
+    drawProgress(ctx, style, b, height);
+    ctx.restore();
+    return;
+  }
   ctx.beginPath();
   if (style.shape === "line") {
     const cy = b.top + b.h / 2;
@@ -91,8 +96,49 @@ export function drawShape(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   ctx.restore();
 }
 
+/**
+ * The bar's pieces: one per chapter, split at `ticks` (fractions of the bar)
+ * with a small gap, each with how much of it is filled at `progress`.
+ */
+export function progressSegments(progress: number, ticks: readonly number[], gap: number): { from: number; to: number; filled: number }[] {
+  const cuts = [0, ...ticks.filter((t) => t > 0 && t < 1).sort((a, b) => a - b), 1];
+  const out: { from: number; to: number; filled: number }[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const from = cuts[i]! + (i > 0 ? gap / 2 : 0);
+    const to = cuts[i + 1]! - (i + 2 < cuts.length ? gap / 2 : 0);
+    if (to <= from) continue;
+    const p = Math.min(1, Math.max(0, progress));
+    out.push({ from, to, filled: Math.min(to, Math.max(from, p)) });
+  }
+  return out;
+}
+
+/** A progress bar: the unfilled track in the outline colour (dimmed), the played part in the fill colour. */
+function drawProgress(ctx: CanvasRenderingContext2D, style: TitleStyle, b: ShapeBox, height: number): void {
+  const fill = style.shapeFill || "#f0a63a";
+  const track = style.shapeStrokeColor || "#ffffff";
+  const r = ((style.radius ?? 0) / 100) * (b.h / 2);
+  const gap = Math.min(0.02, (4 * height) / 1080 / Math.max(1, b.w));
+  for (const s of progressSegments(style.progress ?? 0, style.progressTicks ?? [], gap)) {
+    const x0 = b.left + s.from * b.w;
+    const x1 = b.left + s.to * b.w;
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = track;
+    ctx.beginPath();
+    ctx.roundRect(x0, b.top, x1 - x0, b.h, r);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (s.filled > s.from) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(x0, b.top, (s.filled - s.from) * b.w, b.h, r);
+      ctx.fill();
+    }
+  }
+}
+
 /** Starting looks for the "+ Shape" menu; `aspect` is the frame's width over height. */
-export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow", aspect: number): TitleStyle {
+export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" | "progress", aspect: number): TitleStyle {
   const base: TitleStyle = { text: "", size: 56, color: "#ffffff", x: 500, y: 500, backdrop: false, shadow: 0, shapeStroke: 0, shapeStrokeColor: "#f0a63a", radius: 0 };
   switch (kind) {
     case "lower":
@@ -105,5 +151,7 @@ export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow",
       return { ...base, shape: "line", shapeW: 400, shapeH: 10, shapeFill: "", shapeStroke: 8 };
     case "arrow":
       return { ...base, shape: "arrow", shapeW: 240, shapeH: 140, shapeFill: "#f0a63a" };
+    case "progress":
+      return { ...base, shape: "progress", y: 985, shapeW: 1000, shapeH: 12, shapeFill: "#f0a63a", shapeStrokeColor: "#ffffff", radius: 0 };
   }
 }

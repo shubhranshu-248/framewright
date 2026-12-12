@@ -295,6 +295,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   }
   if (title?.particles && title.particles !== "none") title = { ...title, particlesAt: t - startSecs };
   if (title?.visual && title.visual !== "none") title = { ...title, spectrum: spectrumAt(view, t) };
+  if (title?.shape === "progress") title = { ...title, ...progressAt(view, c, t) };
   return {
     clipId: c.id,
     mediaId: c.media,
@@ -336,4 +337,13 @@ export function timecode(secs: number, fpsNum: number, fpsDen: number): string {
   const total = Math.floor(frames / nominal);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(Math.floor(total / 3600))}:${p(Math.floor(total / 60) % 60)}:${p(total % 60)}:${p(ff)}`;
+}
+
+/** A progress bar clip at `t`: how far through it is, and the chapter markers inside it as fractions. */
+export function progressAt(view: Pick<ProjectView, "markers">, c: Pick<ClipView, "start" | "duration">, t: number): { progress: number; progressTicks: number[] } {
+  const start = flicksToSeconds(c.start);
+  const len = flicksToSeconds(c.duration);
+  if (len <= 0) return { progress: 0, progressTicks: [] };
+  const ticks = (view.markers ?? []).map((m) => (flicksToSeconds(m.at) - start) / len).filter((f) => f > 0 && f < 1);
+  return { progress: Math.min(1, Math.max(0, (t - start) / len)), progressTicks: ticks };
 }
