@@ -63,6 +63,12 @@ export function SourceViewer() {
     };
   }, [media?.id, cw, ch]);
 
+  // Match frame: park where the timeline asked, once the player is up.
+  const seek = useSource((s) => s.seek);
+  useEffect(() => {
+    if (seek && player.current) void player.current.seek(seek.at);
+  }, [seek, media?.id]);
+
   // Playing the source pauses the program, and the other way round.
   useEffect(() => usePlayback.subscribe((s) => s.playing && player.current?.pause()), []);
 

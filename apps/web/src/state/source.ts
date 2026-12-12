@@ -7,6 +7,10 @@ interface SourceState {
   markOut: number | null;
   show: (media: string | null) => void;
   mark: (which: "in" | "out", secs: number | null) => void;
+  /** A request for the viewer to park at `at` seconds; `n` makes each request new. */
+  seek: { at: number; n: number } | null;
+  /** Show `media` parked at `at`, with In and Out set (match frame). */
+  match: (media: string, at: number, markIn: number | null, markOut: number | null) => void;
 }
 
 export const useSource = create<SourceState>((set, get) => ({
@@ -17,6 +21,8 @@ export const useSource = create<SourceState>((set, get) => ({
     if (get().media !== media) set({ media, markIn: null, markOut: null });
   },
   mark: (which, secs) => set(which === "in" ? { markIn: secs } : { markOut: secs }),
+  seek: null,
+  match: (media, at, markIn, markOut) => set({ media, markIn, markOut, seek: { at, n: (get().seek?.n ?? 0) + 1 } }),
 }));
 
 /** The marked range, clamped to the file; the whole file when unmarked. */
