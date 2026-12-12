@@ -1,4 +1,5 @@
-import { IDENTITY_TRANSFORM, type ClipView, type Transform } from "@framewright/engine-wasm";
+import { IDENTITY_TRANSFORM, type ClipView, type KeyEase, type Transform } from "@framewright/engine-wasm";
+import { eased } from "../../player/easing";
 import { levelAt, transformAt } from "../../player/keyframes";
 import { TRANSFORM_CONTROLS } from "../edit/TransformEditor";
 
@@ -31,13 +32,15 @@ export function isTransformProp(id: CurveProp["id"]): id is keyof Transform {
 export interface CurveKey {
   at: number;
   value: number;
+  /** How the value moves on to the next key. */
+  ease?: KeyEase;
 }
 
 /** The keys of one property on a clip, sorted by media time. */
 export function keysOf(clip: ClipView, id: CurveProp["id"]): CurveKey[] {
-  if (id === "opacity") return (clip.opacityKeys ?? []).map((k) => ({ at: k.at, value: k.value }));
-  if (id === "volume") return (clip.volumeKeys ?? []).map((k) => ({ at: k.at, value: k.value }));
-  return (clip.transformKeys ?? []).map((k) => ({ at: k.at, value: k.transform[id] }));
+  if (id === "opacity") return (clip.opacityKeys ?? []).map((k) => ({ at: k.at, value: k.value, ease: k.ease ?? "linear" }));
+  if (id === "volume") return (clip.volumeKeys ?? []).map((k) => ({ at: k.at, value: k.value, ease: k.ease ?? "linear" }));
+  return (clip.transformKeys ?? []).map((k) => ({ at: k.at, value: k.transform[id], ease: k.ease ?? "linear" }));
 }
 
 /** The property's value at media time `at` (flicks): from its keys, or the clip's fixed value. */
@@ -79,4 +82,25 @@ export function rangeFor(prop: CurveProp, keys: readonly CurveKey[], fixed: numb
 /** Snap a timeline time to the nearest frame. */
 export function snapToFrame(t: number, fps: number): number {
   return Math.round(t * fps) / fps;
+}
+
+/**
+ * Points along the curve between two drawn keys, following the earlier key's
+ * easing: `steps` segments, plus the corner a hold makes.
+ */
+export function easedSegment(
+  a: { t: number; value: number; ease?: KeyEase },
+  b: { t: number; value: number },
+  steps: number,
+  overshoot: boolean,
+): [number, number][] {
+  if (a.ease === "hold") return [[a.t, a.value], [b.t, a.value], [b.t, b.value]];
+  if (!a.ease || a.ease === "linear") return [[a.t, a.value], [b.t, b.value]];
+  const out: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const e = overshoot ? eased(a.ease, f) : Math.min(1, eased(a.ease, f));
+    out.push([a.t + (b.t - a.t) * f, a.value + (b.value - a.value) * e]);
+  }
+  return out;
 }

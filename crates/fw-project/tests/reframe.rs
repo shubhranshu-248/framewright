@@ -31,6 +31,7 @@ fn transform_keys_are_replaced_in_one_step() {
             scale: 1800,
             ..Transform::default()
         },
+        ease: Default::default(),
     };
     p.set_transform_key(&a, secs(1), &Transform::default())
         .unwrap();
@@ -53,6 +54,7 @@ fn transform_keys_are_replaced_in_one_step() {
             scale: 0,
             ..Transform::default()
         },
+        ease: Default::default(),
     };
     assert_eq!(
         p.set_transform_keys(&a, &[bad], "x"),

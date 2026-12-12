@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { IDENTITY_TRANSFORM, type ClipView, type Transform } from "@framewright/engine-wasm";
+import { IDENTITY_TRANSFORM, KEY_EASES, type ClipView, type KeyEase, type Transform } from "@framewright/engine-wasm";
+import { EASE_LABELS } from "../../player/easing";
 import { player, usePlayback } from "../../player/playback-store";
 import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
@@ -71,6 +72,7 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
       if (animated) s.deleteTransformKey(clip.id);
       s.setTransformKey(clip.id, sourceAt(clip, startSecs), from);
       s.setTransformKey(clip.id, sourceAt(clip, Math.max(startSecs, endSecs)), to);
+      s.setKeyEase(clip.id, "transform", "in-out", sourceAt(clip, startSecs));
     } catch (e) {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }
@@ -124,6 +126,20 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
           <button type="button" className="btn" title="Remove all keyframes; the clip keeps its fixed transform" onClick={() => onEdit(() => session()?.deleteTransformKey(clip.id))}>
             Clear
           </button>
+        ) : null}
+        {keyHere && keyHere !== keys[keys.length - 1] ? (
+          <select
+            aria-label="Easing to the next keyframe"
+            title="How the picture moves from this keyframe to the next"
+            value={keyHere.ease ?? "linear"}
+            onChange={(e) => onEdit(() => session()?.setKeyEase(clip.id, "transform", e.target.value as KeyEase, keyHere.at))}
+          >
+            {KEY_EASES.map((e) => (
+              <option key={e} value={e}>
+                {EASE_LABELS[e]}
+              </option>
+            ))}
+          </select>
         ) : null}
       </div>
       {TRANSFORM_CONTROLS.map((c) => (

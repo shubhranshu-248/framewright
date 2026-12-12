@@ -7,7 +7,7 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
-    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade,
+    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, Grade,
     ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
     MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, ProjectSettings, ProjectView,
     SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind,
@@ -1875,10 +1875,11 @@ impl Project {
                 .iter()
                 .map(|k| TransformKey {
                     at: flip(k.at),
-                    transform: k.transform,
+                    ..*k
                 })
                 .collect();
             keys.reverse();
+            reverse_eases(&mut keys, |k| &mut k.ease);
             m.insert("tf_keys", encode_keys(&keys).as_str())
                 .map_err(corrupt)?;
         }
@@ -1904,10 +1905,11 @@ impl Project {
                 .iter()
                 .map(|k| LevelKey {
                     at: flip(k.at),
-                    value: k.value,
+                    ..*k
                 })
                 .collect();
             keys.reverse();
+            reverse_eases(&mut keys, |k| &mut k.ease);
             m.insert(level.field(), encode_level_keys(&keys).as_str())
                 .map_err(corrupt)?;
         }
@@ -2034,8 +2036,13 @@ impl Project {
             return Err(ProjectError::NegativeStart);
         }
         let mut keys = c.transform_keys.clone();
+        let ease = keys.iter().find(|k| k.at == at).map(|k| k.ease);
         keys.retain(|k| k.at != at);
-        keys.push(TransformKey { at, transform: *t });
+        keys.push(TransformKey {
+            at,
+            transform: *t,
+            ease: ease.unwrap_or_default(),
+        });
         keys.sort_by_key(|k| k.at);
         if keys.len() > MAX_KEYS {
             return Err(ProjectError::TooManyKeys);
@@ -2100,8 +2107,13 @@ impl Project {
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         let mut keys = level_keys(c, level).to_vec();
+        let ease = keys.iter().find(|k| k.at == at).map(|k| k.ease);
         keys.retain(|k| k.at != at);
-        keys.push(LevelKey { at, value });
+        keys.push(LevelKey {
+            at,
+            value,
+            ease: ease.unwrap_or_default(),
+        });
         keys.sort_by_key(|k| k.at);
         if keys.len() > MAX_KEYS {
             return Err(ProjectError::TooManyKeys);
@@ -2264,6 +2276,48 @@ impl Project {
         } else {
             "Delete keyframes"
         });
+        Ok(())
+    }
+
+    /// Set how the transform moves on from the key at media time `at`, or
+    /// from every key when `at` is None. One undo step.
+    pub fn set_transform_ease(&mut self, clip: &str, at: Option<Flicks>, ease: Ease) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = c.transform_keys.clone();
+        if !ease_keys(&mut keys, at, ease, |k| (k.at, &mut k.ease))? {
+            return Ok(());
+        }
+        self.clip_map(clip)?
+            .insert("tf_keys", encode_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Easing");
+        Ok(())
+    }
+
+    /// Set how an opacity or volume moves on from the key at media time
+    /// `at`, or from every key when `at` is None. One undo step.
+    pub fn set_level_ease(
+        &mut self,
+        clip: &str,
+        level: Level,
+        at: Option<Flicks>,
+        ease: Ease,
+    ) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut keys = level_keys(c, level).to_vec();
+        if !ease_keys(&mut keys, at, ease, |k| (k.at, &mut k.ease))? {
+            return Ok(());
+        }
+        self.clip_map(clip)?
+            .insert(level.field(), encode_level_keys(&keys).as_str())
+            .map_err(corrupt)?;
+        self.commit("Easing");
         Ok(())
     }
 
@@ -3383,7 +3437,7 @@ fn encode_keys(keys: &[TransformKey]) -> String {
     keys.iter()
         .map(|k| {
             let v = k.transform.values().map(|n| n.to_string()).join(",");
-            format!("{}:{v}", k.at.raw())
+            format!("{}:{v}{}", k.at.raw(), ease_suffix(k.ease))
         })
         .collect::<Vec<_>>()
         .join(";")
@@ -3395,6 +3449,7 @@ fn read_keys(c: &HashMap<String, LoroValue>) -> Vec<TransformKey> {
         .split(';')
         .filter_map(|part| {
             let (at, vals) = part.split_once(':')?;
+            let (vals, ease) = split_ease(vals)?;
             let at = Flicks(at.trim().parse::<i64>().ok()?);
             let nums: Vec<i32> = vals
                 .split(',')
@@ -3403,7 +3458,11 @@ fn read_keys(c: &HashMap<String, LoroValue>) -> Vec<TransformKey> {
                 .ok()?;
             let arr: [i32; 8] = nums.try_into().ok()?;
             let transform = Transform::from_values(arr);
-            (at >= Flicks::ZERO && transform.is_valid()).then_some(TransformKey { at, transform })
+            (at >= Flicks::ZERO && transform.is_valid()).then_some(TransformKey {
+                at,
+                transform,
+                ease,
+            })
         })
         .collect();
     keys.sort_by_key(|k| k.at);
@@ -3441,6 +3500,62 @@ fn read_mask_path(c: &HashMap<String, LoroValue>) -> Vec<MaskKey> {
     keys
 }
 
+/// Set the easing of the key at `at` (or of every key). False when nothing
+/// changes; an error when there is no such key.
+fn ease_keys<K>(
+    keys: &mut [K],
+    at: Option<Flicks>,
+    ease: Ease,
+    part: impl Fn(&mut K) -> (Flicks, &mut Ease),
+) -> Result<bool> {
+    let mut found = false;
+    let mut changed = false;
+    for k in keys.iter_mut() {
+        let (when, e) = part(k);
+        if at.is_none_or(|a| a == when) {
+            found = true;
+            changed |= *e != ease;
+            *e = ease;
+        }
+    }
+    if !found {
+        return Err(ProjectError::NoKey);
+    }
+    Ok(changed)
+}
+
+/// `~name` after a key's values when it eases other than in a straight line.
+fn ease_suffix(ease: Ease) -> String {
+    if ease == Ease::Linear {
+        String::new()
+    } else {
+        format!("~{}", ease.name())
+    }
+}
+
+/// A key's values and its easing; an unknown easing drops the key.
+fn split_ease(text: &str) -> Option<(&str, Ease)> {
+    match text.split_once('~') {
+        Some((vals, name)) => Some((vals, Ease::parse(name.trim())?)),
+        None => Some((text, Ease::Linear)),
+    }
+}
+
+/// After keys are flipped in time and put back in order, each pair's easing
+/// moves to its new earlier key and runs the other way round.
+fn reverse_eases<K>(keys: &mut [K], ease: impl Fn(&mut K) -> &mut Ease) {
+    let old: Vec<Ease> = keys.iter_mut().map(|k| *ease(k)).collect();
+    let n = old.len();
+    for (i, k) in keys.iter_mut().enumerate() {
+        // Key i was key n-1-i; the pair it now starts was led by key n-2-i.
+        *ease(k) = if i + 1 < n {
+            old[i + 1].mirrored()
+        } else {
+            Ease::Linear
+        };
+    }
+}
+
 fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
     match level {
         Level::Opacity => &c.opacity_keys,
@@ -3451,7 +3566,7 @@ fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
 /// Level keys as text: `at:value` joined by `;`.
 fn encode_level_keys(keys: &[LevelKey]) -> String {
     keys.iter()
-        .map(|k| format!("{}:{}", k.at.raw(), k.value))
+        .map(|k| format!("{}:{}{}", k.at.raw(), k.value, ease_suffix(k.ease)))
         .collect::<Vec<_>>()
         .join(";")
 }
@@ -3462,9 +3577,10 @@ fn read_level_keys(c: &HashMap<String, LoroValue>, level: Level) -> Vec<LevelKey
         .split(';')
         .filter_map(|part| {
             let (at, v) = part.split_once(':')?;
+            let (v, ease) = split_ease(v)?;
             let at = Flicks(at.trim().parse::<i64>().ok()?);
             let value = v.trim().parse::<i32>().ok()?;
-            (at >= Flicks::ZERO && level.is_valid(value)).then_some(LevelKey { at, value })
+            (at >= Flicks::ZERO && level.is_valid(value)).then_some(LevelKey { at, value, ease })
         })
         .collect();
     keys.sort_by_key(|k| k.at);
