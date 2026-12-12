@@ -846,19 +846,69 @@ impl WasmProject {
         eq_high: i32,
         switches: u32,
     ) -> Result<(), JsError> {
-        let on = |bit: u32| switches & bit != 0;
         self.inner
-            .set_track_fx(
+            .set_track_fx(track, &track_fx(eq_low, eq_mid, eq_high, switches))
+            .map_err(err)
+    }
+
+    /// Add a mix bus; returns its id.
+    #[wasm_bindgen(js_name = addMixBus)]
+    pub fn add_mix_bus(&mut self, name: &str) -> Result<String, JsError> {
+        self.inner.add_mix_bus(name).map_err(err)
+    }
+
+    /// Rename a mix bus, set its fader (millibels) or mute it.
+    #[wasm_bindgen(js_name = setMixBus)]
+    pub fn set_mix_bus(
+        &mut self,
+        bus: &str,
+        name: &str,
+        millibels: i32,
+        muted: bool,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_mix_bus(bus, name, millibels, muted)
+            .map_err(err)
+    }
+
+    /// A mix bus's EQ and switches, as setTrackFx.
+    #[wasm_bindgen(js_name = setMixBusFx)]
+    pub fn set_mix_bus_fx(
+        &mut self,
+        bus: &str,
+        eq_low: i32,
+        eq_mid: i32,
+        eq_high: i32,
+        switches: u32,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_mix_bus_fx(bus, &track_fx(eq_low, eq_mid, eq_high, switches))
+            .map_err(err)
+    }
+
+    /// Delete a mix bus; tracks routed to it go to the master.
+    #[wasm_bindgen(js_name = deleteMixBus)]
+    pub fn delete_mix_bus(&mut self, bus: &str) -> Result<(), JsError> {
+        self.inner.delete_mix_bus(bus).map_err(err)
+    }
+
+    /// Route a track's output to a bus ("" for the master) and its send to
+    /// a bus ("" for none) at `send_mb` millibels.
+    #[wasm_bindgen(js_name = routeTrack)]
+    pub fn route_track(
+        &mut self,
+        track: &str,
+        out: &str,
+        send: &str,
+        send_mb: i32,
+    ) -> Result<(), JsError> {
+        self.inner
+            .route_track(
                 track,
-                &fw_project::TrackFx {
-                    eq_low,
-                    eq_mid,
-                    eq_high,
-                    compressor: on(1),
-                    clean: on(2),
-                    de_ess: on(4),
-                    reverb: on(8),
-                    limiter: on(16),
+                &fw_project::TrackRouting {
+                    out: out.to_string(),
+                    send: send.to_string(),
+                    send_mb,
                 },
             )
             .map_err(err)
@@ -1070,6 +1120,35 @@ impl WasmProject {
     }
 }
 
+fn track_fx(eq_low: i32, eq_mid: i32, eq_high: i32, switches: u32) -> fw_project::TrackFx {
+    let on = |bit: u32| switches & bit != 0;
+    fw_project::TrackFx {
+        eq_low,
+        eq_mid,
+        eq_high,
+        compressor: on(1),
+        clean: on(2),
+        de_ess: on(4),
+        reverb: on(8),
+        limiter: on(16),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MixBusDto<'a> {
+    id: &'a str,
+    name: &'a str,
+    volume_mb: i32,
+    muted: bool,
+    eq: [i32; 3],
+    compressor: bool,
+    clean: bool,
+    de_ess: bool,
+    reverb: bool,
+    limiter: bool,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ViewDto<'a> {
@@ -1085,6 +1164,7 @@ struct ViewDto<'a> {
     luts: Vec<LutDto<'a>>,
     beats: Vec<i64>,
     bins: Vec<BinDto<'a>>,
+    mix_buses: Vec<MixBusDto<'a>>,
 }
 
 #[derive(Serialize)]
@@ -1147,6 +1227,11 @@ struct TrackDto<'a> {
     de_ess: bool,
     reverb: bool,
     limiter: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    out_bus: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    send_bus: &'a str,
+    send_mb: i32,
     clips: Vec<ClipDto<'a>>,
 }
 
@@ -1656,6 +1741,9 @@ fn view_json(v: &ProjectView) -> String {
                 de_ess: t.fx.de_ess,
                 reverb: t.fx.reverb,
                 limiter: t.fx.limiter,
+                out_bus: &t.routing.out,
+                send_bus: &t.routing.send,
+                send_mb: t.routing.send_mb,
                 clips: t
                     .clips
                     .iter()
@@ -1762,6 +1850,22 @@ fn view_json(v: &ProjectView) -> String {
             })
             .collect(),
         beats: v.beats.iter().map(|b| b.raw()).collect(),
+        mix_buses: v
+            .mix_buses
+            .iter()
+            .map(|b| MixBusDto {
+                id: &b.id,
+                name: &b.name,
+                volume_mb: b.volume_mb,
+                muted: b.muted,
+                eq: [b.fx.eq_low, b.fx.eq_mid, b.fx.eq_high],
+                compressor: b.fx.compressor,
+                clean: b.fx.clean,
+                de_ess: b.fx.de_ess,
+                reverb: b.fx.reverb,
+                limiter: b.fx.limiter,
+            })
+            .collect(),
         bins: v
             .bins
             .iter()

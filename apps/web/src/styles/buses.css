@@ -1,0 +1,11 @@
+.strip--bus { border-color: var(--fw-signal, #5fb4d6); }
+.strip__rename { background: transparent; border: 1px solid transparent; border-radius: 3px; text-align: center; padding: 1px 2px; width: 96px; max-width: 96px; color: var(--fw-text); }
+.strip__rename:hover, .strip__rename:focus { border-color: var(--fw-border); outline: none; }
+.strip--add { align-self: stretch; min-width: 72px; display: flex; align-items: center; justify-content: center; color: var(--fw-text-muted); border-style: dashed; cursor: pointer; font: inherit; }
+.strip--add:hover { color: var(--fw-text); border-color: var(--fw-accent); }
+.route { display: grid; gap: 4px; width: 100%; border-top: 1px solid var(--fw-border); padding-top: 6px; font-size: var(--fw-size-xs); color: var(--fw-text-muted); }
+.route label { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 4px; }
+.route select { min-width: 0; width: 100%; font-size: var(--fw-size-xs); }
+.route__level input { grid-column: 1 / 2; width: 100%; min-width: 0; accent-color: var(--fw-signal, #5fb4d6); }
+.route__level { grid-template-columns: 1fr auto !important; }
+.route__level output { font-size: 10px; }
