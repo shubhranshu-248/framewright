@@ -128,6 +128,10 @@ pub enum ProjectError {
         "this project was saved by a newer Framewright (schema {0}); update the app to open it"
     )]
     NewerSchema(i64),
+    #[error(
+        "a J or L cut needs two neighbouring video clips with sound at normal speed, enough media beyond the cut, and an offset shorter than both clips"
+    )]
+    CannotSplitEdit,
     #[error("the project file is damaged: {0}")]
     Corrupt(String),
 }
@@ -1095,6 +1099,92 @@ impl Project {
     /// track with room (a new one if none has). Returns the audio clip's id.
     /// One undo step; undo puts the sound back on the video clip.
     pub fn detach_audio(&mut self, clip: &str) -> Result<String> {
+        let id = self.detach_uncommitted(clip, None, None)?;
+        self.commit("Detach audio");
+        Ok(id)
+    }
+
+    /// A split edit (J or L cut) at the cut between `left` and the clip right
+    /// after it, `right`, on the same video track: both clips' sound is
+    /// detached and the sound cut moves `offset` from the picture cut.
+    /// Positive is an L cut (the left clip's sound runs on under the right
+    /// clip's picture), negative a J cut (the right clip's sound starts
+    /// under the left clip's picture). The two sound clips meet without a
+    /// gap. One undo step. Returns the left and right sound clips' ids.
+    pub fn split_edit(
+        &mut self,
+        left: &str,
+        right: &str,
+        offset: Flicks,
+    ) -> Result<(String, String)> {
+        let view = self.view();
+        let (lt, l) = view
+            .clip(left)
+            .ok_or_else(|| ProjectError::UnknownClip(left.to_string()))?;
+        let (rt, r) = view
+            .clip(right)
+            .ok_or_else(|| ProjectError::UnknownClip(right.to_string()))?;
+        let d = offset.raw();
+        let plain = |c: &ClipView| c.speed == SPEED_NORMAL && !c.reversed;
+        let ok = lt.id == rt.id
+            && lt.kind == TrackKind::Video
+            && l.start + l.duration == r.start
+            && d != 0
+            && plain(l)
+            && plain(r);
+        if !ok {
+            return Err(ProjectError::CannotSplitEdit);
+        }
+        let fits = if d > 0 {
+            // The left clip's media must run on past its end; the right
+            // clip's sound gets shorter.
+            let len = view.media(&l.media).map_or(0, |m| m.duration.raw());
+            len - (l.source_in + l.duration).raw() >= d && r.duration.raw() > d
+        } else {
+            r.source_in.raw() >= -d && l.duration.raw() > -d
+        };
+        if !fits {
+            return Err(ProjectError::CannotSplitEdit);
+        }
+        // Both sound clips go on one audio track that is free across the
+        // two clips together (a new one if none is).
+        let span = Some((l.start, l.duration + r.duration));
+        let la = self.detach_uncommitted(left, span, None)?;
+        let track = self.view().clip(&la).map(|(t, _)| t.id.clone());
+        let ra = self.detach_uncommitted(right, None, track)?;
+        let lm = self.clip_map(&la)?;
+        lm.insert("duration", l.duration.raw() + d)
+            .map_err(corrupt)?;
+        let rm = self.clip_map(&ra)?;
+        rm.insert("start", r.start.raw() + d).map_err(corrupt)?;
+        rm.insert("source_in", r.source_in.raw() + d)
+            .map_err(corrupt)?;
+        rm.insert("duration", r.duration.raw() - d)
+            .map_err(corrupt)?;
+        // A fade that no longer fits the shorter sound clip is shortened.
+        for (m, len) in [(&lm, l.duration.raw() + d), (&rm, r.duration.raw() - d)] {
+            let get = |k: &str| match m.get(k) {
+                Some(loro::ValueOrContainer::Value(LoroValue::I64(v))) => v,
+                _ => 0,
+            };
+            let (fi, fo) = (get("fade_in"), get("fade_out"));
+            if fi + fo > len {
+                m.insert("fade_in", fi.min(len / 2)).map_err(corrupt)?;
+                m.insert("fade_out", fo.min(len / 2)).map_err(corrupt)?;
+            }
+        }
+        self.commit(if d > 0 { "L cut" } else { "J cut" });
+        Ok((la, ra))
+    }
+
+    /// The sound goes on `on`, or else the first audio track free over
+    /// `span` (start, length; the clip's own when None), or a new one.
+    fn detach_uncommitted(
+        &mut self,
+        clip: &str,
+        span: Option<(Flicks, Flicks)>,
+        on: Option<String>,
+    ) -> Result<String> {
         let view = self.view();
         let (t, c) = view
             .clip(clip)
@@ -1109,10 +1199,14 @@ impl Project {
             return Err(ProjectError::CannotDetach);
         }
         self.clip_map(clip)?;
-        let track = match view.tracks.iter().find(|a| {
-            a.kind == TrackKind::Audio && check_free(a, None, c.start, c.duration).is_ok()
-        }) {
-            Some(a) => a.id.clone(),
+        let (from, len) = span.unwrap_or((c.start, c.duration));
+        let free = view
+            .tracks
+            .iter()
+            .find(|a| a.kind == TrackKind::Audio && check_free(a, None, from, len).is_ok())
+            .map(|a| a.id.clone());
+        let track = match on.or(free) {
+            Some(a) => a,
             None => {
                 let n = view
                     .tracks
@@ -1167,7 +1261,6 @@ impl Project {
         self.clip_map(clip)?
             .insert("silent", true)
             .map_err(corrupt)?;
-        self.commit("Detach audio");
         Ok(id)
     }
 

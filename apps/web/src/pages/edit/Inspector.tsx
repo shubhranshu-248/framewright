@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type DissolveKind, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -12,6 +12,7 @@ import { TransformEditor } from "./TransformEditor";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
+import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -207,6 +208,7 @@ export function Inspector() {
           </button>
         </div>
       ) : null}
+      {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
       {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
       {isVideo && clip.silent && media?.hasAudio ? (
         <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
@@ -481,6 +483,56 @@ const SPEED_PRESETS = [25, 50, 75, 100, 150, 200, 400, 800];
  * shorter or longer and later clips on its track move with it. Sound
  * keeps its pitch unless the clip asks for the tape effect.
  */
+/**
+ * J and L cuts (split edits) at this clip's cuts: the sound changes a little
+ * before or after the picture. Shown when a neighbouring clip with sound
+ * touches this one.
+ */
+function SoundCuts({ view, clip, onEdit }: { view: ProjectView; clip: ClipView; onEdit: (fn: () => void) => void }) {
+  const [secs, setSecs] = useState<number>(1);
+  const { before, after } = neighbours(view, clip);
+  const into = before ? splitLimits(view, before, clip) : { j: 0, l: 0 };
+  const out = after ? splitLimits(view, clip, after) : { j: 0, l: 0 };
+  if (!into.j && !out.l) return null;
+  const run = (left: ClipView, right: ClipView, kind: SplitKind) =>
+    onEdit(() => {
+      useProject.getState().session?.splitEdit(left.id, right.id, splitOffset(kind, secs));
+      useProject.setState({ notice: kind === "j" ? `J cut: the sound comes in ${secs} s early` : `L cut: the sound runs on ${secs} s` });
+    });
+  return (
+    <div className="inspector__row">
+      <span>Sound cut</span>
+      <div className="grade__actions">
+        <select aria-label="Sound cut length" value={secs} onChange={(e) => setSecs(Number(e.target.value))}>
+          {SPLIT_STEPS.map((s) => (
+            <option key={s} value={s}>
+              {s} s
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn"
+          disabled={!before || into.j < secs}
+          title="J cut: this clip's sound starts under the end of the clip before it (both sounds go on an audio track)"
+          onClick={() => before && run(before, clip, "j")}
+        >
+          J cut in
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!after || out.l < secs}
+          title="L cut: this clip's sound runs on under the start of the next clip (both sounds go on an audio track)"
+          onClick={() => after && run(clip, after, "l")}
+        >
+          L cut out
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SpeedRow({ clipId, speed, onEdit }: { clipId: string; speed: number; onEdit: (fn: () => void) => void }) {
   const [text, setText] = useState(String(speed / 10));
   useEffect(() => setText(String(speed / 10)), [speed]);
