@@ -23,6 +23,7 @@ import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
 import { ClipLabelRow } from "./ClipLabel";
 import { TITLE_TOKENS } from "../../player/title-tokens";
+import { cutsFor } from "../../timeline/cuts";
 import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 
@@ -384,6 +385,27 @@ export function Inspector() {
           </select>
           <span />
         </label>
+      ) : null}
+      {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
+        <div className="inspector__row">
+          <span />
+          <button
+            type="button"
+            className="btn btn--small"
+            title={count > 1 ? "Give every cut among the selected clips this transition (one undo step)" : "Give every cut on this track this transition (one undo step)"}
+            onClick={() =>
+              tryEdit(() => {
+                const s = session();
+                if (!s || !view) return;
+                const cuts = cutsFor(view, clip.id, useSelection.getState().clips, clip.dissolve ?? 0);
+                s.setTransitions(cuts.map((x) => ({ clip: x.clip, length: x.length, kind: clip.dissolveKind ?? "cross" })));
+                useProject.setState({ notice: `Transition on ${cuts.length} cut${cuts.length === 1 ? "" : "s"}` });
+              })
+            }
+          >
+            {count > 1 ? "Apply to selected cuts" : "Apply to every cut on the track"}
+          </button>
+        </div>
       ) : null}
       <p className="inspector__hint">
         Fades and dissolves are in seconds.

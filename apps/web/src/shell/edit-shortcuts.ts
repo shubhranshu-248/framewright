@@ -1,5 +1,6 @@
 import { useProject } from "../state/project";
 import { useMagnetic } from "../state/magnetic";
+import { editPoints, nextEditPoint } from "../timeline/edit-points";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
@@ -196,6 +197,14 @@ export function installEditShortcuts(target: Window = window): () => void {
         void import("../state/markers").then((m) => m.jumpToMarker(dir));
         return;
       }
+    }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && plain && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const p = player();
+      const points = editPoints(useProject.getState().session!.view());
+      const at = nextEditPoint(points, usePlayback.getState().t, e.key === "ArrowDown" ? 1 : -1);
+      if (at !== null) p?.seek(at);
+      return;
     }
     if ((key === "q" || key === "w") && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
