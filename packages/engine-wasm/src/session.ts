@@ -418,6 +418,11 @@ export class ProjectSession {
     this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
   }
 
+  /** Give every title on `clip`'s track this look, each keeping its text; one undo step. Returns how many changed. */
+  restyleTitlesLike(clip: string, style: TitleStyle): number {
+    return this.edit(() => this.core.restyleTitlesLike(clip, JSON.stringify(style)));
+  }
+
   /**
    * Put subtitle cues, in time order and not overlapping, on a new video
    * track at the top as title clips in `style`; one undo step. Returns the

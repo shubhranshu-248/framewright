@@ -779,6 +779,39 @@ impl Project {
         Ok(())
     }
 
+    /// Give every title on `clip`'s track the look of `style`, each keeping
+    /// its own text (restyle a whole caption track), as one undo step.
+    /// Returns how many titles changed.
+    pub fn restyle_titles_like(&mut self, clip: &str, style: &TitleStyle) -> Result<usize> {
+        if !title_ok(style) {
+            return Err(ProjectError::InvalidTitle);
+        }
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if c.title.is_none() {
+            return Err(ProjectError::NotATitle);
+        }
+        let mut n = 0;
+        for other in &t.clips {
+            if let Some(own) = &other.title {
+                let next = TitleStyle {
+                    text: own.text.clone(),
+                    ..style.clone()
+                };
+                if &next != own {
+                    write_title(&self.clip_map(&other.id)?, &next)?;
+                    n += 1;
+                }
+            }
+        }
+        if n > 0 {
+            self.commit("Caption style");
+        }
+        Ok(n)
+    }
+
     /// Put subtitle cues on a new video track at the top of the stack, one
     /// title clip per cue in `style` with the cue's text, as one undo step.
     /// Cues must be in order, not overlap and not be empty.

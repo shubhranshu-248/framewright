@@ -47,6 +47,10 @@ export interface TitleStyle {
   outline?: number;
   /** How it comes on and goes off; "none" when never set. */
   animation?: TitleAnimation;
+  /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */
+  wordsShown?: number;
+  /** Set while drawing karaoke captions (never stored): the word lit up, counted from 0. */
+  activeWord?: number;
 }
 
 /** One subtitle line on the timeline. */
@@ -56,7 +60,7 @@ export interface SubtitleCue {
   text: string;
 }
 
-export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type";
+export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke";
 
 /**
  * Primary colour correction, each value in thousandths (applied in linear
@@ -386,6 +390,7 @@ export interface ProjectCore {
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
+  restyleTitlesLike(clip: string, styleJson: string): number;
   insertAdjustment(track: string, start: number, duration: number): string;
   setMaskPath(clip: string, flat: Float64Array): void;
   speedRamp(clip: string, speeds: Uint32Array): string[];

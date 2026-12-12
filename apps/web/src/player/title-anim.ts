@@ -15,6 +15,35 @@ function letters(text: string): string[] {
   return Seg ? Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment) : Array.from(text);
 }
 
+/** Words of a caption (runs of non-space), in reading order across lines. */
+export function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean);
+}
+
+/**
+ * When each word starts, in seconds from the caption's start: paced by
+ * word length (longer words take longer to say) over the caption less a
+ * short tail, so the last word lands before the caption ends.
+ */
+export function wordTimes(words: readonly string[], len: number): number[] {
+  const weights = words.map((w) => letters(w).length + 1.5);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const span = Math.max(0, len - Math.min(0.3, len * 0.15));
+  let at = 0;
+  return weights.map((w) => {
+    const t = (at / total) * span;
+    at += w;
+    return t;
+  });
+}
+
+/** Index of the word being spoken `t` seconds into the caption, or -1 before the first. */
+export function wordAt(times: readonly number[], t: number): number {
+  let i = -1;
+  while (i + 1 < times.length && times[i + 1]! <= t) i++;
+  return i;
+}
+
 /**
  * How an animated title looks `tIn` seconds after it starts and `tOut`
  * seconds before it ends (clip length `len`): an opacity factor, a transform
@@ -42,6 +71,13 @@ export function animateTitle(
   if (anim === "pop") {
     const s = fin < 1 ? 0.6 + 0.4 * easeOutBack(fin) : 0.9 + 0.1 * easeOut(fout);
     return { opacity, transform: { ...base, scale: Math.max(10, Math.round(base.scale * s)) }, style };
+  }
+  if (anim === "words" || anim === "karaoke") {
+    // Captions pace themselves over the whole clip; only the end fades.
+    const times = wordTimes(wordsOf(style.text), len);
+    const i = wordAt(times, tIn);
+    const shown = anim === "words" ? { wordsShown: i + 1 } : { activeWord: i };
+    return { opacity: easeOut(fout), transform, style: { ...style, ...shown } };
   }
   if (anim === "type") {
     const all = letters(style.text);
