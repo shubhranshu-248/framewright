@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipEffects, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
+import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { realSecs } from "./reverse";
@@ -78,6 +78,8 @@ export interface LayerHit extends VideoHit {
   key?: ChromaKey | undefined;
   /** Shape mask, when set. */
   mask?: ClipMask | undefined;
+  /** Tone curves, when any is bent. */
+  curves?: ClipCurves | undefined;
   /** Blur, sharpen, vignette, when any is set. */
   effects?: ClipEffects | undefined;
 }
@@ -282,6 +284,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     lut: c.lut ? { id: c.lut, mix: (c.lutMix ?? 1000) / 1000 } : undefined,
     key: c.key,
     mask: c.mask,
+    curves: c.curves && (c.curves.master.length || c.curves.red.length || c.curves.green.length || c.curves.blue.length) ? c.curves : undefined,
     picture: pictureOf(view, c),
     effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette) ? c.effects : undefined,
   };

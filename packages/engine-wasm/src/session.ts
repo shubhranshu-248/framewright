@@ -1,6 +1,7 @@
 import type {
   ChromaKey,
   ClipMask,
+  ClipCurves,
   ClipEffects,
   DissolveKind,
   LevelKey,
@@ -244,6 +245,11 @@ export class ProjectSession {
   }
 
   /** Set a clip's chroma key; null takes it off. */
+  /** Set a clip's tone curves (STRAIGHT_CURVES straightens them). */
+  setClipCurves(clip: string, curves: ClipCurves): void {
+    this.edit(() => this.core.setClipCurves(clip, JSON.stringify(curves)));
+  }
+
   /** Set or (null) remove a clip's shape mask. */
   setClipMask(clip: string, m: ClipMask | null): void {
     this.edit(() =>

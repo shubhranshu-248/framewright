@@ -6,8 +6,8 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BEATS_MAX, BlendMode, ChromaKey, ClipEffects, ClipMask, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB,
-    Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo,
+    BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipView, DISSOLVE_KINDS,
+    EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS, MarkerView, MediaInfo,
     OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle,
     TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
     VOLUME_MIN_MB,
@@ -68,6 +68,8 @@ pub enum ProjectError {
     InvalidKey,
     #[error("a mask needs a centre 0 to 1000, a size 1 to 1000 and a feather 0 to 500")]
     InvalidMask,
+    #[error("each curve needs 2 to 16 points from 0 to 1000, inputs rising")]
+    InvalidCurves,
     #[error("effect amounts must be from 0 to 1000")]
     InvalidEffect,
     #[error("unknown LUT {0}")]
@@ -307,6 +309,17 @@ impl Project {
         m.insert("lut", lut.unwrap_or("")).map_err(corrupt)?;
         m.insert("lut_mix", i64::from(mix)).map_err(corrupt)?;
         self.commit("LUT");
+        Ok(())
+    }
+
+    /// Set a clip's tone curves (`ClipCurves::default()` straightens them).
+    pub fn set_clip_curves(&mut self, clip: &str, curves: &ClipCurves) -> Result<()> {
+        if !curves.is_valid() {
+            return Err(ProjectError::InvalidCurves);
+        }
+        let m = self.clip_map(clip)?;
+        write_curves(&m, curves)?;
+        self.commit("Curves");
         Ok(())
     }
 
@@ -1875,6 +1888,9 @@ impl Project {
         if c.mask.is_some() {
             write_mask(&m, c.mask)?;
         }
+        if !c.curves.is_identity() {
+            write_curves(&m, &c.curves)?;
+        }
         if c.effects != ClipEffects::default() {
             write_effects(&m, c.effects)?;
         }
@@ -2224,6 +2240,7 @@ impl Project {
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     key: read_key(&c),
                     mask: read_mask(&c),
+                    curves: read_curves(&c),
                     effects: ClipEffects {
                         blur: read_amount(&c, "fx_blur"),
                         sharpen: read_amount(&c, "fx_sharp"),
@@ -2635,6 +2652,46 @@ fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+const CURVE_FIELDS: [&str; 4] = ["curve_m", "curve_r", "curve_g", "curve_b"];
+
+fn write_curves(m: &LoroMap, c: &ClipCurves) -> Result<()> {
+    for (f, pts) in CURVE_FIELDS.iter().zip(c.all()) {
+        if pts.is_empty() {
+            if m.get(f).is_some() {
+                m.delete(f).map_err(corrupt)?;
+            }
+        } else {
+            let text: Vec<String> = pts.iter().map(|(x, y)| format!("{x}:{y}")).collect();
+            m.insert(f, text.join(";").as_str()).map_err(corrupt)?;
+        }
+    }
+    Ok(())
+}
+
+fn read_curves(c: &HashMap<String, LoroValue>) -> ClipCurves {
+    let read = |f: &str| -> Vec<(u16, u16)> {
+        let pts: Vec<(u16, u16)> = get_str(c, f)
+            .split(';')
+            .filter_map(|p| {
+                let (x, y) = p.split_once(':')?;
+                Some((x.parse().ok()?, y.parse().ok()?))
+            })
+            .collect();
+        let ok = ClipCurves {
+            master: pts.clone(),
+            ..ClipCurves::default()
+        }
+        .is_valid();
+        if ok { pts } else { Vec::new() }
+    };
+    ClipCurves {
+        master: read("curve_m"),
+        red: read("curve_r"),
+        green: read("curve_g"),
+        blue: read("curve_b"),
+    }
 }
 
 const MASK_FIELDS: [&str; 7] = [

@@ -1,6 +1,6 @@
 use fw_project::{
-    ChromaKey, ClipEffects, ClipMask, Flicks, Grade, Level, LevelKey, MediaInfo, Project,
-    ProjectError, ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
+    ChromaKey, ClipCurves, ClipEffects, ClipMask, Flicks, Grade, Level, LevelKey, MediaInfo,
+    Project, ProjectError, ProjectSettings, TrackFlags, TrackFx, TrackKind, Transform, TrimEdge,
 };
 use proptest::prelude::*;
 
@@ -1768,4 +1768,45 @@ fn mask_is_checked_saved_split_and_undone() {
     assert_eq!(p.view().clip(&a).unwrap().1.mask, None);
     assert_eq!(p.undo().unwrap().as_deref(), Some("Remove mask"));
     assert_eq!(p.view().clip(&a).unwrap().1.mask, Some(oval));
+}
+
+#[test]
+fn curves_are_checked_saved_split_and_undone() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    assert!(p.view().clip(&a).unwrap().1.curves.is_identity());
+    let s_curve = ClipCurves {
+        master: vec![(0, 0), (250, 200), (750, 800), (1000, 1000)],
+        blue: vec![(0, 50), (1000, 950)],
+        ..ClipCurves::default()
+    };
+    p.set_clip_curves(&a, &s_curve).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.curves, s_curve);
+    let b = p.split_clip(&a, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&b).unwrap().1.curves, s_curve);
+    for bad in [
+        ClipCurves {
+            red: vec![(0, 0)],
+            ..ClipCurves::default()
+        },
+        ClipCurves {
+            red: vec![(500, 0), (500, 1000)],
+            ..ClipCurves::default()
+        },
+        ClipCurves {
+            green: vec![(0, 0), (1001, 1000)],
+            ..ClipCurves::default()
+        },
+    ] {
+        assert_eq!(
+            p.set_clip_curves(&a, &bad),
+            Err(ProjectError::InvalidCurves)
+        );
+    }
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.set_clip_curves(&a, &ClipCurves::default()).unwrap();
+    assert!(p.view().clip(&a).unwrap().1.curves.is_identity());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Curves"));
+    assert_eq!(p.view().clip(&a).unwrap().1.curves, s_curve);
 }

@@ -229,6 +229,8 @@ export interface ClipView {
   key?: ChromaKey;
   /** Shape mask, when set. Older views may omit it. */
   mask?: ClipMask;
+  /** Tone curves; straight when never set. Older views may omit it. */
+  curves?: ClipCurves;
   /** Blur, sharpen and vignette; NO_EFFECTS when never set. Older views may omit it. */
   effects?: ClipEffects;
   /** How the dissolve looks; "cross" when never set. Older views may omit it. */
@@ -333,6 +335,7 @@ export interface ProjectCore {
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
+  setClipCurves(clip: string, json: string): void;
   setClipMask(clip: string, on: boolean, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, invert: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
   detachAudio(clip: string): string;
@@ -393,6 +396,19 @@ export interface ChromaKey {
   softness: number;
   spill: number;
 }
+
+/** A curve point: input, output in thousandths of the display range. */
+export type CurvePoint = [number, number];
+
+/** Tone curves on display values; an empty list is the straight line. */
+export interface ClipCurves {
+  master: CurvePoint[];
+  red: CurvePoint[];
+  green: CurvePoint[];
+  blue: CurvePoint[];
+}
+
+export const STRAIGHT_CURVES: Readonly<ClipCurves> = Object.freeze({ master: [], red: [], green: [], blue: [] });
 
 /**
  * A rectangle or ellipse over a clip's picture: centre and size in
