@@ -1463,3 +1463,68 @@ fn speed_ramp_cuts_a_clip_into_parts_that_play_its_media_in_order() {
         Err(ProjectError::InvalidSpeed)
     );
 }
+
+#[test]
+fn slip_shows_another_part_of_the_media_in_place() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(2), secs(10), secs(4)).unwrap();
+    p.slip_clip(&a, secs(3)).unwrap();
+    let v = p.view();
+    let (_, c) = v.clip(&a).unwrap();
+    assert_eq!(
+        (c.start, c.source_in, c.duration),
+        (secs(2), secs(13), secs(4))
+    );
+    p.slip_clip(&a, secs(-13)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.source_in, secs(0));
+    // Not before the media's first frame or past its last.
+    assert_eq!(p.slip_clip(&a, secs(-1)), Err(ProjectError::OutsideSource));
+    assert_eq!(p.slip_clip(&a, secs(57)), Err(ProjectError::OutsideSource));
+    // At 2x a second of timeline is two of media.
+    p.set_clip_speed(&a, 2000).unwrap();
+    p.slip_clip(&a, secs(1)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.source_in, secs(2));
+    let title = p.insert_title(&t, secs(40), secs(2), "Hi").unwrap();
+    assert_eq!(p.slip_clip(&title, secs(1)), Err(ProjectError::CannotSlip));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Add title"));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Slip"));
+}
+
+#[test]
+fn slide_moves_a_clip_between_its_neighbours() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(20), secs(3)).unwrap();
+    let c = p.insert_clip(&t, &m, secs(7), secs(30), secs(5)).unwrap();
+    let far = p.insert_clip(&t, &m, secs(20), secs(0), secs(2)).unwrap();
+    p.slide_clip(&b, secs(1)).unwrap();
+    let v = p.view();
+    assert_eq!(v.clip(&a).unwrap().1.duration, secs(5));
+    let (_, cb) = v.clip(&b).unwrap();
+    assert_eq!(
+        (cb.start, cb.source_in, cb.duration),
+        (secs(5), secs(20), secs(3))
+    );
+    let (_, cc) = v.clip(&c).unwrap();
+    assert_eq!(
+        (cc.start, cc.source_in, cc.duration),
+        (secs(8), secs(31), secs(4))
+    );
+    assert_eq!(v.clip(&far).unwrap().1.start, secs(20));
+    p.slide_clip(&b, secs(-2)).unwrap();
+    assert_eq!(p.view().clip(&a).unwrap().1.duration, secs(3));
+    // a cannot shrink to nothing; c cannot open before its media's start.
+    assert_eq!(p.slide_clip(&b, secs(-3)), Err(ProjectError::EmptyClip));
+    assert_eq!(
+        p.slide_clip(&b, secs(-32)),
+        Err(ProjectError::NegativeStart)
+    );
+    // c has open space after it, so it slides on its own until it meets far.
+    p.slide_clip(&c, secs(2)).unwrap();
+    assert_eq!(p.view().clip(&c).unwrap().1.start, secs(8));
+    assert!(matches!(
+        p.slide_clip(&c, secs(8)),
+        Err(ProjectError::Overlap(_))
+    ));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Slide"));
+}

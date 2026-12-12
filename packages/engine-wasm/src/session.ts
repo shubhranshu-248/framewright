@@ -114,6 +114,16 @@ export class ProjectSession {
     this.edit(() => this.core.rollEdit(clip, delta));
   }
 
+  /** Slip: keep the clip in place and show its media `delta` (timeline time) later. */
+  slipClip(clip: string, delta: Flicks): void {
+    this.edit(() => this.core.slipClip(clip, delta));
+  }
+
+  /** Slide: move the clip by `delta`; clips touching it trim to keep the track closed. */
+  slideClip(clip: string, delta: Flicks): void {
+    this.edit(() => this.core.slideClip(clip, delta));
+  }
+
   deleteClip(clip: string): void {
     this.edit(() => this.core.deleteClip(clip));
   }
