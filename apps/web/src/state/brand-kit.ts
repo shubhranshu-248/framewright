@@ -8,7 +8,7 @@ import type { TitleAnimation, TitleStyle } from "@framewright/engine-wasm";
  */
 
 /** A title's look without its words. */
-export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord" | "lettersAt" | "particlesAt">;
+export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord" | "lettersAt" | "particlesAt" | "spectrum">;
 
 export interface BrandStyle {
   name: string;
@@ -30,6 +30,7 @@ const ALIGNS = new Set(["left", "center", "right"]);
 const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
 const PARTICLES = new Set(["none", "snow", "confetti", "sparks", "bubbles", "dust"]);
 const SHAPES = new Set(["none", "rect", "ellipse", "line", "arrow"]);
+const VISUALS = new Set(["none", "bars", "mirror", "wave", "ring"]);
 const PATHS = new Set(["none", "arc", "wave", "circle"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -38,7 +39,7 @@ const num = (v: unknown, lo: number, hi: number): number | undefined =>
 
 /** The look of a title: everything but its text (and the drawing-only fields). */
 export function lookOf(style: TitleStyle): TitleLook {
-  const { text: _text, wordsShown: _w, activeWord: _a, lettersAt: _l, particlesAt: _p, ...look } = style;
+  const { text: _text, wordsShown: _w, activeWord: _a, lettersAt: _l, particlesAt: _p, spectrum: _s, ...look } = style;
   return look;
 }
 
@@ -77,6 +78,8 @@ export function cleanLook(v: unknown): TitleLook | null {
   if (typeof o.particles === "string" && PARTICLES.has(o.particles)) look.particles = o.particles as TitleLook["particles"];
   const pc = num(o.particleCount, 1, 500);
   if (pc !== undefined) look.particleCount = pc;
+  if (typeof o.visual === "string" && VISUALS.has(o.visual)) look.visual = o.visual as TitleLook["visual"];
+  if (typeof o.visualColor === "string" && (o.visualColor === "" || HEX.test(o.visualColor.toLowerCase()))) look.visualColor = o.visualColor.toLowerCase();
   if (typeof o.particleColor === "string" && (o.particleColor === "" || HEX.test(o.particleColor.toLowerCase()))) look.particleColor = o.particleColor.toLowerCase();
   if (typeof o.path === "string" && PATHS.has(o.path)) look.path = o.path as TitleLook["path"];
   const bend = num(o.bend, -100, 100);

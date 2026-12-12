@@ -1,6 +1,7 @@
 import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
+import { spectrumAt } from "./spectrum";
 import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
 import { trackedMask } from "./mask-path";
@@ -293,6 +294,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     title = a.style;
   }
   if (title?.particles && title.particles !== "none") title = { ...title, particlesAt: t - startSecs };
+  if (title?.visual && title.visual !== "none") title = { ...title, spectrum: spectrumAt(view, t) };
   return {
     clipId: c.id,
     mediaId: c.media,

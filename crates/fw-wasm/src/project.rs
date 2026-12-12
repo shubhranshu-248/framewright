@@ -1808,6 +1808,8 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         particles: t.particles.into_owned(),
         particle_count: t.particle_count,
         particle_color: t.particle_color.into_owned(),
+        visual: t.visual.into_owned(),
+        visual_color: t.visual_color.into_owned(),
         path: t.path.into_owned(),
         bend: t.bend,
     })
@@ -1911,6 +1913,10 @@ struct TitleDto<'a> {
     particle_count: u16,
     #[serde(borrow, default)]
     particle_color: std::borrow::Cow<'a, str>,
+    #[serde(borrow, default = "default_shape")]
+    visual: std::borrow::Cow<'a, str>,
+    #[serde(borrow, default)]
+    visual_color: std::borrow::Cow<'a, str>,
     #[serde(borrow, default = "default_path")]
     path: std::borrow::Cow<'a, str>,
     #[serde(default)]
@@ -2134,6 +2140,8 @@ fn view_json(v: &ProjectView) -> String {
                             particles: t.particles.as_str().into(),
                             particle_count: t.particle_count,
                             particle_color: t.particle_color.as_str().into(),
+                            visual: t.visual.as_str().into(),
+                            visual_color: t.visual_color.as_str().into(),
                             path: t.path.as_str().into(),
                             bend: t.bend,
                         }),

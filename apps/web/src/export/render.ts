@@ -30,6 +30,7 @@ import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "../player/
 import { copyCanvas, reverseFrames } from "../player/reverse";
 import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
+import { prepareSpectra } from "../player/spectrum";
 import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
 import { GifWriter, gifPlan } from "./gif";
@@ -147,6 +148,7 @@ function opener(view: ProjectView, source: ExportSource): { open: (mediaId: stri
  * would write at time `t`.
  */
 export async function exportStill(view: ProjectView, source: ExportSource, t: number): Promise<Blob> {
+  await prepareSpectra(view);
   const { width, height } = view;
   const { open, opened } = opener(view, source);
   const canvas = document.createElement("canvas");
@@ -183,6 +185,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
 }
 
 export async function exportTimeline(view: ProjectView, source: ExportSource, opts: ExportOptions): Promise<ExportResult> {
+  await prepareSpectra(view);
   const fps = view.fpsNum / view.fpsDen;
   const end = timelineEnd(view);
   if (!(end > 0)) throw new Error("the timeline is empty");

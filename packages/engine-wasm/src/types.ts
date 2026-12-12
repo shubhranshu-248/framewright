@@ -42,6 +42,9 @@ export interface SmartBinView {
   query: string;
 }
 
+/** Audio visualisers a title can carry, drawn in its shape box. */
+export type TitleVisual = "none" | "bars" | "mirror" | "wave" | "ring";
+
 /** Kinds of moving particles a title can carry. */
 export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
 
@@ -92,6 +95,12 @@ export interface TitleStyle {
   particleCount?: number;
   /** "#rrggbb" for every particle, or "" for the kind's own colours. */
   particleColor?: string;
+  /** An audio visualiser moving to the timeline's sound, in the shape box; "none" when left out. */
+  visual?: TitleVisual;
+  /** "#rrggbb" for the visualiser, or "" for the text colour. */
+  visualColor?: string;
+  /** Drawing only: the sound's level in each frequency band (0..1, low to high) at this moment. */
+  spectrum?: readonly number[];
   /** Drawing only: seconds into the clip, for moving particles. */
   particlesAt?: number;
   /** The line the text sits on; "none" (straight) when left out. */

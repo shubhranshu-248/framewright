@@ -3,6 +3,7 @@ import { pictureImage } from "./pictures";
 import { LETTER_SECS, letters } from "./title-anim";
 import { drawShape, hasShape } from "./shapes";
 import { drawParticles } from "./particles";
+import { drawVisual, hasVisual } from "./visualiser";
 import { letterCentres, placeOnPath } from "./title-path";
 
 /**
@@ -114,7 +115,7 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
   const fctx = full.getContext("2d");
   ctx.clearRect(0, 0, width, height);
   if (!fctx || !lettersAt) return;
-  drawTitle(fctx, { ...still, shape: "none", particles: "none" }, width, height);
+  drawTitle(fctx, { ...still, shape: "none", particles: "none", visual: "none" }, width, height);
   drawBehind(ctx, style, width, height);
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
@@ -160,6 +161,7 @@ const hasParticles = (style: TitleStyle) => !!style.particles && style.particles
 function drawBehind(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
   if (hasParticles(style)) drawParticles(ctx, style.particles!, style.particleCount ?? 120, style.particleColor ?? "", style.particlesAt ?? 0, width, height);
   drawShape(ctx, style, width, height);
+  drawVisual(ctx, style, width, height);
 }
 
 /**
@@ -223,7 +225,7 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   if (style.lettersAt) return drawLetters(ctx, style, width, height);
   ctx.clearRect(0, 0, width, height);
   drawBehind(ctx, style, width, height);
-  if ((hasShape(style) || hasParticles(style)) && !style.text.trim()) return;
+  if ((hasShape(style) || hasParticles(style) || hasVisual(style)) && !style.text.trim()) return;
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);
