@@ -3342,6 +3342,9 @@ fn title_ok(style: &TitleStyle) -> bool {
         && style.shape_stroke <= 40
         && is_hex(&style.shape_stroke_color)
         && style.radius <= 100
+        && TitleStyle::PARTICLES.contains(&style.particles.as_str())
+        && (1..=500).contains(&style.particle_count)
+        && (style.particle_color.is_empty() || is_hex(&style.particle_color))
         && TitleStyle::PATHS.contains(&style.path.as_str())
         && (-100..=100).contains(&style.bend)
         && TitleStyle::FONTS.contains(&style.font.as_str())
@@ -3386,6 +3389,12 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("shape_stroke_color", t.shape_stroke_color.as_str())
         .map_err(corrupt)?;
     m.insert("shape_radius", i64::from(t.radius))
+        .map_err(corrupt)?;
+    m.insert("particles", t.particles.as_str())
+        .map_err(corrupt)?;
+    m.insert("particle_count", i64::from(t.particle_count))
+        .map_err(corrupt)?;
+    m.insert("particle_color", t.particle_color.as_str())
         .map_err(corrupt)?;
     m.insert("title_path", t.path.as_str()).map_err(corrupt)?;
     m.insert("title_bend", i64::from(t.bend)).map_err(corrupt)?;
@@ -3599,6 +3608,15 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => d.shape_stroke_color,
         },
         radius: num("shape_radius", d.radius, 100),
+        particles: match get_str(c, "particles") {
+            p if TitleStyle::PARTICLES.contains(&p.as_str()) => p,
+            _ => d.particles,
+        },
+        particle_count: num("particle_count", d.particle_count, 500).max(1),
+        particle_color: match get_str(c, "particle_color") {
+            s if is_hex(&s) => s,
+            _ => String::new(),
+        },
         path: match get_str(c, "title_path") {
             p if TitleStyle::PATHS.contains(&p.as_str()) => p,
             _ => d.path,

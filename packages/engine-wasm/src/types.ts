@@ -42,6 +42,9 @@ export interface SmartBinView {
   query: string;
 }
 
+/** Kinds of moving particles a title can carry. */
+export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
+
 /** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
 export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow";
 /** The line a title's text sits on. */
@@ -83,6 +86,14 @@ export interface TitleStyle {
   shapeStrokeColor?: string;
   /** Rectangle corner rounding, 0..100. */
   radius?: number;
+  /** Moving particles over the whole frame, behind the shape and text; "none" when left out. */
+  particles?: TitleParticles;
+  /** How many, 1..500. */
+  particleCount?: number;
+  /** "#rrggbb" for every particle, or "" for the kind's own colours. */
+  particleColor?: string;
+  /** Drawing only: seconds into the clip, for moving particles. */
+  particlesAt?: number;
   /** The line the text sits on; "none" (straight) when left out. */
   path?: TitlePath;
   /** How strongly the path bends, -100..100 (an arc: positive bulges up, negative sags). */

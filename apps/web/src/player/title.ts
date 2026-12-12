@@ -2,6 +2,7 @@ import type { TitleStyle } from "@framewright/engine-wasm";
 import { pictureImage } from "./pictures";
 import { LETTER_SECS, letters } from "./title-anim";
 import { drawShape, hasShape } from "./shapes";
+import { drawParticles } from "./particles";
 import { letterCentres, placeOnPath } from "./title-path";
 
 /**
@@ -113,8 +114,8 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
   const fctx = full.getContext("2d");
   ctx.clearRect(0, 0, width, height);
   if (!fctx || !lettersAt) return;
-  drawTitle(fctx, { ...still, shape: "none" }, width, height);
-  drawShape(ctx, style, width, height);
+  drawTitle(fctx, { ...still, shape: "none", particles: "none" }, width, height);
+  drawBehind(ctx, style, width, height);
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);
@@ -153,6 +154,14 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
   ctx.globalAlpha = 1;
 }
 
+const hasParticles = (style: TitleStyle) => !!style.particles && style.particles !== "none";
+
+/** Particles, then the shape: everything under the text. */
+function drawBehind(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
+  if (hasParticles(style)) drawParticles(ctx, style.particles!, style.particleCount ?? 120, style.particleColor ?? "", style.particlesAt ?? 0, width, height);
+  drawShape(ctx, style, width, height);
+}
+
 /**
  * A title on an arc, wave or ring: one line (line breaks become spaces),
  * each letter drawn turned to the curve. Letter-by-letter animation fades
@@ -160,7 +169,7 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
  */
 function drawOnPath(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
   ctx.clearRect(0, 0, width, height);
-  drawShape(ctx, style, width, height);
+  drawBehind(ctx, style, width, height);
   const text = style.text.replace(/\s*\n\s*/g, " ");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);
@@ -213,8 +222,8 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   if (style.path && style.path !== "none") return drawOnPath(ctx, style, width, height);
   if (style.lettersAt) return drawLetters(ctx, style, width, height);
   ctx.clearRect(0, 0, width, height);
-  drawShape(ctx, style, width, height);
-  if (hasShape(style) && !style.text.trim()) return;
+  drawBehind(ctx, style, width, height);
+  if ((hasShape(style) || hasParticles(style)) && !style.text.trim()) return;
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);

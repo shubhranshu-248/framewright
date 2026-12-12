@@ -256,6 +256,13 @@ pub struct TitleStyle {
     pub shape_stroke_color: String,
     /// Corner rounding of a rectangle, 0 (square) to 100 (fully round ends).
     pub radius: u16,
+    /// Moving particles over the whole frame, behind the shape and text:
+    /// "none", "snow", "confetti", "sparks", "bubbles" or "dust".
+    pub particles: String,
+    /// How many, 1 to 500.
+    pub particle_count: u16,
+    /// "#rrggbb" for every particle, or "" for the kind's own colours.
+    pub particle_color: String,
     /// The line the text sits on: "none" (straight), "arc", "wave" or
     /// "circle" (round a ring centred on the title's position).
     pub path: String,
@@ -296,6 +303,8 @@ impl TitleStyle {
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
     pub const SHAPES: [&'static str; 5] = ["none", "rect", "ellipse", "line", "arrow"];
+    pub const PARTICLES: [&'static str; 6] =
+        ["none", "snow", "confetti", "sparks", "bubbles", "dust"];
     pub const PATHS: [&'static str; 4] = ["none", "arc", "wave", "circle"];
 }
 
@@ -323,6 +332,9 @@ impl Default for TitleStyle {
             shape_stroke: 0,
             shape_stroke_color: "#ffffff".into(),
             radius: 0,
+            particles: "none".into(),
+            particle_count: 120,
+            particle_color: String::new(),
             path: "none".into(),
             bend: 0,
         }

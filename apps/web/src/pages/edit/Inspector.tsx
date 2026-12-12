@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -10,6 +10,7 @@ import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { SHAPE_NAMES } from "../../player/shapes";
+import { PARTICLE_NAMES } from "../../player/particles";
 import { ReplaceMedia, replaceChoices } from "../media/ReplaceMedia";
 import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
@@ -488,6 +489,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         </label>
       ) : null}
       <ShapeControls style={style} commit={commit} />
+      <ParticleControls style={style} commit={commit} />
       <label className="inspector__row">
         <span>Path</span>
         <select
@@ -849,6 +851,43 @@ function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: P
               <output className="timecode">{style.radius ?? 0}%</output>
             </label>
           ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** A title's particles: kind, how many and their colour. */
+function ParticleControls({ style, commit }: { style: TitleStyle; commit: (patch: Partial<TitleStyle>) => void }) {
+  const kind = style.particles ?? "none";
+  const colour = style.particleColor ?? "";
+  return (
+    <>
+      <label className="inspector__row">
+        <span>Particles</span>
+        <select value={kind} aria-label="Particles" title="Moving particles over the whole frame, behind the text" onChange={(e) => commit({ particles: e.target.value as TitleParticles })}>
+          {(Object.keys(PARTICLE_NAMES) as TitleParticles[]).map((k) => (
+            <option key={k} value={k}>
+              {PARTICLE_NAMES[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {kind !== "none" ? (
+        <>
+          <label className="inspector__row">
+            <span>Amount</span>
+            <input type="range" min={1} max={500} aria-label="Particle amount" value={style.particleCount ?? 120} onChange={(e) => commit({ particleCount: Number(e.target.value) })} />
+            <output className="timecode">{style.particleCount ?? 120}</output>
+          </label>
+          <div className="inspector__row">
+            <span>Colour</span>
+            <label className="title-fx" title="Off: the kind's own colours">
+              <input type="checkbox" aria-label="One particle colour" checked={!!colour} onChange={(e) => commit({ particleColor: e.target.checked ? "#ffffff" : "" })} />
+              {colour ? <input type="color" aria-label="Particle colour" value={colour} onChange={(e) => commit({ particleColor: e.target.value })} /> : null}
+            </label>
+            <span />
+          </div>
         </>
       ) : null}
     </>
