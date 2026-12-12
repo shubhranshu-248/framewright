@@ -19,6 +19,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["← / →", "Previous / next frame"],
       ["Shift+← / Shift+→", "Back / forward one second"],
       ["Home / End", "Start / end of the timeline"],
+      ["↑ / ↓", "Previous / next edit point (any clip's start or end)"],
       ["S or Ctrl+B", "Split at the playhead"],
       ["T", "Add a title at the playhead"],
       ["D", "Add or remove a dissolve at the nearest cut"],
