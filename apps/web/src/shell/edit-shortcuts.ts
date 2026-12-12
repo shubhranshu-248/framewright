@@ -205,6 +205,19 @@ export function installEditShortcuts(target: Window = window): () => void {
       return;
     }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
+    if (!e.shiftKey && key === "/") {
+      e.preventDefault();
+      void import("../state/loop").then((m) => {
+        m.useLoop.getState().toggle();
+        useProject.setState({ notice: m.useLoop.getState().on ? "Loop on: plays the selected clips, or the whole timeline, round and round" : "Loop off" });
+      });
+      return;
+    }
+    if (!e.shiftKey && key === "f") {
+      e.preventDefault();
+      void import("../state/loop").then((m) => m.toggleViewerFullscreen());
+      return;
+    }
     if (!e.shiftKey && key === "a" && useProject.getState().session) {
       e.preventDefault();
       const ids = useProject.getState().session!.view().tracks.flatMap((t) => t.clips.map((c) => c.id));

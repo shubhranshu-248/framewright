@@ -81,6 +81,8 @@ export class Player {
   private shuttleRate = 0;
   private shuttleRaf = 0;
   private listeners = new Set<(s: PlayerState) => void>();
+  /** While it returns a range (seconds), playback repeats it. */
+  private loop: () => readonly [number, number] | null = () => null;
 
   /** Frames composited while playing, and frames skipped because they were late. */
   readonly stats = { drawn: 0, skipped: 0 };
@@ -118,6 +120,11 @@ export class Player {
   toggle(): void {
     if (this.playing || this.shuttleRate !== 0) this.pause();
     else this.play();
+  }
+
+  /** Repeat a range while playing; the function is asked again on every pass. */
+  setLoop(range: () => readonly [number, number] | null): void {
+    this.loop = range;
   }
 
   get rate(): number {
@@ -183,6 +190,8 @@ export class Player {
     this.stopShuttle();
     if (!view || this.playing) return;
     if (this.t >= timelineEnd(view) - 1e-3) this.t = 0;
+    const loop = this.loop();
+    if (loop && (this.t < loop[0] || this.t >= loop[1] - 1e-3)) this.t = loop[0];
     this.playing = true;
     this.startT = this.t;
     this.startWall = performance.now();
@@ -198,6 +207,14 @@ export class Player {
       const heard = this.audioClock ? this.audio.heardTime() : null;
       this.t = heard ?? this.startT + (performance.now() - this.startWall) / 1000;
       const v = this.getView();
+      const loop = v ? this.loop() : null;
+      if (loop && this.t >= loop[1]) {
+        // Go round again: restart from the top so sound is scheduled afresh.
+        this.pause();
+        this.t = loop[0];
+        this.play();
+        return;
+      }
       if (!v || this.t >= timelineEnd(v)) {
         this.t = v ? timelineEnd(v) : 0;
         this.pause();
