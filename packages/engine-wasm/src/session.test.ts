@@ -439,6 +439,16 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Ripple delete");
   });
 
+  it("colour-labels clips", () => {
+    const { s, clip } = withClip();
+    s.setClipLabel([clip], "cyan");
+    expect(s.view().tracks[0]!.clips[0]!.label).toBe("cyan");
+    expect(() => s.setClipLabel(clip, "plaid" as never)).toThrow(EditError);
+    s.setClipLabel(clip, "");
+    expect(s.view().tracks[0]!.clips[0]!.label).toBeUndefined();
+    expect(s.undo()).toBe("Clip colour");
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();

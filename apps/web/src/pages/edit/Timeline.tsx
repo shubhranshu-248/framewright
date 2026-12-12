@@ -11,6 +11,7 @@ import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
+import { closeGapsPlan } from "../../timeline/gaps";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
@@ -934,6 +935,15 @@ function TrackMenu({ view, track, x, y, onClose, onRename }: { view: ProjectView
       </button>
       <button type="button" role="menuitem" disabled={down === null} onClick={() => act((s) => s.moveTrack(track, down!))}>
         Move down
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        disabled={closeGapsPlan(t).length === 0}
+        title="Slide every clip on this track left so they play end to end from the start (one undo step)"
+        onClick={() => act((s) => s.moveClips(closeGapsPlan(t)))}
+      >
+        Close gaps
       </button>
       <button
         type="button"

@@ -1,4 +1,5 @@
 import type {
+  ClipLabel,
   ClipAttribute,
   ChromaKey,
   ClipMask,
@@ -188,6 +189,12 @@ export class ProjectSession {
   pasteAttributes(from: string, to: readonly string[], attributes: readonly ClipAttribute[]): void {
     if (!to.length || !attributes.length) return;
     this.edit(() => this.core.pasteAttributes(from, JSON.stringify(to), JSON.stringify(attributes)));
+  }
+
+  /** Colour-label clips, or clear the label with "". One undo step. */
+  setClipLabel(clips: string | readonly string[], label: ClipLabel | ""): void {
+    const ids = typeof clips === "string" ? [clips] : clips;
+    this.edit(() => this.core.setClipLabel(JSON.stringify(ids), label));
   }
 
   /** A track's stereo position, -100 (left) to 100 (right). */

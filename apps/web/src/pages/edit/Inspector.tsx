@@ -21,6 +21,7 @@ import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
+import { ClipLabelRow } from "./ClipLabel";
 import { FxPanel } from "../AudioPage";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
@@ -121,6 +122,7 @@ export function Inspector() {
           <SyncButton />
         </>
       ) : null}
+      <ClipLabelRow clip={clip} onEdit={tryEdit} />
       <div className="inspector__row">
         <span>Attributes</span>
         <button type="button" className="btn btn--small" title="Copy a clip first (Ctrl+C), then choose which of its settings land on the selected clips (Ctrl+Alt+V)" onClick={() => void import("../../shell/PasteAttributes").then((m) => m.openPasteAttributes())}>

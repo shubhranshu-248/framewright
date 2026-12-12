@@ -6,11 +6,11 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
-    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, EffectKeys,
-    Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS,
-    MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, PAN_MAX,
-    PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
+    BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, CLIP_LABELS, ChromaKey,
+    ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease,
+    EffectKeys, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo,
+    MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL,
+    PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
     TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
     TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
@@ -98,6 +98,8 @@ pub enum ProjectError {
     LutInUse(String),
     #[error("pan {0} is outside -100 (left) to 100 (right)")]
     InvalidPan(i16),
+    #[error("unknown clip colour label {0:?}")]
+    InvalidLabel(String),
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -1737,6 +1739,9 @@ impl Project {
             m.insert("sound_fx", encode_sound_fx(&c.sound_fx).as_str())
                 .map_err(corrupt)?;
         }
+        if !c.label.is_empty() {
+            m.insert("label", c.label.as_str()).map_err(corrupt)?;
+        }
         m.insert("fade_in", c.fade_in.raw()).map_err(corrupt)?;
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if c.speed != SPEED_NORMAL {
@@ -1839,6 +1844,29 @@ impl Project {
             m.insert("pan", i64::from(pan)).map_err(corrupt)?;
         }
         self.commit("Pan");
+        Ok(())
+    }
+
+    /// Give clips a colour label (one of CLIP_LABELS), or take it off with
+    /// "". One undo step.
+    pub fn set_clip_label(&mut self, clips: &[String], label: &str) -> Result<()> {
+        if !label.is_empty() && !CLIP_LABELS.contains(&label) {
+            return Err(ProjectError::InvalidLabel(label.to_string()));
+        }
+        let maps = clips
+            .iter()
+            .map(|c| self.clip_map(c))
+            .collect::<Result<Vec<_>>>()?;
+        for m in maps {
+            if label.is_empty() {
+                if m.get("label").is_some() {
+                    m.delete("label").map_err(corrupt)?;
+                }
+            } else {
+                m.insert("label", label).map_err(corrupt)?;
+            }
+        }
+        self.commit("Clip colour");
         Ok(())
     }
 
@@ -2807,6 +2835,9 @@ impl Project {
             m.insert("sound_fx", encode_sound_fx(&c.sound_fx).as_str())
                 .map_err(corrupt)?;
         }
+        if !c.label.is_empty() {
+            m.insert("label", c.label.as_str()).map_err(corrupt)?;
+        }
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
@@ -3137,6 +3168,10 @@ impl Project {
                         as i32,
                     pan: get_i64(&c, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
                     sound_fx: read_sound_fx(&get_str(&c, "sound_fx")),
+                    label: match get_str(&c, "label") {
+                        l if CLIP_LABELS.contains(&l.as_str()) => l,
+                        _ => String::new(),
+                    },
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),

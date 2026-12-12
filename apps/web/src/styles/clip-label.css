@@ -1,0 +1,7 @@
+.clip-label__swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.clip-label__swatch { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.clip-label__swatch[aria-checked="true"] { border-color: var(--fw-text); box-shadow: 0 0 0 1px var(--fw-raised); }
+.clip-label__swatch--none { background: transparent; border-color: var(--fw-border); position: relative; }
+.clip-label__swatch--none::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 1px; background: var(--fw-text-muted); transform: rotate(-45deg); }
+.clip-label__swatch--none[aria-checked="true"] { border-color: var(--fw-text); }
+.clip-label__same { margin-left: 4px; }

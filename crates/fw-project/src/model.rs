@@ -130,6 +130,9 @@ pub struct ClipView {
     /// The clip's own sound processing (EQ, clean-up, de-esser, compressor,
     /// reverb, limiter), before its track's; flat and off when never set.
     pub sound_fx: TrackFx,
+    /// Colour label for sorting the timeline by eye (one of CLIP_LABELS);
+    /// empty when none.
+    pub label: String,
     /// Fade from black / silence at the start, and to it at the end. Picture
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
@@ -1308,3 +1311,8 @@ impl Attribute {
         Self::ALL.into_iter().find(|a| a.name() == s)
     }
 }
+
+/// Colour labels a clip can carry, as the app names them.
+pub const CLIP_LABELS: [&str; 8] = [
+    "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink",
+];

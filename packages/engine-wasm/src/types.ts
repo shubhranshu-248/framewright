@@ -247,6 +247,11 @@ export type EffectLevel = "blur" | "sharpen" | "vignette" | "glow" | "grain";
 export const EFFECT_LEVELS: readonly EffectLevel[] = ["blur", "sharpen", "vignette", "glow", "grain"];
 
 /** Pan keys run PAN_MIN (-100, left) to 100 (right). */
+/** Clip colour labels. */
+export type ClipLabel = "red" | "orange" | "yellow" | "green" | "cyan" | "blue" | "purple" | "pink";
+
+export const CLIP_LABELS: readonly ClipLabel[] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
+
 /** Groups of clip settings that Paste attributes copies. */
 export type ClipAttribute = "motion" | "opacity" | "color" | "effects" | "keying" | "audio";
 
@@ -321,6 +326,8 @@ export interface ClipView {
   /** Stereo position, -100 (left) to 100 (right); absent = centre. */
   pan?: number;
   /** The clip's own sound processing, before its track's; absent = flat and off. */
+  /** Colour label; omitted = none. */
+  label?: ClipLabel;
   soundFx?: { eq: [number, number, number]; compressor: boolean; clean: boolean; deEss: boolean; reverb: boolean; limiter: boolean };
   fadeIn: Flicks;
   fadeOut: Flicks;
@@ -508,6 +515,7 @@ export interface ProjectCore {
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
   setClipPan(clips: string, pan: number): void;
+  setClipLabel(clips: string, label: string): void;
   pasteAttributes(from: string, to: string, attributes: string): void;
   setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
