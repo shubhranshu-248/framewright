@@ -37,6 +37,32 @@ export interface AudioClip {
   /** Plays backwards: source times count from the end of the media, `mediaSecs` long. */
   reversed?: boolean;
   mediaSecs?: number;
+  /** The mix bus the track plays into; omitted = the master. */
+  outBus?: MixBusSpec;
+  /** A mix bus the track also feeds after its fader, at `sendGain`. */
+  sendBus?: MixBusSpec;
+  sendGain?: number;
+}
+
+/** A mix bus as the mixer needs it: fader as linear gain (0 when muted) and processing. */
+export interface MixBusSpec {
+  id: string;
+  gain: number;
+  fx: TrackFx;
+}
+
+/** The mix buses of a view, by id, ready for the mixer. */
+export function mixBusSpecs(view: ProjectView): Map<string, MixBusSpec> {
+  return new Map(
+    (view.mixBuses ?? []).map((b) => [
+      b.id,
+      {
+        id: b.id,
+        gain: b.muted ? 0 : dbToGain(b.volumeMb / 100),
+        fx: { eq: b.eq, compressor: b.compressor, clean: b.clean, deEss: b.deEss, reverb: b.reverb, limiter: b.limiter },
+      },
+    ]),
+  );
 }
 
 /** A clip's sound between two source times, in source order (backwards for a reversed clip). */
@@ -51,8 +77,11 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
   const mediaSecs = new Map(view.media.map((m) => [m.id, flicksToSeconds(m.duration)]));
   const out: AudioClip[] = [];
   const anySolo = view.tracks.some((t) => t.solo);
+  const buses = mixBusSpecs(view);
   for (const track of view.tracks) {
     if (!trackHeard(track, anySolo)) continue;
+    const outBus = track.outBus ? buses.get(track.outBus) : undefined;
+    const sendBus = track.sendBus && track.sendBus !== track.outBus ? buses.get(track.sendBus) : undefined;
     const clips = [...track.clips].sort((a, b) => a.start - b.start);
     clips.forEach((c, i) => {
       if (!hasAudio.get(c.media) || c.freeze || c.silent) return;
@@ -91,6 +120,8 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
         ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
+        ...(outBus ? { outBus } : {}),
+        ...(sendBus ? { sendBus, sendGain: dbToGain((track.sendMb ?? 0) / 100) } : {}),
         ...(c.volumeKeys?.length ? { volumeKeys: c.volumeKeys.map((k) => ({ t: timelineAt(c, k.at), mb: k.value })) } : {}),
       });
     });
@@ -355,6 +386,11 @@ interface Bus {
   fx: Fx | null;
   gain: GainNode;
   meters: [AnalyserNode, AnalyserNode];
+  split: ChannelSplitterNode;
+  /** Where the fader feeds ("" = the master), and the send's bus and gain stage. */
+  out: string;
+  sendTo: string;
+  send: GainNode | null;
 }
 
 function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: boolean, fx?: TrackFx): Bus | { input: AudioNode; gain: GainNode } {
@@ -376,7 +412,26 @@ function makeBus(ctx: BaseAudioContext, to: AudioNode, level: number, metered: b
     split.connect(a, ch);
     return a;
   }) as [AnalyserNode, AnalyserNode];
-  return { input, fx: chain, gain, meters };
+  return { input, fx: chain, gain, meters, split, out: "", sendTo: "", send: null };
+}
+
+/** Point a bus's fader at `to` (and its meter), and its send at `send` when given. */
+function rewire(b: Bus, to: AudioNode, out: string, send: { node: AudioNode; id: string; gain: number } | null): void {
+  b.gain.disconnect();
+  b.gain.connect(to);
+  b.gain.connect(b.split);
+  b.out = out;
+  b.send?.disconnect();
+  b.send = null;
+  b.sendTo = "";
+  if (send) {
+    const g = b.gain.context.createGain();
+    g.gain.value = send.gain;
+    b.gain.connect(g);
+    g.connect(send.node);
+    b.send = g;
+    b.sendTo = send.id;
+  }
 }
 
 function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
@@ -386,10 +441,33 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
   }) as StereoPeak;
 }
 
-/** Route each clip through its track's EQ, compressor and fader into `to` (offline export mix). */
+/**
+ * Route each clip through its track's EQ, compressor and fader into its mix
+ * bus or `to`, with its send, and each mix bus through its own processing
+ * and fader into `to` (offline export mix).
+ */
 export function trackBuses(ctx: BaseAudioContext, to: AudioNode, clips: readonly AudioClip[]): Map<string, AudioNode> {
+  const mix = new Map<string, AudioNode>();
+  const mixInput = (b: MixBusSpec) => {
+    let n = mix.get(b.id);
+    if (!n) {
+      n = makeBus(ctx, to, b.gain, false, b.fx).input;
+      mix.set(b.id, n);
+    }
+    return n;
+  };
   const buses = new Map<string, AudioNode>();
-  for (const c of clips) if (!buses.has(c.trackId)) buses.set(c.trackId, makeBus(ctx, to, c.trackGain, false, c.trackFx ?? { eq: [0, 0, 0], compressor: false }).input);
+  for (const c of clips) {
+    if (buses.has(c.trackId)) continue;
+    const bus = makeBus(ctx, c.outBus ? mixInput(c.outBus) : to, c.trackGain, false, c.trackFx ?? { eq: [0, 0, 0], compressor: false });
+    if (c.sendBus) {
+      const send = ctx.createGain();
+      send.gain.value = c.sendGain ?? 1;
+      bus.gain.connect(send);
+      send.connect(mixInput(c.sendBus));
+    }
+    buses.set(c.trackId, bus.input);
+  }
   return buses;
 }
 
@@ -398,6 +476,7 @@ export class AudioEngine {
   private gain: GainNode | null = null;
   private master: Bus | null = null;
   private buses = new Map<string, Bus>();
+  private mixBuses = new Map<string, Bus>();
   private scratch = new Float32Array(2048);
   private nodes = new Set<AudioBufferSourceNode>();
   private clipGains = new Set<GainNode>();
@@ -419,7 +498,7 @@ export class AudioEngine {
       this.master = makeBus(this.ctx, this.ctx.destination, 1, true) as Bus;
       this.gain = this.master.gain;
     }
-    for (const c of clips) this.bus(c.trackId, c.trackGain, c.trackFx);
+    for (const c of clips) this.bus(c.trackId, c.trackGain, c.trackFx, c);
     if (run !== this.run) return;
     this.ctxStart = this.ctx.currentTime + PREROLL_SECS;
     for (const clip of clips) void this.feed(run, clip, sinkFor);
@@ -464,9 +543,23 @@ export class AudioEngine {
     this.gain = null;
     this.master = null;
     this.buses.clear();
+    this.mixBuses.clear();
   }
 
-  private bus(trackId: string, level: number, fx?: TrackFx): Bus {
+  /** A mix bus into the master, made or brought up to date. */
+  private mixBus(spec: MixBusSpec): Bus {
+    let b = this.mixBuses.get(spec.id);
+    if (!b) {
+      b = makeBus(this.ctx!, this.gain!, spec.gain, true, spec.fx) as Bus;
+      this.mixBuses.set(spec.id, b);
+    } else {
+      b.gain.gain.value = spec.gain;
+      if (b.fx) applyFx(b.fx, spec.fx, null);
+    }
+    return b;
+  }
+
+  private bus(trackId: string, level: number, fx?: TrackFx, route?: Pick<AudioClip, "outBus" | "sendBus" | "sendGain">): Bus {
     let b = this.buses.get(trackId);
     if (!b) {
       b = makeBus(this.ctx!, this.gain!, level, true, fx ?? { eq: [0, 0, 0], compressor: false }) as Bus;
@@ -475,7 +568,22 @@ export class AudioEngine {
       b.gain.gain.value = level;
       if (b.fx && fx) applyFx(b.fx, fx, null);
     }
+    if (route) {
+      const out = route.outBus ? this.mixBus(route.outBus) : null;
+      const send = route.sendBus ? this.mixBus(route.sendBus) : null;
+      if (b.out !== (route.outBus?.id ?? "") || b.sendTo !== (route.sendBus?.id ?? "")) {
+        rewire(b, out?.input ?? this.gain!, route.outBus?.id ?? "", send ? { node: send.input, id: route.sendBus!.id, gain: route.sendGain ?? 1 } : null);
+      } else if (b.send) b.send.gain.value = route.sendGain ?? 1;
+    }
     return b;
+  }
+
+  /** Change a mix bus's fader (linear gain) or processing while playing. */
+  setMixBus(spec: MixBusSpec): void {
+    const b = this.mixBuses.get(spec.id);
+    if (!b || !this.ctx) return;
+    b.gain.gain.setTargetAtTime(spec.gain, this.ctx.currentTime, 0.015);
+    if (b.fx) applyFx(b.fx, spec.fx, this.ctx);
   }
 
   /** Change a track's EQ or compressor while playing. */
@@ -497,6 +605,7 @@ export class AudioEngine {
     if (!this.master) return { master: silent, tracks: {} };
     const tracks: Record<string, StereoPeak> = {};
     for (const [id, b] of this.buses) tracks[id] = readMeter(b, this.scratch);
+    for (const [id, b] of this.mixBuses) tracks[id] = readMeter(b, this.scratch);
     return { master: readMeter(this.master, this.scratch), tracks };
   }
 
@@ -506,7 +615,7 @@ export class AudioEngine {
     if (!sink || run !== this.run) return;
     // Volume and fades ride on one gain node per clip.
     const clipGain = ctx.createGain();
-    clipGain.connect(this.bus(clip.trackId, clip.trackGain, clip.trackFx).input);
+    clipGain.connect(this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
     this.clipGains.add(clipGain);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;

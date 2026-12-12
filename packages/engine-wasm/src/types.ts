@@ -334,7 +334,27 @@ export interface TrackView {
   reverb?: boolean;
   /** Limiter on: peaks are held under -1 dBFS. Older views may omit it. */
   limiter?: boolean;
+  /** Mix bus the track plays into; omitted = the master. */
+  outBus?: string;
+  /** Mix bus the track also sends to; omitted = none. */
+  sendBus?: string;
+  /** Send level in millibels, -6000..1200. Older views may omit it. */
+  sendMb?: number;
   clips: ClipView[];
+}
+
+/** A mix bus: tracks routed here are summed, processed, then go through its fader to the master. */
+export interface MixBusView {
+  id: string;
+  name: string;
+  volumeMb: number;
+  muted: boolean;
+  eq: [number, number, number];
+  compressor: boolean;
+  clean: boolean;
+  deEss: boolean;
+  reverb: boolean;
+  limiter: boolean;
 }
 
 /** Track processing switches beyond the compressor and clean-up. */
@@ -366,6 +386,8 @@ export interface ProjectView {
   luts?: LutView[];
   /** Saved media pool searches, by name. Older views may omit it. */
   bins?: SmartBinView[];
+  /** Mix buses, in the order they were added. Older views may omit it. */
+  mixBuses?: MixBusView[];
   /** Beats of the music on the timeline (flicks), ascending. Older views may omit it. */
   beats?: Flicks[];
 }
@@ -451,6 +473,11 @@ export interface ProjectCore {
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
+  addMixBus(name: string): string;
+  setMixBus(bus: string, name: string, millibels: number, muted: boolean): void;
+  setMixBusFx(bus: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
+  deleteMixBus(bus: string): void;
+  routeTrack(track: string, out: string, send: string, sendMb: number): void;
   addMarker(at: number, name: string): string;
   setBeats(beats: Float64Array): void;
   setMarker(id: string, at: number, name: string): void;

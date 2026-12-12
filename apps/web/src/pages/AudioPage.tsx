@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceoverPanel } from "./mix/Voiceover";
-import type { ProjectView, TrackView } from "@framewright/engine-wasm";
+import type { MixBusView, ProjectView, TrackView } from "@framewright/engine-wasm";
+import { BusStrip, TrackRoute, nextBusName } from "./mix/Buses";
 import { Panel } from "./Panel";
 import { Ducking } from "./mix/Ducking";
 import { LoudnessPanel } from "./mix/LoudnessPanel";
@@ -30,7 +31,7 @@ export function meterFraction(db: number): number {
   return Math.min(1, (db - METER_MIN) / (METER_MAX - METER_MIN));
 }
 
-function formatDb(db: number): string {
+export function formatDb(db: number): string {
   if (db <= -60) return "-∞";
   return `${db > 0 ? "+" : ""}${db.toFixed(1)}`;
 }
@@ -42,6 +43,14 @@ export default function AudioPage() {
     player.current = p;
   }, []);
   const tracks = soundTracks(view);
+  const buses = view?.mixBuses ?? [];
+  const addBus = () => {
+    try {
+      useProject.getState().session?.addMixBus(nextBusName(buses));
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  };
   const active = useView((s) => s.page === "audio");
   const meters = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const peaks = useRef<Map<string, { db: StereoPeak; hold: number; holdAt: number }>>(new Map());
@@ -65,11 +74,12 @@ export default function AudioPage() {
       const silent: StereoPeak = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
       read("master", m?.master ?? silent);
       for (const t of tracks) read(t.id, m?.tracks[t.id] ?? silent);
+      for (const b of buses) read(b.id, m?.tracks[b.id] ?? silent);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [active, tracks.map((t) => t.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, [...tracks, ...buses].map((t) => t.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const meterRef = (id: string) => (el: HTMLCanvasElement | null) => {
     if (el) meters.current.set(id, el);
@@ -84,8 +94,14 @@ export default function AudioPage() {
         ) : (
           <div className="mixer" role="group" aria-label="Mixer">
             {tracks.map((t) => (
-              <Strip key={t.id} track={t} meterRef={meterRef(t.id)} player={player} />
+              <Strip key={t.id} track={t} buses={buses} meterRef={meterRef(t.id)} player={player} />
             ))}
+            {buses.map((b) => (
+              <BusStrip key={b.id} bus={b} meterRef={meterRef(b.id)} player={player} />
+            ))}
+            <button type="button" className="strip strip--add" onClick={addBus} title="Add a mix bus: route tracks into it to process and level them together">
+              + Bus
+            </button>
             <div className="strip strip--master">
               <span className="strip__name">Master</span>
               <canvas ref={meterRef("master")} className="strip__meter" width={22} height={200} aria-label="Master level meter" />
@@ -107,7 +123,7 @@ export default function AudioPage() {
   );
 }
 
-function Strip({ track, meterRef, player }: { track: TrackView; meterRef: (el: HTMLCanvasElement | null) => void; player: React.RefObject<Player | null> }) {
+function Strip({ track, buses, meterRef, player }: { track: TrackView; buses: MixBusView[]; meterRef: (el: HTMLCanvasElement | null) => void; player: React.RefObject<Player | null> }) {
   const saved = (track.volumeMb ?? 0) / 100;
   const [db, setDb] = useState(saved);
   useEffect(() => setDb(saved), [saved]);
@@ -169,6 +185,7 @@ function Strip({ track, meterRef, player }: { track: TrackView; meterRef: (el: H
           S
         </button>
       </div>
+      {buses.length ? <TrackRoute track={track} buses={buses} player={player} /> : null}
       <TrackEq track={track} player={player} />
     </div>
   );
@@ -180,7 +197,7 @@ const BANDS = [
   { label: "High", hint: `High shelf at ${EQ_BANDS.high / 1000} kHz: air and hiss` },
 ] as const;
 
-type Switch = "compressor" | "clean" | "deEss" | "reverb" | "limiter";
+export type Switch = "compressor" | "clean" | "deEss" | "reverb" | "limiter";
 
 const SWITCHES: { key: Switch; label: string; name: string; hint: string }[] = [
   { key: "clean", label: "Clean", name: "clean up", hint: "Clean up: cuts rumble below 80 Hz and turns background noise down between words (up to 18 dB)" },
@@ -190,24 +207,35 @@ const SWITCHES: { key: Switch; label: string; name: string; hint: string }[] = [
   { key: "limiter", label: "Limit", name: "limiter", hint: "Limiter: holds peaks under about -1 dBFS so the track never clips" },
 ];
 
-/** Three EQ bands and the track's processing switches; changes are heard while playing and saved on release. */
-function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<Player | null> }) {
-  const saved = track.eq ?? [0, 0, 0];
+/** What an EQ panel edits: a track's or a mix bus's EQ and switches. */
+export interface FxTarget {
+  name: string;
+  eq?: [number, number, number];
+  compressor?: boolean;
+  clean?: boolean;
+  deEss?: boolean;
+  reverb?: boolean;
+  limiter?: boolean;
+}
+
+/** Three EQ bands and the processing switches; `live` is heard while playing, `save` keeps it. */
+export function FxPanel({ target, live, save }: { target: FxTarget; live: (fx: TrackFx) => void; save: (eq: [number, number, number], sw: Record<Switch, boolean>) => void }) {
+  const saved = target.eq ?? [0, 0, 0];
   const [eq, setEq] = useState<[number, number, number]>(saved);
   const key = saved.join(",");
-  useEffect(() => setEq(track.eq ?? [0, 0, 0]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setEq(target.eq ?? [0, 0, 0]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const on: Record<Switch, boolean> = {
-    compressor: !!track.compressor,
-    clean: !!track.clean,
-    deEss: !!track.deEss,
-    reverb: !!track.reverb,
-    limiter: !!track.limiter,
+    compressor: !!target.compressor,
+    clean: !!target.clean,
+    deEss: !!target.deEss,
+    reverb: !!target.reverb,
+    limiter: !!target.limiter,
   };
   const fxOf = (e: [number, number, number], sw: Record<Switch, boolean>): TrackFx => ({ eq: e, ...sw });
   const commit = (next: [number, number, number], sw: Record<Switch, boolean> = on) => {
     if (next.join(",") === key && SWITCHES.every((x) => sw[x.key] === on[x.key])) return;
     try {
-      useProject.getState().session?.setTrackFx(track.id, next, sw.compressor, sw.clean, { deEss: sw.deEss, reverb: sw.reverb, limiter: sw.limiter });
+      save(next, sw);
     } catch (e) {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }
@@ -216,10 +244,10 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
     const next = [...eq] as [number, number, number];
     next[i] = v;
     setEq(next);
-    player.current?.setTrackFx(track.id, fxOf(next, on));
+    live(fxOf(next, on));
   };
   return (
-    <div className="eq" role="group" aria-label={`${track.name} EQ`}>
+    <div className="eq" role="group" aria-label={`${target.name} EQ`}>
       {BANDS.map((b, i) => (
         <label key={b.label} className="eq__band" title={`${b.hint}. Double-click to reset.`}>
           <span>{b.label}</span>
@@ -229,7 +257,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
             max={1500}
             step={50}
             value={eq[i]}
-            aria-label={`${track.name} ${b.label} EQ`}
+            aria-label={`${target.name} ${b.label} EQ`}
             onChange={(e) => change(i, Number(e.target.value))}
             onPointerUp={() => commit(eq)}
             onKeyUp={() => commit(eq)}
@@ -237,7 +265,7 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
               const next = [...eq] as [number, number, number];
               next[i] = 0;
               setEq(next);
-              player.current?.setTrackFx(track.id, fxOf(next, on));
+              live(fxOf(next, on));
               commit(next);
             }}
           />
@@ -254,11 +282,11 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
             type="button"
             className="tl__switch eq__comp"
             aria-pressed={on[x.key]}
-            aria-label={`${track.name} ${x.name}`}
+            aria-label={`${target.name} ${x.name}`}
             title={x.hint}
             onClick={() => {
               const sw = { ...on, [x.key]: !on[x.key] };
-              player.current?.setTrackFx(track.id, fxOf(eq, sw));
+              live(fxOf(eq, sw));
               commit(eq, sw);
             }}
           >
@@ -270,7 +298,17 @@ function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<
   );
 }
 
-function drawMeter(canvas: HTMLCanvasElement, db: StereoPeak, holdDb: number): void {
+function TrackEq({ track, player }: { track: TrackView; player: React.RefObject<Player | null> }) {
+  return (
+    <FxPanel
+      target={track}
+      live={(fx) => player.current?.setTrackFx(track.id, fx)}
+      save={(eq, sw) => useProject.getState().session?.setTrackFx(track.id, eq, sw.compressor, sw.clean, { deEss: sw.deEss, reverb: sw.reverb, limiter: sw.limiter })}
+    />
+  );
+}
+
+export function drawMeter(canvas: HTMLCanvasElement, db: StereoPeak, holdDb: number): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;

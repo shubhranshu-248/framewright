@@ -189,6 +189,25 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.setMediaMeta(media, { rating: 9, tags: [], note: "" })).toThrow();
   });
 
+  it("routes tracks through mix buses and sends", () => {
+    const { s } = withClip();
+    const audio = s.view().tracks[0]!.id;
+    const dx = s.addMixBus("Dialogue");
+    const verb = s.addMixBus("Reverb");
+    s.setMixBus(verb, "Room", -600, false);
+    s.setMixBusFx(verb, [0, 0, 300], false, false, { reverb: true });
+    s.routeTrack(audio, dx, verb, -1200);
+    const t = s.view().tracks.find((x) => x.id === audio)!;
+    expect([t.outBus, t.sendBus, t.sendMb]).toEqual([dx, verb, -1200]);
+    const room = s.view().mixBuses![1]!;
+    expect([room.name, room.volumeMb, room.reverb, room.eq]).toEqual(["Room", -600, true, [0, 0, 300]]);
+    expect(() => s.routeTrack(audio, dx, dx, 0)).toThrow(EditError);
+    s.deleteMixBus(dx);
+    expect(s.view().tracks.find((x) => x.id === audio)!.outBus).toBeUndefined();
+    expect(s.undo()).toBe("Delete bus");
+    expect(s.view().tracks.find((x) => x.id === audio)!.outBus).toBe(dx);
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);

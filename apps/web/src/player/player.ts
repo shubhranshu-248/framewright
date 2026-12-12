@@ -1,7 +1,7 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
 import { onPictureLoaded } from "./pictures";
 import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
-import { AudioEngine, audioClipsFrom, type TrackFx } from "./audio";
+import { AudioEngine, audioClipsFrom, type MixBusSpec, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
 import { copyCanvas, reverseFrames } from "./reverse";
@@ -258,6 +258,10 @@ export class Player {
   }
 
   /** Move a track fader while playing; the project value is set separately. */
+  setMixBus(spec: MixBusSpec): void {
+    this.audio.setMixBus(spec);
+  }
+
   setTrackGain(trackId: string, level: number): void {
     this.audio.setTrackGain(trackId, level);
   }
