@@ -7,7 +7,7 @@ import { setPictureLoader } from "../player/pictures";
 import { originalFile } from "./media-files";
 
 /**
- * The open project. The project data lives in the engine (CLAUDE.md 5.3);
+ * The open project. The project data lives in the engine;
  * this store only holds the session handle and the app-level status.
  */
 interface ProjectState {

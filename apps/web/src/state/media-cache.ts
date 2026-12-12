@@ -5,7 +5,7 @@ import type { ProbeResult, Tier } from "@framewright/media-web/src/import";
 /**
  * Per-file derived data that is cheap to rebuild and so is kept out of the
  * project file: thumbnails and proxies, keyed by media fingerprint and
- * cached on OPFS (CLAUDE.md: caches are disposable).
+ * cached on OPFS (caches are disposable).
  */
 export type ProxyState =
   | { state: "none" }

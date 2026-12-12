@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { PageId } from "../pages/registry";
 
 /**
- * View state only (CLAUDE.md 5.3): which page is showing and which pages
+ * View state only: which page is showing and which pages
  * have been opened. The project itself lives in the engine, never here.
  */
 interface ViewState {
