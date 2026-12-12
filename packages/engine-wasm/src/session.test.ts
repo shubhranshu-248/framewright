@@ -348,6 +348,19 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]?.clips[0]?.blend).toBe("normal");
   });
 
+  it("pans tracks and clips", () => {
+    const { s, clip } = withClip();
+    const track = s.view().tracks[0]!.id;
+    expect(s.view().tracks[0]!.pan).toBeUndefined();
+    s.setTrackPan(track, -30);
+    s.setClipPan([clip], 75);
+    expect(s.view().tracks[0]!.pan).toBe(-30);
+    expect(s.view().tracks[0]!.clips[0]!.pan).toBe(75);
+    expect(() => s.setClipPan(clip, 150)).toThrow(/pan/);
+    expect(s.undo()).toBe("Pan");
+    expect(s.view().tracks[0]!.clips[0]!.pan).toBeUndefined();
+  });
+
   it("eases keyframes and keeps the easing through key lists", () => {
     const { s, clip } = withClip();
     s.setLevelKey(clip, "opacity", 0, 0);
