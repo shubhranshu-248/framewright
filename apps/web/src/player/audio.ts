@@ -27,6 +27,8 @@ export interface AudioClip {
   /** The track it plays on, and that track's fader as linear gain. */
   trackId: string;
   trackGain: number;
+  /** The clip's own processing, before its pan and track; omitted = none. */
+  clipFx?: TrackFx;
   /** Stereo position of the clip and of its track, -1 (left) to 1 (right); omitted = centre. */
   pan?: number;
   trackPan?: number;
@@ -121,6 +123,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
         ...(c.pan ? { pan: c.pan / 100 } : {}),
+        ...(c.soundFx ? { clipFx: { ...c.soundFx } } : {}),
         ...(track.pan ? { trackPan: track.pan / 100 } : {}),
         trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean, deEss: !!track.deEss, reverb: !!track.reverb, limiter: !!track.limiter },
         speed,
@@ -463,17 +466,28 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
   }) as StereoPeak;
 }
 
-/** Send a clip's gain stage to `to`, through a stereo panner when the clip is panned. */
-export function clipOut(ctx: BaseAudioContext, gain: AudioNode, clip: Pick<AudioClip, "pan">, to: AudioNode): AudioNode | null {
-  if (!clip.pan) {
-    gain.connect(to);
-    return null;
+/**
+ * Send a clip's gain stage to `to`: through the clip's own processing when
+ * it has some, then a stereo panner when it is panned. Returns the nodes
+ * made, to disconnect later.
+ */
+export function clipOut(ctx: BaseAudioContext, gain: AudioNode, clip: Pick<AudioClip, "pan" | "clipFx">, to: AudioNode): AudioNode[] {
+  const made: AudioNode[] = [];
+  let out = to;
+  if (clip.pan) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = clip.pan;
+    p.connect(out);
+    made.push(p);
+    out = p;
   }
-  const p = ctx.createStereoPanner();
-  p.pan.value = clip.pan;
-  gain.connect(p);
-  p.connect(to);
-  return p;
+  if (clip.clipFx) {
+    const fx = makeFx(ctx, out, clip.clipFx);
+    made.push(fx.input);
+    out = fx.input;
+  }
+  gain.connect(out);
+  return made;
 }
 
 /**
@@ -658,9 +672,9 @@ export class AudioEngine {
     if (!sink || run !== this.run) return;
     // Volume and fades ride on one gain node per clip.
     const clipGain = ctx.createGain();
-    const panner = clipOut(ctx, clipGain, clip, this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
+    const made = clipOut(ctx, clipGain, clip, this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
     this.clipGains.add(clipGain);
-    if (panner) this.clipGains.add(panner);
+    for (const n of made) this.clipGains.add(n);
     automateClipGain(clipGain.gain, clip, (t) => this.ctxStart + (t - this.t0), this.t0);
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
     const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;

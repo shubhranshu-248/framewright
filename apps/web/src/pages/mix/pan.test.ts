@@ -34,14 +34,14 @@ describe("stereo pan", () => {
     const ctx = { createStereoPanner: () => node("panner") } as unknown as BaseAudioContext;
     const gain = node("gain") as unknown as AudioNode;
     const bus = node("bus") as unknown as AudioNode;
-    expect(clipOut(ctx, gain, {}, bus)).toBeNull();
+    expect(clipOut(ctx, gain, {}, bus)).toEqual([]);
     expect(links).toEqual([["gain", "bus"]]);
     links.length = 0;
-    const p = clipOut(ctx, gain, { pan: -1 }, bus) as unknown as { pan: { value: number } };
-    expect(p.pan.value).toBe(-1);
+    const [p] = clipOut(ctx, gain, { pan: -1 }, bus) as unknown as { pan: { value: number } }[];
+    expect(p!.pan.value).toBe(-1);
     expect(links).toEqual([
-      ["gain", "panner"],
       ["panner", "bus"],
+      ["gain", "panner"],
     ]);
   });
 });

@@ -127,6 +127,9 @@ pub struct ClipView {
     pub volume_mb: i32,
     /// Stereo position, PAN_MIN (left) ..= PAN_MAX (right); 0 is centre.
     pub pan: i16,
+    /// The clip's own sound processing (EQ, clean-up, de-esser, compressor,
+    /// reverb, limiter), before its track's; flat and off when never set.
+    pub sound_fx: TrackFx,
     /// Fade from black / silence at the start, and to it at the end. Picture
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
