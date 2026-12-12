@@ -7,6 +7,8 @@ import { timecode } from "../../player/resolve";
 import { useView } from "../../state/view";
 import type { PageId } from "../registry";
 import { currentLoop, toggleViewerFullscreen, useGuides, useLoop } from "../../state/loop";
+import { useGallery } from "../../state/gallery";
+import { WipeOverlay } from "../../color/Gallery";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -65,17 +67,19 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
 
   const loop = useLoop((s) => s.on);
   const guides = useGuides((s) => s.on);
+  // The stills gallery's wipe shows only on the Color page.
+  const wiping = useGallery((s) => s.wipe !== null) && page === "color";
   // Where the canvas is drawn inside the viewer, for the guides on top of it.
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   useEffect(() => {
     const el = canvas.current;
-    if (!el || !guides) return;
+    if (!el || !(guides || wiping)) return;
     const measure = () => setBox({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [guides, cw, ch]);
+  }, [guides, wiping, cw, ch]);
 
   const tc = timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1);
   return (
@@ -93,6 +97,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       </div>
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
+        {wiping && box ? <WipeOverlay box={box} /> : null}
         {guides && box ? <SafeGuides box={box} /> : null}
         {offline ? <p className="viewer__note">Media offline: import the file again to play this clip.</p> : null}
         <div className="transport">

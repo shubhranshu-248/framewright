@@ -398,6 +398,7 @@ export interface ProjectCore {
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
+  applyLookTo(clipsJson: string, lookJson: string, label: string): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
   setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;
@@ -561,6 +562,17 @@ export const DEFAULT_MASK: ClipMask = { shape: "ellipse", x: 500, y: 500, width:
 export const GREEN_KEY: ChromaKey = { color: 0x00b140, tolerance: 200, softness: 100, spill: 500 };
 
 /** Picture effects in thousandths (0 = off). Blur 1000 is 2% of the picture's width. */
+/** A clip's whole colour look, as kept in the stills gallery; lut "" = none. */
+export interface Look {
+  grade: Grade;
+  curves: ClipCurves;
+  effects: ClipEffects;
+  qualifier: ClipQualifier | null;
+  lut: string;
+  /** Thousandths. */
+  lutMix: number;
+}
+
 export interface ClipEffects {
   blur: number;
   sharpen: number;
