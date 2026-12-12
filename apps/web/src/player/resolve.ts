@@ -298,7 +298,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),
     ...(c.adjustment ? { adjust: true, transform: undefined } : {}),
-    effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette) ? c.effects : undefined,
+    effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette || c.effects.glow || c.effects.grain) ? c.effects : undefined,
   };
 }
 

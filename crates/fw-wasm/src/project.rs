@@ -465,6 +465,8 @@ impl WasmProject {
         blur: u16,
         sharpen: u16,
         vignette: u16,
+        glow: u16,
+        grain: u16,
     ) -> Result<(), JsError> {
         self.inner
             .set_clip_effects(
@@ -473,8 +475,47 @@ impl WasmProject {
                     blur,
                     sharpen,
                     vignette,
+                    glow,
+                    grain,
                 },
             )
+            .map_err(err)
+    }
+
+    /// A ready-made look in one undo step: grade and curves as JSON (as for
+    /// setClipGrade and setClipCurves), effects as `[blur, sharpen,
+    /// vignette, glow, grain]`.
+    #[wasm_bindgen(js_name = applyLook)]
+    pub fn apply_look(
+        &mut self,
+        clip: &str,
+        grade: &str,
+        curves: &str,
+        fx: &[u16],
+        label: &str,
+    ) -> Result<(), JsError> {
+        let g: GradeDto = serde_json::from_str(grade)
+            .map_err(|e| JsError::new(&format!("bad colour values: {e}")))?;
+        let dto: CurvesDto =
+            serde_json::from_str(curves).map_err(|e| JsError::new(&format!("curves: {e}")))?;
+        let [blur, sharpen, vignette, glow, grain] = fx else {
+            return Err(JsError::new("effects need five amounts"));
+        };
+        let curves = ClipCurves {
+            master: dto.master,
+            red: dto.red,
+            green: dto.green,
+            blue: dto.blue,
+        };
+        let fx = ClipEffects {
+            blur: *blur,
+            sharpen: *sharpen,
+            vignette: *vignette,
+            glow: *glow,
+            grain: *grain,
+        };
+        self.inner
+            .apply_look(clip, &g.into(), &curves, fx, label)
             .map_err(err)
     }
 
@@ -1048,6 +1089,8 @@ struct EffectsDto {
     blur: u16,
     sharpen: u16,
     vignette: u16,
+    glow: u16,
+    grain: u16,
 }
 
 #[derive(Serialize, serde::Deserialize, Default)]
@@ -1325,6 +1368,8 @@ fn view_json(v: &ProjectView) -> String {
                             blur: c.effects.blur,
                             sharpen: c.effects.sharpen,
                             vignette: c.effects.vignette,
+                            glow: c.effects.glow,
+                            grain: c.effects.grain,
                         },
                         key: c.key.map(|k| KeyerDto {
                             color: k.color,

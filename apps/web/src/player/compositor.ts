@@ -41,6 +41,8 @@ export interface Layer {
    * path only; the 2D path skips it).
    */
   adjust?: boolean | undefined;
+  /** Media time of the frame, seconds: moves the grain from frame to frame. */
+  time?: number | undefined;
 }
 
 /**
@@ -82,7 +84,22 @@ export function maskAt(uv: readonly [number, number], m: ClipMask, aspect: numbe
  */
 export function effectsUniform(fx: ClipEffects | undefined): Float32Array {
   if (!fx) return new Float32Array(4);
-  return new Float32Array([(fx.blur / 1000) * 0.02, (fx.sharpen / 1000) * 2, fx.vignette / 1000, 0]);
+  return new Float32Array([(fx.blur / 1000) * 0.02, (fx.sharpen / 1000) * 2, fx.vignette / 1000, (fx.glow ?? 0) / 1000]);
+}
+
+/** Grain amount and a seed that changes every frame (from the media time). */
+export function grainUniform(fx: ClipEffects | undefined, time: number | undefined): Float32Array {
+  const amount = (fx?.grain ?? 0) / 1000;
+  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, 0, 0]);
+}
+
+/**
+ * How much glow a pixel gives off from its brightest channel (display
+ * values), so saturated lights glow too: nothing below 0.55, all of it at
+ * full. Keep in step with the shader.
+ */
+export function glowWeight(bright: number): number {
+  return Math.min(1, Math.max(0, (bright - 0.55) / 0.45)) ** 2;
 }
 
 /** How much a vignette keeps at picture point `uv` (0..1): 1 in the middle, less towards the corners. */
@@ -228,7 +245,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -300,6 +317,27 @@ fn fetch(su: vec2f) -> vec4f {
     let n = textureSampleLevel(fg, smp, su + vec2f(px.x, 0), 0.0) + textureSampleLevel(fg, smp, su - vec2f(px.x, 0), 0.0)
       + textureSampleLevel(fg, smp, su + vec2f(0, px.y), 0.0) + textureSampleLevel(fg, smp, su - vec2f(0, px.y), 0.0);
     c = vec4f(clamp(c.rgb + (c.rgb - n.rgb * 0.25) * p.fx.y, vec3f(0), vec3f(1)), c.a);
+  }
+  // fx.w = glow: the bright parts, spread wide and added back.
+  if (p.fx.w > 0.0) {
+    let r = vec2f(0.03, 0.03 * size.x / size.y);
+    var g = vec3f(0);
+    for (var i = 0; i < 32; i++) {
+      let fi = f32(i) + 0.5;
+      let a = fi * 2.39996;
+      let s = textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 32.0) * r, 0.0).rgb;
+      // Keep in step with glowWeight().
+      let w = clamp((max(s.r, max(s.g, s.b)) - 0.55) / 0.45, 0.0, 1.0);
+      g += s * w * w;
+    }
+    c = vec4f(c.rgb + g / 32.0 * p.fx.w, c.a);
+  }
+  // fx2 = grain amount, seed: fine noise, strongest in the mid-tones.
+  if (p.fx2.x > 0.0) {
+    let px = floor(su * size);
+    let n = fract(sin(dot(px + vec2f(p.fx2.y * 37.0, p.fx2.y * 91.0), vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
+    let y = dot(c.rgb, vec3f(0.2126, 0.7152, 0.0722));
+    c = vec4f(c.rgb + vec3f(n * p.fx2.x * 0.22 * (0.4 + 2.4 * y * (1.0 - y))), c.a);
   }
   if (p.fx.z > 0.0) {
     // Keep in step with vignetteAt().
@@ -626,6 +664,7 @@ class GpuCompositor implements Compositor {
       device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
       device.queue.writeBuffer(params, 144, maskUniform(layer.mask));
       device.queue.writeBuffer(params, 176, lumaKeyUniform(layer.lumaKey));
+      device.queue.writeBuffer(params, 192, grainUniform(layer.effects, layer.time));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -708,7 +747,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 192, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: 208, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

@@ -386,6 +386,24 @@ pub struct ClipEffects {
     pub sharpen: u16,
     /// Darkened corners.
     pub vignette: u16,
+    /// Soft light spilling from the bright parts.
+    pub glow: u16,
+    /// Film grain that changes every frame.
+    pub grain: u16,
+}
+
+impl ClipEffects {
+    pub fn is_valid(&self) -> bool {
+        [
+            self.blur,
+            self.sharpen,
+            self.vignette,
+            self.glow,
+            self.grain,
+        ]
+        .iter()
+        .all(|v| *v <= 1000)
+    }
 }
 
 /// Chroma key: pixels near `color` become see-through.
