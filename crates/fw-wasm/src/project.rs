@@ -1009,6 +1009,29 @@ impl WasmProject {
     }
 
     /// Add a title clip on a video track; returns its id.
+    /// Add a title with a whole look (JSON as setTitle), as one undo step
+    /// named `label`; returns its id.
+    #[wasm_bindgen(js_name = insertStyledTitle)]
+    pub fn insert_styled_title(
+        &mut self,
+        track: &str,
+        start: f64,
+        duration: f64,
+        style: &str,
+        label: &str,
+    ) -> Result<String, JsError> {
+        let style = parse_title(style)?;
+        self.inner
+            .insert_styled_title(
+                track,
+                flicks(start, "start")?,
+                flicks(duration, "duration")?,
+                &style,
+                label,
+            )
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = insertTitle)]
     pub fn insert_title(
         &mut self,
@@ -1663,6 +1686,16 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         color2: t.color2.into_owned(),
         outline_color: t.outline_color.into_owned(),
         shadow: t.shadow,
+        shape: t.shape.into_owned(),
+        shape_w: t.shape_w,
+        shape_h: t.shape_h,
+        shape_fill: t.shape_fill.into_owned(),
+        shape_stroke: t.shape_stroke,
+        shape_stroke_color: t.shape_stroke_color.into_owned(),
+        radius: t.radius,
+        particles: t.particles.into_owned(),
+        particle_count: t.particle_count,
+        particle_color: t.particle_color.into_owned(),
         path: t.path.into_owned(),
         bend: t.bend,
     })
@@ -1746,10 +1779,54 @@ struct TitleDto<'a> {
     outline_color: std::borrow::Cow<'a, str>,
     #[serde(default = "default_shadow")]
     shadow: u16,
+    #[serde(borrow, default = "default_shape")]
+    shape: std::borrow::Cow<'a, str>,
+    #[serde(default = "default_shape_w")]
+    shape_w: u16,
+    #[serde(default = "default_shape_h")]
+    shape_h: u16,
+    #[serde(borrow, default = "default_shape_fill")]
+    shape_fill: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    shape_stroke: u16,
+    #[serde(borrow, default = "default_shape_stroke_color")]
+    shape_stroke_color: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    radius: u16,
+    #[serde(borrow, default = "default_shape")]
+    particles: std::borrow::Cow<'a, str>,
+    #[serde(default = "default_particle_count")]
+    particle_count: u16,
+    #[serde(borrow, default)]
+    particle_color: std::borrow::Cow<'a, str>,
     #[serde(borrow, default = "default_path")]
     path: std::borrow::Cow<'a, str>,
     #[serde(default)]
     bend: i16,
+}
+
+fn default_particle_count() -> u16 {
+    fw_project::TitleStyle::default().particle_count
+}
+
+fn default_shape() -> std::borrow::Cow<'static, str> {
+    "none".into()
+}
+
+fn default_shape_w() -> u16 {
+    fw_project::TitleStyle::default().shape_w
+}
+
+fn default_shape_h() -> u16 {
+    fw_project::TitleStyle::default().shape_h
+}
+
+fn default_shape_fill() -> std::borrow::Cow<'static, str> {
+    fw_project::TitleStyle::default().shape_fill.into()
+}
+
+fn default_shape_stroke_color() -> std::borrow::Cow<'static, str> {
+    "#ffffff".into()
 }
 
 fn default_path() -> std::borrow::Cow<'static, str> {
@@ -1920,6 +1997,16 @@ fn view_json(v: &ProjectView) -> String {
                             color2: t.color2.as_str().into(),
                             outline_color: t.outline_color.as_str().into(),
                             shadow: t.shadow,
+                            shape: t.shape.as_str().into(),
+                            shape_w: t.shape_w,
+                            shape_h: t.shape_h,
+                            shape_fill: t.shape_fill.as_str().into(),
+                            shape_stroke: t.shape_stroke,
+                            shape_stroke_color: t.shape_stroke_color.as_str().into(),
+                            radius: t.radius,
+                            particles: t.particles.as_str().into(),
+                            particle_count: t.particle_count,
+                            particle_color: t.particle_color.as_str().into(),
                             path: t.path.as_str().into(),
                             bend: t.bend,
                         }),

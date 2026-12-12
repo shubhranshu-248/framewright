@@ -42,6 +42,11 @@ export interface SmartBinView {
   query: string;
 }
 
+/** Kinds of moving particles a title can carry. */
+export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
+
+/** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
+export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow";
 /** The line a title's text sits on. */
 export type TitlePath = "none" | "arc" | "wave" | "circle";
 
@@ -69,6 +74,26 @@ export interface TitleStyle {
   outlineColor?: string;
   /** Drop shadow strength under text without a backdrop, 0..100; 60 when omitted. */
   shadow?: number;
+  /** A shape behind the text, centred on the title's position; "none" when left out. */
+  shape?: TitleShape;
+  /** Shape size in thousandths of the frame's width and height. */
+  shapeW?: number;
+  shapeH?: number;
+  /** "#rrggbb" fill, or "" for none. */
+  shapeFill?: string;
+  /** Edge width in pixels of a 1080-line frame, 0..40 (a line's thickness). */
+  shapeStroke?: number;
+  shapeStrokeColor?: string;
+  /** Rectangle corner rounding, 0..100. */
+  radius?: number;
+  /** Moving particles over the whole frame, behind the shape and text; "none" when left out. */
+  particles?: TitleParticles;
+  /** How many, 1..500. */
+  particleCount?: number;
+  /** "#rrggbb" for every particle, or "" for the kind's own colours. */
+  particleColor?: string;
+  /** Drawing only: seconds into the clip, for moving particles. */
+  particlesAt?: number;
   /** The line the text sits on; "none" (straight) when left out. */
   path?: TitlePath;
   /** How strongly the path bends, -100..100 (an arc: positive bulges up, negative sags). */
@@ -510,6 +535,7 @@ export interface ProjectCore {
   setMarker(id: string, at: number, name: string): void;
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
+  insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
   setTitle(clip: string, styleJson: string): void;
   restyleTitlesLike(clip: string, styleJson: string): number;
   insertAdjustment(track: string, start: number, duration: number): string;

@@ -1,3 +1,14 @@
+import type { TitleStyle } from "@framewright/engine-wasm";
+import { SHAPE_NAMES } from "../player/shapes";
+import { PARTICLE_NAMES } from "../player/particles";
+
+/** A title clip's label: its first line, else its shape or particles. */
+export function titleLabel(t: TitleStyle): string {
+  if (t.text.trim()) return `T  ${t.text.split("\n")[0]}`;
+  if (t.shape && t.shape !== "none") return `◆  ${SHAPE_NAMES[t.shape]}`;
+  if (t.particles && t.particles !== "none") return `✦  ${PARTICLE_NAMES[t.particles]}`;
+  return "T  ";
+}
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { frameAt, type Filmstrip } from "../state/timeline-media";
 import { ROW_H, RULER_H, rows, rulerStep, span, xOf, type Viewport } from "./layout";
@@ -175,7 +186,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         x1: xOf(vp, s.end),
         y: row.y,
         colour: clip.title ? theme.title : clip.adjustment ? theme.adjust : colour,
-        label: clip.title ? `T  ${clip.title.text.split("\n")[0]}` : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip"),
+        label: clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
           : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : ""].filter(Boolean).join("  "),

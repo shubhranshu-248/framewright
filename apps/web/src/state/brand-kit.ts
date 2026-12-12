@@ -8,7 +8,7 @@ import type { TitleAnimation, TitleStyle } from "@framewright/engine-wasm";
  */
 
 /** A title's look without its words. */
-export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord" | "lettersAt">;
+export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord" | "lettersAt" | "particlesAt">;
 
 export interface BrandStyle {
   name: string;
@@ -28,6 +28,8 @@ const KEY = "fw.brandKit";
 const FONTS = new Set(["sans", "serif", "mono"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
+const PARTICLES = new Set(["none", "snow", "confetti", "sparks", "bubbles", "dust"]);
+const SHAPES = new Set(["none", "rect", "ellipse", "line", "arrow"]);
 const PATHS = new Set(["none", "arc", "wave", "circle"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -36,7 +38,7 @@ const num = (v: unknown, lo: number, hi: number): number | undefined =>
 
 /** The look of a title: everything but its text (and the drawing-only fields). */
 export function lookOf(style: TitleStyle): TitleLook {
-  const { text: _text, wordsShown: _w, activeWord: _a, lettersAt: _l, ...look } = style;
+  const { text: _text, wordsShown: _w, activeWord: _a, lettersAt: _l, particlesAt: _p, ...look } = style;
   return look;
 }
 
@@ -61,6 +63,21 @@ export function cleanLook(v: unknown): TitleLook | null {
   if (typeof o.outlineColor === "string" && HEX.test(o.outlineColor.toLowerCase())) look.outlineColor = o.outlineColor.toLowerCase();
   const shadow = num(o.shadow, 0, 100);
   if (shadow !== undefined) look.shadow = shadow;
+  if (typeof o.shape === "string" && SHAPES.has(o.shape)) look.shape = o.shape as TitleLook["shape"];
+  const sw = num(o.shapeW, 0, 1000);
+  if (sw !== undefined) look.shapeW = sw;
+  const sh = num(o.shapeH, 0, 1000);
+  if (sh !== undefined) look.shapeH = sh;
+  if (typeof o.shapeFill === "string" && (o.shapeFill === "" || HEX.test(o.shapeFill.toLowerCase()))) look.shapeFill = o.shapeFill.toLowerCase();
+  const stroke = num(o.shapeStroke, 0, 40);
+  if (stroke !== undefined) look.shapeStroke = stroke;
+  if (typeof o.shapeStrokeColor === "string" && HEX.test(o.shapeStrokeColor.toLowerCase())) look.shapeStrokeColor = o.shapeStrokeColor.toLowerCase();
+  const radius = num(o.radius, 0, 100);
+  if (radius !== undefined) look.radius = radius;
+  if (typeof o.particles === "string" && PARTICLES.has(o.particles)) look.particles = o.particles as TitleLook["particles"];
+  const pc = num(o.particleCount, 1, 500);
+  if (pc !== undefined) look.particleCount = pc;
+  if (typeof o.particleColor === "string" && (o.particleColor === "" || HEX.test(o.particleColor.toLowerCase()))) look.particleColor = o.particleColor.toLowerCase();
   if (typeof o.path === "string" && PATHS.has(o.path)) look.path = o.path as TitleLook["path"];
   const bend = num(o.bend, -100, 100);
   if (bend !== undefined) look.bend = bend;
