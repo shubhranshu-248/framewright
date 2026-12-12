@@ -114,7 +114,7 @@ function otioTrack(view: ProjectView, track: TrackView, rate: number) {
  * Video clips carry their own sound; other editors keep sound on audio
  * tracks, so each video track with sound gets a matching audio track.
  */
-function linkedSound(view: ProjectView): TrackView[] {
+export function linkedSound(view: ProjectView): TrackView[] {
   const out: TrackView[] = [];
   for (const t of view.tracks) {
     if (t.kind !== "video") continue;
