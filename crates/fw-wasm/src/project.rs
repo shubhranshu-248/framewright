@@ -441,6 +441,29 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Replace a clip's transform keyframes in one undo step: JSON
+    /// `[{at, transform}]` with `at` in media flicks; `[]` clears them.
+    #[wasm_bindgen(js_name = setTransformKeys)]
+    pub fn set_transform_keys(
+        &mut self,
+        clip: &str,
+        keys: &str,
+        label: &str,
+    ) -> Result<(), JsError> {
+        let parsed: Vec<KeyDto> = serde_json::from_str(keys)
+            .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
+        let keys: Vec<fw_project::TransformKey> = parsed
+            .into_iter()
+            .map(|k| fw_project::TransformKey {
+                at: Flicks(k.at),
+                transform: k.transform.into(),
+            })
+            .collect();
+        self.inner
+            .set_transform_keys(clip, &keys, label)
+            .map_err(err)
+    }
+
     /// Add or replace an opacity (thousandths) or volume (millibels)
     /// keyframe at media time `at` (flicks). `level` is "opacity" or "volume".
     /// Replace several clips' opacity or volume keys in one undo step.
@@ -877,7 +900,7 @@ fn parse_level(level: &str) -> Result<fw_project::Level, JsError> {
         .ok_or_else(|| JsError::new(&format!("unknown keyframe property {level:?}")))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize)]
 struct KeyDto {
     at: i64,
     transform: TransformDto,

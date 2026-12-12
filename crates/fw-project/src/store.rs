@@ -1292,6 +1292,39 @@ impl Project {
         Ok(())
     }
 
+    /// Replace all of a clip's transform keyframes (an empty list clears
+    /// them; the fixed transform applies again). One undo step named `label`.
+    pub fn set_transform_keys(
+        &mut self,
+        clip: &str,
+        keys: &[TransformKey],
+        label: &str,
+    ) -> Result<()> {
+        if keys.iter().any(|k| !k.transform.is_valid()) {
+            return Err(ProjectError::InvalidTransform);
+        }
+        if keys.iter().any(|k| k.at < Flicks::ZERO) {
+            return Err(ProjectError::NegativeStart);
+        }
+        let mut keys = keys.to_vec();
+        keys.sort_by_key(|k| k.at);
+        keys.dedup_by_key(|k| k.at);
+        if keys.len() > MAX_KEYS {
+            return Err(ProjectError::TooManyKeys);
+        }
+        let m = self.clip_map(clip)?;
+        if keys.is_empty() {
+            if m.get("tf_keys").is_some() {
+                m.delete("tf_keys").map_err(corrupt)?;
+            }
+        } else {
+            m.insert("tf_keys", encode_keys(&keys).as_str())
+                .map_err(corrupt)?;
+        }
+        self.commit(label);
+        Ok(())
+    }
+
     /// Add an opacity or volume keyframe at media time `at` (replacing one
     /// already there). The first key turns animation on for that property.
     pub fn set_level_key(
