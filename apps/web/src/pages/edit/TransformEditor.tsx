@@ -5,6 +5,7 @@ import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/ke
 import { useProject, useProjectView } from "../../state/project";
 import { reframeClip, useReframe } from "../../state/reframe";
 import { stabiliseClip, useStabilise, type StabiliseMode } from "../../state/stabilise";
+import { PIP_PRESETS, pipGroups } from "../../player/pip";
 
 interface Control {
   key: keyof Transform;
@@ -151,14 +152,7 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
         <button type="button" className="btn" disabled={same(draft, IDENTITY_TRANSFORM)} onClick={() => commit({ ...IDENTITY_TRANSFORM })}>
           Reset
         </button>
-        <button
-          type="button"
-          className="btn"
-          title="Quarter size in the top-right corner"
-          onClick={() => commit({ ...IDENTITY_TRANSFORM, scale: 300, x: 330, y: 320 })}
-        >
-          Picture in picture
-        </button>
+        <PipSelect aspect={view ? view.width / view.height : 16 / 9} onPick={(next) => commit(next)} />
         <button type="button" className="btn" title="A slow push-in across the whole clip, made of two keyframes" onClick={kenBurns}>
           Ken Burns
         </button>
@@ -166,6 +160,32 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
         <StabiliseButton clip={clip} />
       </div>
     </fieldset>
+  );
+}
+
+/** Picture-in-picture and split-screen layouts in one pick (one undo step, or a keyframe when animated). */
+function PipSelect({ aspect, onPick }: { aspect: number; onPick: (t: Transform) => void }) {
+  return (
+    <select
+      aria-label="Picture in picture"
+      value=""
+      title="Shrink the clip into a corner, or crop it into one half of the frame, so the track below shows around it"
+      onChange={(e) => {
+        const p = PIP_PRESETS.find((x) => x.id === e.target.value);
+        if (p) onPick(p.make(aspect));
+      }}
+    >
+      <option value="">Picture in picture…</option>
+      {pipGroups().map(([group, presets]) => (
+        <optgroup key={group} label={group}>
+          {presets.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }
 
