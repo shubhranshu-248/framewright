@@ -333,7 +333,8 @@ fn src_uv(uv: vec2f) -> vec2f {
 }
 
 @fragment fn blend(v: V) -> @location(0) vec4f {
-  let b = textureSample(bg, smp, v.uv).rgb;
+  let b4 = textureSample(bg, smp, v.uv);
+  let b = b4.rgb;
   let su = src_uv(v.uv);
   let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
   var f4 = fetch(su);
@@ -364,16 +365,30 @@ fn src_uv(uv: vec2f) -> vec2f {
     case 3u: { m = b + f; }
     default: { m = f; }
   }
-  return vec4f(mix(b, m, f4.a * p.opacity), 1);
+  // Straight-alpha "over" with the blend mode applied only where there is
+  // something below (W3C compositing). With an opaque backdrop (ba = 1) this
+  // is mix(b, m, a).
+  let a = f4.a * p.opacity;
+  let ba = b4.a;
+  let oa = a + ba * (1.0 - a);
+  let mc = mix(f, m, ba);
+  let oc = select(vec3f(0), (a * mc + ba * (1.0 - a) * b) / oa, oa > 1e-6);
+  return vec4f(oc, oa);
 }
 
+// Premultiplied for the canvas; alpha is 1 unless the compositor is transparent.
 @fragment fn present(v: V) -> @location(0) vec4f {
-  return vec4f(to_srgb(textureSample(bg, smp, v.uv).rgb), 1);
+  let c = textureSample(bg, smp, v.uv);
+  return vec4f(to_srgb(c.rgb) * c.a, c.a);
 }
 `;
 
-export async function createCompositor(canvas: HTMLCanvasElement): Promise<Compositor> {
-  const gpu = await GpuCompositor.create(canvas).catch(() => null);
+/**
+ * `transparent`: start from see-through instead of black, so uncovered
+ * areas and keyed or masked parts stay transparent (PNG sequences).
+ */
+export async function createCompositor(canvas: HTMLCanvasElement, opts: { transparent?: boolean } = {}): Promise<Compositor> {
+  const gpu = await GpuCompositor.create(canvas, !!opts.transparent).catch(() => null);
   return gpu ? new RecoveringCompositor(canvas, gpu) : new Canvas2dCompositor(canvas);
 }
 
@@ -390,11 +405,13 @@ class RecoveringCompositor implements Compositor {
   private disposed = false;
   /** Times the device was replaced, for diagnostics. */
   recoveries = 0;
+  private readonly transparent: boolean;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private inner: GpuCompositor | null,
   ) {
+    this.transparent = inner?.transparent ?? false;
     this.watch(inner);
   }
 
@@ -440,7 +457,7 @@ class RecoveringCompositor implements Compositor {
     if (this.rebuilding) return;
     this.rebuilding = true;
     for (let attempt = 0; attempt < 5 && !this.disposed; attempt++) {
-      const c = await GpuCompositor.create(this.canvas).catch(() => null);
+      const c = await GpuCompositor.create(this.canvas, this.transparent).catch(() => null);
       if (c) {
         if (this.disposed) {
           c.dispose();
@@ -508,6 +525,7 @@ class GpuCompositor implements Compositor {
      * exists"), seen in headless runs.
      */
     readonly adapter: GPUAdapter,
+    readonly transparent = false,
   ) {
     let mine = false;
     this.lost = device.lost.then(() => {
@@ -538,7 +556,7 @@ class GpuCompositor implements Compositor {
     this.acc = [this.accTex(), this.accTex()];
   }
 
-  static async create(canvas: HTMLCanvasElement): Promise<GpuCompositor | null> {
+  static async create(canvas: HTMLCanvasElement, transparent = false): Promise<GpuCompositor | null> {
     const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
     if (!gpu) return null;
     const adapter = await gpu.requestAdapter();
@@ -547,7 +565,7 @@ class GpuCompositor implements Compositor {
     const ctx = canvas.getContext("webgpu");
     if (!ctx) return null;
     const format = gpu.getPreferredCanvasFormat();
-    ctx.configure({ device, format, alphaMode: "opaque" });
+    ctx.configure({ device, format, alphaMode: transparent ? "premultiplied" : "opaque" });
     const module = device.createShaderModule({ code: SHADER });
     const layout = device.createBindGroupLayout({
       entries: [
@@ -566,16 +584,16 @@ class GpuCompositor implements Compositor {
         fragment: { module, entryPoint, targets: [{ format: target }] },
       });
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
-    return new GpuCompositor(canvas, device, ctx, pipe("blend", "rgba16float"), pipe("present", format), sampler, adapter);
+    return new GpuCompositor(canvas, device, ctx, pipe("blend", "rgba16float"), pipe("present", format), sampler, adapter, transparent);
   }
 
   render(layers: readonly Layer[]): void {
     const { device } = this;
     this.fitCanvas();
     const enc = device.createCommandEncoder();
-    // Start from black.
+    // Start from black (or see-through).
     enc.beginRenderPass({
-      colorAttachments: [{ view: this.acc[0].createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
+      colorAttachments: [{ view: this.acc[0].createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, this.transparent ? 0 : 1] }],
     }).end();
     let src = 0;
     layers.forEach((layer, i) => {

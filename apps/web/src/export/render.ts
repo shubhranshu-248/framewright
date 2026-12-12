@@ -33,6 +33,7 @@ import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
 import { GifWriter, gifPlan } from "./gif";
 import { WebpAnimWriter, webpPlan } from "./webp";
+import { ZipWriter, frameName } from "./zip";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -55,6 +56,8 @@ export interface ExportOptions {
   writable?: WritableStream<StreamTargetChunk>;
   /** Bring the mix to this integrated loudness (LUFS); left as mixed when absent. */
   loudness?: number;
+  /** Name for files inside the output (PNG sequence frames); the project's name when left out. */
+  fileName?: string;
   /** 0..1 */
   onProgress?: (fraction: number, note: string) => void;
   signal?: AbortSignal;
@@ -186,14 +189,14 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
   const from = first / fps;
   const to = Math.min(end, (first + frames) / fps);
   const fmt = formatInfo(opts.format ?? "mp4-h264");
-  if (fmt.container === "gif" || fmt.container === "webp") return exportAnimated(fmt.container, view, source, opts, first, frames, fps);
+  if (fmt.container === "gif" || fmt.container === "webp" || fmt.container === "zip") return exportAnimated(fmt.container === "zip" ? "png" : fmt.container, view, source, opts, first, frames, fps);
   const { width, height } = opts.size ?? view;
   let codec: string | null = null;
   if (fmt.video === "avc") {
     // The default keeps working on builds without H.264 by falling back to VP9.
     codec = (await canEncodeVideo("avc", { width, height })) ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : null;
     if (!codec) throw new Error("this device cannot encode H.264 or VP9 at this size");
-  } else if (fmt.video && fmt.video !== "gif" && fmt.video !== "webp") {
+  } else if (fmt.video === "hevc" || fmt.video === "av1" || fmt.video === "vp9") {
     codec = (await canEncodeVideo(fmt.video, { width, height })) ? fmt.video : null;
     if (!codec) throw new Error(`this device has no ${fmt.label} encoder for ${width}×${height}`);
   }
@@ -308,10 +311,12 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
  * An animated GIF or WebP of the range, silent and looping. GIF: up to 15
  * fps and 960 pixels on the longer side, each frame with its own palette.
  * WebP: up to 24 fps and 1280 pixels, each frame encoded by the browser.
+ * PNG: every frame at full size and rate, see-through where nothing covers
+ * the picture, in a ZIP.
  */
-async function exportAnimated(kind: "gif" | "webp", view: ProjectView, source: ExportSource, opts: ExportOptions, first: number, frames: number, fps: number): Promise<ExportResult> {
+async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, source: ExportSource, opts: ExportOptions, first: number, frames: number, fps: number): Promise<ExportResult> {
   const base = opts.size ?? view;
-  const plan = (kind === "gif" ? gifPlan : webpPlan)(fps, base.width, base.height);
+  const plan = kind === "png" ? { fps, width: base.width, height: base.height } : (kind === "gif" ? gifPlan : webpPlan)(fps, base.width, base.height);
   const { width, height } = plan;
   const from = first / fps;
   const seconds = frames / fps;
@@ -323,13 +328,15 @@ async function exportAnimated(kind: "gif" | "webp", view: ProjectView, source: E
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const compositor = await createCompositor(canvas);
+  const compositor = await createCompositor(canvas, { transparent: kind === "png" });
   const copy = document.createElement("canvas");
   copy.width = width;
   copy.height = height;
   const ctx = copy.getContext("2d", { willReadFrequently: true })!;
   const gif = kind === "gif" ? new GifWriter(width, height) : null;
   const webp = kind === "webp" ? new WebpAnimWriter(width, height) : null;
+  const zip = kind === "png" ? new ZipWriter() : null;
+  const frameBase = opts.fileName ?? view.name;
   const walkers = new Map<string, Walker>();
   try {
     // Frame times are rounded on the running total so the length stays exact.
@@ -359,8 +366,12 @@ async function exportAnimated(kind: "gif" | "webp", view: ProjectView, source: E
       }
       compositor.render(layers);
       // A WebGPU canvas is only readable in the task that drew it: copy it now.
+      ctx.clearRect(0, 0, width, height);
       ctx.drawImage(canvas, 0, 0);
-      if (gif) {
+      if (zip) {
+        const png = await new Promise<Blob>((resolve, reject) => copy.toBlob((b) => (b ? resolve(b) : reject(new Error("could not encode the PNG"))), "image/png"));
+        zip.add(frameName(frameBase, i, count), new Uint8Array(await png.arrayBuffer()));
+      } else if (gif) {
         // Hundredths of a second.
         const until = Math.round(((i + 1) / plan.fps) * 100);
         gif.add(ctx.getImageData(0, 0, width, height).data, until - shown);
@@ -376,7 +387,7 @@ async function exportAnimated(kind: "gif" | "webp", view: ProjectView, source: E
       if (i % 10 === 9) await new Promise((r) => setTimeout(r, 0));
     }
     opts.onProgress?.(1, "Finishing the file");
-    const blob = gif ? gif.finish() : webp!.finish();
+    const blob = zip ? zip.finish() : gif ? gif.finish() : webp!.finish();
     if (opts.writable) {
       const w = (opts.writable as WritableStream<unknown>).getWriter();
       await w.write({ type: "write", data: new Uint8Array(await blob.arrayBuffer()), position: 0 } as unknown);
