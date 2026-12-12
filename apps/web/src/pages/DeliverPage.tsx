@@ -13,6 +13,7 @@ import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } fro
 import type { ExportQuality } from "../export/render";
 import { cancelRunning, clearFinished, jobLabel, queueExport, removeJob, runQueue, useRenderQueue, type JobSettings, type QueueJob } from "../state/render-queue";
 import { edlTracks, toEdl, toOtio } from "../export/interchange";
+import { toFcpXml } from "../export/fcpxml";
 import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
 
 const QUALITIES: { id: ExportQuality; label: string }[] = [
@@ -127,6 +128,9 @@ function InterchangePanel({ name }: { name: string }) {
       <div className="grade__actions">
         <button type="button" className="btn" disabled={empty} onClick={() => download(toOtio(view), `${name}.otio`, "application/json")} title="Every track, with gaps, dissolves, speed changes and markers">
           Save .otio
+        </button>
+        <button type="button" className="btn" disabled={empty} onClick={() => download(toFcpXml(view), `${name}.xml`, "application/xml")} title="Final Cut Pro 7 XML: Premiere Pro, DaVinci Resolve and Avid import it">
+          Save .xml
         </button>
         <button type="button" className="btn" disabled={!chosen} onClick={() => download(toEdl(view, chosen), `${name}.edl`, "text/plain")} title="One video track as a CMX 3600 edit list">
           Save .edl
