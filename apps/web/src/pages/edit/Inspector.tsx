@@ -9,6 +9,7 @@ import { syncSelectedBySound, useSync } from "../../state/sync";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
+import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
@@ -210,6 +211,7 @@ export function Inspector() {
       ) : null}
       {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
       {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
+      {isVideo && !clip.adjustment && !clip.reversed && (view?.beats ?? []).length ? <BeatPulse clip={clip} beats={view!.beats!} fps={view!.fpsNum / view!.fpsDen} onEdit={tryEdit} /> : null}
       {isVideo && clip.silent && media?.hasAudio ? (
         <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
       ) : null}
@@ -652,6 +654,37 @@ function PauseButton() {
 }
 
 /** Find the beat of the selected clip's music, or clear the beats. */
+/** Make the clip kick on every beat on the ruler (transform keyframes, one undo step). */
+function BeatPulse({ clip, beats, fps, onEdit }: { clip: ClipView; beats: number[]; fps: number; onEdit: (fn: () => void) => void }) {
+  const n = beatsIn(clip, beats);
+  return (
+    <div className="inspector__row">
+      <span>On beats</span>
+      <select
+        aria-label="Move on the beat"
+        value=""
+        disabled={!n}
+        title={n ? `Keyframes that kick on the ${n} beat${n === 1 ? "" : "s"} under this clip, on top of its own movement` : "No beats fall inside this clip"}
+        onChange={(e) => {
+          const style = PULSE_STYLES.find((p) => p.id === e.target.value);
+          if (!style) return;
+          onEdit(() => {
+            useProject.getState().session?.setTransformKeys(clip.id, pulseKeys(clip, beats, style.id, 1, fps), `Beat ${style.label.toLowerCase()}`);
+            useProject.setState({ notice: `${style.label} on ${n} beat${n === 1 ? "" : "s"}` });
+          });
+        }}
+      >
+        <option value="">{n ? `Move on ${n} beat${n === 1 ? "" : "s"}…` : "No beats in this clip"}</option>
+        {PULSE_STYLES.map((p) => (
+          <option key={p.id} value={p.id} title={p.hint}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function BeatButtons() {
   const { busy } = useBeats();
   const view = useProjectView();
