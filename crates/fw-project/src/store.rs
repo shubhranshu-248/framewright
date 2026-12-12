@@ -7,10 +7,10 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
-    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LutInfo, MAX_RAMP_STEPS,
-    MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN,
-    SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform, TransformKey,
-    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, LUT_SIZES, Level, LevelKey, LumaKey, LutInfo,
+    MAX_RAMP_STEPS, MarkerView, MediaInfo, OPACITY_FULL, ProjectSettings, ProjectView, SPEED_MAX,
+    SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackView, Transform,
+    TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -74,6 +74,8 @@ pub enum ProjectError {
         "a qualifier needs a hue 0 to 359, a width 1 to 180, ranges from 0 to 1000 and adjustments in range"
     )]
     InvalidQualifier,
+    #[error("a luma key needs low at or under high, both 0 to 1000, and softness 0 to 500")]
+    InvalidLumaKey,
     #[error("effect amounts must be from 0 to 1000")]
     InvalidEffect,
     #[error("unknown LUT {0}")]
@@ -370,6 +372,21 @@ impl Project {
             "Chroma key"
         } else {
             "Remove chroma key"
+        });
+        Ok(())
+    }
+
+    /// Set a clip's luma key (`None` takes it off).
+    pub fn set_clip_luma_key(&mut self, clip: &str, key: Option<LumaKey>) -> Result<()> {
+        if key.is_some_and(|k| !k.is_valid()) {
+            return Err(ProjectError::InvalidLumaKey);
+        }
+        let m = self.clip_map(clip)?;
+        write_luma_key(&m, key)?;
+        self.commit(if key.is_some() {
+            "Luma key"
+        } else {
+            "Remove luma key"
         });
         Ok(())
     }
@@ -1934,6 +1951,9 @@ impl Project {
             m.insert("lut", c.lut.as_str()).map_err(corrupt)?;
             m.insert("lut_mix", i64::from(c.lut_mix)).map_err(corrupt)?;
         }
+        if c.luma_key.is_some() {
+            write_luma_key(&m, c.luma_key)?;
+        }
         if c.key.is_some() {
             write_key(&m, c.key)?;
         }
@@ -2294,6 +2314,7 @@ impl Project {
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     key: read_key(&c),
+                    luma_key: read_luma_key(&c),
                     mask: read_mask(&c),
                     curves: read_curves(&c),
                     qualifier: c.get("qual").and_then(|v| match v {
@@ -2690,6 +2711,39 @@ fn get_i64(m: &HashMap<String, LoroValue>, k: &str) -> i64 {
 
 fn get_bool(m: &HashMap<String, LoroValue>, k: &str) -> bool {
     matches!(m.get(k), Some(LoroValue::Bool(true)))
+}
+
+const LUMA_KEY_FIELDS: [&str; 3] = ["lkey_lo", "lkey_hi", "lkey_soft"];
+
+fn write_luma_key(m: &LoroMap, key: Option<LumaKey>) -> Result<()> {
+    match key {
+        Some(k) => {
+            for (f, v) in LUMA_KEY_FIELDS.iter().zip([k.low, k.high, k.softness]) {
+                m.insert(f, i64::from(v)).map_err(corrupt)?;
+            }
+        }
+        None => {
+            for f in LUMA_KEY_FIELDS {
+                if m.get(f).is_some() {
+                    m.delete(f).map_err(corrupt)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn read_luma_key(c: &HashMap<String, LoroValue>) -> Option<LumaKey> {
+    let get = |f: &str| match c.get(f) {
+        Some(LoroValue::I64(v)) => u16::try_from(*v).ok(),
+        _ => None,
+    };
+    let k = LumaKey {
+        low: get("lkey_lo")?,
+        high: get("lkey_hi")?,
+        softness: get("lkey_soft")?,
+    };
+    k.is_valid().then_some(k)
 }
 
 fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {

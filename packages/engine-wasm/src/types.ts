@@ -227,6 +227,8 @@ export interface ClipView {
   lutMix?: number;
   /** Green/blue screen removal; absent when off. */
   key?: ChromaKey;
+  /** Brightness key, when set. Older views may omit it. */
+  lumaKey?: LumaKey | null;
   /** Shape mask, when set. Older views may omit it. */
   mask?: ClipMask;
   /** Tone curves; straight when never set. Older views may omit it. */
@@ -338,6 +340,7 @@ export interface ProjectCore {
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
+  setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;
   setClipQualifier(clip: string, json: string): void;
   setClipMask(clip: string, on: boolean, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, invert: boolean): void;
   freezeFrame(clip: string, at: number, hold: number): string;
@@ -392,6 +395,21 @@ export interface ProjectFactory {
   create(s: ProjectSettings): ProjectCore;
   open(bytes: Uint8Array): ProjectCore;
 }
+
+/**
+ * Luma key: the picture stays where its brightness is from `low` to `high`
+ * (thousandths) and fades to see-through over `softness` (0..500) beyond them.
+ */
+export interface LumaKey {
+  low: number;
+  high: number;
+  softness: number;
+}
+
+/** Keep the bright parts, drop near-black (light leaks, fire, sparks shot on black). */
+export const KEY_OUT_BLACK: Readonly<LumaKey> = Object.freeze({ low: 80, high: 1000, softness: 120 });
+/** Keep the dark parts, drop near-white (ink, text or logos on white paper). */
+export const KEY_OUT_WHITE: Readonly<LumaKey> = Object.freeze({ low: 0, high: 920, softness: 120 });
 
 /** Chroma key: `color` is 0xRRGGBB; tolerance, softness and spill are thousandths (0..1000). */
 export interface ChromaKey {
