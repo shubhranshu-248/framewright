@@ -434,6 +434,7 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
         align: "left".into(),
         outline: 6,
         animation: "rise".into(),
+        ..TitleStyle::default()
     };
     p.set_title(&c, &style).unwrap();
     assert_eq!(

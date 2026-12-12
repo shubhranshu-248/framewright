@@ -8,7 +8,7 @@ import type { TitleAnimation, TitleStyle } from "@framewright/engine-wasm";
  */
 
 /** A title's look without its words. */
-export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord">;
+export type TitleLook = Omit<TitleStyle, "text" | "wordsShown" | "activeWord" | "lettersAt">;
 
 export interface BrandStyle {
   name: string;
@@ -27,7 +27,7 @@ const KEY = "fw.brandKit";
 
 const FONTS = new Set(["sans", "serif", "mono"]);
 const ALIGNS = new Set(["left", "center", "right"]);
-const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke"]);
+const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
@@ -35,7 +35,7 @@ const num = (v: unknown, lo: number, hi: number): number | undefined =>
 
 /** The look of a title: everything but its text (and the drawing-only fields). */
 export function lookOf(style: TitleStyle): TitleLook {
-  const { text: _text, wordsShown: _w, activeWord: _a, ...look } = style;
+  const { text: _text, wordsShown: _w, activeWord: _a, lettersAt: _l, ...look } = style;
   return look;
 }
 
@@ -56,6 +56,10 @@ export function cleanLook(v: unknown): TitleLook | null {
   const outline = num(o.outline, 0, 40);
   if (outline !== undefined) look.outline = outline;
   if (typeof o.animation === "string" && ANIMS.has(o.animation as TitleAnimation)) look.animation = o.animation as TitleAnimation;
+  if (typeof o.color2 === "string" && (o.color2 === "" || HEX.test(o.color2.toLowerCase()))) look.color2 = o.color2.toLowerCase();
+  if (typeof o.outlineColor === "string" && HEX.test(o.outlineColor.toLowerCase())) look.outlineColor = o.outlineColor.toLowerCase();
+  const shadow = num(o.shadow, 0, 100);
+  if (shadow !== undefined) look.shadow = shadow;
   return look;
 }
 

@@ -1,5 +1,6 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { pictureImage } from "./pictures";
+import { LETTER_SECS, letters } from "./title-anim";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -89,7 +90,68 @@ export function isDrawn(hit: Drawable): boolean {
   return !!hit.title || !!hit.solid || !!hit.picture || !!hit.adjust;
 }
 
+/** Shadow strength 0..100 of a title (60, the original soft shadow, when never set). */
+export function shadowOf(style: TitleStyle): number {
+  return style.shadow ?? 60;
+}
+
+const easeOut = (x: number) => 1 - (1 - x) ** 3;
+
+/**
+ * Per-letter animation: the whole title is drawn once (so complex scripts
+ * keep their shaping), then each letter's slice of it is placed with its
+ * own fade and rise. Slices are cut at the widths of the text up to each
+ * letter, measured as runs so kerning matches.
+ */
+function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
+  const { lettersAt, ...still } = style;
+  const full = document.createElement("canvas");
+  full.width = width;
+  full.height = height;
+  const fctx = full.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+  if (!fctx || !lettersAt) return;
+  drawTitle(fctx, still, width, height);
+  const lines = style.text.split("\n");
+  ctx.font = titleFont(style, height);
+  const look = titleLook(style);
+  const px = Math.max(1, (style.size * height) / 1080);
+  const lineH = px * 1.2;
+  const cx = (style.x / 1000) * width;
+  const top = (style.y / 1000) * height - (lineH * (lines.length - 1)) / 2;
+  // Room for outline, shadow and backdrop around the letters.
+  const pad = px * 0.6 + ((look.outline * height) / 1080) * 2;
+  let k = 0;
+  lines.forEach((line, li) => {
+    const lw = ctx.measureText(line).width;
+    const left = look.align === "left" ? cx : look.align === "right" ? cx - lw : cx - lw / 2;
+    const y0 = top + li * lineH - lineH / 2 - (li === 0 ? pad : 0);
+    const y1 = top + li * lineH + lineH / 2 + (li === lines.length - 1 ? pad : 0);
+    const gs = letters(line);
+    let prefix = "";
+    let x0 = left;
+    gs.forEach((g, gi) => {
+      prefix += g;
+      const x1 = left + ctx.measureText(prefix).width;
+      const p = Math.min(1, Math.max(0, (lettersAt.t - k * lettersAt.stagger) / LETTER_SECS));
+      k += 1;
+      const sx = Math.max(0, gi === 0 ? x0 - pad : x0);
+      const ex = Math.min(width, gi === gs.length - 1 ? x1 + pad : x1);
+      if (p > 0 && ex > sx) {
+        const e = easeOut(p);
+        ctx.globalAlpha = e;
+        const sy = Math.max(0, y0);
+        const h = Math.min(height, y1) - sy;
+        if (h > 0) ctx.drawImage(full, sx, sy, ex - sx, h, sx, sy + (1 - e) * px * 0.35, ex - sx, h);
+      }
+      x0 = x1;
+    });
+  });
+  ctx.globalAlpha = 1;
+}
+
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
+  if (style.lettersAt) return drawLetters(ctx, style, width, height);
   ctx.clearRect(0, 0, width, height);
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
@@ -111,22 +173,31 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     ctx.beginPath();
     ctx.roundRect(left - padX, top - lineH / 2 - padY, w + padX * 2, lineH * lines.length + padY * 2, px * 0.15);
     ctx.fill();
-  } else {
+  } else if (shadowOf(style) > 0) {
     // A soft shadow keeps plain text readable on bright footage.
-    ctx.shadowColor = "rgba(0,0,0,0.6)";
-    ctx.shadowBlur = px * 0.12;
-    ctx.shadowOffsetY = px * 0.04;
+    const s = shadowOf(style) / 100;
+    ctx.shadowColor = `rgba(0,0,0,${s})`;
+    ctx.shadowBlur = px * 0.12 * (s / 0.6);
+    ctx.shadowOffsetY = px * 0.04 * (s / 0.6);
   }
   if (look.outline > 0) {
     // Outline under the fill, so the letters keep their full shape.
     ctx.lineWidth = ((look.outline * height) / 1080) * 2;
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(0,0,0,0.9)";
+    ctx.strokeStyle = style.outlineColor ?? "rgba(0,0,0,0.9)";
     if (style.wordsShown === undefined) lines.forEach((l, i) => ctx.strokeText(l, cx, top + i * lineH));
     else eachWord(ctx, lines, cx, top, lineH, look.align, (word, x, y, i) => i < style.wordsShown! && ctx.strokeText(word, x, y));
     ctx.shadowColor = "transparent";
   }
-  ctx.fillStyle = style.color;
+  let fill: string | CanvasGradient = style.color;
+  if (style.color2) {
+    // Top to bottom across the whole block of lines.
+    const g = ctx.createLinearGradient(0, top - px * 0.6, 0, top + lineH * (lines.length - 1) + px * 0.6);
+    g.addColorStop(0, style.color);
+    g.addColorStop(1, style.color2);
+    fill = g;
+  }
+  ctx.fillStyle = fill;
   if (style.wordsShown === undefined && style.activeWord === undefined) {
     lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));
   } else {
@@ -134,7 +205,7 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     const active = style.activeWord ?? -1;
     eachWord(ctx, lines, cx, top, lineH, look.align, (word, x, y, i) => {
       if (i >= shown) return;
-      ctx.fillStyle = i === active ? KARAOKE_COLOR : style.color;
+      ctx.fillStyle = i === active ? KARAOKE_COLOR : fill;
       ctx.fillText(word, x, y);
     });
   }

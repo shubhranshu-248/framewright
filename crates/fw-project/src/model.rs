@@ -233,8 +233,15 @@ pub struct TitleStyle {
     /// How the title comes on and goes off: "none", "fade", "rise", "pop"
     /// "type" (letters appear one by one, then it fades off), "words"
     /// (words appear one by one, paced over the clip like speech) or
-    /// "karaoke" (all words shown, the one being spoken lit up).
+    /// "karaoke" (all words shown, the one being spoken lit up) or
+    /// "letters" (each letter rises and fades in after the one before).
     pub animation: String,
+    /// "#rrggbb" the fill fades to at the bottom of the text, or "" for one colour.
+    pub color2: String,
+    /// "#rrggbb" of the outline.
+    pub outline_color: String,
+    /// Drop shadow strength under text without a backdrop, 0 (none) to 100.
+    pub shadow: u16,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -263,8 +270,11 @@ pub const DISSOLVE_KINDS: [&str; 16] = [
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];
     pub const ALIGNS: [&'static str; 3] = ["left", "center", "right"];
-    pub const ANIMATIONS: [&'static str; 7] =
-        ["none", "fade", "rise", "pop", "type", "words", "karaoke"];
+    pub const ANIMATIONS: [&'static str; 8] = [
+        "none", "fade", "rise", "pop", "type", "words", "karaoke", "letters",
+    ];
+    /// Shadow strength of titles made before it could be set.
+    pub const SHADOW_DEFAULT: u16 = 60;
 }
 
 impl Default for TitleStyle {
@@ -281,6 +291,9 @@ impl Default for TitleStyle {
             align: "center".into(),
             outline: 0,
             animation: "none".into(),
+            color2: String::new(),
+            outline_color: "#000000".into(),
+            shadow: Self::SHADOW_DEFAULT,
         }
     }
 }

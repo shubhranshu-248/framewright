@@ -12,7 +12,7 @@ import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
-import { titleLook } from "../../player/title";
+import { shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 
@@ -342,6 +342,9 @@ const MOVE_NAME = { wipe: "Wipe", slide: "Slide", push: "Push" } as const;
 const WEIGHT_NAME: Record<number, string> = { 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra bold", 900: "Black" };
 
 /** One-click looks; each sets size, place and look together. */
+/** Brand amber: where a new gradient fades to. */
+const GRADIENT_DEFAULT = "#f0a63a";
+
 export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleStyle> }[] = [
   { label: "Headline", hint: "Big and bold in the middle", style: { size: 150, weight: 800, align: "center", x: 500, y: 500, backdrop: false, outline: 0 } },
   { label: "Lower third", hint: "Name strip at the bottom left", style: { size: 60, weight: 600, align: "left", x: 80, y: 840, backdrop: true, outline: 0 } },
@@ -384,6 +387,19 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <span>Colour</span>
         <input type="color" aria-label="Title colour" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
         <BrandColours colour={style.color} onPick={(color) => commit({ color })} />
+      </div>
+      <div className="inspector__row">
+        <span>Gradient</span>
+        <span className="title-fx">
+          <input
+            type="checkbox"
+            aria-label="Gradient fill"
+            checked={!!style.color2}
+            onChange={(e) => commit({ color2: e.target.checked ? (style.color2 || GRADIENT_DEFAULT) : "" })}
+          />
+          {style.color2 ? <input type="color" aria-label="Gradient colour" title="The colour the letters fade to at the bottom" value={style.color2} onChange={(e) => commit({ color2: e.target.value })} /> : null}
+        </span>
+        <span />
       </div>
       <div className="inspector__row inspector__row--wide">
         <span>Style</span>
@@ -431,6 +447,20 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <input type="range" min={0} max={20} value={look.outline} onChange={(e) => commit({ outline: Number(e.target.value) })} />
         <output className="timecode">{look.outline}px</output>
       </label>
+      {look.outline > 0 ? (
+        <div className="inspector__row">
+          <span>Outline colour</span>
+          <input type="color" aria-label="Outline colour" value={style.outlineColor ?? "#000000"} onChange={(e) => commit({ outlineColor: e.target.value })} />
+          <span />
+        </div>
+      ) : null}
+      {!style.backdrop ? (
+        <label className="inspector__row">
+          <span>Shadow</span>
+          <input type="range" min={0} max={100} step={5} aria-label="Shadow" value={shadowOf(style)} onChange={(e) => commit({ shadow: Number(e.target.value) })} />
+          <output className="timecode">{shadowOf(style)}%</output>
+        </label>
+      ) : null}
       <label className="inspector__row">
         <span>Animate</span>
         <select value={style.animation ?? "none"} onChange={(e) => commit({ animation: e.target.value as TitleAnimation })}>
@@ -439,6 +469,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="rise">Rise up</option>
           <option value="pop">Pop</option>
           <option value="type">Type on</option>
+          <option value="letters">Letter by letter (rise and fade)</option>
           <option value="words">Word by word</option>
           <option value="karaoke">Karaoke (spoken word lit up)</option>
         </select>
