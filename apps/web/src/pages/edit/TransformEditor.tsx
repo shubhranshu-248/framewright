@@ -3,6 +3,7 @@ import { IDENTITY_TRANSFORM, type ClipView, type Transform } from "@framewright/
 import { player, usePlayback } from "../../player/playback-store";
 import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
+import { reframeClip, useReframe } from "../../state/reframe";
 
 interface Control {
   key: keyof Transform;
@@ -160,7 +161,25 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
         <button type="button" className="btn" title="A slow push-in across the whole clip, made of two keyframes" onClick={kenBurns}>
           Ken Burns
         </button>
+        <ReframeButton clip={clip} />
       </div>
     </fieldset>
+  );
+}
+
+/** Fill the frame and follow the action (wide shots in vertical projects, and the other way round). */
+function ReframeButton({ clip }: { clip: ClipView }) {
+  const { busy, progress } = useReframe();
+  if (clip.title || clip.freeze) return null;
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={busy}
+      title="Enlarge the clip to fill the frame and slide it to follow the action, as keyframes (for wide shots in a vertical project, or the other way round)"
+      onClick={() => void reframeClip(clip)}
+    >
+      {busy ? `Reframing… ${Math.round(progress * 100)}%` : "Smart reframe"}
+    </button>
   );
 }

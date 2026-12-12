@@ -17,6 +17,7 @@ import type {
   TrackKind,
   Level,
   Transform,
+  TransformKey,
   TrimEdge,
 } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
@@ -289,6 +290,11 @@ export class ProjectSession {
   }
 
   /** Add or replace a transform keyframe at media time `at`. */
+  /** Replace all of a clip's transform keyframes (media flicks) in one undo step; [] clears them. */
+  setTransformKeys(clip: string, keys: readonly TransformKey[], label: string): void {
+    this.edit(() => this.core.setTransformKeys(clip, JSON.stringify(keys), label));
+  }
+
   setTransformKey(clip: string, at: Flicks, transform: Transform): void {
     this.edit(() => this.core.setTransformKey(clip, at, JSON.stringify(transform)));
   }
