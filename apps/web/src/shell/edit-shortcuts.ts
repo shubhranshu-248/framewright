@@ -221,6 +221,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       rippleToPlayhead(key === "q" ? "head" : "tail");
       return;
     }
+    if (key === "f" && plain && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/match-frame").then((m) => m.matchFrameAtPlayhead());
+      return;
+    }
     if (key === "f" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       freezeAtPlayhead();
