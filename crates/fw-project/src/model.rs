@@ -242,6 +242,20 @@ pub struct TitleStyle {
     pub outline_color: String,
     /// Drop shadow strength under text without a backdrop, 0 (none) to 100.
     pub shadow: u16,
+    /// A shape drawn behind the text, centred on the title's position:
+    /// "none", "rect", "ellipse", "line" or "arrow" (pointing right).
+    pub shape: String,
+    /// Shape size in thousandths of the frame's width and height.
+    pub shape_w: u16,
+    pub shape_h: u16,
+    /// "#rrggbb" fill, or "" for none.
+    pub shape_fill: String,
+    /// Edge width in pixels of a 1080-line frame, 0 to 40 (a line's thickness).
+    pub shape_stroke: u16,
+    /// "#rrggbb" of the edge.
+    pub shape_stroke_color: String,
+    /// Corner rounding of a rectangle, 0 (square) to 100 (fully round ends).
+    pub radius: u16,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -275,6 +289,7 @@ impl TitleStyle {
     ];
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
+    pub const SHAPES: [&'static str; 5] = ["none", "rect", "ellipse", "line", "arrow"];
 }
 
 impl Default for TitleStyle {
@@ -294,6 +309,13 @@ impl Default for TitleStyle {
             color2: String::new(),
             outline_color: "#000000".into(),
             shadow: Self::SHADOW_DEFAULT,
+            shape: "none".into(),
+            shape_w: 400,
+            shape_h: 120,
+            shape_fill: "#f0a63a".into(),
+            shape_stroke: 0,
+            shape_stroke_color: "#ffffff".into(),
+            radius: 0,
         }
     }
 }

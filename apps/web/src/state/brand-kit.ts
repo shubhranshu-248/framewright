@@ -28,6 +28,7 @@ const KEY = "fw.brandKit";
 const FONTS = new Set(["sans", "serif", "mono"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
+const SHAPES = new Set(["none", "rect", "ellipse", "line", "arrow"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
@@ -60,6 +61,17 @@ export function cleanLook(v: unknown): TitleLook | null {
   if (typeof o.outlineColor === "string" && HEX.test(o.outlineColor.toLowerCase())) look.outlineColor = o.outlineColor.toLowerCase();
   const shadow = num(o.shadow, 0, 100);
   if (shadow !== undefined) look.shadow = shadow;
+  if (typeof o.shape === "string" && SHAPES.has(o.shape)) look.shape = o.shape as TitleLook["shape"];
+  const sw = num(o.shapeW, 0, 1000);
+  if (sw !== undefined) look.shapeW = sw;
+  const sh = num(o.shapeH, 0, 1000);
+  if (sh !== undefined) look.shapeH = sh;
+  if (typeof o.shapeFill === "string" && (o.shapeFill === "" || HEX.test(o.shapeFill.toLowerCase()))) look.shapeFill = o.shapeFill.toLowerCase();
+  const stroke = num(o.shapeStroke, 0, 40);
+  if (stroke !== undefined) look.shapeStroke = stroke;
+  if (typeof o.shapeStrokeColor === "string" && HEX.test(o.shapeStrokeColor.toLowerCase())) look.shapeStrokeColor = o.shapeStrokeColor.toLowerCase();
+  const radius = num(o.radius, 0, 100);
+  if (radius !== undefined) look.radius = radius;
   return look;
 }
 

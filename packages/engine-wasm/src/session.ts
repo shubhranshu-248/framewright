@@ -463,6 +463,16 @@ export class ProjectSession {
     return this.edit(() => this.core.insertTitle(track, at, duration, text));
   }
 
+  /** As addTitle, with a whole look (a shape, a lower third), as an undo step named `label`. */
+  addStyledTitle(style: TitleStyle, at: Flicks, duration: Flicks, label: string, trackId?: string): string {
+    const free = (t: TrackView) =>
+      t.kind === "video" && t.clips.every((c) => at + duration <= c.start || at >= c.start + c.duration);
+    const tracks = this.view().tracks;
+    const chosen = tracks.find((t) => t.id === trackId && free(t)) ?? [...tracks].reverse().find(free);
+    const track = chosen?.id ?? this.addNextTrack("video");
+    return this.edit(() => this.core.insertStyledTitle(track, at, duration, JSON.stringify(style), label));
+  }
+
   /** Replace a clip's tracked mask path (empty stops tracking). One undo step. */
   setMaskPath(clip: string, keys: readonly MaskKey[]): void {
     this.edit(() => this.core.setMaskPath(clip, Float64Array.from(keys.flatMap((k) => [k.at, k.x, k.y]))));

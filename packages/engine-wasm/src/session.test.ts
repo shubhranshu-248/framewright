@@ -212,6 +212,15 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks.find((x) => x.id === audio)!.outBus).toBe(dx);
   });
 
+  it("adds a shape title in one named step", () => {
+    const { s } = withClip();
+    const id = s.addStyledTitle({ text: "", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, shape: "ellipse", shapeW: 300, shapeH: 300, shapeFill: "" , shapeStroke: 6, shapeStrokeColor: "#f0a63a" }, 0, 2 * S, "Add shape");
+    expect(s.history().at(-1)).toBe("Add shape");
+    const t = s.view().tracks.flatMap((x) => x.clips).find((c) => c.id === id)!.title!;
+    expect([t.shape, t.shapeW, t.shapeFill, t.shapeStroke, t.radius]).toEqual(["ellipse", 300, "", 6, 0]);
+    expect(() => s.addStyledTitle({ text: "", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, shape: "rect", radius: 900 }, 5 * S, S, "Add shape")).toThrow(EditError);
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -9,6 +9,7 @@ import { syncSelectedBySound, useSync } from "../../state/sync";
 import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
+import { SHAPE_NAMES } from "../../player/shapes";
 import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
@@ -462,6 +463,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <output className="timecode">{shadowOf(style)}%</output>
         </label>
       ) : null}
+      <ShapeControls style={style} commit={commit} />
       <label className="inspector__row">
         <span>Animate</span>
         <select value={style.animation ?? "none"} onChange={(e) => commit({ animation: e.target.value as TitleAnimation })}>
@@ -738,5 +740,68 @@ function BeatButtons() {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** A title's shape: kind, size, fill, edge and corners. */
+function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: Partial<TitleStyle>) => void }) {
+  const shape = style.shape ?? "none";
+  const fill = style.shapeFill ?? "#f0a63a";
+  return (
+    <>
+      <label className="inspector__row">
+        <span>Shape</span>
+        <select value={shape} aria-label="Shape" title="A shape behind the text: a box for a lower third, a ring or arrow to point something out" onChange={(e) => commit({ shape: e.target.value as TitleShape })}>
+          {(Object.keys(SHAPE_NAMES) as TitleShape[]).map((k) => (
+            <option key={k} value={k}>
+              {SHAPE_NAMES[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {shape !== "none" ? (
+        <>
+          <label className="inspector__row">
+            <span>Width</span>
+            <input type="range" min={10} max={1000} step={10} aria-label="Shape width" value={style.shapeW ?? 400} onChange={(e) => commit({ shapeW: Number(e.target.value) })} />
+            <output className="timecode">{((style.shapeW ?? 400) / 10).toFixed(0)}%</output>
+          </label>
+          {shape !== "line" ? (
+            <label className="inspector__row">
+              <span>Height</span>
+              <input type="range" min={10} max={1000} step={10} aria-label="Shape height" value={style.shapeH ?? 120} onChange={(e) => commit({ shapeH: Number(e.target.value) })} />
+              <output className="timecode">{((style.shapeH ?? 120) / 10).toFixed(0)}%</output>
+            </label>
+          ) : null}
+          {shape !== "line" ? (
+            <div className="inspector__row">
+              <span>Fill</span>
+              <label className="title-fx">
+                <input type="checkbox" aria-label="Shape fill" checked={!!fill} onChange={(e) => commit({ shapeFill: e.target.checked ? "#f0a63a" : "" })} />
+                {fill ? <input type="color" aria-label="Shape fill colour" value={fill} onChange={(e) => commit({ shapeFill: e.target.value })} /> : null}
+              </label>
+              <span />
+            </div>
+          ) : null}
+          <label className="inspector__row">
+            <span>{shape === "line" ? "Thickness" : "Edge"}</span>
+            <input type="range" min={0} max={40} aria-label="Shape edge" value={style.shapeStroke ?? 0} onChange={(e) => commit({ shapeStroke: Number(e.target.value) })} />
+            <output className="timecode">{style.shapeStroke ?? 0}px</output>
+          </label>
+          <div className="inspector__row">
+            <span>{shape === "line" ? "Colour" : "Edge colour"}</span>
+            <input type="color" aria-label="Shape edge colour" value={style.shapeStrokeColor ?? "#ffffff"} onChange={(e) => commit({ shapeStrokeColor: e.target.value })} />
+            <span />
+          </div>
+          {shape === "rect" ? (
+            <label className="inspector__row">
+              <span>Corners</span>
+              <input type="range" min={0} max={100} step={5} aria-label="Shape corners" value={style.radius ?? 0} onChange={(e) => commit({ radius: Number(e.target.value) })} />
+              <output className="timecode">{style.radius ?? 0}%</output>
+            </label>
+          ) : null}
+        </>
+      ) : null}
+    </>
   );
 }

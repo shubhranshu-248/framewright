@@ -1,6 +1,7 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { pictureImage } from "./pictures";
 import { LETTER_SECS, letters } from "./title-anim";
+import { drawShape, hasShape } from "./shapes";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -111,7 +112,8 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
   const fctx = full.getContext("2d");
   ctx.clearRect(0, 0, width, height);
   if (!fctx || !lettersAt) return;
-  drawTitle(fctx, still, width, height);
+  drawTitle(fctx, { ...still, shape: "none" }, width, height);
+  drawShape(ctx, style, width, height);
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);
@@ -153,6 +155,8 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
   if (style.lettersAt) return drawLetters(ctx, style, width, height);
   ctx.clearRect(0, 0, width, height);
+  drawShape(ctx, style, width, height);
+  if (hasShape(style) && !style.text.trim()) return;
   const lines = style.text.split("\n");
   ctx.font = titleFont(style, height);
   const look = titleLook(style);

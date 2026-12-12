@@ -930,6 +930,31 @@ impl Project {
         duration: Flicks,
         text: &str,
     ) -> Result<String> {
+        self.insert_styled_title(
+            track,
+            start,
+            duration,
+            &TitleStyle {
+                text: text.to_string(),
+                ..TitleStyle::default()
+            },
+            "Add title",
+        )
+    }
+
+    /// Add a title with a whole look (a shape, a lower third), as one undo
+    /// step named `label`.
+    pub fn insert_styled_title(
+        &mut self,
+        track: &str,
+        start: Flicks,
+        duration: Flicks,
+        style: &TitleStyle,
+        label: &str,
+    ) -> Result<String> {
+        if !title_ok(style) {
+            return Err(ProjectError::InvalidTitle);
+        }
         let view = self.view();
         let t = view
             .track(track)
@@ -952,14 +977,8 @@ impl Project {
         c.insert("start", start.raw()).map_err(corrupt)?;
         c.insert("source_in", 0i64).map_err(corrupt)?;
         c.insert("duration", duration.raw()).map_err(corrupt)?;
-        write_title(
-            &c,
-            &TitleStyle {
-                text: text.to_string(),
-                ..TitleStyle::default()
-            },
-        )?;
-        self.commit("Add title");
+        write_title(&c, style)?;
+        self.commit(label);
         Ok(id)
     }
 
@@ -3216,6 +3235,13 @@ fn title_ok(style: &TitleStyle) -> bool {
         && (style.color2.is_empty() || is_hex(&style.color2))
         && is_hex(&style.outline_color)
         && style.shadow <= 100
+        && TitleStyle::SHAPES.contains(&style.shape.as_str())
+        && style.shape_w <= 1000
+        && style.shape_h <= 1000
+        && (style.shape_fill.is_empty() || is_hex(&style.shape_fill))
+        && style.shape_stroke <= 40
+        && is_hex(&style.shape_stroke_color)
+        && style.radius <= 100
         && TitleStyle::FONTS.contains(&style.font.as_str())
         && TitleStyle::ALIGNS.contains(&style.align.as_str())
         && (300..=900).contains(&style.weight)
@@ -3247,6 +3273,17 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("title_outline_color", t.outline_color.as_str())
         .map_err(corrupt)?;
     m.insert("title_shadow", i64::from(t.shadow))
+        .map_err(corrupt)?;
+    m.insert("shape", t.shape.as_str()).map_err(corrupt)?;
+    m.insert("shape_w", i64::from(t.shape_w)).map_err(corrupt)?;
+    m.insert("shape_h", i64::from(t.shape_h)).map_err(corrupt)?;
+    m.insert("shape_fill", t.shape_fill.as_str())
+        .map_err(corrupt)?;
+    m.insert("shape_stroke", i64::from(t.shape_stroke))
+        .map_err(corrupt)?;
+    m.insert("shape_stroke_color", t.shape_stroke_color.as_str())
+        .map_err(corrupt)?;
+    m.insert("shape_radius", i64::from(t.radius))
         .map_err(corrupt)?;
     Ok(())
 }
@@ -3442,6 +3479,22 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => d.outline_color,
         },
         shadow: num("title_shadow", d.shadow, 100),
+        shape: match get_str(c, "shape") {
+            p if TitleStyle::SHAPES.contains(&p.as_str()) => p,
+            _ => d.shape,
+        },
+        shape_w: num("shape_w", d.shape_w, 1000),
+        shape_h: num("shape_h", d.shape_h, 1000),
+        shape_fill: match c.get("shape_fill") {
+            Some(LoroValue::String(s)) if s.is_empty() || is_hex(s) => s.to_string(),
+            _ => d.shape_fill,
+        },
+        shape_stroke: num("shape_stroke", d.shape_stroke, 40),
+        shape_stroke_color: match get_str(c, "shape_stroke_color") {
+            s if is_hex(&s) => s,
+            _ => d.shape_stroke_color,
+        },
+        radius: num("shape_radius", d.radius, 100),
     })
 }
 

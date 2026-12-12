@@ -42,6 +42,9 @@ export interface SmartBinView {
   query: string;
 }
 
+/** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
+export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow";
+
 /** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
 export interface TitleStyle {
   text: string;
@@ -66,6 +69,18 @@ export interface TitleStyle {
   outlineColor?: string;
   /** Drop shadow strength under text without a backdrop, 0..100; 60 when omitted. */
   shadow?: number;
+  /** A shape behind the text, centred on the title's position; "none" when left out. */
+  shape?: TitleShape;
+  /** Shape size in thousandths of the frame's width and height. */
+  shapeW?: number;
+  shapeH?: number;
+  /** "#rrggbb" fill, or "" for none. */
+  shapeFill?: string;
+  /** Edge width in pixels of a 1080-line frame, 0..40 (a line's thickness). */
+  shapeStroke?: number;
+  shapeStrokeColor?: string;
+  /** Rectangle corner rounding, 0..100. */
+  radius?: number;
   /** Set while drawing per-letter animation (never stored): seconds since the title started, and between letters. */
   lettersAt?: { t: number; stagger: number };
   /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */
@@ -491,6 +506,7 @@ export interface ProjectCore {
   setMarker(id: string, at: number, name: string): void;
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
+  insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
   setTitle(clip: string, styleJson: string): void;
   restyleTitlesLike(clip: string, styleJson: string): number;
   insertAdjustment(track: string, start: number, duration: number): string;

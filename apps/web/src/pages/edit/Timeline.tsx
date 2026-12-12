@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import "../../styles/shapes.css";
+import { shapePreset } from "../../player/shapes";
 import { create } from "zustand";
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
@@ -31,6 +33,29 @@ export function addTitleAtPlayhead(): void {
   if (!s) return;
   try {
     const id = s.addTitle("Title", secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+type ShapeKind = Parameters<typeof shapePreset>[0];
+const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
+  { kind: "lower", label: "Lower third" },
+  { kind: "box", label: "Box" },
+  { kind: "circle", label: "Circle" },
+  { kind: "line", label: "Line" },
+  { kind: "arrow", label: "Arrow" },
+];
+
+/** A 5-second shape (or lower third) at the playhead, selected for editing. */
+export function addShapeAtPlayhead(kind: ShapeKind): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const v = s.view();
+    const style = shapePreset(kind, v.width / v.height);
+    const id = s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), kind === "lower" ? "Add lower third" : "Add shape", useSelection.getState().track ?? undefined);
     useSelection.getState().select(id);
   } catch (e) {
     useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
@@ -577,6 +602,26 @@ export function Timeline() {
           >
             +T
           </button>
+          <details className="tl__shapes">
+            <summary className="tl__label tl__add" title="Add a shape or lower third at the playhead" aria-label="Add a shape at the playhead">
+              +S
+            </summary>
+            <div className="tl__shapes-menu" role="menu">
+              {SHAPE_MENU.map((m) => (
+                <button
+                  key={m.kind}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                    addShapeAtPlayhead(m.kind);
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </details>
           <button
             type="button"
             className="tl__label tl__add"
