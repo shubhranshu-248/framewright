@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { STRAIGHT_CURVES, type ClipCurves, type ClipView, type CurvePoint } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
-import { curveFn, STRAIGHT } from "./curves";
+import { curveFn, FLAT_HUE, hueCurveFn, STRAIGHT } from "./curves";
 
 type Channel = keyof ClipCurves;
 const CHANNELS: [Channel, string, string][] = [
@@ -9,7 +9,16 @@ const CHANNELS: [Channel, string, string][] = [
   ["red", "Red", "#e5484d"],
   ["green", "Green", "#46a758"],
   ["blue", "Blue", "#3e8ee6"],
+  ["hueHue", "Hue vs Hue", "var(--fw-text)"],
+  ["hueSat", "Hue vs Sat", "var(--fw-text)"],
+  ["hueLum", "Hue vs Lum", "var(--fw-text)"],
 ];
+const isHue = (ch: Channel) => ch === "hueHue" || ch === "hueSat" || ch === "hueLum";
+const HINT: Partial<Record<Channel, string>> = {
+  hueHue: "Pick a colour along the bottom and drag up or down to turn it towards its neighbours.",
+  hueSat: "Drag a colour up for richer, down for greyer.",
+  hueLum: "Drag a colour up to brighten it, down to darken it.",
+};
 const SIZE = 200;
 const HIT = 10;
 
@@ -20,7 +29,7 @@ const toPt = (px: number, py: number): CurvePoint => [
 ];
 
 /**
- * Master and red, green, blue tone curves for a clip (8.4). Click to add a
+ * Master and red, green, blue tone curves for a clip (8.4), and hue-vs curves (8.12). Click to add a
  * point, drag to move it, double-click a point to take it out. Each drag
  * is one undo step.
  */
@@ -32,7 +41,9 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => setDraft(saved), [clip.id, JSON.stringify(saved)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const points: CurvePoint[] = draft[channel].length ? draft[channel] : STRAIGHT;
+  const hue = isHue(channel);
+  const pts = (ch: Channel) => draft[ch] ?? [];
+  const points: CurvePoint[] = pts(channel).length ? pts(channel) : hue ? FLAT_HUE : STRAIGHT;
   const save = (c: ClipCurves) => {
     try {
       useProject.getState().session?.setClipCurves(clip.id, c);
@@ -41,9 +52,15 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
       setDraft(saved);
     }
   };
-  /** A curve that is the straight line again is stored as no points. */
-  const tidy = (pts: CurvePoint[]): CurvePoint[] =>
-    pts.length === 2 && pts[0]![0] === 0 && pts[0]![1] === 0 && pts[1]![0] === 1000 && pts[1]![1] === 1000 ? [] : pts;
+  /** A curve that is the straight (or, for hue, flat) line again is stored as no points. */
+  const tidy = (p: CurvePoint[]): CurvePoint[] =>
+    hue
+      ? p.every((q) => q[1] === 500)
+        ? []
+        : p
+      : p.length === 2 && p[0]![0] === 0 && p[0]![1] === 0 && p[1]![0] === 1000 && p[1]![1] === 1000
+        ? []
+        : p;
   const setPoints = (pts: CurvePoint[]) => setDraft({ ...draft, [channel]: pts });
   const local = (e: React.PointerEvent | React.MouseEvent): [number, number] => {
     const r = svg.current!.getBoundingClientRect();
@@ -92,13 +109,13 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
     save(c);
   };
 
-  const f = curveFn(points);
+  const f = hue ? hueCurveFn(points) : curveFn(points);
   const path = Array.from({ length: 65 }, (_, k) => {
     const x = k / 64;
     return `${k ? "L" : "M"}${(x * SIZE).toFixed(1)} ${(SIZE - f(x) * SIZE).toFixed(1)}`;
   }).join("");
   const colour = CHANNELS.find((c) => c[0] === channel)![2];
-  const bent = CHANNELS.filter(([ch]) => draft[ch].length > 0).map(([, name]) => name);
+  const bent = CHANNELS.filter(([ch]) => pts(ch).length > 0).map(([, name]) => name);
 
   return (
     <div className="curves">
@@ -107,7 +124,7 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
         {CHANNELS.map(([ch, name]) => (
           <button key={ch} type="button" className="btn" aria-pressed={channel === ch} onClick={() => setChannel(ch)}>
             {name}
-            {draft[ch].length ? " •" : ""}
+            {pts(ch).length ? " •" : ""}
           </button>
         ))}
         <button
@@ -141,13 +158,28 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
             <line x1={0} y1={g * SIZE} x2={SIZE} y2={g * SIZE} />
           </g>
         ))}
-        <line className="curves__grid" x1={0} y1={SIZE} x2={SIZE} y2={0} strokeDasharray="3 3" />
+        {hue ? (
+          <>
+            <defs>
+              <linearGradient id="curves-hue" x1="0" x2="1" y1="0" y2="0">
+                {[0, 60, 120, 180, 240, 300, 360].map((h) => (
+                  <stop key={h} offset={h / 360} stopColor={`hsl(${h} 70% 50%)`} />
+                ))}
+              </linearGradient>
+            </defs>
+            <rect x={0} y={SIZE - 10} width={SIZE} height={10} fill="url(#curves-hue)" />
+            <line className="curves__grid" x1={0} y1={SIZE / 2} x2={SIZE} y2={SIZE / 2} strokeDasharray="3 3" />
+          </>
+        ) : (
+          <line className="curves__grid" x1={0} y1={SIZE} x2={SIZE} y2={0} strokeDasharray="3 3" />
+        )}
         <path d={path} fill="none" stroke={colour} strokeWidth={2} />
         {points.map((p, k) => {
           const [x, y] = toPx(p);
           return <circle key={k} cx={x} cy={y} r={4.5} className="curves__point" stroke={colour} />;
         })}
       </svg>
+      {HINT[channel] && <p className="inspector__hint">{HINT[channel]}</p>}
       <p className="inspector__hint">Click to add a point, drag to shape the curve, double-click a point to remove it. Curves work on the picture's display values, after the corrections above and before the LUT.</p>
     </div>
   );

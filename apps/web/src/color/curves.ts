@@ -1,6 +1,6 @@
 import type { ClipCurves, ClipQualifier, CurvePoint } from "@framewright/engine-wasm";
 import type { LutData } from "../player/luts";
-import { applyQualifier } from "./qualifier";
+import { applyQualifier, hsvToRgb, rgbToHsv } from "./qualifier";
 
 /** Points the editor starts a curve from: the straight line's two ends. */
 export const STRAIGHT: CurvePoint[] = [
@@ -10,8 +10,19 @@ export const STRAIGHT: CurvePoint[] = [
 
 export const isStraight = (c: readonly CurvePoint[] | undefined): boolean => !c || c.length === 0;
 
+/**
+ * The flat line a hue-vs curve starts from: no change at any hue, with a
+ * handle on each primary and secondary colour so pulling one leaves the
+ * rest alone.
+ */
+export const FLAT_HUE: CurvePoint[] = [0, 167, 333, 500, 667, 833].map((x) => [x, 500]);
+
+export function hueCurvesIdentity(c: ClipCurves | undefined): boolean {
+  return !c || (isStraight(c.hueHue) && isStraight(c.hueSat) && isStraight(c.hueLum));
+}
+
 export function curvesIdentity(c: ClipCurves | undefined): boolean {
-  return !c || (isStraight(c.master) && isStraight(c.red) && isStraight(c.green) && isStraight(c.blue));
+  return !c || (isStraight(c.master) && isStraight(c.red) && isStraight(c.green) && isStraight(c.blue) && hueCurvesIdentity(c));
 }
 
 /**
@@ -21,8 +32,36 @@ export function curvesIdentity(c: ClipCurves | undefined): boolean {
  */
 export function curveFn(points: readonly CurvePoint[] | undefined): (x: number) => number {
   if (!points || points.length < 2) return (x) => x;
-  const xs = points.map((p) => p[0] / 1000);
-  const ys = points.map((p) => p[1] / 1000);
+  const f = monotone(
+    points.map((p) => p[0] / 1000),
+    points.map((p) => p[1] / 1000),
+  );
+  return (x) => clamp01(f(x));
+}
+
+/**
+ * A hue-vs curve as a function from hue (0..1, wrapping) to its output
+ * (0..1, 0.5 = no change). The curve joins up across red, so its shape at
+ * hue 0 follows from the points either side. Flat at 0.5 with fewer than
+ * two points.
+ */
+export function hueCurveFn(points: readonly CurvePoint[] | undefined): (hue: number) => number {
+  if (!points || points.length < 2) return () => 0.5;
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  // Copies of the end points one turn away, unless a point already sits on that spot.
+  const ext: CurvePoint[] = [...points];
+  if (last[0] - 1000 < first[0]) ext.unshift([last[0] - 1000, last[1]]);
+  if (first[0] + 1000 > last[0]) ext.push([first[0] + 1000, first[1]]);
+  const f = monotone(
+    ext.map((p) => p[0] / 1000),
+    ext.map((p) => p[1] / 1000),
+  );
+  return (h) => clamp01(f(h - Math.floor(h)));
+}
+
+/** Monotone cubic (Fritsch–Carlson) through rising xs; flat beyond the ends. */
+function monotone(xs: readonly number[], ys: readonly number[]): (x: number) => number {
   const n = xs.length;
   const d: number[] = [];
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1]! - ys[i]!) / (xs[i + 1]! - xs[i]!));
@@ -45,16 +84,15 @@ export function curveFn(points: readonly CurvePoint[] | undefined): (x: number) 
     }
   }
   return (x) => {
-    if (x <= xs[0]!) return clamp01(ys[0]!);
-    if (x >= xs[n - 1]!) return clamp01(ys[n - 1]!);
+    if (x <= xs[0]!) return ys[0]!;
+    if (x >= xs[n - 1]!) return ys[n - 1]!;
     let i = 0;
     while (x > xs[i + 1]!) i++;
     const h = xs[i + 1]! - xs[i]!;
     const t = (x - xs[i]!) / h;
     const t2 = t * t;
     const t3 = t2 * t;
-    const y = (2 * t3 - 3 * t2 + 1) * ys[i]! + (t3 - 2 * t2 + t) * h * m[i]! + (-2 * t3 + 3 * t2) * ys[i + 1]! + (t3 - t2) * h * m[i + 1]!;
-    return clamp01(y);
+    return (2 * t3 - 3 * t2 + 1) * ys[i]! + (t3 - 2 * t2 + t) * h * m[i]! + (-2 * t3 + 3 * t2) * ys[i + 1]! + (t3 - t2) * h * m[i + 1]!;
   };
 }
 
@@ -65,6 +103,23 @@ export function applyCurves(rgb: readonly [number, number, number], c: ClipCurve
   const master = curveFn(c.master);
   const ch = [curveFn(c.red), curveFn(c.green), curveFn(c.blue)];
   return [master(ch[0]!(rgb[0])), master(ch[1]!(rgb[1])), master(ch[2]!(rgb[2]))];
+}
+
+/**
+ * One display-coded colour through the hue-vs curves. Hue turns and
+ * brightness changes are weighted by how colourful the pixel is, so greys
+ * (which have no real hue) stay put.
+ */
+export function applyHueCurves(rgb: readonly [number, number, number], c: ClipCurves): [number, number, number] {
+  const [h, s, v] = rgbToHsv(rgb);
+  if (s <= 0) return [rgb[0], rgb[1], rgb[2]];
+  const hue = h / 360;
+  const turn = (hueCurveFn(c.hueHue)(hue) - 0.5) * s;
+  const sat = 2 * hueCurveFn(c.hueSat)(hue);
+  const lum = 1 + (2 * hueCurveFn(c.hueLum)(hue) - 1) * s;
+  const nh = (((hue + turn) % 1) + 1) % 1;
+  const out = hsvToRgb(nh * 360, clamp01(s * sat), clamp01(v * lum));
+  return [out[0], out[1], out[2]];
 }
 
 /** Trilinear lookup in a LUT (values 0..65535, red fastest). */
@@ -117,6 +172,7 @@ export function bakeLook(look: Look, n = CURVE_LUT_SIZE): LutData {
       for (let r = 0; r < n; r++) {
         let v: [number, number, number] = [r / (n - 1), g / (n - 1), b / (n - 1)];
         if (curves) v = applyCurves(v, curves);
+        if (curves && !hueCurvesIdentity(curves)) v = applyHueCurves(v, curves);
         if (qualifier) v = applyQualifier(v, qualifier, highlight);
         if (lut && mix > 0 && !highlight) {
           const looked = sample(lut, v);

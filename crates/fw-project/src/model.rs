@@ -506,12 +506,20 @@ impl LumaKey {
 
 /// Tone curves: each a list of (input, output) points in thousandths,
 /// inputs strictly rising. An empty list is the straight line.
+///
+/// The hue-vs curves take the hue (0..1000 is once round the wheel, and the
+/// curve wraps) and give a change where 500 is none: `hue_hue` turns the hue
+/// up to half a turn either way, `hue_sat` and `hue_lum` scale saturation
+/// and brightness from 0 to twice. An empty list is the flat line at 500.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClipCurves {
     pub master: Vec<(u16, u16)>,
     pub red: Vec<(u16, u16)>,
     pub green: Vec<(u16, u16)>,
     pub blue: Vec<(u16, u16)>,
+    pub hue_hue: Vec<(u16, u16)>,
+    pub hue_sat: Vec<(u16, u16)>,
+    pub hue_lum: Vec<(u16, u16)>,
 }
 
 impl ClipCurves {
@@ -521,8 +529,16 @@ impl ClipCurves {
         self.all().iter().all(|c| c.is_empty())
     }
 
-    pub fn all(&self) -> [&Vec<(u16, u16)>; 4] {
-        [&self.master, &self.red, &self.green, &self.blue]
+    pub fn all(&self) -> [&Vec<(u16, u16)>; 7] {
+        [
+            &self.master,
+            &self.red,
+            &self.green,
+            &self.blue,
+            &self.hue_hue,
+            &self.hue_sat,
+            &self.hue_lum,
+        ]
     }
 
     pub fn is_valid(&self) -> bool {

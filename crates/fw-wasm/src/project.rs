@@ -377,12 +377,7 @@ impl WasmProject {
     pub fn set_clip_curves(&mut self, clip: &str, json: &str) -> Result<(), JsError> {
         let dto: CurvesDto =
             serde_json::from_str(json).map_err(|e| JsError::new(&format!("curves: {e}")))?;
-        let curves = ClipCurves {
-            master: dto.master,
-            red: dto.red,
-            green: dto.green,
-            blue: dto.blue,
-        };
+        let curves = ClipCurves::from(dto);
         self.inner.set_clip_curves(clip, &curves).map_err(err)
     }
 
@@ -501,12 +496,7 @@ impl WasmProject {
         let [blur, sharpen, vignette, glow, grain] = fx else {
             return Err(JsError::new("effects need five amounts"));
         };
-        let curves = ClipCurves {
-            master: dto.master,
-            red: dto.red,
-            green: dto.green,
-            blue: dto.blue,
-        };
+        let curves = ClipCurves::from(dto);
         let fx = ClipEffects {
             blur: *blur,
             sharpen: *sharpen,
@@ -1105,12 +1095,43 @@ struct EffectsDto {
 }
 
 #[derive(Serialize, serde::Deserialize, Default)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 struct CurvesDto {
     master: Vec<(u16, u16)>,
     red: Vec<(u16, u16)>,
     green: Vec<(u16, u16)>,
     blue: Vec<(u16, u16)>,
+    hue_hue: Vec<(u16, u16)>,
+    hue_sat: Vec<(u16, u16)>,
+    hue_lum: Vec<(u16, u16)>,
+}
+
+impl From<CurvesDto> for ClipCurves {
+    fn from(d: CurvesDto) -> Self {
+        Self {
+            master: d.master,
+            red: d.red,
+            green: d.green,
+            blue: d.blue,
+            hue_hue: d.hue_hue,
+            hue_sat: d.hue_sat,
+            hue_lum: d.hue_lum,
+        }
+    }
+}
+
+impl From<&ClipCurves> for CurvesDto {
+    fn from(c: &ClipCurves) -> Self {
+        Self {
+            master: c.master.clone(),
+            red: c.red.clone(),
+            green: c.green.clone(),
+            blue: c.blue.clone(),
+            hue_hue: c.hue_hue.clone(),
+            hue_sat: c.hue_sat.clone(),
+            hue_lum: c.hue_lum.clone(),
+        }
+    }
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -1430,12 +1451,7 @@ fn view_json(v: &ProjectView) -> String {
                             high: k.high,
                             softness: k.softness,
                         }),
-                        curves: CurvesDto {
-                            master: c.curves.master.clone(),
-                            red: c.curves.red.clone(),
-                            green: c.curves.green.clone(),
-                            blue: c.curves.blue.clone(),
-                        },
+                        curves: CurvesDto::from(&c.curves),
                         qualifier: c.qualifier.map(|q| QualifierDto {
                             hue: q.hue,
                             hue_width: q.hue_width,

@@ -478,6 +478,15 @@ export interface ClipCurves {
   red: CurvePoint[];
   green: CurvePoint[];
   blue: CurvePoint[];
+  /**
+   * Hue-vs curves: input is the hue (0..1000 once round, wrapping), output
+   * 500 is no change. Hue vs hue turns the hue up to half a turn either
+   * way; hue vs saturation and hue vs luminance scale from 0 to twice.
+   * Older views may omit them.
+   */
+  hueHue?: CurvePoint[];
+  hueSat?: CurvePoint[];
+  hueLum?: CurvePoint[];
 }
 
 /**
@@ -513,7 +522,7 @@ export const DEFAULT_QUALIFIER: Readonly<ClipQualifier> = Object.freeze({
   luma: 0,
 });
 
-export const STRAIGHT_CURVES: Readonly<ClipCurves> = Object.freeze({ master: [], red: [], green: [], blue: [] });
+export const STRAIGHT_CURVES: Readonly<ClipCurves> = Object.freeze({ master: [], red: [], green: [], blue: [], hueHue: [], hueSat: [], hueLum: [] });
 
 /**
  * A rectangle or ellipse over a clip's picture: centre and size in

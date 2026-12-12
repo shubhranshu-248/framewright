@@ -2948,7 +2948,9 @@ fn write_key(m: &LoroMap, key: Option<ChromaKey>) -> Result<()> {
     Ok(())
 }
 
-const CURVE_FIELDS: [&str; 4] = ["curve_m", "curve_r", "curve_g", "curve_b"];
+const CURVE_FIELDS: [&str; 7] = [
+    "curve_m", "curve_r", "curve_g", "curve_b", "curve_hh", "curve_hs", "curve_hl",
+];
 
 fn write_curves(m: &LoroMap, c: &ClipCurves) -> Result<()> {
     for (f, pts) in CURVE_FIELDS.iter().zip(c.all()) {
@@ -2985,6 +2987,9 @@ fn read_curves(c: &HashMap<String, LoroValue>) -> ClipCurves {
         red: read("curve_r"),
         green: read("curve_g"),
         blue: read("curve_b"),
+        hue_hue: read("curve_hh"),
+        hue_sat: read("curve_hs"),
+        hue_lum: read("curve_hl"),
     }
 }
 
