@@ -575,6 +575,7 @@ fn track_switches_are_saved_and_undone() {
         muted: true,
         solo: false,
         hidden: true,
+        locked: false,
     };
     p.set_track_flags(&v, on).unwrap();
     p.set_track_flags(
@@ -1574,4 +1575,67 @@ fn detach_audio_moves_the_sound_to_an_audio_track() {
     assert!(p.view().clip(&ds).is_none());
     let title = p.insert_title(&v1, secs(40), secs(2), "Hi").unwrap();
     assert_eq!(p.detach_audio(&title), Err(ProjectError::CannotDetach));
+}
+
+#[test]
+fn a_locked_track_refuses_every_clip_edit() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let b = p.insert_clip(&t, &m, secs(4), secs(10), secs(4)).unwrap();
+    let other = p.add_track(TrackKind::Video, "V2").unwrap();
+    let lock = TrackFlags {
+        locked: true,
+        ..TrackFlags::default()
+    };
+    p.set_track_flags(&t, lock).unwrap();
+    assert!(p.view().track(&t).unwrap().flags.locked);
+    let before = p.view();
+    let locked = |r: Result<(), ProjectError>| {
+        assert!(matches!(r, Err(ProjectError::TrackLocked(_))), "{r:?}")
+    };
+    locked(p.move_clip(&a, &t, secs(20)));
+    locked(p.move_clip(&a, &other, secs(20)));
+    locked(p.trim_clip(&a, TrimEdge::Tail, secs(-1)));
+    locked(p.ripple_trim(&a, TrimEdge::Tail, secs(-1)));
+    locked(p.roll_edit(&a, secs(1)));
+    locked(p.set_clip_opacity(&a, 500));
+    locked(p.delete_clip(&a));
+    locked(p.ripple_delete(&a));
+    locked(p.delete_clips(std::slice::from_ref(&b)));
+    locked(p.split_clip(&a, secs(2)).map(|_| ()));
+    locked(p.freeze_frame(&a, secs(1), secs(1)).map(|_| ()));
+    locked(
+        p.insert_clip(&t, &m, secs(30), secs(0), secs(1))
+            .map(|_| ()),
+    );
+    locked(p.move_clips(&[(a.clone(), other.clone(), secs(10))]));
+    assert_eq!(p.view(), before);
+    // Copying from it is fine; pasting onto it is not.
+    p.paste_clips(&[(a.clone(), other.clone(), secs(0))])
+        .unwrap();
+    locked(
+        p.paste_clips(&[(a.clone(), t.clone(), secs(40))])
+            .map(|_| ()),
+    );
+    p.set_track_flags(&t, TrackFlags::default()).unwrap();
+    p.set_clip_opacity(&a, 500).unwrap();
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+}
+
+#[test]
+fn detach_audio_refuses_a_locked_track() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(0), secs(4)).unwrap();
+    let lock = TrackFlags {
+        locked: true,
+        ..TrackFlags::default()
+    };
+    p.set_track_flags(&t, lock).unwrap();
+    let before = p.view();
+    assert!(matches!(
+        p.detach_audio(&a),
+        Err(ProjectError::TrackLocked(_))
+    ));
+    assert_eq!(p.view(), before);
 }

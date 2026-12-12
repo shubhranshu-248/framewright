@@ -62,8 +62,26 @@ export class ProjectSession {
     return () => this.listeners.delete(listener);
   }
 
+  /** Steps that can be undone, oldest first. */
   history(): string[] {
     return this.core.history();
+  }
+
+  /** Steps that can be redone, in the order they would be redone. */
+  future(): string[] {
+    return this.core.redoHistory().reverse();
+  }
+
+  /**
+   * Step back or forward to history position `n` (0 = before every edit,
+   * history().length = now). Returns how many steps were taken.
+   */
+  goTo(n: number): number {
+    let steps = 0;
+    while (this.core.history().length > n && this.core.undo() !== undefined) steps++;
+    while (this.core.history().length < n && this.core.redo() !== undefined) steps++;
+    if (steps) this.changed();
+    return steps;
   }
 
   toBytes(): Uint8Array {
@@ -147,12 +165,12 @@ export class ProjectSession {
     this.edit(() => this.core.setClipFades(clip, fadeIn, fadeOut));
   }
 
-  /** Mute, solo and hide switches; unspecified ones keep their value. */
-  setTrackFlags(track: string, flags: { muted?: boolean; solo?: boolean; hidden?: boolean }): void {
+  /** Mute, solo, hide and lock switches; unspecified ones keep their value. */
+  setTrackFlags(track: string, flags: { muted?: boolean; solo?: boolean; hidden?: boolean; locked?: boolean }): void {
     const t = this.view().tracks.find((x) => x.id === track);
     if (!t) throw new EditError(`no track with id ${track}`);
-    const next = { muted: !!t.muted, solo: !!t.solo, hidden: !!t.hidden, ...flags };
-    this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden));
+    const next = { muted: !!t.muted, solo: !!t.solo, hidden: !!t.hidden, locked: !!t.locked, ...flags };
+    this.edit(() => this.core.setTrackFlags(track, next.muted, next.solo, next.hidden, next.locked));
   }
 
   /** Add a marker; returns its id. */

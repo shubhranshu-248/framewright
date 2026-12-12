@@ -239,7 +239,7 @@ export function Timeline() {
       seek(secsAt(vp, x));
       return;
     }
-    if (hit.kind === "lane") {
+    if (hit.kind === "lane" || (hit.kind === "clip" && hit.track.locked)) {
       select(null);
       seek(secsAt(vp, x));
       return;
@@ -604,6 +604,7 @@ export function Timeline() {
               ) : null}
               <TrackSwitch track={r.track.id} name={r.track.name} flag="muted" on={!!r.track.muted} label="Mute" text="M" />
               <TrackSwitch track={r.track.id} name={r.track.name} flag="solo" on={!!r.track.solo} label="Solo" text="S" />
+              <TrackSwitch track={r.track.id} name={r.track.name} flag="locked" on={!!r.track.locked} label="Lock" text="L" />
             </span>
           </div>
         ))}
@@ -679,7 +680,7 @@ function ClipList(props: {
 }
 
 /** One mixer switch on a track head (mute, solo or hide); each press is one undo step. */
-function TrackSwitch({ track, name, flag, on, label, text }: { track: string; name: string; flag: "muted" | "solo" | "hidden"; on: boolean; label: string; text: string }) {
+function TrackSwitch({ track, name, flag, on, label, text }: { track: string; name: string; flag: "muted" | "solo" | "hidden" | "locked"; on: boolean; label: string; text: string }) {
   return (
     <button
       type="button"
@@ -690,6 +691,16 @@ function TrackSwitch({ track, name, flag, on, label, text }: { track: string; na
       onClick={() => {
         const session = useProject.getState().session;
         session?.setTrackFlags(track, { [flag]: !on });
+        if (flag === "locked" && !on) {
+          // Locked clips cannot stay selected: edits on them would be refused.
+          const v = session?.view();
+          const ids = new Set(v?.tracks.find((t) => t.id === track)?.clips.map((c) => c.id));
+          const sel = useSelection.getState();
+          const keep = sel.clips.filter((c) => !ids.has(c));
+          if (keep.length !== sel.clips.length) sel.selectMany(keep);
+          return;
+        }
+        if (flag === "locked") return;
         // Sound already scheduled keeps playing; restart so the change is heard now.
         const p = player();
         if (p && p.rate === 1 && flag !== "hidden") {

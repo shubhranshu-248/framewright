@@ -548,7 +548,7 @@ impl WasmProject {
         self.inner.set_dissolve_kind(clip, kind).map_err(err)
     }
 
-    /// Mute, solo and hide switches of a track.
+    /// Mute, solo, hide and lock switches of a track.
     #[wasm_bindgen(js_name = setTrackFlags)]
     pub fn set_track_flags(
         &mut self,
@@ -556,6 +556,7 @@ impl WasmProject {
         muted: bool,
         solo: bool,
         hidden: bool,
+        locked: bool,
     ) -> Result<(), JsError> {
         self.inner
             .set_track_flags(
@@ -564,6 +565,7 @@ impl WasmProject {
                     muted,
                     solo,
                     hidden,
+                    locked,
                 },
             )
             .map_err(err)
@@ -703,6 +705,12 @@ impl WasmProject {
         self.inner.history().to_vec()
     }
 
+    /// Steps that can be redone, the next one last.
+    #[wasm_bindgen(js_name = redoHistory)]
+    pub fn redo_history(&self) -> Vec<String> {
+        self.inner.redo_history().to_vec()
+    }
+
     /// The whole project as JSON (see `ViewDto`).
     #[wasm_bindgen(js_name = viewJson)]
     pub fn view_json(&self) -> String {
@@ -760,6 +768,7 @@ struct TrackDto<'a> {
     muted: bool,
     solo: bool,
     hidden: bool,
+    locked: bool,
     volume_mb: i32,
     eq: [i32; 3],
     compressor: bool,
@@ -1036,6 +1045,7 @@ fn view_json(v: &ProjectView) -> String {
                 muted: t.flags.muted,
                 solo: t.flags.solo,
                 hidden: t.flags.hidden,
+                locked: t.flags.locked,
                 volume_mb: t.volume_mb,
                 eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
                 compressor: t.fx.compressor,

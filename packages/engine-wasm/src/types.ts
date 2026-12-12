@@ -246,6 +246,8 @@ export interface TrackView {
   solo?: boolean;
   /** A video track's picture is left out of the viewer and export. */
   hidden?: boolean;
+  /** Nothing on the track can be changed. Older views may omit it. */
+  locked?: boolean;
   /** Fader in millibels, -6000..1200; 0 = unchanged. */
   volumeMb?: number;
   /** EQ low shelf, mid bell, high shelf in millibels (-1500..1500). Older views may omit it. */
@@ -343,7 +345,7 @@ export interface ProjectCore {
   deleteTrack(track: string): void;
   moveTrack(track: string, to: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
-  setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean): void;
+  setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
   setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean, clean: boolean): void;
   addMarker(at: number, name: string): string;
@@ -358,6 +360,7 @@ export interface ProjectCore {
   undo(): string | undefined;
   redo(): string | undefined;
   history(): string[];
+  redoHistory(): string[];
   toBytes(): Uint8Array;
   viewJson(): string;
   free(): void;
