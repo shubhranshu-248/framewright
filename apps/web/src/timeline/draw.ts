@@ -51,6 +51,8 @@ export interface Ghost {
   start: number;
   end: number;
   ok: boolean;
+  /** For a slip: how far (seconds) the media moves under the clip, shown on the ghost. */
+  slip?: number;
 }
 
 export interface Scene {
@@ -190,6 +192,16 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
       ctx.setLineDash(g.ok ? [] : [4, 3]);
       ctx.strokeRect(x0 + 1, row.y + 2, Math.max(2, x1 - x0 - 2), ROW_H - 4);
       ctx.setLineDash([]);
+      if (g.slip !== undefined) {
+        // A slip shows how far the media moved under the clip.
+        const label = `Slip ${g.slip > 0 ? "+" : g.slip < 0 ? "−" : "±"}${Math.abs(g.slip).toFixed(2)} s`;
+        ctx.font = `600 11px ${theme.ui}`;
+        const w = ctx.measureText(label).width + 10;
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(x0 + 4, row.y + ROW_H - 22, w, 16);
+        ctx.fillStyle = "#16181B";
+        ctx.fillText(label, x0 + 9, row.y + ROW_H - 10);
+      }
     }
   }
   if (scene.snapAt !== null) {

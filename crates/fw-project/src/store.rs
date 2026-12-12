@@ -83,6 +83,8 @@ pub enum ProjectError {
     InvalidSettings,
     #[error("there is no clip right after this one to roll into")]
     NoCut,
+    #[error("titles have no media to slip")]
+    CannotSlip,
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -766,6 +768,88 @@ impl Project {
         r.insert("duration", (right.duration - delta).raw())
             .map_err(corrupt)?;
         self.commit("Roll edit");
+        Ok(())
+    }
+
+    /// Slip edit: keep the clip where it is and as long as it is, but show a
+    /// different part of its media, `delta` of timeline time later (positive)
+    /// or earlier. Keyframes stay on their moments of the media.
+    pub fn slip_clip(&mut self, clip: &str, delta: Flicks) -> Result<()> {
+        let view = self.view();
+        let (_, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        if c.title.is_some() {
+            return Err(ProjectError::CannotSlip);
+        }
+        let shift = if c.freeze {
+            delta
+        } else {
+            c.source_span(delta)
+        };
+        let source_in = self.check_span(&view, c, c.source_in + shift, c.duration)?;
+        self.clip_map(clip)?
+            .insert("source_in", source_in.raw())
+            .map_err(corrupt)?;
+        self.commit("Slip");
+        Ok(())
+    }
+
+    /// Slide edit: move a clip by `delta` along its track without changing
+    /// what it shows. A clip that ends where it starts grows or shrinks to
+    /// meet it, and a clip that starts where it ends gives up or takes back
+    /// its opening, so the cuts move but the rest of the track stays put.
+    pub fn slide_clip(&mut self, clip: &str, delta: Flicks) -> Result<()> {
+        let view = self.view();
+        let (t, c) = view
+            .clip(clip)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let prev = t.clips.iter().find(|o| o.id != c.id && o.end() == c.start);
+        let next = t.clips.iter().find(|o| o.id != c.id && o.start == c.end());
+        let start = c.start + delta;
+        if start < Flicks::ZERO {
+            return Err(ProjectError::NegativeStart);
+        }
+        let end = start + c.duration;
+        // Clips that are not neighbours must stay clear.
+        for o in &t.clips {
+            let neighbour = Some(o.id.as_str()) == prev.map(|p| p.id.as_str())
+                || Some(o.id.as_str()) == next.map(|n| n.id.as_str());
+            if o.id != c.id && !neighbour && start < o.end() && o.start < end {
+                return Err(ProjectError::Overlap(o.id.clone()));
+            }
+        }
+        let prev_in = match prev {
+            Some(p) => Some(self.check_span(&view, p, p.source_in, p.duration + delta)?),
+            None => None,
+        };
+        let next_in = match next {
+            Some(n) => Some(self.check_span(
+                &view,
+                n,
+                n.source_in + n.source_span(delta),
+                n.duration - delta,
+            )?),
+            None => None,
+        };
+        if let (Some(p), Some(src)) = (prev, prev_in) {
+            let m = self.clip_map(&p.id)?;
+            m.insert("source_in", src.raw()).map_err(corrupt)?;
+            m.insert("duration", (p.duration + delta).raw())
+                .map_err(corrupt)?;
+        }
+        if let (Some(n), Some(src)) = (next, next_in) {
+            let m = self.clip_map(&n.id)?;
+            m.insert("start", (n.start + delta).raw())
+                .map_err(corrupt)?;
+            m.insert("source_in", src.raw()).map_err(corrupt)?;
+            m.insert("duration", (n.duration - delta).raw())
+                .map_err(corrupt)?;
+        }
+        self.clip_map(clip)?
+            .insert("start", start.raw())
+            .map_err(corrupt)?;
+        self.commit("Slide");
         Ok(())
     }
 

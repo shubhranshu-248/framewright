@@ -212,6 +212,22 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Show a different part of the clip's media, `delta` later, in place.
+    #[wasm_bindgen(js_name = slipClip)]
+    pub fn slip_clip(&mut self, clip: &str, delta: f64) -> Result<(), JsError> {
+        self.inner
+            .slip_clip(clip, flicks(delta, "delta")?)
+            .map_err(err)
+    }
+
+    /// Move the clip by `delta`, trimming the clips that touch it to match.
+    #[wasm_bindgen(js_name = slideClip)]
+    pub fn slide_clip(&mut self, clip: &str, delta: f64) -> Result<(), JsError> {
+        self.inner
+            .slide_clip(clip, flicks(delta, "delta")?)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = deleteClip)]
     pub fn delete_clip(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.delete_clip(clip).map_err(err)

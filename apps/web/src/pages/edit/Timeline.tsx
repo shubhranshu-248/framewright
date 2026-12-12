@@ -7,6 +7,7 @@ import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
+import { clamp, slideRange, slipRange } from "../../timeline/slip";
 import {
   contentHeight,
   fits,
@@ -45,7 +46,8 @@ const useViewport = create<Viewport & { set: (vp: Viewport) => void }>((set) => 
 type Drag =
   | { mode: "scrub" }
   | {
-      mode: "move" | "head" | "tail";
+      /** slip = Alt+drag a clip's body (other media, same place); slide = Alt+Shift+drag (move between neighbours). */
+      mode: "move" | "head" | "tail" | "slip" | "slide";
       /** Edge drags: plain trim, Alt = ripple trim, Ctrl/Cmd = roll the cut. */
       edit: "trim" | "ripple" | "roll";
       /** For a roll, the clip on the other side of the cut. */
@@ -65,7 +67,8 @@ const DRAG_START_PX = 3;
  * Canvas timeline (P3-04): the track headers are buttons, the lanes are one
  * canvas. Drag a clip to move it (to another track of the same kind too),
  * drag its edges to trim (Alt+drag ripples the rest of the track along,
- * Ctrl/Cmd+drag at a cut rolls it), click or drag the ruler to scrub. Ctrl+wheel
+ * Ctrl/Cmd+drag at a cut rolls it), Alt+drag a clip to slip it, Alt+Shift+drag
+ * to slide it, click or drag the ruler to scrub. Ctrl+wheel
  * zooms around the pointer; Shift+wheel or a sideways swipe scrolls time.
  * Every drop is one engine edit, so one undo step.
  */
@@ -242,6 +245,21 @@ export function Timeline() {
       return;
     }
     if (hit.kind !== "clip") return;
+    if (hit.part === "body" && e.altKey) {
+      select(hit.clip.id);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = {
+        mode: e.shiftKey ? "slide" : "slip",
+        edit: "trim",
+        clip: hit.clip,
+        track: hit.track,
+        grab: secsAt(vp, x) - span(hit.clip).start,
+        x0: x,
+        y0: y,
+        started: false,
+      };
+      return;
+    }
     // Shift or Ctrl+click on a clip's body adds it to the selection (or takes it out).
     if (hit.part === "body" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
       useSelection.getState().toggle(hit.clip.id);
@@ -284,6 +302,18 @@ export function Timeline() {
     const mediaLen = media ? flicksToSeconds(media.duration) : Infinity;
     const targets = snapTargets(v, usePlayback.getState().t, d.clip.id);
     const frame = 1 / fps;
+    if (d.mode === "slip" || d.mode === "slide") {
+      const live = v.tracks.find((t) => t.id === d.track.id) ?? d.track;
+      const dx = toFrame(v, (x - d.x0) / vp.pxPerSec);
+      if (d.mode === "slip") {
+        // Dragging right pulls the picture right, so earlier media shows.
+        const range = slipRange(v, d.clip);
+        const delta = clamp(-dx, range);
+        return { ghost: { clipId: d.clip.id, trackId: live.id, start: s.start, end: s.end, ok: range[0] !== range[1], slip: delta }, snap: null };
+      }
+      const delta = clamp(dx, slideRange(v, live, d.clip, frame));
+      return { ghost: { clipId: d.clip.id, trackId: live.id, start: s.start + delta, end: s.end + delta, ok: true }, snap: null };
+    }
     if (d.mode === "move") {
       const len = s.end - s.start;
       let start = toFrame(v, secsAt(vp, x) - d.grab);
@@ -366,7 +396,8 @@ export function Timeline() {
     }
     if (!d.started && Math.hypot(x - d.x0, y - d.y0) < DRAG_START_PX) return;
     d.started = true;
-    if (d.mode === "move") e.currentTarget.style.cursor = "grabbing";
+    if (d.mode === "move" || d.mode === "slide") e.currentTarget.style.cursor = "grabbing";
+    if (d.mode === "slip") e.currentTarget.style.cursor = "col-resize";
     const l = landing(d, x, y);
     setGhost(l.ghost);
     setSnapAt(l.snap);
@@ -385,6 +416,16 @@ export function Timeline() {
     if (!session) return;
     const c = d.clip;
     try {
+      if (d.mode === "slip") {
+        const delta = secondsToFlicks(g.slip ?? 0);
+        if (delta !== 0) session.slipClip(c.id, delta);
+        return;
+      }
+      if (d.mode === "slide") {
+        const delta = secondsToFlicks(g.start) - c.start;
+        if (delta !== 0) session.slideClip(c.id, delta);
+        return;
+      }
       if (d.mode === "move") {
         const start = secondsToFlicks(g.start);
         const group = groupOf(view, c.id);
@@ -432,6 +473,19 @@ export function Timeline() {
         return;
       case "ArrowLeft":
       case "ArrowRight": {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && selected) {
+          // Alt+arrow slips the selected clip a frame; Alt+Shift+arrow slides it.
+          e.preventDefault();
+          const step = secondsToFlicks(1 / fps) * (e.key === "ArrowLeft" ? -1 : 1);
+          const s = useProject.getState().session;
+          try {
+            if (e.shiftKey) s?.slideClip(selected, step);
+            else s?.slipClip(selected, step);
+          } catch (err) {
+            useProject.setState({ notice: `Could not do that: ${err instanceof Error ? err.message : String(err)}` });
+          }
+          return;
+        }
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         e.preventDefault();
         const step = e.shiftKey ? 1 : 1 / fps;
