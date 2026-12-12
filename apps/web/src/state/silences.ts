@@ -80,7 +80,7 @@ function selectedSoundClip(view: ProjectView): ClipView | null {
 }
 
 /** Decode a clip's sound between two media times as one mono signal. */
-async function monoOf(fingerprint: string, from: number, to: number): Promise<{ mono: Float32Array; rate: number }> {
+export async function monoOf(fingerprint: string, from: number, to: number): Promise<{ mono: Float32Array; rate: number }> {
   const src = await playbackSource(fingerprint);
   if (!src) throw new Error("the file is offline");
   const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await import("mediabunny");
