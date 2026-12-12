@@ -840,7 +840,33 @@ pub struct TrackView {
     pub volume_mb: i32,
     /// Sound processing before the fader; flat and off for a new track.
     pub fx: TrackFx,
+    /// Where the track's sound goes after its fader.
+    pub routing: TrackRouting,
 }
+
+/// Where a track's sound goes: its output (a mix bus id, or "" for the
+/// master) and one send, a copy of the sound after the fader at
+/// `send_mb` millibels into another bus ("" for none).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrackRouting {
+    pub out: String,
+    pub send: String,
+    pub send_mb: i32,
+}
+
+/// A mix bus: tracks sent to it are summed, processed with its own EQ,
+/// compressor, reverb and limiter, then go through its fader to the master.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MixBus {
+    pub id: String,
+    pub name: String,
+    pub volume_mb: i32,
+    pub muted: bool,
+    pub fx: TrackFx,
+}
+
+/// Most mix buses a project can have.
+pub const MIX_BUSES_MAX: usize = 16;
 
 /// A track's EQ (low shelf, mid bell, high shelf; millibels of boost or
 /// cut, EQ_RANGE_MB each), a voice compressor switch and a clean-up switch
@@ -890,6 +916,8 @@ pub struct ProjectView {
     /// Beats of the music, as timeline times, ascending: drawn on the ruler
     /// and snapped to. Empty when none were marked.
     pub beats: Vec<Flicks>,
+    /// Mix buses, in the order they were added.
+    pub mix_buses: Vec<MixBus>,
 }
 
 /// Most beats a project keeps (an hour at 240 BPM).
