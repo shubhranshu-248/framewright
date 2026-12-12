@@ -6,6 +6,7 @@ import { MediaPool } from "./edit/MediaPool";
 import { Timeline } from "./edit/Timeline";
 import { ProgramViewer, TimelineTimecode } from "./edit/ProgramViewer";
 import { Inspector } from "./edit/Inspector";
+import { MulticamPanel } from "./edit/Multicam";
 
 export default function EditPage() {
   const [tab, setTab] = useState<"media" | "history">("media");
@@ -33,6 +34,7 @@ export default function EditPage() {
       <Panel className="area-timeline" title="Timeline 1" extra={<TimelineTimecode />}>
         <Timeline />
       </Panel>
+      <MulticamPanel />
     </>
   );
 }

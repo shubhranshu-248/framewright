@@ -1,0 +1,15 @@
+.multicam { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(560px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 10px; background: var(--fw-raised); border: 1px solid var(--fw-border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.multicam__head { display: flex; align-items: center; gap: 8px; font-size: var(--fw-size-xs); }
+.multicam__head strong { font-size: 13px; }
+.multicam__head .muted { flex: 1; }
+.multicam__grid { display: grid; gap: 6px; }
+.multicam__angle { position: relative; padding: 0; border: 2px solid transparent; border-radius: 4px; background: #0d0e10; cursor: pointer; overflow: hidden; }
+.multicam__angle canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.multicam__angle--live { border-color: #f4676c; }
+.multicam__angle:hover { border-color: var(--fw-accent); }
+.multicam__label { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; font-size: 11px; background: rgba(0, 0, 0, 0.6); border-radius: 3px; color: var(--fw-text); }
+.multicam__strip { position: relative; height: 18px; background: #0d0e10; border-radius: 3px; }
+.multicam__mark { position: absolute; top: 1px; transform: translateX(-50%); font-size: 10px; line-height: 16px; padding: 0 3px; background: var(--fw-accent); color: #16181b; border-radius: 2px; }
+.multicam__head-pos { position: absolute; top: 0; bottom: 0; width: 1px; background: #f4676c; }
+.multicam__foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.multicam__foot .muted { margin-right: auto; }
