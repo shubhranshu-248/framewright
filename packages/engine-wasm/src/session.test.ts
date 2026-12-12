@@ -427,6 +427,18 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.pasteAttributes(clip, [copy!], ["smell" as never])).toThrow(/attribute/);
   });
 
+  it("moves clips the magnetic way and ripple-deletes several", () => {
+    const { s, clip, media } = withClip();
+    const second = s.appendToTimeline(media);
+    const track = s.view().tracks[0]!.id;
+    expect(s.magneticMove(second, track, 2 * S)).toBe(0);
+    const at = (id: string) => s.view().tracks[0]!.clips.find((c) => c.id === id)!.start;
+    expect(at(clip)).toBe(10 * S);
+    s.rippleDeleteClips([second]);
+    expect(at(clip)).toBe(0);
+    expect(s.undo()).toBe("Ripple delete");
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();

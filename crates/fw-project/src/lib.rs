@@ -24,6 +24,6 @@ pub use model::{
     TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
     VOLUME_MIN_MB,
 };
-pub use store::{Project, ProjectError, SCHEMA_VERSION};
+pub use store::{Project, ProjectError, SCHEMA_VERSION, magnetic_slot};
 
 pub use fw_core::Flicks;

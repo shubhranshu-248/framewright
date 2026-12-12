@@ -490,6 +490,8 @@ export interface ProjectCore {
   trimClip(clip: string, edge: string, delta: number): void;
   deleteClip(clip: string): void;
   rippleDelete(clip: string): void;
+  magneticMove(clip: string, track: string, at: number): number;
+  rippleDeleteClips(ids: string): void;
   rippleTrim(clip: string, edge: string, delta: number): void;
   rollEdit(clip: string, delta: number): void;
   slipClip(clip: string, delta: number): void;

@@ -1,4 +1,5 @@
 import { useProject } from "../state/project";
+import { useMagnetic } from "../state/magnetic";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
@@ -166,6 +167,13 @@ export function installEditShortcuts(target: Window = window): () => void {
     }
     const plainS = key === "s" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     const ctrlB = key === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    if (key === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const m = useMagnetic.getState();
+      m.set(!m.on);
+      useProject.setState({ notice: m.on ? "Free timeline: clips move anywhere and leave gaps" : "Magnetic timeline: clips insert and close gaps" });
+      return;
+    }
     if (key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());

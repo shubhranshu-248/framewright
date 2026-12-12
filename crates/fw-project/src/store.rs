@@ -16,6 +16,8 @@ use crate::model::{
 };
 
 mod attributes;
+mod magnetic;
+pub use magnetic::magnetic_slot;
 
 /// Version of the document layout. Older files are migrated on open; newer
 /// ones are refused rather than silently downgraded (ADR-004).

@@ -162,6 +162,16 @@ export class ProjectSession {
     this.edit(() => this.core.rippleDelete(clip));
   }
 
+  /** Magnetic move: the clip's old place closes up and it is inserted at `at` (out of any clip it lands in); returns where it landed. */
+  magneticMove(clip: string, track: string, at: Flicks): Flicks {
+    return this.edit(() => this.core.magneticMove(clip, track, at));
+  }
+
+  /** Delete clips and close every gap they leave, in one undo step. */
+  rippleDeleteClips(ids: readonly string[]): void {
+    this.edit(() => this.core.rippleDeleteClips(JSON.stringify(ids)));
+  }
+
   /** Cut `clip` at timeline time `at`; returns the right part's id. */
   splitClip(clip: string, at: Flicks): string {
     return this.edit(() => this.core.splitClip(clip, at));

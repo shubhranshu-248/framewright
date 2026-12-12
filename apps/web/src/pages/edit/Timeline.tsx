@@ -9,6 +9,7 @@ import { player, usePlayback } from "../../player/playback-store";
 import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
@@ -332,7 +333,7 @@ export function Timeline() {
           : undefined;
     const stretchable = !c.title && !c.adjustment && !c.freeze;
     const edit =
-      hit.part === "body" ? "trim" : hit.part === "tail" && e.shiftKey && stretchable ? "rate" : e.altKey ? "ripple" : (e.ctrlKey || e.metaKey) && partner ? "roll" : "trim";
+      hit.part === "body" ? "trim" : hit.part === "tail" && e.shiftKey && stretchable ? "rate" : e.altKey ? (useMagnetic.getState().on ? "trim" : "ripple") : (e.ctrlKey || e.metaKey) && partner ? "roll" : useMagnetic.getState().on ? "ripple" : "trim";
     drag.current = {
       mode: hit.part === "body" ? "move" : hit.part,
       edit,
@@ -388,6 +389,15 @@ export function Timeline() {
       const track = row && row.track.kind === d.track.kind ? row.track : d.track;
       // The engine looks the track up again; use its latest clips.
       const live = v.tracks.find((t) => t.id === track.id) ?? track;
+      if (useMagnetic.getState().on) {
+        // Inserted where it lands (out of any clip there), its old place closed up.
+        const others = closedUp(
+          live.clips.map((c) => ({ id: c.id, ...span(c) })),
+          live.id === d.track.id ? { id: d.clip.id, ...s } : null,
+        );
+        const at = magneticSlot(others, start);
+        return { ghost: { clipId: d.clip.id, trackId: live.id, start: at, end: at + len, ok: true }, snap: null };
+      }
       return {
         ghost: { clipId: d.clip.id, trackId: live.id, start, end: start + len, ok: fits(live, d.clip.id, start, start + len) },
         snap: shift !== 0 ? targets.find((t) => Math.abs(t - start) < 1e-9 || Math.abs(t - start - len) < 1e-9) ?? null : null,
@@ -496,6 +506,8 @@ export function Timeline() {
         if (group.length > 1) {
           const delta = start - c.start;
           if (delta !== 0) session.moveClips(group.map((x) => ({ clip: x.clip.id, track: x.track, start: x.clip.start + delta })));
+        } else if (useMagnetic.getState().on) {
+          if (start !== c.start || g.trackId !== d.track.id) session.magneticMove(c.id, g.trackId, start);
         } else if (start !== c.start || g.trackId !== d.track.id) session.moveClip(c.id, g.trackId, start);
       } else if (d.mode === "head") {
         const delta = secondsToFlicks(g.start) - c.start;
@@ -528,8 +540,11 @@ export function Timeline() {
     const s = useProject.getState().session;
     if (!s || !selected) return;
     const all = useSelection.getState().clips;
-    if (all.length > 1) s.deleteClips(all);
-    else if (ripple) s.rippleDelete(selected);
+    ripple = ripple !== useMagnetic.getState().on;
+    if (all.length > 1) {
+      if (ripple) s.rippleDeleteClips(all);
+      else s.deleteClips(all);
+    } else if (ripple) s.rippleDelete(selected);
     else s.deleteClip(selected);
     select(null);
   }
