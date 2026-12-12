@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../styles/shapes.css";
 import { shapePreset } from "../../player/shapes";
 import { PARTICLE_NAMES } from "../../player/particles";
+import { VISUAL_NAMES, visualPreset } from "../../player/visualiser";
 import { create } from "zustand";
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TitleParticles, type TitleStyle, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
@@ -49,6 +50,28 @@ const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "arrow", label: "Arrow" },
 ];
 const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust"];
+
+const VISUAL_MENU = Object.keys(VISUAL_NAMES) as (keyof typeof VISUAL_NAMES)[];
+
+/** An audio visualiser over the clip under the playhead (or 10 s), selected. */
+export function addVisualiserAtPlayhead(kind: keyof typeof VISUAL_NAMES): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const v = s.view();
+    const t = usePlayback.getState().t;
+    // Last as long as the sound under the playhead, so an audiogram is one click.
+    const under = v.tracks
+      .filter((tr) => tr.kind === "audio")
+      .flatMap((tr) => tr.clips)
+      .find((c) => flicksToSeconds(c.start) <= t && t < flicksToSeconds(c.start + c.duration));
+    const end = under ? flicksToSeconds(under.start + under.duration) : t + 10;
+    const id = s.addStyledTitle(visualPreset(kind, v.width / v.height), secondsToFlicks(t), secondsToFlicks(Math.max(1, end - t)), "Add visualiser", useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
 
 /** 5 seconds of particles over the whole frame at the playhead, selected. */
 export function addParticlesAtPlayhead(kind: TitleParticles): void {
@@ -618,7 +641,7 @@ export function Timeline() {
             +T
           </button>
           <details className="tl__shapes">
-            <summary className="tl__label tl__add" title="Add a shape, lower third or particles at the playhead" aria-label="Add a shape at the playhead">
+            <summary className="tl__label tl__add" title="Add a shape, lower third, particles or an audio visualiser at the playhead" aria-label="Add a shape at the playhead">
               +S
             </summary>
             <div className="tl__shapes-menu" role="menu">
@@ -647,6 +670,20 @@ export function Timeline() {
                   }}
                 >
                   {PARTICLE_NAMES[k]}
+                </button>
+              ))}
+              <hr />
+              {VISUAL_MENU.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                    addVisualiserAtPlayhead(k);
+                  }}
+                >
+                  {VISUAL_NAMES[k]} visualiser
                 </button>
               ))}
             </div>

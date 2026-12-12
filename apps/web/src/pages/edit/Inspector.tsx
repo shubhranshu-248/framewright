@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -19,6 +19,7 @@ import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
+import { VISUAL_NAMES } from "../../player/visualiser";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -490,6 +491,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
       ) : null}
       <ShapeControls style={style} commit={commit} />
       <ParticleControls style={style} commit={commit} />
+      <VisualControls style={style} commit={commit} />
       <label className="inspector__row">
         <span>Path</span>
         <select
@@ -885,6 +887,61 @@ function ParticleControls({ style, commit }: { style: TitleStyle; commit: (patch
             <label className="title-fx" title="Off: the kind's own colours">
               <input type="checkbox" aria-label="One particle colour" checked={!!colour} onChange={(e) => commit({ particleColor: e.target.checked ? "#ffffff" : "" })} />
               {colour ? <input type="color" aria-label="Particle colour" value={colour} onChange={(e) => commit({ particleColor: e.target.value })} /> : null}
+            </label>
+            <span />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function VisualControls({ style, commit }: { style: TitleStyle; commit: (patch: Partial<TitleStyle>) => void }) {
+  const kind = style.visual ?? "none";
+  const colour = style.visualColor ?? "";
+  const ownBox = !style.shape || style.shape === "none";
+  return (
+    <>
+      <label className="inspector__row">
+        <span>Visualiser</span>
+        <select
+          value={kind}
+          aria-label="Audio visualiser"
+          title="Bars, a wave or a ring that move to the timeline's sound, drawn in the shape box"
+          onChange={(e) => {
+            const v = e.target.value as TitleVisual;
+            commit(v !== "none" && ownBox && kind === "none" ? { visual: v, shapeW: Math.max(style.shapeW ?? 400, 600), shapeH: Math.max(style.shapeH ?? 120, 200) } : { visual: v });
+          }}
+        >
+          <option value="none">None</option>
+          {(Object.keys(VISUAL_NAMES) as Exclude<TitleVisual, "none">[]).map((k) => (
+            <option key={k} value={k}>
+              {VISUAL_NAMES[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {kind !== "none" ? (
+        <>
+          {ownBox ? (
+            <>
+              <label className="inspector__row">
+                <span>Width</span>
+                <input type="range" min={10} max={1000} step={10} aria-label="Visualiser width" value={style.shapeW ?? 400} onChange={(e) => commit({ shapeW: Number(e.target.value) })} />
+                <output className="timecode">{((style.shapeW ?? 400) / 10).toFixed(0)}%</output>
+              </label>
+              <label className="inspector__row">
+                <span>Height</span>
+                <input type="range" min={10} max={1000} step={10} aria-label="Visualiser height" value={style.shapeH ?? 120} onChange={(e) => commit({ shapeH: Number(e.target.value) })} />
+                <output className="timecode">{((style.shapeH ?? 120) / 10).toFixed(0)}%</output>
+              </label>
+            </>
+          ) : null}
+          <div className="inspector__row">
+            <span>Colour</span>
+            <label className="title-fx" title="Off: the text colour">
+              <input type="checkbox" aria-label="Own visualiser colour" checked={!!colour} onChange={(e) => commit({ visualColor: e.target.checked ? "#f0a63a" : "" })} />
+              {colour ? <input type="color" aria-label="Visualiser colour" value={colour} onChange={(e) => commit({ visualColor: e.target.value })} /> : null}
             </label>
             <span />
           </div>

@@ -3399,6 +3399,8 @@ fn title_ok(style: &TitleStyle) -> bool {
         && TitleStyle::PARTICLES.contains(&style.particles.as_str())
         && (1..=500).contains(&style.particle_count)
         && (style.particle_color.is_empty() || is_hex(&style.particle_color))
+        && TitleStyle::VISUALS.contains(&style.visual.as_str())
+        && (style.visual_color.is_empty() || is_hex(&style.visual_color))
         && TitleStyle::PATHS.contains(&style.path.as_str())
         && (-100..=100).contains(&style.bend)
         && TitleStyle::FONTS.contains(&style.font.as_str())
@@ -3449,6 +3451,9 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("particle_count", i64::from(t.particle_count))
         .map_err(corrupt)?;
     m.insert("particle_color", t.particle_color.as_str())
+        .map_err(corrupt)?;
+    m.insert("visual", t.visual.as_str()).map_err(corrupt)?;
+    m.insert("visual_color", t.visual_color.as_str())
         .map_err(corrupt)?;
     m.insert("title_path", t.path.as_str()).map_err(corrupt)?;
     m.insert("title_bend", i64::from(t.bend)).map_err(corrupt)?;
@@ -3730,6 +3735,14 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
         },
         particle_count: num("particle_count", d.particle_count, 500).max(1),
         particle_color: match get_str(c, "particle_color") {
+            s if is_hex(&s) => s,
+            _ => String::new(),
+        },
+        visual: match get_str(c, "visual") {
+            v if TitleStyle::VISUALS.contains(&v.as_str()) => v,
+            _ => d.visual,
+        },
+        visual_color: match get_str(c, "visual_color") {
             s if is_hex(&s) => s,
             _ => String::new(),
         },
