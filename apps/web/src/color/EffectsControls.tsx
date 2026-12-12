@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NO_EFFECTS, type ClipEffects, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
+import { LevelKeyButtons, commitLevel, useLevelKeys } from "../pages/edit/LevelKeys";
 import { FILM_LOOKS, NO_LOOK } from "./film-looks";
 
 const SLIDERS = [
@@ -56,23 +57,69 @@ export function EffectsControls({ clip }: { clip: ClipView }) {
         <span />
       </label>
       {SLIDERS.map(([field, label, hint]) => (
-        <label key={field} className="inspector__row" title={hint}>
-          <span>{label}</span>
-          <input
-            type="range"
-            min={0}
-            max={1000}
-            step={10}
-            aria-label={label}
-            value={draft[field]}
-            onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })}
-            onPointerUp={commit}
-            onKeyUp={commit}
-            onDoubleClick={() => apply({ ...draft, [field]: 0 })}
-          />
-          <output className="timecode">{Math.round(draft[field] / 10)}%</output>
-        </label>
+        <EffectSlider key={field} clip={clip} field={field} label={label} hint={hint} draft={draft} setDraft={setDraft} commit={commit} apply={apply} />
       ))}
     </div>
+  );
+}
+
+function tryEdit(fn: () => void) {
+  try {
+    fn();
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** One effect amount: fixed, or keyframed (◆) so it changes over the clip. */
+function EffectSlider({
+  clip,
+  field,
+  label,
+  hint,
+  draft,
+  setDraft,
+  commit,
+  apply,
+}: {
+  clip: ClipView;
+  field: (typeof SLIDERS)[number][0];
+  label: string;
+  hint: string;
+  draft: ClipEffects;
+  setDraft: (fx: ClipEffects) => void;
+  commit: () => void;
+  apply: (fx: ClipEffects) => void;
+}) {
+  const k = useLevelKeys(clip, field);
+  const [live, setLive] = useState<number | null>(null);
+  const value = k.animated ? (live ?? k.value) : draft[field];
+  const save = (v: number) => {
+    setLive(null);
+    if (k.animated) commitLevel(clip, field, k, v, () => undefined, tryEdit);
+    else commit();
+  };
+  return (
+    <label className="inspector__row" title={k.animated ? `${hint}. Keyframed: changes save a keyframe at the playhead.` : hint}>
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={1000}
+        step={10}
+        aria-label={label}
+        value={value}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          if (k.animated) setLive(v);
+          else setDraft({ ...draft, [field]: v });
+        }}
+        onPointerUp={() => save(value)}
+        onKeyUp={() => save(value)}
+        onDoubleClick={() => (k.animated ? save(0) : apply({ ...draft, [field]: 0 }))}
+      />
+      <output className="timecode">{Math.round(value / 10)}%</output>
+      <LevelKeyButtons clip={clip} level={field} state={k} value={value} onEdit={tryEdit} />
+    </label>
   );
 }
