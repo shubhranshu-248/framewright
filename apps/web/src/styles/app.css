@@ -149,6 +149,9 @@ button { font: inherit; color: inherit; }
   border-radius: var(--fw-radius-control); background: var(--fw-surface); cursor: pointer;
 }
 .btn:disabled { color: var(--fw-text-disabled); cursor: default; }
+.btn.btn-accent { background: var(--fw-accent); color: var(--fw-accent-on); border-color: transparent; font-weight: 600; }
+.btn.btn-accent:disabled { opacity: 0.45; color: var(--fw-accent-on); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .statusline {
   display: flex; align-items: center; padding: 0 var(--fw-space-3); border-top: 1px solid var(--fw-border);
   color: var(--fw-text-muted); font-size: var(--fw-size-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
