@@ -384,3 +384,11 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .transport .btn[aria-pressed="true"] { background: var(--fw-accent); color: var(--fw-accent-on); border-color: transparent; }
 .viewer--program:fullscreen { background: #000; padding: var(--fw-space-2); }
 .viewer--program:fullscreen .viewer__canvas { width: 100%; height: 100%; object-fit: contain; }
+/* Voice-over */
+.voiceover { margin-top: var(--fw-space-3); max-width: 420px; }
+.voiceover .inspector__row { grid-template-columns: 88px auto minmax(0, 1fr); margin-bottom: var(--fw-space-2); }
+.voiceover .inspector__row .timecode { justify-self: start; }
+.voiceover .inspector__row .btn { justify-self: start; min-width: 96px; width: auto; }
+.btn-record { background: #d6455d; color: #fff; border-color: transparent; }
+.voiceover__meter { height: 6px; margin: 4px 0 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.voiceover__meter span { display: block; height: 100%; background: var(--fw-accent); transition: width 80ms linear; }
