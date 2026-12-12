@@ -14,6 +14,7 @@ import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { closeGapsPlan } from "../../timeline/gaps";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
+import { useTimelineRange } from "../../state/timeline-range";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
 import {
   contentHeight,
@@ -191,6 +192,9 @@ export function Timeline() {
   const drag = useRef<Drag | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [snapAt, setSnapAt] = useState<number | null>(null);
+  const rangeIn = useTimelineRange((r) => r.in);
+  const rangeOut = useTimelineRange((r) => r.out);
+  const range = useMemo(() => ({ in: rangeIn, out: rangeOut }), [rangeIn, rangeOut]);
   const [width, setWidth] = useState(0);
   const [menu, setMenu] = useState<{ track: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -256,10 +260,10 @@ export function Timeline() {
       if (!ctx) return;
       theme.current ??= readTheme(el);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(ctx, { view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, ...pictures }, theme.current);
+      draw(ctx, { view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, range, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, pictures]);
+  }, [view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, range, pictures]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {

@@ -1261,6 +1261,15 @@ impl WasmProject {
         self.inner.ripple_delete_clips(&ids).map_err(err)
     }
 
+    /// Remove `from..to` from every unlocked track; `close_gap` extracts (closes up), else lifts.
+    #[wasm_bindgen(js_name = removeRange)]
+    pub fn remove_range(&mut self, from: f64, to: f64, close_gap: bool) -> Result<u32, JsError> {
+        self.inner
+            .remove_range(flicks(from, "from")?, flicks(to, "to")?, close_gap)
+            .map(|n| n as u32)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = rippleDelete)]
     pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.ripple_delete(clip).map_err(err)

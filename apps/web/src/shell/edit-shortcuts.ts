@@ -198,6 +198,16 @@ export function installEditShortcuts(target: Window = window): () => void {
         return;
       }
     }
+    if ((key === "i" || key === "o") && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/timeline-range").then((m) => m.markAtPlayhead(key === "i" ? "in" : "out", e.shiftKey));
+      return;
+    }
+    if ((e.key === ";" || e.key === "'") && plain && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/timeline-range").then((m) => m.removeMarkedRange(e.key === "'"));
+      return;
+    }
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       const p = player();

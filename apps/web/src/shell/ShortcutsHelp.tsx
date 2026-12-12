@@ -32,6 +32,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift+M / Ctrl+Shift+M", "Next / previous marker"],
       ["◐ / M / S on a track", "Hide its picture / mute / solo"],
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],
+      ["I / O", "Mark the timeline In / Out at the playhead (Shift clears)"],
+      ["; / '", "Lift (leave a gap) / extract (close it up) between In and Out"],
       ["Alt+drag an edge", "Ripple trim: the rest of the track follows"],
       ["Ctrl+drag a cut", "Roll: move the cut between two clips"],
       ["Shift+drag a clip's end", "Rate stretch: the same footage plays faster or slower to fill the new length"],

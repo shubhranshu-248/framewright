@@ -439,6 +439,19 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Ripple delete");
   });
 
+  it("lifts and extracts a timeline range", () => {
+    const { s, media } = withClip();
+    s.appendToTimeline(media);
+    const clips = () => s.view().tracks[0]!.clips.map((c) => [c.start / S, c.duration / S]);
+    expect(s.removeRange(8 * S, 12 * S, false)).toBe(2);
+    expect(clips()).toEqual([[0, 8], [12, 8]]);
+    expect(s.undo()).toBe("Lift");
+    s.removeRange(8 * S, 12 * S, true);
+    expect(clips()).toEqual([[0, 8], [8, 8]]);
+    expect(s.undo()).toBe("Extract");
+    expect(() => s.removeRange(5 * S, 5 * S, true)).toThrow(EditError);
+  });
+
   it("colour-labels clips", () => {
     const { s, clip } = withClip();
     s.setClipLabel([clip], "cyan");
