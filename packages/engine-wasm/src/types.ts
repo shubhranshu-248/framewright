@@ -47,6 +47,8 @@ export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles"
 
 /** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
 export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow";
+/** The line a title's text sits on. */
+export type TitlePath = "none" | "arc" | "wave" | "circle";
 
 /** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
 export interface TitleStyle {
@@ -92,6 +94,10 @@ export interface TitleStyle {
   particleColor?: string;
   /** Drawing only: seconds into the clip, for moving particles. */
   particlesAt?: number;
+  /** The line the text sits on; "none" (straight) when left out. */
+  path?: TitlePath;
+  /** How strongly the path bends, -100..100 (an arc: positive bulges up, negative sags). */
+  bend?: number;
   /** Set while drawing per-letter animation (never stored): seconds since the title started, and between letters. */
   lettersAt?: { t: number; stagger: number };
   /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */
@@ -472,6 +478,8 @@ export interface ProjectCore {
   importTimeline(json: string): string[];
   applyLookTo(clipsJson: string, lookJson: string, label: string): void;
   setMediaMeta(media: string, rating: number, tagsJson: string, note: string): void;
+  replaceMedia(old: string, media: string): number;
+  replaceClipMedia(clips: string, media: string, label: string): number;
   addBin(name: string, query: string): string;
   setBin(bin: string, name: string, query: string): void;
   deleteBin(bin: string): void;

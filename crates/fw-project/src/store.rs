@@ -111,6 +111,8 @@ pub enum ProjectError {
     TrackLocked(String),
     #[error("only a clip of a moving picture or sound can play backwards")]
     CannotReverse,
+    #[error("titles and adjustment layers have no media to replace")]
+    CannotReplace,
     #[error("too many beats ({0}); the most is 14400")]
     TooManyBeats(usize),
     #[error("no marker with id {0}")]
@@ -546,6 +548,104 @@ impl Project {
         self.doc.get_map("media").delete(media).map_err(corrupt)?;
         self.commit(&format!("Remove {name}"));
         Ok(())
+    }
+
+    /// Swap the media every clip of `old` uses for `new` (a placeholder for
+    /// the real file), as one undo step; see `replace_clip_media`. Returns
+    /// how many clips changed.
+    pub fn replace_media(&mut self, old: &str, new: &str) -> Result<usize> {
+        let view = self.view();
+        view.media(old)
+            .ok_or_else(|| ProjectError::UnknownMedia(old.to_string()))?;
+        let clips: Vec<String> = view
+            .tracks
+            .iter()
+            .flat_map(|t| t.clips.iter())
+            .filter(|c| c.media == old && !c.generated())
+            .map(|c| c.id.clone())
+            .collect();
+        self.replace_clip_media(&clips, new, "Replace media")
+    }
+
+    /// Swap the media of `clips` for `media` as one undo step named
+    /// `label`, keeping each clip's place, look, effects and keyframes. A
+    /// clip plays from the same source time where the new media has it,
+    /// else from as late as fits; a clip longer than the new media is
+    /// shortened. A still makes the clips freeze frames; going from a still
+    /// to a video plays it from the start. Everything is checked first.
+    /// Returns how many clips changed.
+    pub fn replace_clip_media(
+        &mut self,
+        clips: &[String],
+        media: &str,
+        label: &str,
+    ) -> Result<usize> {
+        let view = self.view();
+        let info = view
+            .media(media)
+            .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?
+            .clone();
+        let mut plan = Vec::new();
+        for id in clips {
+            let (track, c) = view
+                .clip(id)
+                .ok_or_else(|| ProjectError::UnknownClip(id.clone()))?;
+            if c.generated() {
+                return Err(ProjectError::CannotReplace);
+            }
+            if c.media == media {
+                continue;
+            }
+            check_kind(track.kind, &info)?;
+            let m = self.clip_map(id)?;
+            let was_still = view.media(&c.media).is_some_and(|i| i.still);
+            let freeze = info.still || (c.freeze && !was_still);
+            let speed = i64::from(c.speed);
+            let normal = i64::from(SPEED_NORMAL);
+            let (source_in, duration) = if info.still {
+                (Flicks::ZERO, c.duration)
+            } else if freeze {
+                let at = if c.source_in < info.duration {
+                    c.source_in
+                } else {
+                    Flicks::ZERO
+                };
+                (at, c.duration)
+            } else {
+                let span = if was_still {
+                    c.duration * speed / normal
+                } else {
+                    c.source_span(c.duration)
+                };
+                if span > info.duration {
+                    (Flicks::ZERO, Flicks(info.duration.raw() * normal / speed))
+                } else if was_still {
+                    (Flicks::ZERO, c.duration)
+                } else {
+                    (c.source_in.min(info.duration - span), c.duration)
+                }
+            };
+            if duration <= Flicks::ZERO {
+                return Err(ProjectError::EmptyClip);
+            }
+            plan.push((m, c.clone(), freeze, source_in, duration));
+        }
+        for (m, c, freeze, source_in, duration) in &plan {
+            m.insert("media", media).map_err(corrupt)?;
+            m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+            m.insert("duration", duration.raw()).map_err(corrupt)?;
+            m.insert("freeze", *freeze).map_err(corrupt)?;
+            if *duration < c.duration {
+                let fi = c.fade_in.min(*duration);
+                let fo = c.fade_out.min(*duration - fi);
+                m.insert("fade_in", fi.raw()).map_err(corrupt)?;
+                m.insert("fade_out", fo.raw()).map_err(corrupt)?;
+            }
+        }
+        if !plan.is_empty() {
+            self.commit(label);
+        }
+        Ok(plan.len())
     }
 
     /// Rename media in the project (the file on disk keeps its name).
@@ -3245,6 +3345,8 @@ fn title_ok(style: &TitleStyle) -> bool {
         && TitleStyle::PARTICLES.contains(&style.particles.as_str())
         && (1..=500).contains(&style.particle_count)
         && (style.particle_color.is_empty() || is_hex(&style.particle_color))
+        && TitleStyle::PATHS.contains(&style.path.as_str())
+        && (-100..=100).contains(&style.bend)
         && TitleStyle::FONTS.contains(&style.font.as_str())
         && TitleStyle::ALIGNS.contains(&style.align.as_str())
         && (300..=900).contains(&style.weight)
@@ -3294,6 +3396,8 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
         .map_err(corrupt)?;
     m.insert("particle_color", t.particle_color.as_str())
         .map_err(corrupt)?;
+    m.insert("title_path", t.path.as_str()).map_err(corrupt)?;
+    m.insert("title_bend", i64::from(t.bend)).map_err(corrupt)?;
     Ok(())
 }
 
@@ -3512,6 +3616,14 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
         particle_color: match get_str(c, "particle_color") {
             s if is_hex(&s) => s,
             _ => String::new(),
+        },
+        path: match get_str(c, "title_path") {
+            p if TitleStyle::PATHS.contains(&p.as_str()) => p,
+            _ => d.path,
+        },
+        bend: match c.get("title_bend") {
+            Some(LoroValue::I64(v)) => (*v).clamp(-100, 100) as i16,
+            _ => 0,
         },
     })
 }

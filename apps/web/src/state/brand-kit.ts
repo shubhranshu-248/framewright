@@ -30,6 +30,7 @@ const ALIGNS = new Set(["left", "center", "right"]);
 const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
 const PARTICLES = new Set(["none", "snow", "confetti", "sparks", "bubbles", "dust"]);
 const SHAPES = new Set(["none", "rect", "ellipse", "line", "arrow"]);
+const PATHS = new Set(["none", "arc", "wave", "circle"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
@@ -77,6 +78,9 @@ export function cleanLook(v: unknown): TitleLook | null {
   const pc = num(o.particleCount, 1, 500);
   if (pc !== undefined) look.particleCount = pc;
   if (typeof o.particleColor === "string" && (o.particleColor === "" || HEX.test(o.particleColor.toLowerCase()))) look.particleColor = o.particleColor.toLowerCase();
+  if (typeof o.path === "string" && PATHS.has(o.path)) look.path = o.path as TitleLook["path"];
+  const bend = num(o.bend, -100, 100);
+  if (bend !== undefined) look.bend = bend;
   return look;
 }
 

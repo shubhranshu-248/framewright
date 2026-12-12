@@ -263,6 +263,12 @@ pub struct TitleStyle {
     pub particle_count: u16,
     /// "#rrggbb" for every particle, or "" for the kind's own colours.
     pub particle_color: String,
+    /// The line the text sits on: "none" (straight), "arc", "wave" or
+    /// "circle" (round a ring centred on the title's position).
+    pub path: String,
+    /// How strongly the path bends, -100 to 100; for an arc, positive
+    /// bulges up and negative sags like a smile.
+    pub bend: i16,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -299,6 +305,7 @@ impl TitleStyle {
     pub const SHAPES: [&'static str; 5] = ["none", "rect", "ellipse", "line", "arrow"];
     pub const PARTICLES: [&'static str; 6] =
         ["none", "snow", "confetti", "sparks", "bubbles", "dust"];
+    pub const PATHS: [&'static str; 4] = ["none", "arc", "wave", "circle"];
 }
 
 impl Default for TitleStyle {
@@ -328,6 +335,8 @@ impl Default for TitleStyle {
             particles: "none".into(),
             particle_count: 120,
             particle_color: String::new(),
+            path: "none".into(),
+            bend: 0,
         }
     }
 }
