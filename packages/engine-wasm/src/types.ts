@@ -27,6 +27,19 @@ export interface MediaView {
   hasAudio: boolean;
   /** A still picture whose clips hold one frame for any length. Older views may omit it. */
   still?: boolean;
+  /** Star rating 0..5; omitted when 0. */
+  rating?: number;
+  /** Tags, as typed; omitted when none. */
+  tags?: string[];
+  /** Free note; omitted when empty. */
+  note?: string;
+}
+
+/** A saved media pool search. */
+export interface SmartBinView {
+  id: string;
+  name: string;
+  query: string;
 }
 
 /** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
@@ -351,6 +364,8 @@ export interface ProjectView {
   markers?: MarkerView[];
   /** Colour look-up tables stored in the project (values via Session.lutData). Older views may omit it. */
   luts?: LutView[];
+  /** Saved media pool searches, by name. Older views may omit it. */
+  bins?: SmartBinView[];
   /** Beats of the music on the timeline (flicks), ascending. Older views may omit it. */
   beats?: Flicks[];
 }
@@ -399,6 +414,10 @@ export interface ProjectCore {
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
   applyLookTo(clipsJson: string, lookJson: string, label: string): void;
+  setMediaMeta(media: string, rating: number, tagsJson: string, note: string): void;
+  addBin(name: string, query: string): string;
+  setBin(bin: string, name: string, query: string): void;
+  deleteBin(bin: string): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;
   setClipCurves(clip: string, json: string): void;
   setClipLumaKey(clip: string, on: boolean, low: number, high: number, softness: number): void;

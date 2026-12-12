@@ -270,6 +270,24 @@ export class ProjectSession {
     );
   }
 
+  /** A piece of media's star rating (0..5), tags and note; one undo step. */
+  setMediaMeta(media: string, meta: { rating: number; tags: string[]; note: string }): void {
+    this.edit(() => this.core.setMediaMeta(media, Math.round(meta.rating), JSON.stringify(meta.tags), meta.note));
+  }
+
+  /** Save a media pool search as a smart bin; returns its id. */
+  addBin(name: string, query: string): string {
+    return this.edit(() => this.core.addBin(name, query));
+  }
+
+  setBin(bin: string, name: string, query: string): void {
+    this.edit(() => this.core.setBin(bin, name, query));
+  }
+
+  deleteBin(bin: string): void {
+    this.edit(() => this.core.deleteBin(bin));
+  }
+
   /** A still's whole look onto every clip in `clips`, as one undo step named `label`. */
   applyLookTo(clips: string[], look: Look, label: string): void {
     this.edit(() => this.core.applyLookTo(JSON.stringify(clips), JSON.stringify(look), label));

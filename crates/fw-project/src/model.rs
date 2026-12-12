@@ -890,6 +890,10 @@ pub struct ProjectView {
     /// Beats of the music, as timeline times, ascending: drawn on the ruler
     /// and snapped to. Empty when none were marked.
     pub beats: Vec<Flicks>,
+    /// Rating, tags and notes of media that has any, by media id.
+    pub media_meta: Vec<(String, MediaMeta)>,
+    /// Saved searches of the media pool, by name then id.
+    pub bins: Vec<SmartBin>,
 }
 
 /// Most beats a project keeps (an hour at 240 BPM).
@@ -916,6 +920,15 @@ pub struct MarkerView {
 }
 
 impl ProjectView {
+    /// The rating, tags and note of a piece of media (default when none).
+    pub fn meta(&self, media: &str) -> MediaMeta {
+        self.media_meta
+            .iter()
+            .find(|(id, _)| id == media)
+            .map(|(_, m)| m.clone())
+            .unwrap_or_default()
+    }
+
     pub fn track(&self, id: &str) -> Option<&TrackView> {
         self.tracks.iter().find(|t| t.id == id)
     }
@@ -944,4 +957,58 @@ pub struct Look {
     pub qualifier: Option<ClipQualifier>,
     pub lut: String,
     pub lut_mix: u16,
+}
+
+/// What the editor notes about a piece of media: a 0 to 5 star rating,
+/// tags and a free note. `MediaMeta::default()` is "nothing noted".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MediaMeta {
+    pub rating: u8,
+    pub tags: Vec<String>,
+    pub note: String,
+}
+
+/// A saved media pool search (smart bin): the pool shows what matches `query`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SmartBin {
+    pub id: String,
+    pub name: String,
+    pub query: String,
+}
+
+pub const RATING_MAX: u8 = 5;
+pub const TAGS_MAX: usize = 20;
+pub const TAG_CHARS_MAX: usize = 40;
+pub const NOTE_CHARS_MAX: usize = 2000;
+pub const BIN_NAME_CHARS_MAX: usize = 60;
+pub const BIN_QUERY_CHARS_MAX: usize = 300;
+
+impl MediaMeta {
+    /// Tags trimmed, empty ones dropped and repeats (ignoring case) left out,
+    /// keeping the first spelling; the note trimmed.
+    pub fn normalised(&self) -> MediaMeta {
+        let mut tags: Vec<String> = Vec::new();
+        for t in &self.tags {
+            let t = t.trim();
+            if !t.is_empty() && !tags.iter().any(|k| k.to_lowercase() == t.to_lowercase()) {
+                tags.push(t.to_string());
+            }
+        }
+        MediaMeta {
+            rating: self.rating,
+            tags,
+            note: self.note.trim().to_string(),
+        }
+    }
+
+    /// Checked after `normalised`.
+    pub fn is_valid(&self) -> bool {
+        self.rating <= RATING_MAX
+            && self.tags.len() <= TAGS_MAX
+            && self
+                .tags
+                .iter()
+                .all(|t| t.chars().count() <= TAG_CHARS_MAX && !t.contains(['\n', ',']))
+            && self.note.chars().count() <= NOTE_CHARS_MAX
+    }
 }

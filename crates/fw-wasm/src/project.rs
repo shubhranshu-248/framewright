@@ -140,6 +140,46 @@ impl WasmProject {
         self.inner.add_media(&info).map_err(err)
     }
 
+    /// A piece of media's star rating (0 to 5), tags (JSON list of strings)
+    /// and note; one undo step.
+    #[wasm_bindgen(js_name = setMediaMeta)]
+    pub fn set_media_meta(
+        &mut self,
+        media: &str,
+        rating: u8,
+        tags: &str,
+        note: &str,
+    ) -> Result<(), JsError> {
+        let tags: Vec<String> =
+            serde_json::from_str(tags).map_err(|e| JsError::new(&format!("tags: {e}")))?;
+        self.inner
+            .set_media_meta(
+                media,
+                &fw_project::MediaMeta {
+                    rating,
+                    tags,
+                    note: note.to_string(),
+                },
+            )
+            .map_err(err)
+    }
+
+    /// Save a media pool search as a smart bin; returns its id.
+    #[wasm_bindgen(js_name = addBin)]
+    pub fn add_bin(&mut self, name: &str, query: &str) -> Result<String, JsError> {
+        self.inner.add_bin(name, query).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = setBin)]
+    pub fn set_bin(&mut self, bin: &str, name: &str, query: &str) -> Result<(), JsError> {
+        self.inner.set_bin(bin, name, query).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = deleteBin)]
+    pub fn delete_bin(&mut self, bin: &str) -> Result<(), JsError> {
+        self.inner.delete_bin(bin).map_err(err)
+    }
+
     /// `kind` is "video" or "audio".
     #[wasm_bindgen(js_name = addTrack)]
     pub fn add_track(&mut self, kind: &str, name: &str) -> Result<String, JsError> {
@@ -997,6 +1037,7 @@ struct ViewDto<'a> {
     markers: Vec<MarkerDto<'a>>,
     luts: Vec<LutDto<'a>>,
     beats: Vec<i64>,
+    bins: Vec<BinDto<'a>>,
 }
 
 #[derive(Serialize)]
@@ -1023,6 +1064,23 @@ struct MediaDto<'a> {
     has_video: bool,
     has_audio: bool,
     still: bool,
+    #[serde(skip_serializing_if = "is_zero_u8")]
+    rating: u8,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    tags: &'a [String],
+    #[serde(skip_serializing_if = "str::is_empty")]
+    note: &'a str,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+#[derive(Serialize)]
+struct BinDto<'a> {
+    id: &'a str,
+    name: &'a str,
+    query: &'a str,
 }
 
 #[derive(Serialize)]
@@ -1453,14 +1511,20 @@ fn view_json(v: &ProjectView) -> String {
         media: v
             .media
             .iter()
-            .map(|(id, m)| MediaDto {
-                id,
-                name: &m.name,
-                fingerprint: &m.fingerprint,
-                duration: m.duration.raw(),
-                has_video: m.has_video,
-                has_audio: m.has_audio,
-                still: m.still,
+            .map(|(id, m)| {
+                let meta = v.media_meta.iter().find(|(i, _)| i == id).map(|(_, x)| x);
+                MediaDto {
+                    id,
+                    name: &m.name,
+                    fingerprint: &m.fingerprint,
+                    duration: m.duration.raw(),
+                    has_video: m.has_video,
+                    has_audio: m.has_audio,
+                    still: m.still,
+                    rating: meta.map_or(0, |x| x.rating),
+                    tags: meta.map_or(&[][..], |x| &x.tags[..]),
+                    note: meta.map_or("", |x| x.note.as_str()),
+                }
             })
             .collect(),
         tracks: v
@@ -1587,6 +1651,15 @@ fn view_json(v: &ProjectView) -> String {
             })
             .collect(),
         beats: v.beats.iter().map(|b| b.raw()).collect(),
+        bins: v
+            .bins
+            .iter()
+            .map(|b| BinDto {
+                id: &b.id,
+                name: &b.name,
+                query: &b.query,
+            })
+            .collect(),
         markers: v
             .markers
             .iter()

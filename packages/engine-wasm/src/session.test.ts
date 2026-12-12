@@ -155,6 +155,21 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.applyLookTo([clip, "nope"], look, "x")).toThrow();
   });
 
+  it("keeps media ratings, tags and notes, and smart bins", () => {
+    const { s, media } = withClip();
+    s.setMediaMeta(media, { rating: 4, tags: ["Interview", " b-roll ", "interview"], note: "Good take" });
+    const m = s.view().media[0]!;
+    expect([m.rating, m.tags, m.note]).toEqual([4, ["Interview", "b-roll"], "Good take"]);
+    const bin = s.addBin("Selects", "rating>=4");
+    expect(s.view().bins).toEqual([{ id: bin, name: "Selects", query: "rating>=4" }]);
+    s.setBin(bin, "Best", "rating>=5");
+    s.deleteBin(bin);
+    expect(s.view().bins).toEqual([]);
+    expect(s.undo()).toBe("Delete smart bin");
+    expect(s.view().bins?.[0]?.name).toBe("Best");
+    expect(() => s.setMediaMeta(media, { rating: 9, tags: [], note: "" })).toThrow();
+  });
+
   it("sets a dissolve as an undoable edit", () => {
     const { s, clip } = withClip();
     expect(s.view().tracks[0]!.clips[0]!.dissolve).toBe(0);

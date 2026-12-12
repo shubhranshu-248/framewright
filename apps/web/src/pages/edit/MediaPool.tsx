@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
@@ -8,6 +8,8 @@ import { formatDuration } from "./time";
 import { type ProxyState, useMediaCache } from "../../state/media-cache";
 import { useLinkedFiles } from "../../state/media-files";
 import { droppedHandles, pickFiles, reconnectFiles, relink, useFileLinks } from "../../state/file-links";
+import { binsOf, matches, parseQuery, stars, useBinPick, usedMedia, type Bin } from "../../state/bins";
+import "../../styles/bins.css";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -37,8 +39,43 @@ export function MediaPool() {
   const relinkTarget = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const shown = (view?.media ?? []).filter((m) => !q || m.name.toLowerCase().includes(q));
+  const binKey = useBinPick((s) => s.key);
+  const setBinKey = useBinPick((s) => s.pick);
+  const bins = useMemo(() => (view ? binsOf(view) : { builtIn: [], tags: [], smart: [] }), [view]);
+  const allBins: Bin[] = [...bins.builtIn, ...bins.tags, ...bins.smart];
+  const bin = allBins.find((b) => b.key === binKey) ?? allBins[0];
+  const used = useMemo(() => (view ? usedMedia(view) : new Set<string>()), [view]);
+  const terms = useMemo(() => parseQuery(`${bin?.query ?? ""} ${query}`), [bin?.query, query]);
+  const shown = (view?.media ?? []).filter((m) => matches(m, terms, { used, linked }));
+
+  function saveBin() {
+    const s = useProject.getState().session;
+    const q = query.trim();
+    if (!s || !q) return;
+    const full = bin && bin.query ? `${bin.query} ${q}` : q;
+    try {
+      const id = s.addBin(full.slice(0, 60), full);
+      setQuery("");
+      setBinKey(id);
+      useProject.setState({ notice: "Saved the search as a smart bin" });
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  function deleteBin() {
+    const s = useProject.getState().session;
+    if (!s || !bin?.smart) return;
+    s.deleteBin(bin.key);
+    setBinKey("all");
+  }
+
+  function rate(id: string, rating: number) {
+    const s = useProject.getState().session;
+    const m = view?.media.find((x) => x.id === id);
+    if (!s || !m) return;
+    s.setMediaMeta(id, { rating, tags: m.tags ?? [], note: m.note ?? "" });
+  }
 
   async function onFiles(files: FileList | File[] | null, handles: (FileSystemFileHandle | null)[] = []) {
     if (!files || files.length === 0) return;
@@ -118,13 +155,61 @@ export function MediaPool() {
           onChange={(e) => void onFiles(e.target.files)}
         />
       </div>
-      {view && view.media.length > 3 ? (
-        <input className="pool__search" type="search" placeholder="Search media" aria-label="Search media" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {view && view.media.length > 0 ? (
+        <div className="pool__filter">
+          <select className="pool__bin" aria-label="Bin" value={bin?.key ?? "all"} onChange={(e) => setBinKey(e.target.value)}>
+            {bins.builtIn.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.name}
+              </option>
+            ))}
+            {bins.tags.length > 0 ? (
+              <optgroup label="Tags">
+                {bins.tags.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    #{b.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {bins.smart.length > 0 ? (
+              <optgroup label="Smart bins">
+                {bins.smart.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+          {bin?.smart ? (
+            <button type="button" className="btn pool__bin-delete" onClick={deleteBin} title={`Delete the smart bin “${bin.name}” (${bin.query}); the media stays`} aria-label="Delete smart bin">
+              ×
+            </button>
+          ) : null}
+          <input
+            className="pool__search"
+            type="search"
+            placeholder="Search: beach #interview rating>=4 unused"
+            aria-label="Search media"
+            title="Words all have to match: name, tag:x or #x, kind:video/audio/still, rating>=4, dur>10, unused, offline, note:x, -word to leave out"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveBin();
+            }}
+          />
+          {query.trim() ? (
+            <button type="button" className="btn" onClick={saveBin} title="Keep this search as a smart bin (Ctrl+Enter)">
+              Save bin
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {!view || view.media.length === 0 ? (
         <p className="pool__empty">Import clips or drop them here.</p>
       ) : shown.length === 0 ? (
-        <p className="pool__empty">Nothing matches “{query.trim()}”.</p>
+        <p className="pool__empty">Nothing {binKey !== "all" ? `in “${bin?.name}” ` : ""}matches{query.trim() ? ` “${query.trim()}”` : ""}.</p>
       ) : (
         <ul className="pool__list" aria-label="Media">
           {shown.map((m) => (
@@ -132,18 +217,28 @@ export function MediaPool() {
               <button
                 type="button"
                 className="pool__item"
-                title="Double-click or press Enter to add to the timeline"
+                title={`Double-click or press Enter to add to the timeline; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
                 aria-pressed={sourceMedia === m.id}
                 onClick={() => useSource.getState().show(m.id)}
                 onDoubleClick={() => append(m.id, m.hasVideo)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") append(m.id, m.hasVideo);
+                  if (/^[0-5]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    rate(m.id, Number(e.key));
+                  }
                 }}
               >
                 <span className="pool__thumb" aria-hidden="true">
                   {thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
                 </span>
                 <span className="pool__name">{m.name}</span>
+                {m.rating ? (
+                  <span className="pool__stars" aria-label={`${m.rating} star${m.rating === 1 ? "" : "s"}`}>
+                    {stars(m.rating)}
+                  </span>
+                ) : null}
                 {proxyLabel(proxies[m.fingerprint]) ? (
                   <span
                     className={`pool__badge pool__badge--${proxies[m.fingerprint]?.state}`}
