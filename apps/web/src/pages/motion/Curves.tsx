@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { IDENTITY_TRANSFORM, flicksToSeconds, type ClipView, type ProjectView, type Transform } from "@framewright/engine-wasm";
+import { IDENTITY_TRANSFORM, KEY_EASES, flicksToSeconds, type ClipView, type KeyEase, type ProjectView, type Transform } from "@framewright/engine-wasm";
+import { EASE_LABELS } from "../../player/easing";
+import "../../styles/easing.css";
 import { player, usePlayback } from "../../player/playback-store";
 import { sourceAt, timelineAt } from "../../player/keyframes";
 import { timecode } from "../../player/resolve";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import {
+  easedSegment,
   OPACITY_PROP,
   TRANSFORM_PROPS,
   VOLUME_PROP,
@@ -25,6 +28,7 @@ import {
 const FIELDS = Object.keys(IDENTITY_TRANSFORM) as (keyof Transform)[];
 const PAD = 14;
 const HIT = 8;
+const EASE_BAR = 36;
 
 interface Found {
   clip: ClipView;
@@ -158,13 +162,17 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
   const keys = clip && p ? keysOf(clip, p.id) : [];
   const fixed = clip && p ? valueAt(clip, p.id, clip.sourceIn) : 0;
   const [min, max] = p ? rangeFor(p, keys, fixed) : [0, 1];
+  // The easing bar sits above the graph once there is a pair of keys to ease between.
+  const graphH = keys.length > 1 ? Math.max(80, size.h - EASE_BAR) : size.h;
   const frame: Frame | null = clip
-    ? { width: size.w, height: size.h, pad: PAD, t0: flicksToSeconds(clip.start), t1: flicksToSeconds(clip.start + clip.duration), min, max }
+    ? { width: size.w, height: graphH, pad: PAD, t0: flicksToSeconds(clip.start), t1: flicksToSeconds(clip.start + clip.duration), min, max }
     : null;
   // Keys as drawn: timeline time and value, with the dragged one where the pointer has it.
   const shown = clip
     ? keys
-        .map((k) => (drag && k.at === drag.from ? { at: k.at, t: drag.t, value: drag.v } : { at: k.at, t: timelineAt(clip, k.at), value: k.value }))
+        .map((k) =>
+          drag && k.at === drag.from ? { at: k.at, t: drag.t, value: drag.v, ease: k.ease } : { at: k.at, t: timelineAt(clip, k.at), value: k.value, ease: k.ease },
+        )
         .sort((a, b) => a.t - b.t)
     : [];
 
@@ -173,11 +181,11 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
     if (!c) return;
     const dpr = window.devicePixelRatio || 1;
     c.width = Math.round(size.w * dpr);
-    c.height = Math.round(size.h * dpr);
+    c.height = Math.round(graphH * dpr);
     const g = c.getContext("2d");
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, size.w, size.h);
+    g.clearRect(0, 0, size.w, graphH);
     if (!frame || !p) return;
     g.font = "11px 'JetBrains Mono', monospace";
     // Grid: top, middle and bottom of the range, labelled.
@@ -189,9 +197,9 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
       g.lineTo(size.w - frame.pad, y);
       g.stroke();
       g.fillStyle = "rgba(230,232,235,0.45)";
-      g.fillText(p.show(v), frame.pad + 4, Math.min(size.h - 4, Math.max(12, y - 4)));
+      g.fillText(p.show(v), frame.pad + 4, Math.min(graphH - 4, Math.max(12, y - 4)));
     }
-    // The curve: straight lines between keys, held flat before the first and after the last.
+    // The curve: each key's easing to the next, held flat before the first and after the last.
     g.strokeStyle = "#5FB4D6";
     g.lineWidth = 2;
     g.setLineDash(shown.length ? [] : [6, 4]);
@@ -201,7 +209,11 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
       g.lineTo(size.w - frame.pad, yOf(frame, fixed));
     } else {
       g.moveTo(frame.pad, yOf(frame, shown[0]!.value));
-      for (const k of shown) g.lineTo(xOf(frame, k.t), yOf(frame, k.value));
+      g.lineTo(xOf(frame, shown[0]!.t), yOf(frame, shown[0]!.value));
+      const steps = Math.max(8, Math.round(size.w / 12));
+      for (let i = 1; i < shown.length; i++) {
+        for (const [t, v] of easedSegment(shown[i - 1]!, shown[i]!, steps, isTransformProp(p.id))) g.lineTo(xOf(frame, t), yOf(frame, v));
+      }
       g.lineTo(size.w - frame.pad, yOf(frame, shown[shown.length - 1]!.value));
     }
     g.stroke();
@@ -227,7 +239,7 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
       g.lineWidth = 1;
       g.beginPath();
       g.moveTo(x, 0);
-      g.lineTo(x, size.h);
+      g.lineTo(x, graphH);
       g.stroke();
     }
     if (drag) {
@@ -265,12 +277,46 @@ export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
     setPicked(at);
   };
 
+  const pickedKey = picked === null ? null : (keys.find((k) => k.at === picked) ?? null);
+  const kind = isTransformProp(p.id) ? "transform" : p.id;
+  const setEase = (ease: KeyEase, at?: number) => edit(() => session()?.setKeyEase(clip.id, kind as "transform" | "opacity" | "volume", ease, at));
+
   return (
     <div ref={wrap} className="curves">
+      {keys.length > 1 ? (
+        <div className="curves__ease" role="group" aria-label="Easing">
+          <label>
+            <span>Easing</span>
+            <select
+              aria-label="Keyframe easing"
+              disabled={!pickedKey}
+              title={pickedKey ? "How the value moves from this keyframe to the next" : "Click a keyframe to choose its easing"}
+              value={pickedKey?.ease ?? ""}
+              onChange={(e) => pickedKey && setEase(e.target.value as KeyEase, pickedKey.at)}
+            >
+              {pickedKey ? null : <option value="">Pick a keyframe</option>}
+              {KEY_EASES.map((e) => (
+                <option key={e} value={e}>
+                  {EASE_LABELS[e]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="curves__ease-all">
+            All keys:
+            {(["linear", "in-out", "back", "hold"] as const).map((e) => (
+              <button key={e} type="button" className="btn" onClick={() => setEase(e)} title={`Set every ${kind === "transform" ? "transform" : p.label.toLowerCase()} keyframe to ${EASE_LABELS[e].toLowerCase()}`}>
+                {EASE_LABELS[e]}
+              </button>
+            ))}
+          </span>
+          {kind === "transform" ? <span className="curves__ease-note">Applies to position, size, rotation and crop together.</span> : null}
+        </div>
+      ) : null}
       <canvas
         ref={canvas}
         className="curves__canvas"
-        style={{ width: size.w, height: size.h, cursor: drag ? "grabbing" : undefined }}
+        style={{ width: size.w, height: graphH, cursor: drag ? "grabbing" : undefined }}
         tabIndex={0}
         aria-label={`${p.label} curve`}
         onPointerDown={(e) => {

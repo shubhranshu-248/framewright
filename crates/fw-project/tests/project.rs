@@ -1319,14 +1319,17 @@ fn many_clips_level_keys_are_set_in_one_undo_step() {
         LevelKey {
             at: secs(2),
             value: -1200,
+            ease: Default::default(),
         },
         LevelKey {
             at: secs(1),
             value: 0,
+            ease: Default::default(),
         },
         LevelKey {
             at: secs(2),
             value: -1200,
+            ease: Default::default(),
         },
     ];
     p.set_level_keys(
@@ -1349,7 +1352,8 @@ fn many_clips_level_keys_are_set_in_one_undo_step() {
                 a.clone(),
                 vec![LevelKey {
                     at: secs(1),
-                    value: -99999
+                    value: -99999,
+                    ease: Default::default(),
                 }]
             )],
             "x"

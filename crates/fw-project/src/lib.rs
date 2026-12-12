@@ -16,12 +16,12 @@ mod store;
 
 pub use model::{
     BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects,
-    ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportClip, ImportTrack,
-    LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView,
-    MaskKey, MediaInfo, MediaMeta, MixBus, NOTE_CHARS_MAX, OPACITY_FULL, ProjectSettings,
-    ProjectView, RATING_MAX, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TAG_CHARS_MAX, TAGS_MAX,
-    TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
-    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EASES, EQ_RANGE_MB, Ease, Grade, ImportClip,
+    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
+    MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, NOTE_CHARS_MAX, OPACITY_FULL,
+    ProjectSettings, ProjectView, RATING_MAX, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
+    TAG_CHARS_MAX, TAGS_MAX, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView,
+    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 pub use store::{Project, ProjectError, SCHEMA_VERSION};
 

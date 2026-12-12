@@ -348,6 +348,23 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]?.clips[0]?.blend).toBe("normal");
   });
 
+  it("eases keyframes and keeps the easing through key lists", () => {
+    const { s, clip } = withClip();
+    s.setLevelKey(clip, "opacity", 0, 0);
+    s.setLevelKey(clip, "opacity", 2 * S, 1000);
+    s.setKeyEase(clip, "opacity", "in-out", 0);
+    const keys = () => s.view().tracks[0]!.clips[0]!.opacityKeys!;
+    expect(keys().map((k) => k.ease)).toEqual(["in-out", undefined]);
+    s.setLevelKeys("opacity", [{ clip, keys: keys().map((k) => ({ ...k, at: k.at + S })) }], "Shift keys");
+    expect(keys()[0]).toMatchObject({ at: S, ease: "in-out" });
+    s.setTransformKey(clip, S, { x: 10, y: 0, scale: 1000, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 });
+    s.setKeyEase(clip, "transform", "bounce");
+    expect(s.view().tracks[0]!.clips[0]!.transformKeys![0]!.ease).toBe("bounce");
+    expect(s.undo()).toBe("Easing");
+    expect(() => s.setKeyEase(clip, "volume", "in", 0)).toThrow(EditError);
+    expect(() => s.setKeyEase(clip, "opacity", "wobble" as never, S)).toThrow(/easing/);
+  });
+
   it("refuses edits after close", () => {
     const s = ProjectSession.create(factory);
     s.close();
