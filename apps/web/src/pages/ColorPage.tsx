@@ -17,6 +17,7 @@ import { QualifierControls } from "../color/QualifierControls";
 import "../styles/qualifier.css";
 import { LutControls } from "../color/LutControls";
 import { ColorWheels } from "../color/ColorWheels";
+import { Gallery } from "../color/Gallery";
 
 interface Control {
   key: keyof Grade;
@@ -93,7 +94,7 @@ export default function ColorPage() {
           <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>
         )}
       </Panel>
-      <ClipStrip current={clip?.id ?? null} />
+      <ClipStrip current={clip} />
       <Scopes player={live} />
     </>
   );
@@ -213,13 +214,27 @@ function CopyGrade({ grade }: { grade: Grade }) {
 }
 
 /** Every gradable clip in order; click one to move the playhead onto it. */
-function ClipStrip({ current }: { current: string | null }) {
+function ClipStrip({ current: currentClip }: { current: ClipView | null }) {
   const view = useProjectView();
   const thumbs = useMediaCache((s) => s.thumbs);
   const clips = useMemo(() => gradableClips(view), [view]);
+  const current = currentClip?.id ?? null;
+  const [tab, setTab] = useState<"clips" | "gallery">("clips");
+  const extra = (
+    <span className="seg" role="group" aria-label="Show">
+      <button type="button" className="seg__btn" aria-pressed={tab === "clips"} onClick={() => setTab("clips")}>
+        Clips {clips.length}
+      </button>
+      <button type="button" className="seg__btn" aria-pressed={tab === "gallery"} onClick={() => setTab("gallery")}>
+        Gallery
+      </button>
+    </span>
+  );
   return (
-    <Panel className="area-clips" title="Clips" extra={<span>{clips.length}</span>}>
-      {clips.length === 0 ? (
+    <Panel className="area-clips" title={tab === "clips" ? "Clips" : "Stills"} extra={extra}>
+      {tab === "gallery" ? (
+        <Gallery clip={currentClip} all={clips.map((c) => c.clip)} />
+      ) : clips.length === 0 ? (
         <p className="pool__empty">Put video on the timeline in the Edit page to grade it here.</p>
       ) : (
         <ol className="clipstrip">

@@ -12,6 +12,7 @@ import type {
   ClipView,
   Flicks,
   Grade,
+  Look,
   ProjectCore,
   ProjectFactory,
   ProjectSettings,
@@ -267,6 +268,11 @@ export class ProjectSession {
     this.edit(() =>
       this.core.applyLook(clip, JSON.stringify(look.grade), JSON.stringify(look.curves), Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow, fx.grain]), label),
     );
+  }
+
+  /** A still's whole look onto every clip in `clips`, as one undo step named `label`. */
+  applyLookTo(clips: string[], look: Look, label: string): void {
+    this.edit(() => this.core.applyLookTo(JSON.stringify(clips), JSON.stringify(look), label));
   }
 
   /** Set a clip's chroma key; null takes it off. */
