@@ -3,6 +3,7 @@ import { VoiceoverPanel } from "./mix/Voiceover";
 import type { ProjectView, TrackView } from "@framewright/engine-wasm";
 import { Panel } from "./Panel";
 import { Ducking } from "./mix/Ducking";
+import { LoudnessPanel } from "./mix/LoudnessPanel";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
 import { EQ_BANDS, dbToGain, type StereoPeak } from "../player/audio";
@@ -94,6 +95,12 @@ export default function AudioPage() {
         )}
         {view && tracks.length > 1 ? <Ducking view={view} tracks={tracks} /> : null}
         {view ? <VoiceoverPanel /> : null}
+        {tracks.length ? (
+          <>
+            <h3 className="deliver__sub">Loudness</h3>
+            <LoudnessPanel />
+          </>
+        ) : null}
       </Panel>
       <ProgramViewer page="audio" onPlayer={onPlayer} />
     </>

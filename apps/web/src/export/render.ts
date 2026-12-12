@@ -507,6 +507,21 @@ function sliceAudio(buf: AudioBuffer, from: number, to: number): AudioBuffer {
   return out;
 }
 
+/** The whole timeline's sound mixed as the export would (for measuring loudness). */
+export async function renderMix(view: ProjectView, source: ExportSource, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  const clips = audioClipsFrom(view, 0);
+  if (clips.length === 0) return null;
+  const end = Math.max(...clips.map((c) => c.startSecs + c.durationSecs));
+  const { open, opened } = opener(view, source);
+  try {
+    return await mixAudio(view, clips, end, open, () => {
+      if (signal?.aborted) throw new ExportCancelledError("cancelled");
+    });
+  } finally {
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
 /** Mix every clip's sound into one stereo buffer at the project rate. */
 async function mixAudio(
   view: ProjectView,
