@@ -1,4 +1,4 @@
-import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
+import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { realSecs } from "./reverse";
@@ -224,6 +224,20 @@ export function moveTransform(t: Transform | undefined, m: MoveStep): Transform 
   };
 }
 
+/** A clip's picture effects at timeline time `t` (keyed ones from their keys); undefined when all are off. */
+export function effectsAt(c: ClipView, t: number): ClipEffects | undefined {
+  let fx = c.effects;
+  if (c.effectKeys) {
+    const at = keySecs(c, t);
+    fx = { ...(fx ?? NO_EFFECTS) };
+    for (const l of EFFECT_LEVELS) {
+      const keys = c.effectKeys[l];
+      if (keys?.length) fx[l] = Math.round(levelAt(keys, at)!);
+    }
+  }
+  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain) ? fx : undefined;
+}
+
 /** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */
 export function opacityAt(c: ClipView, t: number): number {
   const keys = c.opacityKeys;
@@ -300,7 +314,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),
     ...(c.adjustment ? { adjust: true, transform: undefined } : {}),
-    effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette || c.effects.glow || c.effects.grain) ? c.effects : undefined,
+    effects: effectsAt(c, t),
   };
 }
 

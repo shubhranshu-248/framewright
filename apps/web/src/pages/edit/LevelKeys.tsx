@@ -1,6 +1,6 @@
 import type { ClipView, Level } from "@framewright/engine-wasm";
 import { usePlayback } from "../../player/playback-store";
-import { levelAt, sourceAt } from "../../player/keyframes";
+import { fixedLevel, levelAt, levelKeysOf, sourceAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
 
 const SECOND = 705_600_000;
@@ -33,9 +33,8 @@ export function useLevelKeys(
       keyHere: false,
       value: 0,
     };
-  const keys = (level === "opacity" ? clip.opacityKeys : clip.volumeKeys) ?? [];
-  const fixed =
-    level === "opacity" ? (clip.opacity ?? 1000) : (clip.volumeMb ?? 0);
+  const keys = levelKeysOf(clip, level);
+  const fixed = fixedLevel(clip, level);
   const fps = view ? view.fpsNum / view.fpsDen : 30;
   const inside =
     t >= clip.start / SECOND && t < (clip.start + clip.duration) / SECOND;
@@ -94,7 +93,7 @@ export function LevelKeyButtons({
   onEdit: (fn: () => void) => void;
 }) {
   const session = () => useProject.getState().session;
-  const name = level === "opacity" ? "opacity" : "volume";
+  const name: string = level;
   return (
     <span className="level-keys">
       <button
