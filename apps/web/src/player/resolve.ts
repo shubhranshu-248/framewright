@@ -2,6 +2,7 @@ import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type Chroma
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { spectrumAt } from "./spectrum";
+import { fillTokens, hasTokens } from "./title-tokens";
 import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
 import { trackedMask } from "./mask-path";
@@ -286,6 +287,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
   let transform = c.transformKeys?.length ? transformAt(c.transformKeys, c.freeze ? keySecs(c, t) : sourceSecs) : c.transform;
   let title = c.title ?? null;
+  if (title && hasTokens(title.text)) title = { ...title, text: fillTokens(title.text, view, startSecs, endSecs, t) };
   if (title && title.animation && title.animation !== "none") {
     const len = flicksToSeconds(c.duration);
     const a = animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len);
