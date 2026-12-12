@@ -1212,6 +1212,24 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Magnetic move: close the clip's old place, insert it at `at` on
+    /// `track` (snapped out of any clip it lands in). Returns where it landed.
+    #[wasm_bindgen(js_name = magneticMove)]
+    pub fn magnetic_move(&mut self, clip: &str, track: &str, at: f64) -> Result<f64, JsError> {
+        self.inner
+            .magnetic_move(clip, track, flicks(at, "at")?)
+            .map(|f| f.raw() as f64)
+            .map_err(err)
+    }
+
+    /// Delete clips (JSON list of ids) and close every gap they leave.
+    #[wasm_bindgen(js_name = rippleDeleteClips)]
+    pub fn ripple_delete_clips(&mut self, ids: &str) -> Result<(), JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(ids).map_err(|e| JsError::new(&format!("bad id list: {e}")))?;
+        self.inner.ripple_delete_clips(&ids).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = rippleDelete)]
     pub fn ripple_delete(&mut self, clip: &str) -> Result<(), JsError> {
         self.inner.ripple_delete(clip).map_err(err)

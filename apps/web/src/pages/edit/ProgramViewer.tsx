@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useMagnetic } from "../../state/magnetic";
+import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
 import { Player } from "../../player/player";
@@ -158,5 +160,20 @@ function SafeGuides({ box }: { box: { left: number; top: number; width: number; 
 export function TimelineTimecode() {
   const view = useProjectView();
   const t = usePlayback((s) => s.t);
-  return <span className="timecode">{timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1)}</span>;
+  const magnetic = useMagnetic((s) => s.on);
+  return (
+    <>
+      <span className="timecode">{timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1)}</span>
+      <button
+        type="button"
+        className="tl__switch tl__magnet"
+        aria-pressed={magnetic}
+        aria-label="Magnetic timeline"
+        title={magnetic ? "Magnetic: dragged clips insert, Delete closes the gap, edges ripple (N to turn off; Alt for the other way)" : "Free: clips move anywhere and leave gaps (N for magnetic)"}
+        onClick={() => useMagnetic.getState().set(!magnetic)}
+      >
+        Magnetic
+      </button>
+    </>
+  );
 }
