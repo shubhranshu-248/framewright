@@ -101,7 +101,8 @@ export function Inspector() {
 
   return (
     <div className="inspector">
-      <p className="inspector__name">{title ? "Title" : (media?.name ?? "Clip")}</p>
+      <p className="inspector__name">{title ? "Title" : clip.adjustment ? "Adjustment layer" : (media?.name ?? "Clip")}</p>
+      {clip.adjustment ? <p className="inspector__hint">Grade it on the Color page; its look, effects and mask apply to every track below while it plays.</p> : null}
       {count > 1 ? (
         <>
           <p className="inspector__hint">{count} clips selected. These settings are for the last one you picked; Delete, Ctrl+C and dragging act on all of them.</p>
@@ -136,14 +137,14 @@ export function Inspector() {
               ))}
             </select>
           </label>
-          <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />
+          {clip.adjustment ? null : <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />}
         </>
       ) : null}
       {clip.freeze ? (
         <p className="inspector__hint">
           {media?.still ? "Picture" : "Freeze frame"}: holds one picture, without sound. Trim its end to hold it longer or shorter.
         </p>
-      ) : title ? null : (
+      ) : title || clip.adjustment ? null : (
         <>
           <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
           <div className="inspector__row">
@@ -167,7 +168,7 @@ export function Inspector() {
           </div>
         </>
       )}
-      {isVideo && !title && !clip.freeze ? (
+      {isVideo && !title && !clip.adjustment && !clip.freeze ? (
         <div className="inspector__row">
           <span />
           <button type="button" className="btn" title="Hold the picture at the playhead for 2 seconds (Shift+F)" onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.freezeAtPlayhead())}>

@@ -70,6 +70,8 @@ export interface LayerHit extends VideoHit {
   solid?: string;
   /** Fingerprint of a still picture, drawn rather than decoded. */
   picture?: string;
+  /** An adjustment layer: its look applies to the layers below. */
+  adjust?: boolean;
   grade: Grade | undefined;
   transform: Transform | undefined;
   /** A LUT after the grade: its id and how much of it (0..1). */
@@ -294,6 +296,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     curves: c.curves && (c.curves.master.length || c.curves.red.length || c.curves.green.length || c.curves.blue.length) ? c.curves : undefined,
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),
+    ...(c.adjustment ? { adjust: true, transform: undefined } : {}),
     effects: c.effects && (c.effects.blur || c.effects.sharpen || c.effects.vignette) ? c.effects : undefined,
   };
 }

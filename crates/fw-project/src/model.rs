@@ -193,6 +193,9 @@ pub struct ClipView {
     pub volume_keys: Vec<LevelKey>,
     /// Set for title clips (text drawn by the app, no media file).
     pub title: Option<TitleStyle>,
+    /// An adjustment layer: no picture of its own; its grade, look and
+    /// effects apply to everything on the tracks below it while it plays.
+    pub adjustment: bool,
 }
 
 /// A text title. Position is the text's centre in thousandths of the frame
@@ -708,6 +711,12 @@ pub const SPEED_NORMAL: u32 = 1000;
 pub const MAX_RAMP_STEPS: usize = 24;
 
 impl ClipView {
+    /// A clip the app draws itself (a title or an adjustment layer): no
+    /// media file, so it can be any length and has no source to slip.
+    pub fn generated(&self) -> bool {
+        self.title.is_some() || self.adjustment
+    }
+
     pub fn end(&self) -> Flicks {
         self.start + self.duration
     }

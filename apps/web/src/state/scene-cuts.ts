@@ -131,7 +131,7 @@ function selectedVideoClip(view: ProjectView): ClipView | null {
   for (const t of view.tracks) {
     if (t.kind !== "video") continue;
     const c = t.clips.find((x) => x.id === id);
-    if (c && !c.title && !c.freeze) return c;
+    if (c && !c.title && !c.adjustment && !c.freeze) return c;
   }
   return null;
 }

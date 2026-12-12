@@ -664,6 +664,41 @@ impl Project {
         Ok(id)
     }
 
+    /// Add an adjustment layer: an empty clip on a video track whose grade,
+    /// look and effects apply to the picture of every track below it.
+    pub fn insert_adjustment(
+        &mut self,
+        track: &str,
+        start: Flicks,
+        duration: Flicks,
+    ) -> Result<String> {
+        let view = self.view();
+        let t = view
+            .track(track)
+            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
+        if t.kind != TrackKind::Video {
+            return Err(ProjectError::TitleNeedsVideoTrack);
+        }
+        if duration <= Flicks::ZERO {
+            return Err(ProjectError::EmptyClip);
+        }
+        check_free(t, None, start, duration)?;
+        let id = self.new_id("c");
+        let c = self
+            .doc
+            .get_map("clips")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        c.insert("track", track).map_err(corrupt)?;
+        c.insert("media", "").map_err(corrupt)?;
+        c.insert("start", start.raw()).map_err(corrupt)?;
+        c.insert("source_in", 0i64).map_err(corrupt)?;
+        c.insert("duration", duration.raw()).map_err(corrupt)?;
+        c.insert("adjust", true).map_err(corrupt)?;
+        self.commit("Add adjustment layer");
+        Ok(id)
+    }
+
     /// Change a title's text and look.
     pub fn set_title(&mut self, clip: &str, style: &TitleStyle) -> Result<()> {
         let view = self.view();
@@ -753,7 +788,7 @@ impl Project {
         let to = view
             .track(track)
             .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
-        if c.title.is_some() {
+        if c.generated() {
             if to.kind != TrackKind::Video {
                 return Err(ProjectError::TitleNeedsVideoTrack);
             }
@@ -786,7 +821,7 @@ impl Project {
             TrimEdge::Tail => (c.start, c.source_in, c.duration + delta),
         };
         // Titles have no source, so they can be any length.
-        let source_in = if c.title.is_some() {
+        let source_in = if c.generated() {
             if duration <= Flicks::ZERO {
                 return Err(ProjectError::EmptyClip);
             }
@@ -885,7 +920,7 @@ impl Project {
         let (_, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        if c.title.is_some() {
+        if c.generated() {
             return Err(ProjectError::CannotSlip);
         }
         let shift = if c.freeze {
@@ -970,7 +1005,7 @@ impl Project {
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         let info = view.media(&c.media);
         if t.kind != TrackKind::Video
-            || c.title.is_some()
+            || c.generated()
             || c.freeze
             || c.silent
             || !info.is_some_and(|m| m.has_audio)
@@ -1049,7 +1084,7 @@ impl Project {
         source_in: Flicks,
         duration: Flicks,
     ) -> Result<Flicks> {
-        if c.title.is_some() {
+        if c.generated() {
             if duration <= Flicks::ZERO {
                 return Err(ProjectError::EmptyClip);
             }
@@ -1180,7 +1215,7 @@ impl Project {
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         let info = view.media(&c.media);
-        let Some(info) = info.filter(|m| c.title.is_none() && !c.freeze && !m.still) else {
+        let Some(info) = info.filter(|m| !c.generated() && !c.freeze && !m.still) else {
             return Err(ProjectError::CannotReverse);
         };
         if c.reversed == reversed {
@@ -1235,7 +1270,7 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        if !(SPEED_MIN..=SPEED_MAX).contains(&speed) || c.title.is_some() || c.freeze {
+        if !(SPEED_MIN..=SPEED_MAX).contains(&speed) || c.generated() || c.freeze {
             return Err(ProjectError::InvalidSpeed);
         }
         let span = c.source_span(c.duration);
@@ -1276,7 +1311,7 @@ impl Project {
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
         if !(2..=MAX_RAMP_STEPS).contains(&speeds.len())
             || speeds.iter().any(|s| !(SPEED_MIN..=SPEED_MAX).contains(s))
-            || c.title.is_some()
+            || c.generated()
             || c.freeze
         {
             return Err(ProjectError::InvalidSpeed);
@@ -1592,7 +1627,7 @@ impl Project {
             let to = view
                 .track(track)
                 .ok_or_else(|| ProjectError::UnknownTrack(track.clone()))?;
-            if c.title.is_some() {
+            if c.generated() {
                 if to.kind != TrackKind::Video {
                     return Err(ProjectError::TitleNeedsVideoTrack);
                 }
@@ -1656,7 +1691,7 @@ impl Project {
                 .track(track)
                 .ok_or_else(|| ProjectError::UnknownTrack(track.clone()))?;
             self.clip_map(clip)?;
-            if c.title.is_some() {
+            if c.generated() {
                 if to.kind != TrackKind::Video {
                     return Err(ProjectError::TitleNeedsVideoTrack);
                 }
@@ -1842,11 +1877,7 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        if c.title.is_some()
-            || c.freeze
-            || t.kind != TrackKind::Video
-            || at < c.start
-            || at >= c.end()
+        if c.generated() || c.freeze || t.kind != TrackKind::Video || at < c.start || at >= c.end()
         {
             return Err(ProjectError::CannotFreeze);
         }
@@ -1997,6 +2028,10 @@ impl Project {
         }
         if let Some(title) = &c.title {
             write_title(&m, title)?;
+            m.insert("source_in", 0i64).map_err(corrupt)?;
+        }
+        if c.adjustment {
+            m.insert("adjust", true).map_err(corrupt)?;
             m.insert("source_in", 0i64).map_err(corrupt)?;
         }
         self.clip_map(clip)?
@@ -2327,6 +2362,7 @@ impl Project {
                         vignette: read_amount(&c, "fx_vig"),
                     },
                     title: read_title(&c),
+                    adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
                 }));
         }
 
@@ -2646,7 +2682,7 @@ fn read_transform(c: &HashMap<String, LoroValue>) -> Transform {
 
 /// Title fields, present only on clips without media.
 fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
-    if !get_str(c, "media").is_empty() {
+    if !get_str(c, "media").is_empty() || matches!(c.get("adjust"), Some(LoroValue::Bool(true))) {
         return None;
     }
     let d = TitleStyle::default();

@@ -170,7 +170,7 @@ export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn:
 /** Fill the frame and follow the action (wide shots in vertical projects, and the other way round). */
 function ReframeButton({ clip }: { clip: ClipView }) {
   const { busy, progress } = useReframe();
-  if (clip.title || clip.freeze) return null;
+  if (clip.title || clip.adjustment || clip.freeze) return null;
   return (
     <button
       type="button"

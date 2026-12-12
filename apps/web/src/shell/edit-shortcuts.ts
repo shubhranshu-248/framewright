@@ -93,7 +93,7 @@ export function freezeAtPlayhead(): boolean {
   const selected = useSelection.getState().clip;
   const under = view.tracks
     .filter((t) => t.kind === "video")
-    .flatMap((t) => t.clips.filter((c) => !c.title && !c.freeze && c.start <= at && at < c.start + c.duration));
+    .flatMap((t) => t.clips.filter((c) => !c.title && !c.adjustment && !c.freeze && c.start <= at && at < c.start + c.duration));
   const c = under.find((u) => u.id === selected) ?? under[0];
   if (!c) {
     useProject.setState({ notice: "No video clip under the playhead to freeze" });

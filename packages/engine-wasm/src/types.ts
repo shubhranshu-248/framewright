@@ -247,6 +247,8 @@ export interface ClipView {
   volumeKeys?: LevelKey[];
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
+  /** An adjustment layer: no picture; its look applies to the tracks below. */
+  adjustment?: boolean;
 }
 
 export interface TrackView {
@@ -375,6 +377,7 @@ export interface ProjectCore {
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
+  insertAdjustment(track: string, start: number, duration: number): string;
   speedRamp(clip: string, speeds: Uint32Array): string[];
   splitClipAt(clip: string, times: Float64Array): string[];
   cutRanges(clip: string, ranges: Float64Array): number;

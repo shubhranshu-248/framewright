@@ -16,7 +16,7 @@ const mediaLen = (v: ProjectView, c: ClipView) => {
  * shows later media. Titles cannot slip; a freeze frame can pick any frame.
  */
 export function slipRange(v: ProjectView, c: ClipView): [number, number] {
-  if (c.title) return [0, 0];
+  if (c.title || c.adjustment) return [0, 0];
   const sIn = flicksToSeconds(c.sourceIn);
   const len = mediaLen(v, c);
   if (c.freeze) return [-sIn, Math.max(0, len - sIn - 1e-3)];
@@ -54,7 +54,7 @@ export function slideRange(v: ProjectView, t: TrackView, c: ClipView, frame: num
   if (prev) {
     const pDur = flicksToSeconds(prev.duration);
     lo = Math.max(lo, frame - pDur);
-    if (!prev.title && !prev.freeze) {
+    if (!prev.title && !prev.adjustment && !prev.freeze) {
       const room = mediaLen(v, prev) - flicksToSeconds(prev.sourceIn) - pDur * speedOf(prev);
       hi = Math.min(hi, room / speedOf(prev));
     }
@@ -62,7 +62,7 @@ export function slideRange(v: ProjectView, t: TrackView, c: ClipView, frame: num
   if (next) {
     const nDur = flicksToSeconds(next.duration);
     hi = Math.min(hi, nDur - frame);
-    if (!next.title && !next.freeze) lo = Math.max(lo, -flicksToSeconds(next.sourceIn) / speedOf(next));
+    if (!next.title && !next.adjustment && !next.freeze) lo = Math.max(lo, -flicksToSeconds(next.sourceIn) / speedOf(next));
   }
   return [Math.min(0, lo), Math.max(0, hi)];
 }

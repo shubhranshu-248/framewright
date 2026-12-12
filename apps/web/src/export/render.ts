@@ -154,7 +154,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
   try {
     const layers: Layer[] = [];
     for (const hit of videoLayersAt(view, t)) {
-      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight };
+      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight };
       if (isDrawn(hit)) {
         if (hit.picture) await loadPicture(hit.picture);
         const image = drawnImage(hit, width, height);
@@ -270,11 +270,11 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
         if (isDrawn(hit)) {
           if (hit.picture) await loadPicture(hit.picture);
           const image = drawnImage(hit, width, height);
-          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       }
       compositor.render(layers);
       await video.add(i / fps, 1 / fps);
@@ -354,7 +354,7 @@ async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, s
       }
       const layers: Layer[] = [];
       for (const hit of hits) {
-        const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier };
+        const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier };
         if (isDrawn(hit)) {
           if (hit.picture) await loadPicture(hit.picture);
           const image = drawnImage(hit, width, height);

@@ -68,18 +68,25 @@ export function renderSolid(color: string, width: number, height: number): HTMLC
 }
 
 /** Layers the app draws itself (titles, solid colours) rather than decodes. */
-type Drawable = { title: TitleStyle | null; solid?: string | undefined; picture?: string | undefined };
+type Drawable = { title: TitleStyle | null; solid?: string | undefined; picture?: string | undefined; adjust?: boolean | undefined };
+
+let adjustPlaceholder: HTMLCanvasElement | null = null;
 
 /** The layer's picture for titles, colours and stills; null while a still is still loading. */
 export function drawnImage(hit: Drawable, width: number, height: number): HTMLCanvasElement | null {
   if (hit.title) return renderTitle(hit.title, width, height);
   if (hit.solid) return renderSolid(hit.solid, width, height);
   if (hit.picture) return pictureImage(hit.picture, width, height);
+  // Adjustment layers have no picture; the compositor reads the layers below.
+  if (hit.adjust) {
+    adjustPlaceholder ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+    return adjustPlaceholder;
+  }
   return null;
 }
 
 export function isDrawn(hit: Drawable): boolean {
-  return !!hit.title || !!hit.solid || !!hit.picture;
+  return !!hit.title || !!hit.solid || !!hit.picture || !!hit.adjust;
 }
 
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
