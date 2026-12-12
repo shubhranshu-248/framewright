@@ -1,0 +1,5 @@
+/* Deliver: "Also make" versions of other shapes */
+.deliver__versions { align-items: start; }
+.deliver__checks { display: grid; gap: 4px; }
+.deliver__checks label { display: flex; align-items: center; gap: 6px; }
+.deliver__row input[type="checkbox"] { width: auto; height: auto; justify-self: start; accent-color: var(--fw-accent); }

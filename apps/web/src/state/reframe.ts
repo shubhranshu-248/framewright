@@ -170,6 +170,48 @@ async function focusPoints(media: MediaView, from: number, to: number, axis: "x"
   }
 }
 
+/** Width / height of a piece of media's picture (16/9 when it cannot be read). */
+export async function mediaAspect(media: MediaView): Promise<number> {
+  const src = await playbackSource(media.fingerprint);
+  if (!src) throw new Error(`${media.name} is offline`);
+  if (media.still) {
+    const bmp = await createImageBitmap(src.blob);
+    const a = bmp.width / bmp.height;
+    bmp.close();
+    return a;
+  }
+  const { ALL_FORMATS, BlobSource, Input } = await import("mediabunny");
+  const probe = new Input({ source: new BlobSource(src.blob), formats: ALL_FORMATS });
+  try {
+    const track = await probe.getPrimaryVideoTrack();
+    return track ? track.displayWidth / track.displayHeight : 16 / 9;
+  } finally {
+    probe.dispose();
+  }
+}
+
+/**
+ * Transform keyframes that fill a frame of `frameAspect` with the clip and
+ * follow the action, or null when the picture already fills it.
+ */
+export async function reframeKeys(clip: ClipView, media: MediaView, frameAspect: number, onProgress: (f: number) => void, aspect?: number): Promise<TransformKey[] | null> {
+  const fit = fillFit(aspect ?? (await mediaAspect(media)), frameAspect);
+  if (!fit) return null;
+  const speed = (clip.speed ?? 1000) / 1000;
+  const total = flicksToSeconds(media.duration);
+  const vFrom = flicksToSeconds(clip.sourceIn);
+  const vTo = vFrom + flicksToSeconds(clip.duration) * speed;
+  const [from, to] = clip.reversed ? [total - vTo, total - vFrom] : [vFrom, vTo];
+  const points = await focusPoints(media, from, to, fit.axis, onProgress);
+  if (!points.length) throw new Error("no frames could be read");
+  // Hold still while the subject stays within an eighth of the visible window of the middle.
+  const path = cameraPath(points.map((p) => p.f), (0.125 * 1000) / fit.scale);
+  const raw = points.map((p, i) => ({ t: clip.reversed ? total - p.t : p.t, v: offsetFor(path[i]!, fit) })).sort((a, b) => a.t - b.t);
+  const pts = simplify(raw);
+  const base: Transform = { ...IDENTITY_TRANSFORM, ...clip.transform, x: 0, y: 0, scale: fit.scale };
+  return pts.map((p) => ({ at: secondsToFlicks(p.t), transform: { ...base, [fit.axis]: p.v } }));
+}
+
 /** Fill the frame with the clip and follow the action, as transform keyframes (one undo step). */
 export async function reframeClip(clip: ClipView): Promise<number> {
   const session = useProject.getState().session;
@@ -183,31 +225,11 @@ export async function reframeClip(clip: ClipView): Promise<number> {
   useReframe.setState({ busy: true, progress: 0 });
   useProject.setState({ notice: "Looking for the action…" });
   try {
-    const src = await playbackSource(media.fingerprint);
-    if (!src) throw new Error("the file is offline");
-    const { ALL_FORMATS, BlobSource, Input } = await import("mediabunny");
-    const probe = new Input({ source: new BlobSource(src.blob), formats: ALL_FORMATS });
-    const track = await probe.getPrimaryVideoTrack();
-    const mediaAspect = track ? track.displayWidth / track.displayHeight : 16 / 9;
-    probe.dispose();
-    const fit = fillFit(mediaAspect, view.width / view.height);
-    if (!fit) {
+    const keys = await reframeKeys(clip, media, view.width / view.height, (p) => useReframe.setState({ progress: p }));
+    if (!keys) {
       useProject.setState({ notice: "This clip already fills the frame" });
       return 0;
     }
-    const speed = (clip.speed ?? 1000) / 1000;
-    const total = flicksToSeconds(media.duration);
-    const vFrom = flicksToSeconds(clip.sourceIn);
-    const vTo = vFrom + flicksToSeconds(clip.duration) * speed;
-    const [from, to] = clip.reversed ? [total - vTo, total - vFrom] : [vFrom, vTo];
-    const points = await focusPoints(media, from, to, fit.axis, (p) => useReframe.setState({ progress: p }));
-    if (!points.length) throw new Error("no frames could be read");
-    // Hold still while the subject stays within an eighth of the visible window of the middle.
-    const path = cameraPath(points.map((p) => p.f), (0.125 * 1000) / fit.scale);
-    const raw = points.map((p, i) => ({ t: clip.reversed ? total - p.t : p.t, v: offsetFor(path[i]!, fit) })).sort((a, b) => a.t - b.t);
-    const pts = simplify(raw);
-    const base: Transform = { ...IDENTITY_TRANSFORM, ...clip.transform, x: 0, y: 0, scale: fit.scale };
-    const keys: TransformKey[] = pts.map((p) => ({ at: secondsToFlicks(p.t), transform: { ...base, [fit.axis]: p.v } }));
     session.setTransformKeys(clip.id, keys, "Smart reframe");
     useProject.setState({ notice: `Reframed with ${keys.length} keyframe${keys.length === 1 ? "" : "s"}` });
     return keys.length;
