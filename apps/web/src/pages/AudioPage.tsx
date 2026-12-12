@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { VoiceoverPanel } from "./mix/Voiceover";
 import type { ProjectView, TrackView } from "@framewright/engine-wasm";
 import { Panel } from "./Panel";
 import { Ducking } from "./mix/Ducking";
@@ -92,6 +93,7 @@ export default function AudioPage() {
           </div>
         )}
         {view && tracks.length > 1 ? <Ducking view={view} tracks={tracks} /> : null}
+        {view ? <VoiceoverPanel /> : null}
       </Panel>
       <ProgramViewer page="audio" onPlayer={onPlayer} />
     </>
