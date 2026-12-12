@@ -1710,3 +1710,23 @@ fn split_at_many_times_is_one_undo_step() {
         Err(ProjectError::SplitOutside)
     );
 }
+
+#[test]
+fn beats_are_kept_sorted_saved_and_undone() {
+    let (mut p, _m, _t) = setup();
+    assert!(p.view().beats.is_empty());
+    p.set_beats(&[secs(2), secs(1), secs(1), Flicks(-5)])
+        .unwrap();
+    assert_eq!(p.view().beats, vec![secs(1), secs(2)]);
+    let reopened = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.view(), p.view());
+    p.set_beats(&[]).unwrap();
+    assert!(p.view().beats.is_empty());
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Clear beats"));
+    assert_eq!(p.view().beats.len(), 2);
+    let many: Vec<Flicks> = (0..20_000).map(|i| Flicks(i64::from(i) * 1000)).collect();
+    assert!(matches!(
+        p.set_beats(&many),
+        Err(ProjectError::TooManyBeats(_))
+    ));
+}

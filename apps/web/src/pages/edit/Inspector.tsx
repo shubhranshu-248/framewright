@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type DissolveKind, type TitleAnimation, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
+import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { MarkerList } from "./Markers";
 import { TransformEditor } from "./TransformEditor";
@@ -197,6 +198,7 @@ export function Inspector() {
           </button>
         </div>
       ) : null}
+      {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
       {isVideo && clip.silent && media?.hasAudio ? (
         <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
       ) : null}
@@ -498,6 +500,26 @@ function SceneCutsButton() {
       >
         {busy ? `Finding cuts… ${Math.round(progress * 100)}%` : "Split at scene cuts"}
       </button>
+    </div>
+  );
+}
+
+/** Find the beat of the selected clip's music, or clear the beats. */
+function BeatButtons() {
+  const { busy } = useBeats();
+  const view = useProjectView();
+  const any = (view?.beats ?? []).length > 0;
+  return (
+    <div className="inspector__row">
+      <span>Beats</span>
+      <button type="button" className="btn" disabled={busy} title="Find the beat of this clip's music and mark it on the ruler; clip edges then snap to it (B)" onClick={() => void markBeatsOfSelected()}>
+        {busy ? "Listening…" : "Mark beats"}
+      </button>
+      {any ? (
+        <button type="button" className="btn" title="Remove every beat from the ruler" onClick={clearBeats}>
+          Clear
+        </button>
+      ) : null}
     </div>
   );
 }

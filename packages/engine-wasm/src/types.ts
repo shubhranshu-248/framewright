@@ -284,6 +284,8 @@ export interface ProjectView {
   markers?: MarkerView[];
   /** Colour look-up tables stored in the project (values via Session.lutData). Older views may omit it. */
   luts?: LutView[];
+  /** Beats of the music on the timeline (flicks), ascending. Older views may omit it. */
+  beats?: Flicks[];
 }
 
 export interface ProjectSettings {
@@ -355,6 +357,7 @@ export interface ProjectCore {
   setTrackVolume(track: string, millibels: number): void;
   setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean, clean: boolean): void;
   addMarker(at: number, name: string): string;
+  setBeats(beats: Float64Array): void;
   setMarker(id: string, at: number, name: string): void;
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;

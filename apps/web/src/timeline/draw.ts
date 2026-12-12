@@ -118,6 +118,19 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
   }
   ctx.stroke();
 
+  // Beats: short ticks along the foot of the ruler, when they are far enough apart to read.
+  const beats = view.beats ?? [];
+  if (beats.length > 1 && (flicksToSeconds(beats[1]! - beats[0]!) * vp.pxPerSec >= 4)) {
+    ctx.save();
+    ctx.fillStyle = theme.video;
+    for (const b of beats) {
+      const x = Math.round(xOf(vp, flicksToSeconds(b)));
+      if (x < -2 || x > width + 2) continue;
+      ctx.fillRect(x - 1, RULER_H - 4, 2, 4);
+    }
+    ctx.restore();
+  }
+
   // Markers: a flag on the ruler with its name.
   const markers = view.markers ?? [];
   markers.forEach((m, i) => {
