@@ -266,6 +266,11 @@ export class Player {
     this.audio.setTrackGain(trackId, level);
   }
 
+  /** Move a track's pan (-1 left to 1 right) while playing. */
+  setTrackPan(trackId: string, pan: number): void {
+    this.audio.setTrackPan(trackId, pan);
+  }
+
   private gradePreview: { clipId: string; grade: Grade } | null = null;
 
   /**

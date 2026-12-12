@@ -348,6 +348,19 @@ describe("ProjectSession over the real engine", () => {
     expect(s.view().tracks[0]?.clips[0]?.blend).toBe("normal");
   });
 
+  it("pans tracks and clips", () => {
+    const { s, clip } = withClip();
+    const track = s.view().tracks[0]!.id;
+    expect(s.view().tracks[0]!.pan).toBeUndefined();
+    s.setTrackPan(track, -30);
+    s.setClipPan([clip], 75);
+    expect(s.view().tracks[0]!.pan).toBe(-30);
+    expect(s.view().tracks[0]!.clips[0]!.pan).toBe(75);
+    expect(() => s.setClipPan(clip, 150)).toThrow(/pan/);
+    expect(s.undo()).toBe("Pan");
+    expect(s.view().tracks[0]!.clips[0]!.pan).toBeUndefined();
+  });
+
   it("eases keyframes and keeps the easing through key lists", () => {
     const { s, clip } = withClip();
     s.setLevelKey(clip, "opacity", 0, 0);
@@ -363,6 +376,18 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Easing");
     expect(() => s.setKeyEase(clip, "volume", "in", 0)).toThrow(EditError);
     expect(() => s.setKeyEase(clip, "opacity", "wobble" as never, S)).toThrow(/easing/);
+  });
+
+  it("keyframes picture effects", () => {
+    const { s, clip } = withClip();
+    s.setLevelKey(clip, "blur", 0, 800);
+    s.setLevelKey(clip, "blur", S, 0);
+    const c = () => s.view().tracks[0]!.clips[0]!;
+    expect(c().effectKeys?.blur?.map((k) => k.value)).toEqual([800, 0]);
+    expect(c().effectKeys?.glow).toBeUndefined();
+    expect(() => s.setLevelKey(clip, "grain", 0, 1200)).toThrow(EditError);
+    s.deleteLevelKey(clip, "blur");
+    expect(c().effectKeys).toBeUndefined();
   });
 
   it("refuses edits after close", () => {

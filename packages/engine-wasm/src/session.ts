@@ -167,6 +167,17 @@ export class ProjectSession {
   }
 
   /** Clip gain in millibels (-6000..1200, i.e. -60 dB..+12 dB). */
+  /** Stereo position of one or more clips, -100 (left) to 100 (right), in one undo step. */
+  setClipPan(clips: string | readonly string[], pan: number): void {
+    const ids = typeof clips === "string" ? [clips] : clips;
+    this.edit(() => this.core.setClipPan(JSON.stringify(ids), Math.round(pan)));
+  }
+
+  /** A track's stereo position, -100 (left) to 100 (right). */
+  setTrackPan(track: string, pan: number): void {
+    this.edit(() => this.core.setTrackPan(track, Math.round(pan)));
+  }
+
   setClipVolume(clip: string, millibels: number): void {
     this.edit(() => this.core.setClipVolume(clip, Math.round(millibels)));
   }

@@ -1,5 +1,5 @@
 import { eased } from "./easing";
-import { flicksToSeconds, type LevelKey, type Transform, type TransformKey } from "@framewright/engine-wasm";
+import { NO_EFFECTS, flicksToSeconds, type ClipView, type Level, type LevelKey, type Transform, type TransformKey } from "@framewright/engine-wasm";
 
 const FIELDS = ["x", "y", "scale", "rotation", "cropLeft", "cropRight", "cropTop", "cropBottom"] as const;
 
@@ -90,4 +90,18 @@ export function kenBurnsKeys(base: Transform): [Transform, Transform] {
     { ...base },
     { ...base, scale: Math.round(base.scale * 1.15), x: base.x + 20, y: base.y + 12 },
   ];
+}
+
+/** A clip's keys for an opacity, volume or effect level (empty when it has none). */
+export function levelKeysOf(c: Pick<ClipView, "opacityKeys" | "volumeKeys" | "effectKeys">, level: Level): readonly LevelKey[] {
+  if (level === "opacity") return c.opacityKeys ?? [];
+  if (level === "volume") return c.volumeKeys ?? [];
+  return c.effectKeys?.[level] ?? [];
+}
+
+/** The value a level has when it is not animated. */
+export function fixedLevel(c: Pick<ClipView, "opacity" | "volumeMb" | "effects">, level: Level): number {
+  if (level === "opacity") return c.opacity ?? 1000;
+  if (level === "volume") return c.volumeMb ?? 0;
+  return (c.effects ?? NO_EFFECTS)[level] ?? 0;
 }

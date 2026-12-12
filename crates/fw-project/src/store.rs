@@ -7,11 +7,12 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
-    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, Grade,
-    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
-    MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, ProjectSettings, ProjectView,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind,
-    TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease, EffectKeys,
+    Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS,
+    MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, PAN_MAX,
+    PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
+    TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -91,6 +92,8 @@ pub enum ProjectError {
     UnknownLut(String),
     #[error("LUT {0} is still used by clips")]
     LutInUse(String),
+    #[error("pan {0} is outside -100 (left) to 100 (right)")]
+    InvalidPan(i16),
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -843,6 +846,17 @@ impl Project {
         };
         t.insert("volume", i64::from(millibels)).map_err(corrupt)?;
         self.commit("Track volume");
+        Ok(())
+    }
+
+    /// Place a track's sound between left (PAN_MIN) and right (PAN_MAX).
+    pub fn set_track_pan(&mut self, track: &str, pan: i16) -> Result<()> {
+        if !(PAN_MIN..=PAN_MAX).contains(&pan) {
+            return Err(ProjectError::InvalidPan(pan));
+        }
+        let t = self.track_map(track)?;
+        t.insert("pan", i64::from(pan)).map_err(corrupt)?;
+        self.commit("Track pan");
         Ok(())
     }
 
@@ -1712,6 +1726,9 @@ impl Project {
         m.insert("duration", c.duration.raw()).map_err(corrupt)?;
         m.insert("volume", i64::from(c.volume_mb))
             .map_err(corrupt)?;
+        if c.pan != 0 {
+            m.insert("pan", i64::from(c.pan)).map_err(corrupt)?;
+        }
         m.insert("fade_in", c.fade_in.raw()).map_err(corrupt)?;
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if c.speed != SPEED_NORMAL {
@@ -1775,6 +1792,23 @@ impl Project {
         let m = self.clip_map(clip)?;
         m.insert("volume", i64::from(millibels)).map_err(corrupt)?;
         self.commit("Volume");
+        Ok(())
+    }
+
+    /// Place clips' sound between left (PAN_MIN) and right (PAN_MAX), in
+    /// one undo step.
+    pub fn set_clip_pan(&mut self, clips: &[String], pan: i16) -> Result<()> {
+        if !(PAN_MIN..=PAN_MAX).contains(&pan) {
+            return Err(ProjectError::InvalidPan(pan));
+        }
+        let maps = clips
+            .iter()
+            .map(|c| self.clip_map(c))
+            .collect::<Result<Vec<_>>>()?;
+        for m in maps {
+            m.insert("pan", i64::from(pan)).map_err(corrupt)?;
+        }
+        self.commit("Pan");
         Ok(())
     }
 
@@ -1915,7 +1949,7 @@ impl Project {
             m.insert("mask_path", encode_mask_path(&keys).as_str())
                 .map_err(corrupt)?;
         }
-        for level in [Level::Opacity, Level::Volume] {
+        for level in Level::ALL {
             let old = level_keys(c, level);
             if old.is_empty() {
                 continue;
@@ -2736,6 +2770,9 @@ impl Project {
         m.insert("blend", c.blend.as_str()).map_err(corrupt)?;
         m.insert("volume", i64::from(c.volume_mb))
             .map_err(corrupt)?;
+        if c.pan != 0 {
+            m.insert("pan", i64::from(c.pan)).map_err(corrupt)?;
+        }
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
@@ -2749,7 +2786,7 @@ impl Project {
             m.insert("tf_keys", encode_keys(&c.transform_keys).as_str())
                 .map_err(corrupt)?;
         }
-        for level in [Level::Opacity, Level::Volume] {
+        for level in Level::ALL {
             let keys = level_keys(&c, level);
             if !keys.is_empty() {
                 m.insert(level.field(), encode_level_keys(keys).as_str())
@@ -3064,6 +3101,7 @@ impl Project {
                     volume_mb: get_i64(&c, "volume")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
+                    pan: get_i64(&c, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
                     fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
                     fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
                     dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
@@ -3076,6 +3114,13 @@ impl Project {
                     transform_keys: read_keys(&c),
                     opacity_keys: read_level_keys(&c, Level::Opacity),
                     volume_keys: read_level_keys(&c, Level::Volume),
+                    effect_keys: EffectKeys {
+                        blur: read_level_keys(&c, Level::Blur),
+                        sharpen: read_level_keys(&c, Level::Sharpen),
+                        vignette: read_level_keys(&c, Level::Vignette),
+                        glow: read_level_keys(&c, Level::Glow),
+                        grain: read_level_keys(&c, Level::Grain),
+                    },
                     speed: match c.get("speed") {
                         Some(LoroValue::I64(v)) => {
                             (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
@@ -3138,6 +3183,7 @@ impl Project {
                     volume_mb: get_i64(&t, "volume")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
+                    pan: get_i64(&t, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
                     fx: read_fx(&t),
                     routing: TrackRouting {
                         out: get_str(&t, "out_bus"),
@@ -3611,6 +3657,11 @@ fn level_keys(c: &ClipView, level: Level) -> &[LevelKey] {
     match level {
         Level::Opacity => &c.opacity_keys,
         Level::Volume => &c.volume_keys,
+        Level::Blur => &c.effect_keys.blur,
+        Level::Sharpen => &c.effect_keys.sharpen,
+        Level::Vignette => &c.effect_keys.vignette,
+        Level::Glow => &c.effect_keys.glow,
+        Level::Grain => &c.effect_keys.grain,
     }
 }
 

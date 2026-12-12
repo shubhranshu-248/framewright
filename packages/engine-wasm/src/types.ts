@@ -241,7 +241,12 @@ export interface LevelKey {
   ease?: KeyEase;
 }
 
-export type Level = "opacity" | "volume";
+/** A picture effect that can be keyframed, in thousandths (0..1000). */
+export type EffectLevel = "blur" | "sharpen" | "vignette" | "glow" | "grain";
+
+export const EFFECT_LEVELS: readonly EffectLevel[] = ["blur", "sharpen", "vignette", "glow", "grain"];
+
+export type Level = "opacity" | "volume" | EffectLevel;
 
 /** A 3D LUT kept in the project. */
 export interface LutView {
@@ -307,6 +312,8 @@ export interface ClipView {
   blend: BlendMode;
   /** Gain in millibels (hundredths of a dB), -6000..1200; 0 = unchanged. */
   volumeMb: number;
+  /** Stereo position, -100 (left) to 100 (right); absent = centre. */
+  pan?: number;
   fadeIn: Flicks;
   fadeOut: Flicks;
   /** Cross-dissolve from the clip before it on the track, from this clip's start; 0 = straight cut. */
@@ -352,6 +359,8 @@ export interface ClipView {
   opacityKeys?: LevelKey[];
   /** Volume keyframes (millibels) at media times; empty = fixed volume. Older views may omit it. */
   volumeKeys?: LevelKey[];
+  /** Effect keyframes (thousandths) at media times, by effect; an effect without keys keeps its fixed amount. */
+  effectKeys?: Partial<Record<EffectLevel, LevelKey[]>>;
   /** Set on title clips, which have no media (media is ""). */
   title?: TitleStyle | null;
   /** An adjustment layer: no picture; its look applies to the tracks below. */
@@ -380,6 +389,8 @@ export interface TrackView {
   locked?: boolean;
   /** Fader in millibels, -6000..1200; 0 = unchanged. */
   volumeMb?: number;
+  /** Stereo position, -100 (left) to 100 (right); absent = centre. */
+  pan?: number;
   /** EQ low shelf, mid bell, high shelf in millibels (-1500..1500). Older views may omit it. */
   eq?: [number, number, number];
   /** Voice compressor on. */
@@ -484,6 +495,8 @@ export interface ProjectCore {
   slideClip(clip: string, delta: number): void;
   splitClip(clip: string, at: number): string;
   setClipVolume(clip: string, millibels: number): void;
+  setClipPan(clips: string, pan: number): void;
+  setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
