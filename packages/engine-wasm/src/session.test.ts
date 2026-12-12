@@ -449,6 +449,17 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Clip colour");
   });
 
+  it("sets many transitions in one step", () => {
+    const { s, media } = withClip();
+    const b = s.appendToTimeline(media);
+    const c = s.appendToTimeline(media);
+    s.setTransitions([{ clip: b, length: S, kind: "black" }, { clip: c, length: S / 2, kind: "wipe-left" }]);
+    const clips = s.view().tracks[0]!.clips;
+    expect(clips.map((x) => [x.dissolve, x.dissolveKind ?? "cross"])).toEqual([[0, "cross"], [S, "black"], [S / 2, "wipe-left"]]);
+    expect(() => s.setTransitions([{ clip: b, length: S, kind: "spin" as never }])).toThrow(EditError);
+    expect(s.undo()).toBe("Transitions");
+  });
+
   it("sets several clip volumes in one step", () => {
     const { s, clip, media } = withClip();
     const second = s.appendToTimeline(media);

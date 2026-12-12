@@ -197,6 +197,12 @@ export class ProjectSession {
     this.edit(() => this.core.setClipLabel(JSON.stringify(ids), label));
   }
 
+  /** Many transitions (length in flicks, look) in one undo step. */
+  setTransitions(items: readonly { clip: string; length: Flicks; kind: DissolveKind }[]): void {
+    if (!items.length) return;
+    this.edit(() => this.core.setTransitions(JSON.stringify(items.map((i) => [i.clip, Math.round(i.length), i.kind]))));
+  }
+
   /** Several clips' volumes (millibels) in one undo step. */
   setClipVolumes(items: readonly { clip: string; mb: number }[], label: string): void {
     if (!items.length) return;

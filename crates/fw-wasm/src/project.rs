@@ -372,6 +372,19 @@ impl WasmProject {
         self.inner.set_clip_label(&ids, label).map_err(err)
     }
 
+    /// Many transitions at once: JSON list of [clip, length in flicks, look];
+    /// one undo step.
+    #[wasm_bindgen(js_name = setTransitions)]
+    pub fn set_transitions(&mut self, items: &str) -> Result<(), JsError> {
+        let items: Vec<(String, i64, String)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad transition list: {e}")))?;
+        let items: Vec<(String, fw_project::Flicks, String)> = items
+            .into_iter()
+            .map(|(c, l, k)| (c, fw_project::Flicks(l), k))
+            .collect();
+        self.inner.set_transitions(&items).map_err(err)
+    }
+
     /// Several clips' volumes at once: JSON list of [clip, millibels]; one
     /// undo step named `label`.
     #[wasm_bindgen(js_name = setClipVolumes)]
