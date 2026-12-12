@@ -271,6 +271,24 @@ export class ProjectSession {
     );
   }
 
+  /** A piece of media's star rating (0..5), tags and note; one undo step. */
+  setMediaMeta(media: string, meta: { rating: number; tags: string[]; note: string }): void {
+    this.edit(() => this.core.setMediaMeta(media, Math.round(meta.rating), JSON.stringify(meta.tags), meta.note));
+  }
+
+  /** Save a media pool search as a smart bin; returns its id. */
+  addBin(name: string, query: string): string {
+    return this.edit(() => this.core.addBin(name, query));
+  }
+
+  setBin(bin: string, name: string, query: string): void {
+    this.edit(() => this.core.setBin(bin, name, query));
+  }
+
+  deleteBin(bin: string): void {
+    this.edit(() => this.core.deleteBin(bin));
+  }
+
   /** Another editor's timeline as new tracks with their clips and markers, in one undo step. Returns the new tracks' ids. */
   importTimeline(t: ImportTimeline): string[] {
     return this.edit(() => this.core.importTimeline(JSON.stringify(t)));

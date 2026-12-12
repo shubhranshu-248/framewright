@@ -6,12 +6,12 @@ use fw_core::Flicks;
 use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager};
 
 use crate::model::{
-    BEATS_MAX, BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView,
-    DISSOLVE_KINDS, EQ_RANGE_MB, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey,
-    LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MixBus, OPACITY_FULL,
-    ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, TitleStyle, TrackFlags,
-    TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
-    VOLUME_MIN_MB,
+    BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, ChromaKey, ClipCurves,
+    ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Grade,
+    ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX,
+    MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL, ProjectSettings, ProjectView,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind,
+    TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -57,6 +57,14 @@ pub enum ProjectError {
     MediaInUse(String),
     #[error("a media name must be 1 to 200 characters")]
     InvalidMediaName,
+    #[error(
+        "a rating is 0 to 5 stars; up to 20 tags of up to 40 characters (no commas); notes up to 2000 characters"
+    )]
+    InvalidMediaMeta,
+    #[error("a smart bin needs a name (up to 60 characters) and a search (up to 300)")]
+    InvalidBin,
+    #[error("no smart bin with id {0}")]
+    UnknownBin(String),
     #[error(
         "a freeze frame needs a video or audio clip (not a title or another freeze) and a time inside it"
     )]
@@ -556,6 +564,67 @@ impl Project {
         };
         m.insert("name", name).map_err(corrupt)?;
         self.commit("Rename media");
+        Ok(())
+    }
+
+    /// Set a piece of media's rating, tags and note (one undo step). Tags
+    /// are trimmed and repeats left out.
+    pub fn set_media_meta(&mut self, media: &str, meta: &MediaMeta) -> Result<()> {
+        let meta = meta.normalised();
+        if !meta.is_valid() {
+            return Err(ProjectError::InvalidMediaMeta);
+        }
+        let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) =
+            self.doc.get_map("media").get(media)
+        else {
+            return Err(ProjectError::UnknownMedia(media.to_string()));
+        };
+        m.insert("rating", i64::from(meta.rating))
+            .map_err(corrupt)?;
+        m.insert("tags", meta.tags.join("\n").as_str())
+            .map_err(corrupt)?;
+        m.insert("note", meta.note.as_str()).map_err(corrupt)?;
+        self.commit("Media info");
+        Ok(())
+    }
+
+    /// Save a media pool search as a smart bin; returns its id.
+    pub fn add_bin(&mut self, name: &str, query: &str) -> Result<String> {
+        let (name, query) = bin_ok(name, query)?;
+        let id = self.new_id("b");
+        let m = self
+            .doc
+            .get_map("bins")
+            .insert_container(&id, LoroMap::new())
+            .map_err(corrupt)?;
+        m.insert("name", name).map_err(corrupt)?;
+        m.insert("query", query).map_err(corrupt)?;
+        self.commit("Add smart bin");
+        Ok(id)
+    }
+
+    /// Rename a smart bin or change its search.
+    pub fn set_bin(&mut self, bin: &str, name: &str, query: &str) -> Result<()> {
+        let (name, query) = bin_ok(name, query)?;
+        let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) =
+            self.doc.get_map("bins").get(bin)
+        else {
+            return Err(ProjectError::UnknownBin(bin.to_string()));
+        };
+        m.insert("name", name).map_err(corrupt)?;
+        m.insert("query", query).map_err(corrupt)?;
+        self.commit("Edit smart bin");
+        Ok(())
+    }
+
+    /// Delete a smart bin (the media in it stays).
+    pub fn delete_bin(&mut self, bin: &str) -> Result<()> {
+        let bins = self.doc.get_map("bins");
+        if bins.get(bin).is_none() {
+            return Err(ProjectError::UnknownBin(bin.to_string()));
+        }
+        bins.delete(bin).map_err(corrupt)?;
+        self.commit("Delete smart bin");
         Ok(())
     }
 
@@ -2756,11 +2825,24 @@ impl Project {
             sample_rate: get_i64(&meta, "sample_rate") as u32,
         };
 
+        let mut media_meta: Vec<(String, MediaMeta)> = Vec::new();
         let mut media: Vec<(String, MediaInfo)> =
             as_map(&self.doc.get_map("media").get_deep_value())
                 .into_iter()
                 .map(|(id, v)| {
                     let m = as_map(&v);
+                    let meta = MediaMeta {
+                        rating: get_i64(&m, "rating").clamp(0, 5) as u8,
+                        tags: get_str(&m, "tags")
+                            .split('\n')
+                            .filter(|t| !t.is_empty())
+                            .map(str::to_string)
+                            .collect(),
+                        note: get_str(&m, "note"),
+                    };
+                    if meta != MediaMeta::default() {
+                        media_meta.push((id.clone(), meta));
+                    }
                     let info = MediaInfo {
                         name: get_str(&m, "name"),
                         fingerprint: get_str(&m, "fingerprint"),
@@ -2921,6 +3003,19 @@ impl Project {
             }
         }
         luts.sort_by(|a, b| a.id.cmp(&b.id));
+        media_meta.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut bins: Vec<SmartBin> = as_map(&self.doc.get_map("bins").get_deep_value())
+            .into_iter()
+            .map(|(id, v)| {
+                let m = as_map(&v);
+                SmartBin {
+                    id,
+                    name: get_str(&m, "name"),
+                    query: get_str(&m, "query"),
+                }
+            })
+            .collect();
+        bins.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
 
         let bus_info = as_map(&self.doc.get_map("mix_buses").get_deep_value());
         let mix_buses: Vec<MixBus> =
@@ -2963,6 +3058,8 @@ impl Project {
 
         ProjectView {
             mix_buses,
+            media_meta,
+            bins,
             settings,
             media,
             tracks,
@@ -3011,6 +3108,19 @@ fn read_fx(t: &HashMap<String, LoroValue>) -> TrackFx {
         reverb: matches!(t.get("reverb"), Some(LoroValue::Bool(true))),
         limiter: matches!(t.get("limit"), Some(LoroValue::Bool(true))),
     }
+}
+
+/// A smart bin's name and search, trimmed and checked.
+fn bin_ok<'a>(name: &'a str, query: &'a str) -> Result<(&'a str, &'a str)> {
+    let (name, query) = (name.trim(), query.trim());
+    if name.is_empty()
+        || query.is_empty()
+        || name.chars().count() > BIN_NAME_CHARS_MAX
+        || query.chars().count() > BIN_QUERY_CHARS_MAX
+    {
+        return Err(ProjectError::InvalidBin);
+    }
+    Ok((name, query))
 }
 
 fn check_kind(kind: TrackKind, info: &MediaInfo) -> Result<()> {
