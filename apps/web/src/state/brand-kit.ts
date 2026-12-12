@@ -28,6 +28,7 @@ const KEY = "fw.brandKit";
 const FONTS = new Set(["sans", "serif", "mono"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters"]);
+const PATHS = new Set(["none", "arc", "wave", "circle"]);
 const HEX = /^#[0-9a-f]{6}$/;
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
@@ -60,6 +61,9 @@ export function cleanLook(v: unknown): TitleLook | null {
   if (typeof o.outlineColor === "string" && HEX.test(o.outlineColor.toLowerCase())) look.outlineColor = o.outlineColor.toLowerCase();
   const shadow = num(o.shadow, 0, 100);
   if (shadow !== undefined) look.shadow = shadow;
+  if (typeof o.path === "string" && PATHS.has(o.path)) look.path = o.path as TitleLook["path"];
+  const bend = num(o.bend, -100, 100);
+  if (bend !== undefined) look.bend = bend;
   return look;
 }
 

@@ -42,6 +42,9 @@ export interface SmartBinView {
   query: string;
 }
 
+/** The line a title's text sits on. */
+export type TitlePath = "none" | "arc" | "wave" | "circle";
+
 /** A text title: centre position in thousandths of the frame, size in pixels of a 1080-line frame. */
 export interface TitleStyle {
   text: string;
@@ -66,6 +69,10 @@ export interface TitleStyle {
   outlineColor?: string;
   /** Drop shadow strength under text without a backdrop, 0..100; 60 when omitted. */
   shadow?: number;
+  /** The line the text sits on; "none" (straight) when left out. */
+  path?: TitlePath;
+  /** How strongly the path bends, -100..100 (an arc: positive bulges up, negative sags). */
+  bend?: number;
   /** Set while drawing per-letter animation (never stored): seconds since the title started, and between letters. */
   lettersAt?: { t: number; stagger: number };
   /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */

@@ -1,6 +1,7 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { pictureImage } from "./pictures";
 import { LETTER_SECS, letters } from "./title-anim";
+import { letterCentres, placeOnPath } from "./title-path";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -150,7 +151,63 @@ function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: nu
   ctx.globalAlpha = 1;
 }
 
+/**
+ * A title on an arc, wave or ring: one line (line breaks become spaces),
+ * each letter drawn turned to the curve. Letter-by-letter animation fades
+ * and lifts each letter in place; word and karaoke captions show whole.
+ */
+function drawOnPath(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
+  ctx.clearRect(0, 0, width, height);
+  const text = style.text.replace(/\s*\n\s*/g, " ");
+  ctx.font = titleFont(style, height);
+  const look = titleLook(style);
+  const px = Math.max(1, (style.size * height) / 1080);
+  const gs = letters(text);
+  let prefix = "";
+  const widths = gs.map((g) => ctx.measureText((prefix += g)).width);
+  const length = widths.at(-1) ?? 0;
+  const spots = placeOnPath(style.path ?? "none", style.bend ?? 0, (style.x / 1000) * width, (style.y / 1000) * height, px, length, look.align, letterCentres(widths));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const s = style.backdrop ? 0 : shadowOf(style) / 100;
+  let fill: string | CanvasGradient = style.color;
+  if (style.color2) {
+    // Top to bottom of each letter, in the letter's own turn.
+    const g = ctx.createLinearGradient(0, -px * 0.6, 0, px * 0.6);
+    g.addColorStop(0, style.color);
+    g.addColorStop(1, style.color2);
+    fill = g;
+  }
+  gs.forEach((g, i) => {
+    const at = spots[i]!;
+    const p = style.lettersAt ? Math.min(1, Math.max(0, (style.lettersAt.t - i * style.lettersAt.stagger) / LETTER_SECS)) : 1;
+    if (p <= 0 || !g.trim()) return;
+    const e = easeOut(p);
+    ctx.save();
+    ctx.globalAlpha = e;
+    ctx.translate(at.x, at.y);
+    ctx.rotate(at.rot);
+    ctx.translate(0, (1 - e) * px * 0.35);
+    if (s > 0) {
+      ctx.shadowColor = `rgba(0,0,0,${s})`;
+      ctx.shadowBlur = px * 0.12 * (s / 0.6);
+      ctx.shadowOffsetY = px * 0.04 * (s / 0.6);
+    }
+    if (look.outline > 0) {
+      ctx.lineWidth = ((look.outline * height) / 1080) * 2;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = style.outlineColor ?? "rgba(0,0,0,0.9)";
+      ctx.strokeText(g, 0, 0);
+      ctx.shadowColor = "transparent";
+    }
+    ctx.fillStyle = fill;
+    ctx.fillText(g, 0, 0);
+    ctx.restore();
+  });
+}
+
 export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
+  if (style.path && style.path !== "none") return drawOnPath(ctx, style, width, height);
   if (style.lettersAt) return drawLetters(ctx, style, width, height);
   ctx.clearRect(0, 0, width, height);
   const lines = style.text.split("\n");
