@@ -39,6 +39,6 @@ describe("FLAC writer", () => {
   it("is offered as a sound-only format", () => {
     expect(formatInfo("flac")).toMatchObject({ ext: "flac", video: null, container: "flac" });
     expect(formatInfo("m4a")).toMatchObject({ ext: "m4a", video: null, container: "mp4" });
-    expect(FORMATS.filter((f) => f.video === null).map((f) => f.id)).toEqual(["wav", "flac", "m4a"]);
+    expect(FORMATS.filter((f) => f.video === null).map((f) => f.id)).toEqual(["wav", "flac", "m4a", "mp3"]);
   });
 });
