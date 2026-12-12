@@ -1222,6 +1222,17 @@ impl Project {
         tracks: &[ImportTrack],
         markers: &[(Flicks, String)],
     ) -> Result<Vec<String>> {
+        self.add_tracks(tracks, markers, "Import timeline")
+    }
+
+    /// As `import_timeline`, with the undo step named `label` (a multicam
+    /// cut adds its program track this way).
+    pub fn add_tracks(
+        &mut self,
+        tracks: &[ImportTrack],
+        markers: &[(Flicks, String)],
+        label: &str,
+    ) -> Result<Vec<String>> {
         if tracks.iter().all(|t| t.clips.is_empty()) {
             return Err(ProjectError::NothingToImport);
         }
@@ -1299,6 +1310,9 @@ impl Project {
                 if c.dissolve > Flicks::ZERO {
                     m.insert("dissolve", c.dissolve.raw()).map_err(corrupt)?;
                 }
+                if c.silent {
+                    m.insert("silent", true).map_err(corrupt)?;
+                }
             }
             ids.push(track);
         }
@@ -1312,7 +1326,7 @@ impl Project {
             m.insert("at", at.raw()).map_err(corrupt)?;
             m.insert("name", name.as_str()).map_err(corrupt)?;
         }
-        self.commit("Import timeline");
+        self.commit(label);
         Ok(ids)
     }
 

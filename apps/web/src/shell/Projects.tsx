@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import { projectId, useProject } from "../state/project";
+import {
+  PROJECT_EXT,
+  deleteProject,
+  deleteTemplate,
+  newFromTemplate,
+  newProject,
+  openProject,
+  openProjectFile,
+  refreshProjects,
+  saveAsTemplate,
+  saveProjectCopy,
+  useProjects,
+} from "../state/projects";
+import "../styles/projects.css";
+
+export const useProjectsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+  open: false,
+  set: (open) => set({ open }),
+}));
+
+function when(ms: number): string {
+  const d = new Date(ms);
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+/** Projects: start, open, save a copy, recent list and templates. */
+export function ProjectsDialog() {
+  const open = useProjectsDialog((s) => s.open);
+  const setOpen = useProjectsDialog((s) => s.set);
+  const { projects, templates } = useProjects();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [tplName, setTplName] = useState("");
+  const name = useProject((s) => s.session?.view().name ?? "");
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open) {
+      refreshProjects();
+      setTplName(name);
+    }
+    if (open && !d.open) d.showModal?.();
+    if (!open && d.open) d.close();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const run = (f: () => Promise<void>, close = true) => {
+    setBusy(true);
+    void f()
+      .then(() => close && setOpen(false))
+      .catch((e) => useProject.setState({ notice: e instanceof Error ? e.message : String(e) }))
+      .finally(() => setBusy(false));
+  };
+  const openId = projectId();
+
+  return (
+    <dialog ref={dialog} className="help projects" aria-labelledby="projects-title" onClose={() => setOpen(false)}>
+      <div className="help__head">
+        <h2 id="projects-title">Projects</h2>
+        <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
+          ×
+        </button>
+      </div>
+      <div className="projects__actions">
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(newProject)}>
+          New project
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>
+          Open file…
+        </button>
+        <button type="button" className="btn" disabled={busy} title="Download this project as a file; its media stays where it is" onClick={saveProjectCopy}>
+          Save a copy
+        </button>
+        <input
+          ref={file}
+          type="file"
+          hidden
+          accept={PROJECT_EXT}
+          aria-label="Project file"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) run(() => openProjectFile(f));
+          }}
+        />
+      </div>
+
+      <h3>Recent</h3>
+      <ul className="projects__list" aria-label="Recent projects">
+        {projects.map((p) => (
+          <li key={p.id} className={p.id === openId ? "projects__item projects__item--open" : "projects__item"}>
+            <button type="button" className="projects__open" disabled={busy || p.id === openId} onClick={() => run(() => openProject(p.id))}>
+              <span>{p.name}</span>
+              <span className="muted timecode">{p.id === openId ? "open" : when(p.openedAt)}</span>
+            </button>
+            {p.id === openId ? null : (
+              <button type="button" className="btn btn--ghost" aria-label={`Delete ${p.name}`} title="Delete this project and its autosaves (media files are not touched)" disabled={busy} onClick={() => run(() => deleteProject(p.id), false)}>
+                ×
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <h3>Templates</h3>
+      {templates.length ? (
+        <ul className="projects__list" aria-label="Templates">
+          {templates.map((t) => (
+            <li key={t.id} className="projects__item">
+              <button type="button" className="projects__open" disabled={busy} title="Start a new project as a copy of this template" onClick={() => run(() => newFromTemplate(t.id))}>
+                <span>{t.name}</span>
+                <span className="muted timecode">{when(t.savedAt)}</span>
+              </button>
+              <button type="button" className="btn btn--ghost" aria-label={`Delete template ${t.name}`} disabled={busy} onClick={() => run(() => deleteTemplate(t.id), false)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted projects__hint">Save a project you reuse, such as an intro with titles and music, as a template. New projects made from it start as a copy.</p>
+      )}
+      <form
+        className="projects__save"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(() => saveAsTemplate(tplName), false);
+        }}
+      >
+        <input value={tplName} onChange={(e) => setTplName(e.target.value)} aria-label="Template name" placeholder="Template name" maxLength={80} />
+        <button type="submit" className="btn" disabled={busy || !tplName.trim()}>
+          Save as template
+        </button>
+      </form>
+    </dialog>
+  );
+}

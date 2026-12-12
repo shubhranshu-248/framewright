@@ -6,6 +6,7 @@ import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { syncSelectedBySound, useSync } from "../../state/sync";
+import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
 import { ReplaceMedia, replaceChoices } from "../media/ReplaceMedia";
@@ -669,6 +670,9 @@ function SyncButton() {
         onClick={() => void syncSelectedBySound()}
       >
         {busy ? "Listening…" : "Sync by sound"}
+      </button>
+      <button type="button" className="btn" title="Cut between the selected camera clips live while playing: press 1-9 or click an angle" onClick={openMulticam}>
+        Multicam…
       </button>
     </div>
   );
