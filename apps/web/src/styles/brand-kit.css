@@ -36,3 +36,4 @@
   font-size: 12px;
   line-height: 1;
 }
+.title-fx { display: inline-flex; align-items: center; gap: 8px; }

@@ -1583,6 +1583,9 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         align: t.align.into_owned(),
         outline: t.outline,
         animation: t.animation.into_owned(),
+        color2: t.color2.into_owned(),
+        outline_color: t.outline_color.into_owned(),
+        shadow: t.shadow,
     })
 }
 
@@ -1653,6 +1656,20 @@ struct TitleDto<'a> {
     outline: u16,
     #[serde(borrow, default = "default_animation")]
     animation: std::borrow::Cow<'a, str>,
+    #[serde(borrow, default)]
+    color2: std::borrow::Cow<'a, str>,
+    #[serde(borrow, default = "default_outline_color")]
+    outline_color: std::borrow::Cow<'a, str>,
+    #[serde(default = "default_shadow")]
+    shadow: u16,
+}
+
+fn default_outline_color() -> std::borrow::Cow<'static, str> {
+    "#000000".into()
+}
+
+fn default_shadow() -> u16 {
+    fw_project::TitleStyle::SHADOW_DEFAULT
 }
 
 fn default_animation() -> std::borrow::Cow<'static, str> {
@@ -1807,6 +1824,9 @@ fn view_json(v: &ProjectView) -> String {
                             align: t.align.as_str().into(),
                             outline: t.outline,
                             animation: t.animation.as_str().into(),
+                            color2: t.color2.as_str().into(),
+                            outline_color: t.outline_color.as_str().into(),
+                            shadow: t.shadow,
                         }),
                         adjustment: c.adjustment,
                         mask_path: c

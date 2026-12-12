@@ -3193,11 +3193,16 @@ fn eq_band(t: &HashMap<String, LoroValue>, key: &str) -> i32 {
     get_i64(t, key).clamp(i64::from(-EQ_RANGE_MB), i64::from(EQ_RANGE_MB)) as i32
 }
 
+fn is_hex(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
 fn title_ok(style: &TitleStyle) -> bool {
-    let hex = style.color.len() == 7
-        && style.color.starts_with('#')
-        && style.color[1..].chars().all(|ch| ch.is_ascii_hexdigit());
-    hex && TitleStyle::FONTS.contains(&style.font.as_str())
+    is_hex(&style.color)
+        && (style.color2.is_empty() || is_hex(&style.color2))
+        && is_hex(&style.outline_color)
+        && style.shadow <= 100
+        && TitleStyle::FONTS.contains(&style.font.as_str())
         && TitleStyle::ALIGNS.contains(&style.align.as_str())
         && (300..=900).contains(&style.weight)
         && style.weight % 100 == 0
@@ -3222,6 +3227,12 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
     m.insert("title_outline", i64::from(t.outline))
         .map_err(corrupt)?;
     m.insert("title_anim", t.animation.as_str())
+        .map_err(corrupt)?;
+    m.insert("title_color2", t.color2.as_str())
+        .map_err(corrupt)?;
+    m.insert("title_outline_color", t.outline_color.as_str())
+        .map_err(corrupt)?;
+    m.insert("title_shadow", i64::from(t.shadow))
         .map_err(corrupt)?;
     Ok(())
 }
@@ -3408,6 +3419,15 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             a if TitleStyle::ANIMATIONS.contains(&a.as_str()) => a,
             _ => d.animation,
         },
+        color2: match get_str(c, "title_color2") {
+            s if is_hex(&s) => s,
+            _ => String::new(),
+        },
+        outline_color: match get_str(c, "title_outline_color") {
+            s if is_hex(&s) => s,
+            _ => d.outline_color,
+        },
+        shadow: num("title_shadow", d.shadow, 100),
     })
 }
 
