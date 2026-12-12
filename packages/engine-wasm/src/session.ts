@@ -18,6 +18,7 @@ import type {
   ProjectView,
   TitleStyle,
   SubtitleCue,
+  TrackSwitches,
   TrackView,
   TrackKind,
   Level,
@@ -199,8 +200,10 @@ export class ProjectSession {
 
   /** Track fader in millibels (-6000..1200). */
   /** Track EQ in millibels per band (low shelf, mid, high shelf), the voice compressor and clean-up. */
-  setTrackFx(track: string, eq: [number, number, number], compressor: boolean, clean = false): void {
-    this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], compressor, clean));
+  /** A track's EQ (millibels per band) and processing switches; switches left out are off. */
+  setTrackFx(track: string, eq: [number, number, number], compressor: boolean, clean = false, more: TrackSwitches = {}): void {
+    const bits = (compressor ? 1 : 0) | (clean ? 2 : 0) | (more.deEss ? 4 : 0) | (more.reverb ? 8 : 0) | (more.limiter ? 16 : 0);
+    this.edit(() => this.core.setTrackFx(track, eq[0], eq[1], eq[2], bits));
   }
 
   setTrackVolume(track: string, millibels: number): void {

@@ -6,6 +6,8 @@
  * mix alike, so both sound the same.
  */
 
+import { DEESS_WORKLET } from "./deess";
+
 /** Settings of the gate. */
 export const CLEAN = {
   /** How far below the noise is pushed, as gain (-18 dB). */
@@ -90,7 +92,7 @@ export class CleanGate {
   }
 }
 
-const WORKLET = `
+const WORKLET = `${DEESS_WORKLET}
 const CleanGate = ${CleanGate.toString()};
 registerProcessor("fw-clean", class extends AudioWorkletProcessor {
   static get parameterDescriptors() { return [{ name: "on", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" }]; }
@@ -134,6 +136,12 @@ export function loadClean(ctx: BaseAudioContext): Promise<boolean> {
     ready.set(ctx, p);
   }
   return p;
+}
+
+/** A de-esser node for `ctx`, or null when the worklet is not loaded there. */
+export function deEssNode(ctx: BaseAudioContext): AudioWorkletNode | null {
+  if (!loaded.has(ctx)) return null;
+  return new AudioWorkletNode(ctx, "fw-deess", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
 }
 
 /** A gate node for `ctx`, or null when the worklet is not loaded there. */

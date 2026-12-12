@@ -828,7 +828,9 @@ pub struct TrackView {
 
 /// A track's EQ (low shelf, mid bell, high shelf; millibels of boost or
 /// cut, EQ_RANGE_MB each), a voice compressor switch and a clean-up switch
-/// (rumble cut plus a gate that lowers background noise between words).
+/// (rumble cut plus a gate that lowers background noise between words),
+/// a de-esser (tames sharp "s" sounds), a reverb send and a limiter (keeps
+/// peaks under -1 dBFS).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TrackFx {
     pub eq_low: i32,
@@ -836,6 +838,9 @@ pub struct TrackFx {
     pub eq_high: i32,
     pub compressor: bool,
     pub clean: bool,
+    pub de_ess: bool,
+    pub reverb: bool,
+    pub limiter: bool,
 }
 
 /// Most boost or cut each EQ band allows, millibels.

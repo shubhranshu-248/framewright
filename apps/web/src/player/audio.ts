@@ -3,7 +3,8 @@ import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { timelineAt } from "./keyframes";
 import { keepPitch, type Block } from "./stretch";
 import { fadeLevel, speedOf } from "./resolve";
-import { CLEAN, cleanNode, loadClean } from "./clean";
+import { CLEAN, cleanNode, deEssNode, loadClean } from "./clean";
+import { REVERB_WET, limiterCurve, roomImpulse } from "./deess";
 import { reverseSound } from "./reverse";
 
 /**
@@ -86,7 +87,7 @@ export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
         fadeOutSecs,
         trackId: track.id,
         trackGain: dbToGain((track.volumeMb ?? 0) / 100),
-        trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean },
+        trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean, deEss: !!track.deEss, reverb: !!track.reverb, limiter: !!track.limiter },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
         ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
@@ -216,6 +217,12 @@ export interface TrackFx {
   compressor: boolean;
   /** Rumble cut and noise gate (see clean.ts). */
   clean?: boolean;
+  /** Tames sharp "s" sounds (see deess.ts). */
+  deEss?: boolean;
+  /** A little room around the sound. */
+  reverb?: boolean;
+  /** Holds peaks under -1 dBFS. */
+  limiter?: boolean;
 }
 
 /** EQ band corner and centre frequencies, Hz. */
@@ -223,16 +230,26 @@ export const EQ_BANDS = { low: 120, mid: 1000, high: 8000 } as const;
 
 /**
  * Track processing, all in the bus before its fader: clean-up (rumble cut,
- * then the noise gate when its worklet is loaded), three EQ bands, then a
- * compressor. Switched-off stages pass sound unchanged, so switching one on
- * while playing needs no rewiring.
+ * then the noise gate when its worklet is loaded), three EQ bands, the
+ * de-esser, a compressor, a reverb send and a limiter. Switched-off stages
+ * pass sound unchanged, so switching one on while playing needs no
+ * rewiring (the reverb's room is only built the first time it is wanted).
  */
 interface Fx {
   input: AudioNode;
   rumble: BiquadFilterNode;
   gate: AudioWorkletNode | null;
   bands: [BiquadFilterNode, BiquadFilterNode, BiquadFilterNode];
+  deEss: AudioWorkletNode | null;
   comp: DynamicsCompressorNode;
+  /** Where the dry sound and the reverb meet, in front of the limiter. */
+  sum: GainNode;
+  wet: GainNode;
+  verb: ConvolverNode | null;
+  limiter: DynamicsCompressorNode;
+  /** Peak catcher after the limiter's compressor, wired in only while the limiter is on. */
+  shaper: WaveShaperNode | null;
+  to: AudioNode;
 }
 
 function makeFx(ctx: BaseAudioContext, to: AudioNode, fx: TrackFx | undefined): Fx {
@@ -256,11 +273,36 @@ function makeFx(ctx: BaseAudioContext, to: AudioNode, fx: TrackFx | undefined): 
   } else rumble.connect(bands[0]);
   bands[0].connect(bands[1]);
   bands[1].connect(bands[2]);
-  bands[2].connect(comp);
-  comp.connect(to);
-  const out = { input: rumble, rumble, gate, bands, comp };
+  const deEss = deEssNode(ctx);
+  if (deEss) {
+    bands[2].connect(deEss);
+    deEss.connect(comp);
+  } else bands[2].connect(comp);
+  const sum = ctx.createGain();
+  const wet = ctx.createGain();
+  wet.gain.value = 0;
+  wet.connect(sum);
+  comp.connect(sum);
+  const limiter = ctx.createDynamicsCompressor();
+  sum.connect(limiter);
+  limiter.connect(to);
+  const out: Fx = { input: rumble, rumble, gate, bands, deEss, comp, sum, wet, verb: null, limiter, shaper: null, to };
   applyFx(out, fx, null);
   return out;
+}
+
+/** Build the reverb's room the first time a track asks for it. */
+function ensureVerb(f: Fx, ctx: BaseAudioContext): void {
+  if (f.verb) return;
+  const [l, r] = roomImpulse(ctx.sampleRate);
+  const buf = ctx.createBuffer(2, l.length, ctx.sampleRate);
+  buf.copyToChannel(l, 0);
+  buf.copyToChannel(r, 1);
+  const verb = ctx.createConvolver();
+  verb.buffer = buf;
+  f.comp.connect(verb);
+  verb.connect(f.wet);
+  f.verb = verb;
 }
 
 /** Set EQ gains and the compressor; with `ctx`, glide so a change while playing does not click. */
@@ -280,6 +322,31 @@ function applyFx(f: Fx, fx: TrackFx | undefined, ctx: BaseAudioContext | null): 
   set(f.comp.knee, comp ? 6 : 0);
   f.comp.attack.value = 0.005;
   f.comp.release.value = 0.2;
+  const de = f.deEss?.parameters.get("on");
+  if (de) de.value = fx?.deEss ? 1 : 0;
+  if (fx?.reverb) ensureVerb(f, f.wet.context);
+  set(f.wet.gain, fx?.reverb ? REVERB_WET : 0);
+  // Like the compressor: off is ratio 1 above 0 dB, so every track keeps the same delay.
+  const lim = !!fx?.limiter;
+  set(f.limiter.threshold, lim ? -2 : 0);
+  set(f.limiter.ratio, lim ? 20 : 1);
+  set(f.limiter.knee, 0);
+  f.limiter.attack.value = 0.001;
+  f.limiter.release.value = 0.1;
+  if (lim !== !!f.shaper) {
+    f.limiter.disconnect();
+    if (lim) {
+      const shaper = f.limiter.context.createWaveShaper();
+      shaper.curve = limiterCurve();
+      f.limiter.connect(shaper);
+      shaper.connect(f.to);
+      f.shaper = shaper;
+    } else {
+      f.shaper!.disconnect();
+      f.shaper = null;
+      f.limiter.connect(f.to);
+    }
+  }
 }
 
 /** A gain stage with a stereo meter tapped after it, fed through the track's processing. */

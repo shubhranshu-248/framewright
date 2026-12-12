@@ -315,7 +315,20 @@ export interface TrackView {
   compressor?: boolean;
   /** Clean-up on: rumble cut and a gate that lowers noise between words. */
   clean?: boolean;
+  /** De-esser on: sharp "s" sounds are turned down. Older views may omit it. */
+  deEss?: boolean;
+  /** Reverb on: a little room around the sound. Older views may omit it. */
+  reverb?: boolean;
+  /** Limiter on: peaks are held under -1 dBFS. Older views may omit it. */
+  limiter?: boolean;
   clips: ClipView[];
+}
+
+/** Track processing switches beyond the compressor and clean-up. */
+export interface TrackSwitches {
+  deEss?: boolean;
+  reverb?: boolean;
+  limiter?: boolean;
 }
 
 /** A named point on the timeline. */
@@ -415,7 +428,7 @@ export interface ProjectCore {
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
-  setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, compressor: boolean, clean: boolean): void;
+  setTrackFx(track: string, eqLow: number, eqMid: number, eqHigh: number, switches: number): void;
   addMarker(at: number, name: string): string;
   setBeats(beats: Float64Array): void;
   setMarker(id: string, at: number, name: string): void;
