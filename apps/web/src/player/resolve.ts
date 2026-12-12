@@ -1,6 +1,7 @@
 import { flicksToSeconds, type BlendMode, type ChromaKey, type ClipEffects, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
+import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
 
 export interface VideoHit {
@@ -13,6 +14,17 @@ export interface VideoHit {
   clipEndSecs: number;
   /** Source seconds per timeline second (clip speed). */
   speed: number;
+  /**
+   * Plays backwards: `sourceSecs` then counts from the end of the media,
+   * whose length is `mediaSecs` (see reverse.ts).
+   */
+  reversed?: boolean;
+  mediaSecs?: number;
+}
+
+/** The real media time to decode for a hit. */
+export function frameSecs(h: { sourceSecs: number; reversed?: boolean; mediaSecs?: number }): number {
+  return h.reversed ? realSecs(h.mediaSecs ?? 0, h.sourceSecs) : h.sourceSecs;
 }
 
 /** A clip's speed as a plain factor (1 = normal). */
@@ -40,6 +52,7 @@ export function videoAt(view: ProjectView, t: number): VideoHit | null {
           clipStartSecs: start,
           clipEndSecs: end,
           speed: speedOf(c),
+          ...reversal(view, c),
         };
       }
     }
@@ -232,6 +245,12 @@ function pictureOf(view: ProjectView, c: ClipView): string | undefined {
   return m?.still ? m.fingerprint : undefined;
 }
 
+function reversal(view: ProjectView, c: ClipView): { reversed?: boolean; mediaSecs?: number } {
+  if (!c.reversed) return {};
+  const m = view.media.find((x) => x.id === c.media);
+  return { reversed: true, mediaSecs: m ? flicksToSeconds(m.duration) : 0 };
+}
+
 function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
   let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = view.media.find((m) => m.id === c.media);
@@ -252,6 +271,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     clipStartSecs: startSecs,
     clipEndSecs: endSecs,
     speed: speedOf(c),
+    ...reversal(view, c),
     opacity,
     blend: c.blend ?? "normal",
     title,

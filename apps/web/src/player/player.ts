@@ -3,7 +3,8 @@ import { onPictureLoaded } from "./pictures";
 import type { Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
-import { timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
+import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
+import { copyCanvas, reverseFrames } from "./reverse";
 import { drawnImage, isDrawn } from "./title";
 
 /**
@@ -366,7 +367,7 @@ export class Player {
     const hits = view ? this.layersAt(view, this.t) : [];
     const srcs = await Promise.all(hits.map((h) => (isDrawn(h) ? Promise.resolve(null) : this.source(h.mediaId))));
     if (token !== this.seekToken) return;
-    const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(h.sourceSecs) ?? Promise.resolve(null)));
+    const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(frameSecs(h)) ?? Promise.resolve(null)));
     if (token !== this.seekToken) return;
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
@@ -428,7 +429,9 @@ export class Player {
     const endSource = hit.sourceSecs + Math.max((hit.clipEndSecs - this.t) * hit.speed, hit.speed === 0 ? 0.1 : 0);
     const s: Stream = {
       clipId: hit.clipId,
-      it: src.sink.canvases(hit.sourceSecs, endSource),
+      it: hit.reversed
+        ? (reverseFrames((a, b) => src.sink!.canvases(a, b), hit.mediaSecs ?? 0, hit.sourceSecs, endSource, copyCanvas) as AsyncGenerator<WrappedCanvas, void, unknown>)
+        : src.sink.canvases(hit.sourceSecs, endSource),
       queue: [],
       shown: null,
       done: false,
