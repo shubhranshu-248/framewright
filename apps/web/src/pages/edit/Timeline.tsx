@@ -108,6 +108,25 @@ export function addShapeAtPlayhead(kind: ShapeKind): void {
   }
 }
 
+const TIMER_MENU = [
+  { label: "Countdown timer", text: "{countdown}", size: 200, y: 500 },
+  { label: "Running clock", text: "{elapsed}", size: 72, y: 120 },
+  { label: "Chapter name", text: "{chapter}", size: 56, y: 880 },
+];
+
+/** A 10-second title whose text fills in as it plays (see title-tokens), at the playhead, selected. */
+export function addTimerAtPlayhead(text: string, size: number, y: number): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const style: TitleStyle = { text, size, color: "#ffffff", x: 500, y, backdrop: false, weight: 700, font: "mono", shadow: 40 };
+    const id = s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(10), "Add timer", useSelection.getState().track ?? undefined);
+    useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /** A 5-second adjustment layer at the playhead, selected for grading. */
 export function addAdjustmentAtPlayhead(): void {
   const s = useProject.getState().session;
@@ -706,6 +725,20 @@ export function Timeline() {
                   }}
                 >
                   {VISUAL_NAMES[k]} visualiser
+                </button>
+              ))}
+              <hr />
+              {TIMER_MENU.map((m) => (
+                <button
+                  key={m.text}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                    addTimerAtPlayhead(m.text, m.size, m.y);
+                  }}
+                >
+                  {m.label}
                 </button>
               ))}
             </div>

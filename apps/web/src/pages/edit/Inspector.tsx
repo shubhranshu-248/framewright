@@ -22,6 +22,7 @@ import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } fro
 import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
 import { ClipLabelRow } from "./ClipLabel";
+import { TITLE_TOKENS } from "../../player/title-tokens";
 import { cutsFor } from "../../timeline/cuts";
 import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
@@ -450,6 +451,9 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <span>Text</span>
         <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
       </label>
+      <p className="inspector__hint" title={TITLE_TOKENS.map((t) => `${t.token}: ${t.hint}`).join("\n")}>
+        Live text: {TITLE_TOKENS.map((t) => t.token).join(" ")}
+      </p>
       <label className="inspector__row">
         <span>Size</span>
         <input
