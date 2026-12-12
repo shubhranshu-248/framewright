@@ -360,6 +360,7 @@ export interface ProjectCore {
   insertTitle(track: string, start: number, duration: number, text: string): string;
   setTitle(clip: string, styleJson: string): void;
   speedRamp(clip: string, speeds: Uint32Array): string[];
+  splitClipAt(clip: string, times: Float64Array): string[];
   importSubtitles(name: string, cuesJson: string, styleJson: string): string;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;

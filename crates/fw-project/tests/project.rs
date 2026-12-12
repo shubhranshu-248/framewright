@@ -1677,3 +1677,36 @@ fn reverse_mirrors_source_and_keys_and_undoes() {
         Err(ProjectError::CannotReverse)
     );
 }
+
+#[test]
+fn split_at_many_times_is_one_undo_step() {
+    let (mut p, m, t) = setup();
+    let a = p.insert_clip(&t, &m, secs(0), secs(10), secs(10)).unwrap();
+    let ids = p
+        .split_clip_at(&a, &[secs(7), secs(3), secs(3), secs(12), secs(0)])
+        .unwrap();
+    assert_eq!(ids.len(), 2);
+    let v = p.view();
+    let starts: Vec<_> = v
+        .track(&t)
+        .unwrap()
+        .clips
+        .iter()
+        .map(|c| (c.start, c.source_in, c.duration))
+        .collect();
+    assert_eq!(
+        starts,
+        vec![
+            (secs(0), secs(10), secs(3)),
+            (secs(3), secs(13), secs(4)),
+            (secs(7), secs(17), secs(3))
+        ]
+    );
+    assert_eq!(v.clip(&ids[0]).unwrap().1.start, secs(3));
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Split at cuts"));
+    assert_eq!(p.view().track(&t).unwrap().clips.len(), 1);
+    assert_eq!(
+        p.split_clip_at(&a, &[secs(20)]),
+        Err(ProjectError::SplitOutside)
+    );
+}
