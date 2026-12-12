@@ -165,7 +165,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
           : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
-        faded: moving || !!row.track.hidden || (row.track.kind === "audio" && !!row.track.muted),
+        faded: moving || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
         speed: clip.freeze ? 0 : (clip.speed ?? 1000) / 1000,

@@ -199,7 +199,7 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .tl__add { font-size: var(--fw-size-xs); }
 
 /* ---- Canvas timeline (P3-04) ---- */
-.tl { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; min-height: 100%; }
+.tl { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: start; min-height: 100%; }
 .tl__heads { position: relative; }
 .tl__heads .tl__head { position: absolute; left: 0; right: 4px; padding-left: var(--fw-space-1); }
 .tl__head--ruler { top: 0; height: 24px; display: flex; gap: 2px; }
@@ -291,6 +291,7 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .tl__switch--muted[aria-pressed="true"] { background: #d6455d; color: #fff; }
 .tl__switch--solo[aria-pressed="true"] { background: var(--fw-accent); }
 .tl__switch--hidden[aria-pressed="true"] { background: var(--fw-text-muted); }
+.tl__switch--locked[aria-pressed="true"] { background: var(--fw-link); color: #16181b; }
 
 /* Audio page mixer */
 .mixer { display: flex; gap: var(--fw-space-2); align-items: flex-start; overflow-x: auto; height: auto; padding-bottom: var(--fw-space-1); }
@@ -366,3 +367,14 @@ button.tl__label { border: 0; background: none; padding: 0; cursor: pointer; tex
 .eq__switches { display: flex; gap: 4px; justify-content: center; }
 .eq__comp { width: auto; padding: 0 8px; }
 .eq__comp[aria-pressed="true"] { background: var(--fw-accent); }
+
+/* Left panel tabs and the History list */
+.panel__tabs { display: flex; gap: 2px; margin-left: auto; }
+.panel__tab { padding: 2px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--fw-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.panel__tab[aria-pressed="true"] { background: var(--fw-surface-2, rgba(255,255,255,0.06)); color: var(--fw-text); }
+.history { list-style: none; margin: 0; padding: 6px; overflow: auto; }
+.history__step { display: flex; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--fw-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.history__step:hover { background: rgba(255,255,255,0.05); }
+.history__step[aria-current="step"] { background: var(--fw-accent); color: var(--fw-accent-on); }
+.history__step[data-future] { color: var(--fw-text-muted); font-style: italic; }
+.history__n { min-width: 2.5ch; font-family: var(--fw-font-mono); font-size: 11px; opacity: 0.7; text-align: right; }

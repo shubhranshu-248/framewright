@@ -587,6 +587,9 @@ pub struct TrackFlags {
     pub muted: bool,
     pub solo: bool,
     pub hidden: bool,
+    /// Clips on a locked track cannot be changed, moved or deleted, and
+    /// nothing can be put on it.
+    pub locked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

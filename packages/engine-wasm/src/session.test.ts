@@ -16,6 +16,31 @@ function withClip() {
 }
 
 describe("ProjectSession over the real engine", () => {
+  it("walks the history panel back and forward", () => {
+    const { s, clip } = withClip();
+    s.setClipOpacity(clip, 500);
+    s.setClipVolume(clip, -600);
+    const now = s.history().length;
+    expect(s.history().slice(-2)).toEqual(["Opacity", "Volume"]);
+    expect(s.goTo(now - 2)).toBe(2);
+    expect(s.future()).toEqual(["Opacity", "Volume"]);
+    expect(s.view().tracks[0]!.clips[0]!.opacity).toBe(1000);
+    expect(s.goTo(now - 1)).toBe(1);
+    expect(s.view().tracks[0]!.clips[0]!.opacity).toBe(500);
+    expect(s.future()).toEqual(["Volume"]);
+    expect(s.goTo(now - 1)).toBe(0);
+  });
+
+  it("locks a track against edits", () => {
+    const { s, clip } = withClip();
+    const track = s.view().tracks[0]!.id;
+    s.setTrackFlags(track, { locked: true });
+    expect(s.view().tracks[0]!.locked).toBe(true);
+    expect(() => s.setClipOpacity(clip, 500)).toThrow(/locked/);
+    s.setTrackFlags(track, { locked: false });
+    s.setClipOpacity(clip, 500);
+  });
+
   it("adds titles on a free video track and edits their style", () => {
     const { s } = withClip();
     // V1 is busy at 2 s, so the title goes on a new V2.

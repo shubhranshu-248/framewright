@@ -87,6 +87,8 @@ pub enum ProjectError {
     CannotSlip,
     #[error("only a video clip with sound, not yet detached, can have its sound detached")]
     CannotDetach,
+    #[error("track {0} is locked")]
+    TrackLocked(String),
     #[error("no marker with id {0}")]
     UnknownMarker(String),
     #[error("titles go on video tracks")]
@@ -393,6 +395,7 @@ impl Project {
         t.insert("muted", flags.muted).map_err(corrupt)?;
         t.insert("solo", flags.solo).map_err(corrupt)?;
         t.insert("hidden", flags.hidden).map_err(corrupt)?;
+        t.insert("locked", flags.locked).map_err(corrupt)?;
         self.commit("Track switches");
         Ok(())
     }
@@ -873,6 +876,7 @@ impl Project {
         {
             return Err(ProjectError::CannotDetach);
         }
+        self.clip_map(clip)?;
         let track = match view.tracks.iter().find(|a| {
             a.kind == TrackKind::Audio && check_free(a, None, c.start, c.duration).is_ok()
         }) {
@@ -1106,6 +1110,7 @@ impl Project {
     /// returns the parts' ids in order (the first is the clip's own id).
     pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>> {
         let view = self.view();
+        self.clip_map(clip)?;
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
@@ -1416,7 +1421,7 @@ impl Project {
         }
         let mut ids = Vec::with_capacity(items.len());
         for (clip, track, start) in items {
-            let LoroValue::Map(fields) = self.clip_map(clip)?.get_deep_value() else {
+            let LoroValue::Map(fields) = self.clip_map_any(clip)?.get_deep_value() else {
                 return Err(ProjectError::UnknownClip(clip.clone()));
             };
             let id = self.new_id("c");
@@ -1457,6 +1462,7 @@ impl Project {
             let to = view
                 .track(track)
                 .ok_or_else(|| ProjectError::UnknownTrack(track.clone()))?;
+            self.clip_map(clip)?;
             if c.title.is_some() {
                 if to.kind != TrackKind::Video {
                     return Err(ProjectError::TitleNeedsVideoTrack);
@@ -1504,6 +1510,9 @@ impl Project {
         let view = self.view();
         if let Some(missing) = ids.iter().find(|id| view.clip(id).is_none()) {
             return Err(ProjectError::UnknownClip(missing.clone()));
+        }
+        for id in ids {
+            self.clip_map(id)?;
         }
         let clips = self.doc.get_map("clips");
         for id in ids {
@@ -1604,6 +1613,7 @@ impl Project {
     /// moves later by `hold`. One undo step. Returns the still's id.
     pub fn freeze_frame(&mut self, clip: &str, at: Flicks, hold: Flicks) -> Result<String> {
         let view = self.view();
+        self.clip_map(clip)?;
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
@@ -1754,9 +1764,7 @@ impl Project {
 
     /// Remove a clip and leave a gap.
     pub fn delete_clip(&mut self, clip: &str) -> Result<()> {
-        if self.view().clip(clip).is_none() {
-            return Err(ProjectError::UnknownClip(clip.to_string()));
-        }
+        self.clip_map(clip)?;
         self.doc.get_map("clips").delete(clip).map_err(corrupt)?;
         self.commit("Delete clip");
         Ok(())
@@ -1769,6 +1777,7 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        self.clip_map(clip)?;
         let shift = c.duration;
         let later: Vec<(String, Flicks)> = t
             .clips
@@ -1820,6 +1829,11 @@ impl Project {
         &self.undo_labels
     }
 
+    /// Labels of the steps that can be redone, the next one last.
+    pub fn redo_history(&self) -> &[String] {
+        &self.redo_labels
+    }
+
     // ---- files -------------------------------------------------------------
 
     /// Serialise the whole project.
@@ -1850,10 +1864,34 @@ impl Project {
 
     // ---- reading -----------------------------------------------------------
 
+    /// A clip's map, for changing it: refused when its track is locked.
     fn clip_map(&self, clip: &str) -> Result<LoroMap> {
+        let m = self.clip_map_any(clip)?;
+        if let Some(LoroValue::String(track)) = m.get("track").and_then(|v| v.into_value().ok())
+            && self.track_locked(&track)
+        {
+            return Err(ProjectError::TrackLocked(track.to_string()));
+        }
+        Ok(m)
+    }
+
+    /// A clip's map, locked track or not (for reading it).
+    fn clip_map_any(&self, clip: &str) -> Result<LoroMap> {
         match self.doc.get_map("clips").get(clip) {
             Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Ok(m),
             _ => Err(ProjectError::UnknownClip(clip.to_string())),
+        }
+    }
+
+    fn track_locked(&self, track: &str) -> bool {
+        match self.doc.get_map("track_info").get(track) {
+            Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => {
+                matches!(
+                    m.get("locked").and_then(|v| v.into_value().ok()),
+                    Some(LoroValue::Bool(true))
+                )
+            }
+            _ => false,
         }
     }
 
@@ -1997,6 +2035,7 @@ impl Project {
                         muted: matches!(t.get("muted"), Some(LoroValue::Bool(true))),
                         solo: matches!(t.get("solo"), Some(LoroValue::Bool(true))),
                         hidden: matches!(t.get("hidden"), Some(LoroValue::Bool(true))),
+                        locked: matches!(t.get("locked"), Some(LoroValue::Bool(true))),
                     },
                     volume_mb: get_i64(&t, "volume")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
@@ -2113,6 +2152,9 @@ fn check_free(
     start: Flicks,
     duration: Flicks,
 ) -> Result<()> {
+    if track.flags.locked {
+        return Err(ProjectError::TrackLocked(track.id.clone()));
+    }
     if start < Flicks::ZERO {
         return Err(ProjectError::NegativeStart);
     }
