@@ -7,6 +7,7 @@ import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { CutoutRow } from "./Cutout";
+import { FaceBlurRow } from "./FaceBlur";
 import { syncSelectedBySound, useSync } from "../../state/sync";
 import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
@@ -278,6 +279,9 @@ export function Inspector() {
       ) : null}
       {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
         <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
+      ) : null}
+      {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
+        <FaceBlurRow view={view} clip={clip} onEdit={(amount) => tryEdit(() => session()?.setClipFaceBlur(clip.id, amount))} />
       ) : null}
       {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
         <div className="inspector__row">

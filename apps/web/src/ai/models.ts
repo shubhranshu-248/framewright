@@ -198,3 +198,13 @@ export const MATTE_MODELS: readonly MatteModel[] = [
 export function matteModel(kind: MatteModel["kind"]): MatteModel {
   return MATTE_MODELS.find((m) => m.kind === kind) ?? MATTE_MODELS[0]!;
 }
+
+/** Face detection for face blur (ADR-013): YuNet 2023mar, MIT, 233 kB. */
+export const FACE_MODEL = {
+  name: "YuNet face detector",
+  repo: "opencv/face_detection_yunet",
+  dir: "face_detection_yunet",
+  url: "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+  licence: "MIT",
+  bytes: 232_589,
+} as const;
