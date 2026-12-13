@@ -21,6 +21,7 @@ import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-med
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
 import { useTimelineRange } from "../../state/timeline-range";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
+import { dragReadout } from "../../timeline/readout";
 import {
   contentHeight,
   fits,
@@ -562,7 +563,8 @@ export function Timeline() {
     if (d.mode === "move" || d.mode === "slide") e.currentTarget.style.cursor = "grabbing";
     if (d.mode === "slip") e.currentTarget.style.cursor = "col-resize";
     const l = landing(d, x, y);
-    setGhost(l.ghost);
+    const readout = l.ghost && d.edit !== "roll" ? dragReadout(d.mode, span(d.clip), l.ghost, view.fpsNum, view.fpsDen) : undefined;
+    setGhost(l.ghost && readout ? { ...l.ghost, readout } : l.ghost);
     setSnapAt(l.snap);
   }
 

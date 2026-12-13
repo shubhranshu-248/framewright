@@ -67,6 +67,8 @@ export interface Ghost {
   ok: boolean;
   /** For a slip: how far (seconds) the media moves under the clip, shown on the ghost. */
   slip?: number;
+  /** While dragging: how far it moved and where it lands, shown by the edge that moves. */
+  readout?: { text: string; at: "start" | "end" };
 }
 
 export interface Scene {
@@ -227,6 +229,23 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
       ctx.setLineDash(g.ok ? [] : [4, 3]);
       ctx.strokeRect(x0 + 1, row.y + 2, Math.max(2, x1 - x0 - 2), ROW_H - 4);
       ctx.setLineDash([]);
+      if (g.readout) {
+        ctx.font = `600 11px ${theme.mono}`;
+        const w = ctx.measureText(g.readout.text).width + 12;
+        const ax = g.readout.at === "start" ? x0 : x1;
+        // On the ruler, where it is always in view, kept on screen.
+        const tx = Math.min(Math.max(2, ax - w / 2), width - w - 2);
+        const ty = Math.max(0, (RULER_H - 18) / 2);
+        ctx.fillStyle = "rgba(22,24,27,0.92)";
+        ctx.fillRect(tx, ty, w, 18);
+        ctx.strokeStyle = g.ok ? theme.accent : theme.error;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx + 0.5, ty + 0.5, w - 1, 17);
+        ctx.fillStyle = theme.text;
+        ctx.textBaseline = "middle";
+        ctx.fillText(g.readout.text, tx + 6, ty + 9.5);
+        ctx.textBaseline = "alphabetic";
+      }
       if (g.slip !== undefined) {
         // A slip shows how far the media moved under the clip.
         const label = `Slip ${g.slip > 0 ? "+" : g.slip < 0 ? "−" : "±"}${Math.abs(g.slip).toFixed(2)} s`;
