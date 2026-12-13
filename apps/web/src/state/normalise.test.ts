@@ -13,7 +13,7 @@ describe("normalise loudness", () => {
   });
   it("only picks selected clips with sound", () => {
     const view = {
-      media: [{ id: "a", hasAudio: true }, { id: "v", hasAudio: false }],
+      media: [{ id: "a", fingerprint: "v1:a", hasAudio: true }, { id: "v", fingerprint: "v1:v", hasAudio: false }],
       tracks: [{ clips: [{ id: "1", media: "a" }, { id: "2", media: "v" }, { id: "3", media: "a", silent: true }, { id: "4", media: "a" }] }],
     } as unknown as ProjectView;
     expect(soundClipsOf(view, ["1", "2", "3"]).map((c) => c.id)).toEqual(["1"]);

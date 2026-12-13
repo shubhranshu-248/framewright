@@ -1,4 +1,5 @@
 import { flicksToSeconds, type ClipView, type ProjectView, type TitleStyle } from "@framewright/engine-wasm";
+import { hasOwnSound } from "../player/sound";
 import { create } from "zustand";
 import type { AsrWord } from "../ai/asr-protocol";
 import { asrModel, type AsrDevice, type AsrModelId } from "../ai/models";
@@ -53,13 +54,14 @@ export function captionStyle(look: CaptionLook, length: CaptionLength): TitleSty
 
 /** Clips whose sound can be listened to: picked ones with audio, not reversed, freeze, title or muted. */
 export function soundClips(view: ProjectView, ids: readonly string[]): { clip: ClipView; fingerprint: string; total: number }[] {
-  const media = new Map(view.media.filter((m) => m.hasAudio).map((m) => [m.id, m]));
+  const media = new Map(view.media.map((m) => [m.id, m]));
+  const sound = hasOwnSound(view);
   const out: { clip: ClipView; fingerprint: string; total: number }[] = [];
   for (const t of view.tracks) {
     if (t.muted) continue;
     for (const c of t.clips) {
       const m = media.get(c.media);
-      if (!ids.includes(c.id) || !m || c.title || c.freeze || c.silent || c.reversed) continue;
+      if (!ids.includes(c.id) || !m || !sound(c) || c.reversed) continue;
       out.push({ clip: c, fingerprint: m.fingerprint, total: flicksToSeconds(m.duration) });
     }
   }

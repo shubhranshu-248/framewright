@@ -1,4 +1,5 @@
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView } from "@framewright/engine-wasm";
+import { hasOwnSound } from "../player/sound";
 import { create } from "zustand";
 import { useProject } from "./project";
 import { useSelection } from "./selection";
@@ -128,12 +129,12 @@ interface Placed {
 }
 
 function soundClips(view: ProjectView, ids: string[]): Placed[] {
-  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
+  const sound = hasOwnSound(view);
   const out: Placed[] = [];
   for (const id of ids) {
     for (const t of view.tracks) {
       const c = t.clips.find((x) => x.id === id);
-      if (c && withSound.has(c.media) && !c.title && !c.freeze && !c.silent) out.push({ clip: c, track: t.id });
+      if (c && sound(c)) out.push({ clip: c, track: t.id });
     }
   }
   return out;

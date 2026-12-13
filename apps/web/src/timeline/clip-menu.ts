@@ -1,4 +1,5 @@
 import type { ClipView, ProjectView } from "@framewright/engine-wasm";
+import { hasOwnSound } from "../player/sound";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { sequenceOfClip } from "../player/compound";
 
@@ -22,7 +23,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
   for (const tr of view.tracks) for (const c of tr.clips) if (ids.has(c.id)) found.push({ clip: c, kind: tr.kind, locked: !!tr.locked });
   const self = found.find((f) => f.clip.id === clipId);
   if (!self) return null;
-  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
+  const sound = hasOwnSound(view);
   const inside = (c: ClipView) => {
     const s = flicksToSeconds(c.start);
     return t > s && t < s + flicksToSeconds(c.duration);
@@ -30,7 +31,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
   return {
     count: found.length,
     canSplit: found.some((f) => !f.locked && inside(f.clip)),
-    canDetach: found.some((f) => f.kind === "video" && withSound.has(f.clip.media) && !f.clip.title && !f.clip.freeze && !f.clip.silent),
+    canDetach: found.some((f) => f.kind === "video" && sound(f.clip)),
     compound: found.length === 1 && !!sequenceOfClip(view, self.clip),
     canCompound: found.every((f) => !f.locked),
   };
