@@ -11,6 +11,7 @@ import { player, usePlayback } from "../../player/playback-store";
 import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { MEDIA_DRAG_TYPE, dropPlan } from "../../timeline/drop";
 import { isSequenceMedia } from "../../player/compound";
 import { closeCompound, openCompound } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
@@ -329,7 +330,36 @@ export function Timeline() {
   }, [width > 0]);
 
   if (!view) return <p className="pool__empty">Loading the engine…</p>;
-  if (view.tracks.length === 0) return <p className="pool__empty">Double-click a clip in Media to add it here.</p>;
+  /** Media dragged from the pool: where it would land, shown as a line. */
+  const dropAt = (e: React.DragEvent): { secs: number; over: string | null } => {
+    const r = canvas.current?.getBoundingClientRect();
+    if (!r) return { secs: 0, over: null };
+    const secs = Math.max(0, toFrame(view, secsAt(vp, e.clientX - r.left)));
+    return { secs, over: rowAt(view, e.clientY - r.top)?.track.id ?? null };
+  };
+  const dragProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setSnapAt(dropAt(e).secs);
+    },
+    onDragLeave: () => setSnapAt(null),
+    onDrop: (e: React.DragEvent) => {
+      const media = e.dataTransfer.getData(MEDIA_DRAG_TYPE);
+      if (!media) return;
+      e.preventDefault();
+      setSnapAt(null);
+      const { secs, over } = dropAt(e);
+      dropMedia(view, media, over, secondsToFlicks(secs));
+    },
+  };
+  if (view.tracks.length === 0)
+    return (
+      <p className="pool__empty tl__drop-empty" {...dragProps}>
+        Drag clips here from Media, or double-click them.
+      </p>
+    );
   const ordered = rows(view);
   const fps = view.fpsNum / view.fpsDen;
 
@@ -665,7 +695,7 @@ export function Timeline() {
   }
 
   return (
-    <div className="tl" aria-label="Timeline">
+    <div className="tl" aria-label="Timeline" {...dragProps}>
       {view.focus ? (
         <nav className="tl__crumbs" aria-label="Compound clips open">
           <button type="button" onClick={() => closeCompound(0)} title="Back to the main timeline">
@@ -1054,4 +1084,22 @@ export function groupFits(view: ProjectView, group: { clip: ClipView; track: str
     const t = view.tracks.find((x) => x.id === track);
     return !!t && t.clips.every((o) => moving.has(o.id) || b <= span(o).start + eps || a >= span(o).end - eps);
   });
+}
+
+/** Put dragged media on the timeline where it was dropped (see dropPlan). */
+export function dropMedia(view: ProjectView, media: string, over: string | null, at: number): string | null {
+  const session = useProject.getState().session;
+  const plan = dropPlan(view, media, over, at);
+  if (!session || !plan) return null;
+  try {
+    const track = plan.track ?? session.addNextTrack(plan.kind);
+    const id = session.insertClip(track, media, plan.start, 0, plan.duration);
+    useSelection.getState().select(id);
+    const name = view.media.find((m) => m.id === media)?.name ?? "clip";
+    useProject.setState({ notice: `Added ${name} at ${timecode(flicksToSeconds(plan.start), view.fpsNum, view.fpsDen)}` });
+    return id;
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    return null;
+  }
 }

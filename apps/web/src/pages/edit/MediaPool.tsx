@@ -12,6 +12,7 @@ import { droppedHandles, pickFiles, reconnectFiles, relink, useFileLinks } from 
 import { binsOf, matches, parseQuery, stars, useBinPick, usedMedia, type Bin } from "../../state/bins";
 import "../../styles/bins.css";
 import { isSequenceMedia } from "../../player/compound";
+import { MEDIA_DRAG_TYPE } from "../../timeline/drop";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -121,6 +122,7 @@ export function MediaPool() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if (e.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
         // Both must be read before the first await, while the drop is live.
         const files = [...e.dataTransfer.files];
         const handles = droppedHandles(e.dataTransfer.items);
@@ -222,13 +224,19 @@ export function MediaPool() {
               <button
                 type="button"
                 className="pool__item"
-                title={`Double-click or press Enter to add to the timeline; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
+                title={`Drag onto the timeline, or double-click or press Enter to add at the end; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
                 aria-pressed={sourceMedia === m.id}
                 onClick={() => {
                   // A compound clip's sequence has no file to show in the source viewer.
                   if (!isSequenceMedia(m)) useSource.getState().show(m.id);
                 }}
                 onDoubleClick={() => append(m.id, m.hasVideo)}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(MEDIA_DRAG_TYPE, m.id);
+                  e.dataTransfer.setData("text/plain", m.name);
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") append(m.id, m.hasVideo);
                   if (/^[0-5]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
