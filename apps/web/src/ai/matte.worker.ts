@@ -47,7 +47,10 @@ async function load(req: MatteRequest) {
     }
     post({ type: "loading", loaded: l, total: Math.max(t, files.bytes) });
   };
-  const model = await AutoModel.from_pretrained(m.repo, { device: req.device, dtype: files.dtype as never, progress_callback });
+  // ONNX Runtime's WebGPU provider defaults to the NHWC layout, which gives
+  // MODNet broken mattes (holes, half a head); NCHW matches the processor.
+  const session_options = req.device === "webgpu" ? { executionProviders: [{ name: "webgpu", preferredLayout: "NCHW" }] } : undefined;
+  const model = await AutoModel.from_pretrained(m.repo, { device: req.device, dtype: files.dtype as never, progress_callback, ...(session_options ? { session_options } : {}) } as never);
   const processor = await AutoProcessor.from_pretrained(m.repo, { progress_callback } as never);
   loaded = { key, model, processor };
   await writeManifest(m.dir, `Background removal: ${m.label} (${m.repo.split("/")[1]})`, m.licence).catch(() => 0);
