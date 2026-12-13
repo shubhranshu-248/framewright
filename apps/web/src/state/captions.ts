@@ -69,6 +69,8 @@ export interface Caption {
   start: number;
   end: number;
   text: string;
+  /** When each word is said: [start, end] ms from the caption's start. */
+  words?: [number, number][];
 }
 
 /** Whisper sometimes loops on a word ("you you you you"); keep at most two in a row. */
@@ -130,7 +132,19 @@ export function wordsToCaptions(input: readonly AsrWord[], length: CaptionLength
     let end = Math.min(next, g[g.length - 1]!.end + HOLD);
     if (end - start < MIN_SECS) end = Math.min(next, start + MIN_SECS);
     if (end <= start) return;
-    out.push({ start, end, text: balanceLines(g.map((w) => w.text), lim.chars, lim.lines) });
+    const span = Math.round((end - start) * 1000);
+    let last = 0;
+    const words = g.map((w): [number, number] => {
+      const a = Math.max(last, Math.min(span, Math.round((w.start - start) * 1000)));
+      const b = Math.max(a, Math.min(span, Math.round((w.end - start) * 1000)));
+      last = a;
+      return [a, b];
+    });
+    // A word with a space inside ("New York" from some tokenisers) is split by the
+    // titles, so its times would not line up; leave such captions paced by length.
+    const tokens = g.map((w) => w.text.replace(/\s+/g, " ").trim());
+    const timed = tokens.every((t) => t && !t.includes(" "));
+    out.push({ start, end, text: balanceLines(tokens, lim.chars, lim.lines), ...(timed ? { words } : {}) });
   });
   return out;
 }
@@ -164,5 +178,6 @@ export function captionsToCues(caps: readonly Caption[]): SubtitleCue[] {
     start: Math.round(c.start * FLICKS_PER_SECOND),
     duration: Math.max(1, Math.round((c.end - c.start) * FLICKS_PER_SECOND)),
     text: c.text,
+    ...(c.words ? { words: c.words } : {}),
   }));
 }

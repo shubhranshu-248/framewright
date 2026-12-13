@@ -250,7 +250,7 @@ function Progress() {
     case "done":
       return (
         <p className="captions__status">
-          Added {stage.count} caption{stage.count === 1 ? "" : "s"} on a new track. Click one to retype or restyle it.
+          Added {stage.count} caption{stage.count === 1 ? "" : "s"} on a new track. The Transcript panel now shows the words: delete words there to cut them from the video.
         </p>
       );
     case "error":

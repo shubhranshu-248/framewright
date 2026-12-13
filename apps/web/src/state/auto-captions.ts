@@ -167,8 +167,9 @@ export async function makeCaptions(opts: CaptionOptions): Promise<number> {
       set({ kind: "error", message: "No speech found in the sound" });
       return 0;
     }
-    session.importSubtitles(opts.task === "translate" ? "Captions (English)" : "Captions", captionsToCues(caps), captionStyle(opts.look, opts.length));
+    session.importCaptions(opts.task === "translate" ? "Captions (English)" : "Captions", captionsToCues(caps), captionStyle(opts.look, opts.length));
     set({ kind: "done", count: caps.length });
+    void import("./transcript").then((m) => m.useEditLeftTab.setState({ tab: "transcript" }));
     useProject.setState({ notice: `Added ${caps.length} caption${caps.length === 1 ? "" : "s"}` });
     return caps.length;
   } catch (e) {
