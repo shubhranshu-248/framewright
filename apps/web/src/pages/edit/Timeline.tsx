@@ -13,7 +13,7 @@ import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
 import { MEDIA_DRAG_TYPE, dropPlan } from "../../timeline/drop";
 import { isSequenceMedia } from "../../player/compound";
-import { closeCompound, openCompound } from "../../state/compound";
+import { closeCompound, openCompound, timelineDepth } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { closeGapsPlan } from "../../timeline/gaps";
 import { ClipMenu } from "./ClipMenu";
@@ -696,25 +696,29 @@ export function Timeline() {
     }
   }
 
+  const crumbBase = timelineDepth(view);
   return (
     <div className="tl" aria-label="Timeline" {...dragProps}>
-      {view.focus ? (
+      {view.focus && view.focus.path.length > crumbBase ? (
         <nav className="tl__crumbs" aria-label="Compound clips open">
-          <button type="button" onClick={() => closeCompound(0)} title="Back to the main timeline">
-            Main timeline
+          <button type="button" onClick={() => closeCompound(crumbBase)} title={crumbBase ? `Back to ${view.focus.path[0]!.name}` : "Back to the main timeline"}>
+            {crumbBase ? view.focus.path[0]!.name : "Main timeline"}
           </button>
-          {view.focus.path.map((p, i) => (
-            <span key={p.id}>
-              <span aria-hidden="true">›</span>
-              {i === view.focus!.path.length - 1 ? (
-                <strong aria-current="location">{p.name}</strong>
-              ) : (
-                <button type="button" onClick={() => closeCompound(i + 1)}>
-                  {p.name}
-                </button>
-              )}
-            </span>
-          ))}
+          {view.focus.path.slice(crumbBase).map((p, j) => {
+            const i = j + crumbBase;
+            return (
+              <span key={p.id}>
+                <span aria-hidden="true">›</span>
+                {i === view.focus!.path.length - 1 ? (
+                  <strong aria-current="location">{p.name}</strong>
+                ) : (
+                  <button type="button" onClick={() => closeCompound(i + 1)}>
+                    {p.name}
+                  </button>
+                )}
+              </span>
+            );
+          })}
           <span className="tl__crumbs-note">Editing inside a compound clip: changes show everywhere it is used.</span>
           <button type="button" className="tl__crumbs-close" onClick={() => closeCompound()} title="Close this compound clip (Esc)">
             Close

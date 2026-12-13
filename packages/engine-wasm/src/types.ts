@@ -508,6 +508,8 @@ export interface SequenceView {
   /** The media entry (fingerprint "seq:<id>") a compound clip plays. */
   media: string;
   tracks: TrackView[];
+  /** A timeline of its own (New timeline), not a compound clip. */
+  timeline?: boolean;
 }
 
 export interface ProjectSettings {
@@ -605,6 +607,8 @@ export interface ProjectCore {
   detachAndReplaceMedia(clip: string, media: string, label: string): string;
   breakCompound(clip: string): string;
   renameSequence(seq: string, name: string): void;
+  newSequence(name: string): string;
+  deleteSequence(seq: string): void;
   addSequenceTrack(seq: string, kind: string, name: string): string;
   deleteTrack(track: string): void;
   moveTrack(track: string, to: number): void;

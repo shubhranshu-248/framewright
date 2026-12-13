@@ -6,7 +6,7 @@ export function Panel({
   className,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   extra?: ReactNode;
   className?: string;
   children?: ReactNode;
@@ -14,7 +14,7 @@ export function Panel({
   return (
     <div className={`panel${className ? ` ${className}` : ""}`}>
       <div className="panel__head">
-        <strong>{title}</strong>
+        {typeof title === "string" ? <strong>{title}</strong> : title}
         {extra}
       </div>
       <div className="panel__body">{children}</div>

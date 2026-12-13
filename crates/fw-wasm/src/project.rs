@@ -938,6 +938,18 @@ impl WasmProject {
         self.inner.rollback_pending()
     }
 
+    /// Add an empty timeline (tracks V1 and A1). Returns its sequence id.
+    #[wasm_bindgen(js_name = newSequence)]
+    pub fn new_sequence(&mut self, name: &str) -> Result<String, JsError> {
+        self.inner.new_sequence(name).map_err(err)
+    }
+
+    /// Remove a timeline, its clips and every clip that plays it.
+    #[wasm_bindgen(js_name = deleteSequence)]
+    pub fn delete_sequence(&mut self, seq: &str) -> Result<(), JsError> {
+        self.inner.delete_sequence(seq).map_err(err)
+    }
+
     /// Fold clips (JSON `[clipId, ...]`) into one compound clip named
     /// `name`. Returns the compound clip's id.
     #[wasm_bindgen(js_name = makeCompound)]
@@ -1493,6 +1505,8 @@ struct SequenceDto<'a> {
     name: &'a str,
     media: &'a str,
     tracks: Vec<TrackDto<'a>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    timeline: bool,
 }
 
 #[derive(Serialize)]
@@ -2375,6 +2389,7 @@ fn view_json(v: &ProjectView) -> String {
                 name: &s.name,
                 media: &s.media,
                 tracks: s.tracks.iter().map(track_dto).collect(),
+                timeline: s.timeline,
             })
             .collect(),
         mix_buses: v

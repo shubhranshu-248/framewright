@@ -85,9 +85,13 @@ export function openCompound(clipId: string): boolean {
 /** Back out to `depth` compounds deep (0 = the main timeline). */
 export function closeCompound(depth?: number): void {
   const session = useProject.getState().session;
-  const open = session?.view().focus?.path.length ?? 0;
-  if (!session || open === 0) return;
-  const to = Math.max(0, Math.min(open - 1, depth ?? open - 1));
+  const view = session?.view();
+  const open = view?.focus?.path.length ?? 0;
+  if (!session || !view || open === 0) return;
+  // A timeline of its own is not closed this way, only the compounds inside it.
+  const base = timelineDepth(view);
+  if (open <= base) return;
+  const to = Math.max(base, Math.min(open - 1, depth ?? open - 1));
   // The playhead keeps its frame where that frame is in the outer timeline.
   let t = usePlayback.getState().t;
   while (entered.length > to) t += entered.pop()!.offset;
@@ -95,4 +99,16 @@ export function closeCompound(depth?: number): void {
   entered.length = Math.min(entered.length, session.view().focus?.path.length ?? 0);
   useSelection.getState().select(null);
   void player()?.seek(Math.max(0, t));
+}
+
+/** 1 when the editor shows one of the extra timelines (its compounds open inside it), else 0. */
+export function timelineDepth(view: Pick<ProjectView, "focus" | "sequences">): number {
+  const first = view.focus?.path[0]?.id;
+  return first && view.sequences?.some((s) => s.id === first && s.timeline) ? 1 : 0;
+}
+
+/** Switching timelines: forget where compounds were entered (the timeline itself starts at 0). */
+export function resetEntered(timeline: boolean): void {
+  entered.length = 0;
+  if (timeline) entered.push({ outerT: 0, offset: 0 });
 }

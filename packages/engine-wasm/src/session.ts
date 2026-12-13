@@ -56,6 +56,7 @@ export class ProjectSession {
   private rootCached: ProjectView | null = null;
   /** Sequences opened, outermost first (editing inside compound clips). */
   private focusPath: string[] = [];
+  private readonly timelines = new Map<string, ProjectView>();
   private readonly listeners = new Set<Listener>();
   private closed = false;
 
@@ -128,6 +129,43 @@ export class ProjectSession {
   /** Put a compound clip's clips back where it is. Returns the clips put back. */
   breakCompound(clip: string): string[] {
     return this.edit(() => JSON.parse(this.core.breakCompound(clip)) as string[]);
+  }
+
+  /** Add an empty timeline (V1, A1) and open it. Returns its sequence id. */
+  newTimeline(name: string): string {
+    const seq = this.edit(() => this.core.newSequence(name));
+    this.openTimeline(seq);
+    return seq;
+  }
+
+  /** Show a timeline in the editor: `null` is the main one. */
+  openTimeline(seq: string | null): void {
+    if (seq !== null && !(this.rootView().sequences ?? []).some((s) => s.id === seq)) throw new EditError(`no sequence ${seq}`);
+    this.focusPath = seq === null ? [] : [seq];
+    this.refocus();
+  }
+
+  /** Remove a timeline, its clips and every clip that plays it (one undo step). */
+  deleteTimeline(seq: string): void {
+    if (this.focusPath.includes(seq)) this.focusPath = this.focusPath.slice(0, this.focusPath.indexOf(seq));
+    this.edit(() => this.core.deleteSequence(seq));
+  }
+
+  /**
+   * A timeline as export sees it: that sequence's tracks as the top level
+   * (`null` = the main timeline), wherever the editor is.
+   */
+  timelineView(seq: string | null): ProjectView {
+    const root = this.rootView();
+    if (seq === null) return root;
+    const hit = this.timelines.get(seq);
+    if (hit) return hit;
+    const s = (root.sequences ?? []).find((x) => x.id === seq);
+    if (!s) throw new EditError(`no sequence ${seq}`);
+    // Cached until the next edit, so React can compare snapshots.
+    const out = { ...root, tracks: s.tracks };
+    this.timelines.set(seq, out);
+    return out;
   }
 
   renameSequence(seq: string, name: string): void {
@@ -789,6 +827,7 @@ export class ProjectSession {
   private changed(): void {
     this.cached = null;
     this.rootCached = null;
+    this.timelines.clear();
     for (const l of [...this.listeners]) l();
   }
 }
