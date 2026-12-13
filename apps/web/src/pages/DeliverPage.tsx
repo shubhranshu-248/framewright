@@ -4,7 +4,7 @@ import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
 import { ThumbnailPanel } from "./ThumbnailPanel";
-import { useProject, useProjectView } from "../state/project";
+import { useProject, useRootView } from "../state/project";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
 import { usePlayback } from "../player/playback-store";
@@ -30,7 +30,7 @@ const QUALITIES: { id: ExportQuality; label: string }[] = [
 async function saveStill(fileName: string): Promise<void> {
   const session = useProject.getState().session;
   if (!session) return;
-  const view = session.view();
+  const view = session.rootView();
   const t = usePlayback.getState().t;
   const name = `${fileName} ${timecode(t, view.fpsNum, view.fpsDen).replace(/:/g, "-")}.png`;
   try {
@@ -50,7 +50,7 @@ async function saveStill(fileName: string): Promise<void> {
 
 /** Save the titles of one track as a .srt or .vtt file, lined up with the export range. */
 function SubtitlesPanel({ name, from, to }: { name: string; from: number; to: number }) {
-  const view = useProjectView();
+  const view = useRootView();
   const [track, setTrack] = useState<string | null>(null);
   if (!view) return null;
   const tracks = titleTracks(view);
@@ -105,7 +105,7 @@ function download(text: string, file: string, type: string): void {
 
 /** The cut as an OpenTimelineIO file or an EDL, to finish in another editor. */
 function InterchangePanel({ name }: { name: string }) {
-  const view = useProjectView();
+  const view = useRootView();
   const [track, setTrack] = useState<string | null>(null);
   if (!view) return null;
   const tracks = edlTracks(view);
@@ -160,7 +160,7 @@ function speed(seconds: number, ms: number): string {
 }
 
 export default function DeliverPage() {
-  const view = useProjectView();
+  const view = useRootView();
   const { jobs } = useRenderQueue();
   const [quality, setQuality] = useState<ExportQuality>("high");
   const [fileName, setFileName] = useState("");

@@ -231,6 +231,17 @@ export function installEditShortcuts(target: Window = window): () => void {
       freezeAtPlayhead();
       return;
     }
+    if (e.code === "KeyG" && e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const shift = e.shiftKey;
+      void import("../state/compound").then((m) => (shift ? m.breakSelectedCompound() : m.makeCompoundFromSelection()));
+      return;
+    }
+    if (e.key === "Escape" && plain && !e.defaultPrevented && !isTyping(e.target) && useProject.getState().session?.view().focus) {
+      e.preventDefault();
+      void import("../state/compound").then((m) => m.closeCompound());
+      return;
+    }
     if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       toggleDissolveAtPlayhead();

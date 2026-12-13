@@ -492,6 +492,22 @@ export interface ProjectView {
   mixBuses?: MixBusView[];
   /** Beats of the music on the timeline (flicks), ascending. Older views may omit it. */
   beats?: Flicks[];
+  /** Nested timelines of compound clips. Omitted when there are none. */
+  sequences?: SequenceView[];
+  /**
+   * Set when the session is editing inside a compound clip: `tracks` are
+   * then that sequence's tracks. `path` runs from the outermost sequence.
+   */
+  focus?: { id: string; name: string; media: string; path: { id: string; name: string }[] };
+}
+
+/** A compound clip's nested timeline; its clips start at 0. */
+export interface SequenceView {
+  id: string;
+  name: string;
+  /** The media entry (fingerprint "seq:<id>") a compound clip plays. */
+  media: string;
+  tracks: TrackView[];
 }
 
 export interface ProjectSettings {
@@ -584,6 +600,10 @@ export interface ProjectCore {
   renameTrack(track: string, name: string): void;
   moveClips(items: string): void;
   deleteClips(ids: string): void;
+  makeCompound(ids: string, name: string): string;
+  breakCompound(clip: string): string;
+  renameSequence(seq: string, name: string): void;
+  addSequenceTrack(seq: string, kind: string, name: string): string;
   deleteTrack(track: string): void;
   moveTrack(track: string, to: number): void;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;

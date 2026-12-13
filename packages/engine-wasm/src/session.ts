@@ -21,6 +21,7 @@ import type {
   ProjectFactory,
   ProjectSettings,
   ProjectView,
+  SequenceView,
   TitleStyle,
   SubtitleCue,
   TrackSwitches,
@@ -52,6 +53,9 @@ type Listener = () => void;
  */
 export class ProjectSession {
   private cached: ProjectView | null = null;
+  private rootCached: ProjectView | null = null;
+  /** Sequences opened, outermost first (editing inside compound clips). */
+  private focusPath: string[] = [];
   private readonly listeners = new Set<Listener>();
   private closed = false;
 
@@ -65,9 +69,64 @@ export class ProjectSession {
     return new ProjectSession(factory.open(bytes));
   }
 
+  /**
+   * The project as the editor sees it: inside a compound clip (see
+   * openSequence) `tracks` are that sequence's tracks.
+   */
   view(): ProjectView {
-    this.cached ??= JSON.parse(this.core.viewJson()) as ProjectView;
+    if (this.cached) return this.cached;
+    const root = this.rootView();
+    const seqs = root.sequences ?? [];
+    // A sequence that went away (undo, break apart) closes itself.
+    const path = this.focusPath.map((id) => seqs.find((s) => s.id === id));
+    const gone = path.findIndex((s) => !s);
+    if (gone >= 0) this.focusPath = this.focusPath.slice(0, gone);
+    const open = path.slice(0, this.focusPath.length) as SequenceView[];
+    const inner = open[open.length - 1];
+    this.cached = inner
+      ? {
+          ...root,
+          tracks: inner.tracks,
+          focus: { id: inner.id, name: inner.name, media: inner.media, path: open.map((s) => ({ id: s.id, name: s.name })) },
+        }
+      : root;
     return this.cached;
+  }
+
+  /** The whole project's timeline, wherever the editor is (for export). */
+  rootView(): ProjectView {
+    this.rootCached ??= JSON.parse(this.core.viewJson()) as ProjectView;
+    return this.rootCached;
+  }
+
+  /** Edit inside the sequence of a compound clip (nested from the one open now). */
+  openSequence(seq: string): void {
+    if (!(this.rootView().sequences ?? []).some((s) => s.id === seq)) throw new EditError(`no sequence ${seq}`);
+    if (this.focusPath.includes(seq)) this.focusPath = this.focusPath.slice(0, this.focusPath.indexOf(seq) + 1);
+    else this.focusPath = [...this.focusPath, seq];
+    this.refocus();
+  }
+
+  /** Go back out to `depth` sequences deep (0 = the main timeline). */
+  closeSequence(depth = this.focusPath.length - 1): void {
+    const next = this.focusPath.slice(0, Math.max(0, depth));
+    if (next.length === this.focusPath.length) return;
+    this.focusPath = next;
+    this.refocus();
+  }
+
+  /** Fold clips into one compound clip named `name`. Returns its id. */
+  makeCompound(clips: string[], name: string): string {
+    return this.edit(() => this.core.makeCompound(JSON.stringify(clips), name));
+  }
+
+  /** Put a compound clip's clips back where it is. Returns the clips put back. */
+  breakCompound(clip: string): string[] {
+    return this.edit(() => JSON.parse(this.core.breakCompound(clip)) as string[]);
+  }
+
+  renameSequence(seq: string, name: string): void {
+    this.edit(() => this.core.renameSequence(seq, name));
   }
 
   subscribe(listener: Listener): () => void {
@@ -120,8 +179,10 @@ export class ProjectSession {
     return this.edit(() => this.core.addStill(m.name, m.fingerprint, m.duration));
   }
 
+  /** Add a track: to the main timeline, or inside the compound clip being edited. */
   addTrack(kind: TrackKind, name: string): string {
-    return this.edit(() => this.core.addTrack(kind, name));
+    const inside = this.focusPath[this.focusPath.length - 1];
+    return this.edit(() => (inside ? this.core.addSequenceTrack(inside, kind, name) : this.core.addTrack(kind, name)));
   }
 
   insertClip(track: string, media: string, start: Flicks, sourceIn: Flicks, duration: Flicks): string {
@@ -712,8 +773,14 @@ export class ProjectSession {
     return out;
   }
 
+  private refocus(): void {
+    this.cached = null;
+    for (const l of [...this.listeners]) l();
+  }
+
   private changed(): void {
     this.cached = null;
+    this.rootCached = null;
     for (const l of [...this.listeners]) l();
   }
 }

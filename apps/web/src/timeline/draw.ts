@@ -82,6 +82,8 @@ export interface Scene {
   names: ReadonlyMap<string, string>;
   /** Media ids of still pictures (their clips are not marked as freeze frames). */
   stills?: ReadonlySet<string>;
+  /** Media ids that are compound clips' sequences. */
+  compounds?: ReadonlySet<string>;
   ghost: Ghost | null;
   /** A snap line to show while dragging, in seconds. */
   snapAt: number | null;
@@ -193,7 +195,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         label: clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip"),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
-          : [badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
+          : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : ""].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,

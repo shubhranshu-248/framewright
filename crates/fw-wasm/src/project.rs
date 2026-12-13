@@ -918,6 +918,44 @@ impl WasmProject {
         self.inner.move_clips(&list).map_err(err)
     }
 
+    /// Fold clips (JSON `[clipId, ...]`) into one compound clip named
+    /// `name`. Returns the compound clip's id.
+    #[wasm_bindgen(js_name = makeCompound)]
+    pub fn make_compound(&mut self, ids: &str, name: &str) -> Result<String, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(ids).map_err(|e| JsError::new(&format!("bad id list: {e}")))?;
+        self.inner.make_compound(&ids, name).map_err(err)
+    }
+
+    /// Put a compound clip's clips back on the timeline. Returns JSON
+    /// `[clipId, ...]` of the clips put back.
+    #[wasm_bindgen(js_name = breakCompound)]
+    pub fn break_compound(&mut self, clip: &str) -> Result<String, JsError> {
+        let ids = self.inner.break_compound(clip).map_err(err)?;
+        serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    /// Add a track inside a compound clip's sequence. Returns its id.
+    #[wasm_bindgen(js_name = addSequenceTrack)]
+    pub fn add_sequence_track(
+        &mut self,
+        seq: &str,
+        kind: &str,
+        name: &str,
+    ) -> Result<String, JsError> {
+        let kind = match kind {
+            "video" => TrackKind::Video,
+            "audio" => TrackKind::Audio,
+            other => return Err(JsError::new(&format!("unknown track kind {other}"))),
+        };
+        self.inner.add_sequence_track(seq, kind, name).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = renameSequence)]
+    pub fn rename_sequence(&mut self, seq: &str, name: &str) -> Result<(), JsError> {
+        self.inner.rename_sequence(seq, name).map_err(err)
+    }
+
     /// Remove clips together: JSON `[clipId, ...]`.
     #[wasm_bindgen(js_name = deleteClips)]
     pub fn delete_clips(&mut self, ids: &str) -> Result<(), JsError> {
@@ -1425,6 +1463,16 @@ struct ViewDto<'a> {
     beats: Vec<i64>,
     bins: Vec<BinDto<'a>>,
     mix_buses: Vec<MixBusDto<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sequences: Vec<SequenceDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct SequenceDto<'a> {
+    id: &'a str,
+    name: &'a str,
+    media: &'a str,
+    tracks: Vec<TrackDto<'a>>,
 }
 
 #[derive(Serialize)]
@@ -2107,6 +2155,169 @@ fn default_align() -> std::borrow::Cow<'static, str> {
     "center".into()
 }
 
+fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
+    TrackDto {
+        id: &t.id,
+        kind: match t.kind {
+            TrackKind::Video => "video",
+            TrackKind::Audio => "audio",
+        },
+        name: &t.name,
+        muted: t.flags.muted,
+        solo: t.flags.solo,
+        hidden: t.flags.hidden,
+        locked: t.flags.locked,
+        volume_mb: t.volume_mb,
+        pan: t.pan,
+        eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
+        compressor: t.fx.compressor,
+        clean: t.fx.clean,
+        de_ess: t.fx.de_ess,
+        reverb: t.fx.reverb,
+        limiter: t.fx.limiter,
+        out_bus: &t.routing.out,
+        send_bus: &t.routing.send,
+        send_mb: t.routing.send_mb,
+        clips: t
+            .clips
+            .iter()
+            .map(|c| ClipDto {
+                id: &c.id,
+                media: &c.media,
+                start: c.start.raw(),
+                source_in: c.source_in.raw(),
+                duration: c.duration.raw(),
+                opacity: c.opacity,
+                blend: c.blend.as_str(),
+                volume_mb: c.volume_mb,
+                pan: c.pan,
+                sound_fx: sound_fx_dto(&c.sound_fx),
+                label: c.label.as_str(),
+                fade_in: c.fade_in.raw(),
+                fade_out: c.fade_out.raw(),
+                dissolve: c.dissolve.raw(),
+                dissolve_kind: c.dissolve_kind.as_str(),
+                grade: c.grade.into(),
+                transform: c.transform.into(),
+                speed: c.speed,
+                keep_pitch: c.keep_pitch,
+                frame_blend: c.frame_blend,
+                cutout: c.cutout.as_str(),
+                face_blur: c.face_blur,
+                freeze: c.freeze,
+                silent: c.silent,
+                reversed: c.reversed,
+                lut: c.lut.as_str(),
+                lut_mix: c.lut_mix,
+                effects: EffectsDto {
+                    blur: c.effects.blur,
+                    sharpen: c.effects.sharpen,
+                    vignette: c.effects.vignette,
+                    glow: c.effects.glow,
+                    grain: c.effects.grain,
+                },
+                key: c.key.map(|k| KeyerDto {
+                    color: k.color,
+                    tolerance: k.tolerance,
+                    softness: k.softness,
+                    spill: k.spill,
+                }),
+                luma_key: c.luma_key.map(|k| LumaKeyDto {
+                    low: k.low,
+                    high: k.high,
+                    softness: k.softness,
+                }),
+                curves: CurvesDto::from(&c.curves),
+                qualifier: c.qualifier.map(|q| QualifierDto {
+                    hue: q.hue,
+                    hue_width: q.hue_width,
+                    sat_min: q.sat_min,
+                    sat_max: q.sat_max,
+                    luma_min: q.luma_min,
+                    luma_max: q.luma_max,
+                    soft: q.soft,
+                    hue_shift: q.hue_shift,
+                    sat: q.sat,
+                    luma: q.luma,
+                }),
+                mask: c.mask.map(|k| MaskDto {
+                    shape: if k.ellipse { "ellipse" } else { "rect" },
+                    x: k.x,
+                    y: k.y,
+                    width: k.width,
+                    height: k.height,
+                    feather: k.feather,
+                    invert: k.invert,
+                }),
+                transform_keys: c
+                    .transform_keys
+                    .iter()
+                    .map(|k| KeyDto {
+                        at: k.at.raw(),
+                        transform: k.transform.into(),
+                        ease: k.ease.name().into(),
+                    })
+                    .collect(),
+                opacity_keys: level_dtos(&c.opacity_keys),
+                volume_keys: level_dtos(&c.volume_keys),
+                pan_keys: level_dtos(&c.pan_keys),
+                effect_keys: [
+                    (fw_project::Level::Blur, &c.effect_keys.blur),
+                    (fw_project::Level::Sharpen, &c.effect_keys.sharpen),
+                    (fw_project::Level::Vignette, &c.effect_keys.vignette),
+                    (fw_project::Level::Glow, &c.effect_keys.glow),
+                    (fw_project::Level::Grain, &c.effect_keys.grain),
+                ]
+                .into_iter()
+                .filter(|(_, k)| !k.is_empty())
+                .map(|(l, k)| (l.name(), level_dtos(k)))
+                .collect(),
+                title: c.title.as_ref().map(|t| TitleDto {
+                    text: t.text.as_str().into(),
+                    size: t.size,
+                    color: t.color.as_str().into(),
+                    x: t.x,
+                    y: t.y,
+                    backdrop: t.backdrop,
+                    font: t.font.as_str().into(),
+                    weight: t.weight,
+                    align: t.align.as_str().into(),
+                    outline: t.outline,
+                    animation: t.animation.as_str().into(),
+                    color2: t.color2.as_str().into(),
+                    outline_color: t.outline_color.as_str().into(),
+                    shadow: t.shadow,
+                    shape: t.shape.as_str().into(),
+                    shape_w: t.shape_w,
+                    shape_h: t.shape_h,
+                    shape_fill: t.shape_fill.as_str().into(),
+                    shape_stroke: t.shape_stroke,
+                    shape_stroke_color: t.shape_stroke_color.as_str().into(),
+                    radius: t.radius,
+                    particles: t.particles.as_str().into(),
+                    particle_count: t.particle_count,
+                    particle_color: t.particle_color.as_str().into(),
+                    visual: t.visual.as_str().into(),
+                    visual_color: t.visual_color.as_str().into(),
+                    path: t.path.as_str().into(),
+                    bend: t.bend,
+                    words: t.words.iter().map(|&(a, b)| [a, b]).collect(),
+                }),
+                adjustment: c.adjustment,
+                mask_path: c
+                    .mask_path
+                    .iter()
+                    .map(|k| MaskKeyDto {
+                        at: k.at.raw(),
+                        x: k.x,
+                        y: k.y,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
 fn view_json(v: &ProjectView) -> String {
     let dto = ViewDto {
         name: &v.settings.name,
@@ -2134,171 +2345,18 @@ fn view_json(v: &ProjectView) -> String {
                 }
             })
             .collect(),
-        tracks: v
-            .tracks
+        tracks: v.tracks.iter().map(track_dto).collect(),
+        beats: v.beats.iter().map(|b| b.raw()).collect(),
+        sequences: v
+            .sequences
             .iter()
-            .map(|t| TrackDto {
-                id: &t.id,
-                kind: match t.kind {
-                    TrackKind::Video => "video",
-                    TrackKind::Audio => "audio",
-                },
-                name: &t.name,
-                muted: t.flags.muted,
-                solo: t.flags.solo,
-                hidden: t.flags.hidden,
-                locked: t.flags.locked,
-                volume_mb: t.volume_mb,
-                pan: t.pan,
-                eq: [t.fx.eq_low, t.fx.eq_mid, t.fx.eq_high],
-                compressor: t.fx.compressor,
-                clean: t.fx.clean,
-                de_ess: t.fx.de_ess,
-                reverb: t.fx.reverb,
-                limiter: t.fx.limiter,
-                out_bus: &t.routing.out,
-                send_bus: &t.routing.send,
-                send_mb: t.routing.send_mb,
-                clips: t
-                    .clips
-                    .iter()
-                    .map(|c| ClipDto {
-                        id: &c.id,
-                        media: &c.media,
-                        start: c.start.raw(),
-                        source_in: c.source_in.raw(),
-                        duration: c.duration.raw(),
-                        opacity: c.opacity,
-                        blend: c.blend.as_str(),
-                        volume_mb: c.volume_mb,
-                        pan: c.pan,
-                        sound_fx: sound_fx_dto(&c.sound_fx),
-                        label: c.label.as_str(),
-                        fade_in: c.fade_in.raw(),
-                        fade_out: c.fade_out.raw(),
-                        dissolve: c.dissolve.raw(),
-                        dissolve_kind: c.dissolve_kind.as_str(),
-                        grade: c.grade.into(),
-                        transform: c.transform.into(),
-                        speed: c.speed,
-                        keep_pitch: c.keep_pitch,
-                        frame_blend: c.frame_blend,
-                        cutout: c.cutout.as_str(),
-                        face_blur: c.face_blur,
-                        freeze: c.freeze,
-                        silent: c.silent,
-                        reversed: c.reversed,
-                        lut: c.lut.as_str(),
-                        lut_mix: c.lut_mix,
-                        effects: EffectsDto {
-                            blur: c.effects.blur,
-                            sharpen: c.effects.sharpen,
-                            vignette: c.effects.vignette,
-                            glow: c.effects.glow,
-                            grain: c.effects.grain,
-                        },
-                        key: c.key.map(|k| KeyerDto {
-                            color: k.color,
-                            tolerance: k.tolerance,
-                            softness: k.softness,
-                            spill: k.spill,
-                        }),
-                        luma_key: c.luma_key.map(|k| LumaKeyDto {
-                            low: k.low,
-                            high: k.high,
-                            softness: k.softness,
-                        }),
-                        curves: CurvesDto::from(&c.curves),
-                        qualifier: c.qualifier.map(|q| QualifierDto {
-                            hue: q.hue,
-                            hue_width: q.hue_width,
-                            sat_min: q.sat_min,
-                            sat_max: q.sat_max,
-                            luma_min: q.luma_min,
-                            luma_max: q.luma_max,
-                            soft: q.soft,
-                            hue_shift: q.hue_shift,
-                            sat: q.sat,
-                            luma: q.luma,
-                        }),
-                        mask: c.mask.map(|k| MaskDto {
-                            shape: if k.ellipse { "ellipse" } else { "rect" },
-                            x: k.x,
-                            y: k.y,
-                            width: k.width,
-                            height: k.height,
-                            feather: k.feather,
-                            invert: k.invert,
-                        }),
-                        transform_keys: c
-                            .transform_keys
-                            .iter()
-                            .map(|k| KeyDto {
-                                at: k.at.raw(),
-                                transform: k.transform.into(),
-                                ease: k.ease.name().into(),
-                            })
-                            .collect(),
-                        opacity_keys: level_dtos(&c.opacity_keys),
-                        volume_keys: level_dtos(&c.volume_keys),
-                        pan_keys: level_dtos(&c.pan_keys),
-                        effect_keys: [
-                            (fw_project::Level::Blur, &c.effect_keys.blur),
-                            (fw_project::Level::Sharpen, &c.effect_keys.sharpen),
-                            (fw_project::Level::Vignette, &c.effect_keys.vignette),
-                            (fw_project::Level::Glow, &c.effect_keys.glow),
-                            (fw_project::Level::Grain, &c.effect_keys.grain),
-                        ]
-                        .into_iter()
-                        .filter(|(_, k)| !k.is_empty())
-                        .map(|(l, k)| (l.name(), level_dtos(k)))
-                        .collect(),
-                        title: c.title.as_ref().map(|t| TitleDto {
-                            text: t.text.as_str().into(),
-                            size: t.size,
-                            color: t.color.as_str().into(),
-                            x: t.x,
-                            y: t.y,
-                            backdrop: t.backdrop,
-                            font: t.font.as_str().into(),
-                            weight: t.weight,
-                            align: t.align.as_str().into(),
-                            outline: t.outline,
-                            animation: t.animation.as_str().into(),
-                            color2: t.color2.as_str().into(),
-                            outline_color: t.outline_color.as_str().into(),
-                            shadow: t.shadow,
-                            shape: t.shape.as_str().into(),
-                            shape_w: t.shape_w,
-                            shape_h: t.shape_h,
-                            shape_fill: t.shape_fill.as_str().into(),
-                            shape_stroke: t.shape_stroke,
-                            shape_stroke_color: t.shape_stroke_color.as_str().into(),
-                            radius: t.radius,
-                            particles: t.particles.as_str().into(),
-                            particle_count: t.particle_count,
-                            particle_color: t.particle_color.as_str().into(),
-                            visual: t.visual.as_str().into(),
-                            visual_color: t.visual_color.as_str().into(),
-                            path: t.path.as_str().into(),
-                            bend: t.bend,
-                            words: t.words.iter().map(|&(a, b)| [a, b]).collect(),
-                        }),
-                        adjustment: c.adjustment,
-                        mask_path: c
-                            .mask_path
-                            .iter()
-                            .map(|k| MaskKeyDto {
-                                at: k.at.raw(),
-                                x: k.x,
-                                y: k.y,
-                            })
-                            .collect(),
-                    })
-                    .collect(),
+            .map(|s| SequenceDto {
+                id: &s.id,
+                name: &s.name,
+                media: &s.media,
+                tracks: s.tracks.iter().map(track_dto).collect(),
             })
             .collect(),
-        beats: v.beats.iter().map(|b| b.raw()).collect(),
         mix_buses: v
             .mix_buses
             .iter()

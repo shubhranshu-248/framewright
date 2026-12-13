@@ -505,3 +505,41 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.addTrack("audio", "A1")).toThrow(/closed/);
   });
 });
+
+describe("compound clips", () => {
+  it("folds clips, opens the sequence, adds a track inside and breaks apart", () => {
+    const { s, media, clip } = withClip();
+    const second = s.appendToTimeline(media);
+    const comp = s.makeCompound([clip, second], "Intro");
+    const root = s.view();
+    expect(root.tracks[0]!.clips.map((c) => c.id)).toEqual([comp]);
+    const seq = root.sequences![0]!;
+    expect(seq.name).toBe("Intro");
+    expect(root.media.find((m) => m.id === seq.media)!.fingerprint).toBe(`seq:${seq.id}`);
+
+    s.openSequence(seq.id);
+    const inside = s.view();
+    expect(inside.focus).toEqual({ id: seq.id, name: "Intro", media: seq.media, path: [{ id: seq.id, name: "Intro" }] });
+    expect(inside.tracks[0]!.clips.map((c) => c.id)).toEqual([clip, second]);
+    expect(s.rootView().tracks[0]!.clips[0]!.id).toBe(comp);
+    s.addTrack("video", "V2");
+    expect(s.view().tracks).toHaveLength(2);
+    expect(s.rootView().tracks).toHaveLength(1);
+
+    s.closeSequence();
+    expect(s.view().focus).toBeUndefined();
+    const back = s.breakCompound(comp);
+    expect(back).toHaveLength(2);
+    expect(s.view().sequences).toBeUndefined();
+  });
+
+  it("closes a sequence that undo takes away", () => {
+    const { s, clip } = withClip();
+    s.makeCompound([clip], "One");
+    s.openSequence(s.view().sequences![0]!.id);
+    expect(s.view().focus).toBeDefined();
+    s.undo();
+    expect(s.view().focus).toBeUndefined();
+    expect(s.view().tracks[0]!.clips[0]!.id).toBe(clip);
+  });
+});

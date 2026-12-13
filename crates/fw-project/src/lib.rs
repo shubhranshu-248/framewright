@@ -20,9 +20,9 @@ pub use model::{
     Ease, EffectKeys, Grade, ImportClip, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey,
     LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus,
     NOTE_CHARS_MAX, OPACITY_FULL, PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, RATING_MAX,
-    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin, TAG_CHARS_MAX, TAGS_MAX, TitleStyle, TrackFlags,
-    TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB,
-    VOLUME_MIN_MB,
+    SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SequenceView, SmartBin, TAG_CHARS_MAX, TAGS_MAX,
+    TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
+    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 pub use store::{Cue, Project, ProjectError, SCHEMA_VERSION, TITLE_WORDS_MAX, magnetic_slot};
 
