@@ -1,5 +1,8 @@
 import { flicksToSeconds, secondsToFlicks, IDENTITY_TRANSFORM, type ClipView, type MediaView, type Transform, type TransformKey } from "@framewright/engine-wasm";
 import { create } from "zustand";
+import type { FaceTrack } from "../ai/faces-protocol";
+import { facesName } from "../ai/matte-pack";
+import { faceTrack } from "../player/faces";
 import { useProject } from "./project";
 import { playbackSource } from "./media-files";
 
@@ -9,6 +12,8 @@ import { playbackSource } from "./media-files";
  * follow where the action is. The action is found from movement and detail
  * in small analysis frames; the path is smoothed and only moves when the
  * subject drifts from the middle, then written as transform keyframes.
+ * When the faces in the media have been found (face blur, or "Follow
+ * faces"), the window follows the faces instead.
  */
 
 /** Analysis frame width (or height for tall pictures), pixels. */
@@ -119,6 +124,36 @@ export function offsetFor(f: number, fit: Fit): number {
   return Math.round(Math.max(-fit.reach, Math.min(fit.reach, v))) + 0;
 }
 
+/** Least share of the analysis points that must show a face for faces to lead the camera. */
+const FACE_SHARE = 0.3;
+
+/**
+ * Focus points from faces found in [from, to] (media seconds), at the
+ * analysis rate: the middle of the faces along the axis, bigger (closer)
+ * faces counting more. Points without a face are left out, so the camera
+ * holds. Null when faces show too rarely to lead.
+ */
+export function faceFocus(track: Pick<FaceTrack, "fps" | "from" | "frames">, from: number, to: number, axis: "x" | "y"): { t: number; f: number }[] | null {
+  const out: { t: number; f: number }[] = [];
+  let tried = 0;
+  for (let t = from; t < to || tried === 0; t += 1 / RATE) {
+    tried++;
+    const i = Math.round((t - track.from) * track.fps);
+    const box = track.frames[i];
+    if (!box?.length) continue;
+    let sum = 0;
+    let at = 0;
+    for (let k = 0; k + 3 < box.length; k += 4) {
+      const [x, y, w, h] = [box[k]!, box[k + 1]!, box[k + 2]!, box[k + 3]!];
+      const area = w * h;
+      sum += area;
+      at += area * (axis === "x" ? x + w / 2 : y + h / 2);
+    }
+    if (sum > 0) out.push({ t, f: Math.min(1, Math.max(0, at / sum)) });
+  }
+  return out.length >= tried * FACE_SHARE && out.length ? out : null;
+}
+
 export const useReframe = create<{ busy: boolean; progress: number }>(() => ({ busy: false, progress: 0 }));
 
 /** Focus points of a media stretch, real seconds. */
@@ -195,6 +230,17 @@ export async function mediaAspect(media: MediaView): Promise<number> {
  * follow the action, or null when the picture already fills it.
  */
 export async function reframeKeys(clip: ClipView, media: MediaView, frameAspect: number, onProgress: (f: number) => void, aspect?: number): Promise<TransformKey[] | null> {
+  return (await reframe(clip, media, frameAspect, onProgress, aspect))?.keys ?? null;
+}
+
+/** Keyframes as reframeKeys, and whether faces or the action led the camera. */
+export async function reframe(
+  clip: ClipView,
+  media: MediaView,
+  frameAspect: number,
+  onProgress: (f: number) => void,
+  aspect?: number,
+): Promise<{ keys: TransformKey[]; by: "faces" | "action" } | null> {
   const fit = fillFit(aspect ?? (await mediaAspect(media)), frameAspect);
   if (!fit) return null;
   const speed = (clip.speed ?? 1000) / 1000;
@@ -202,18 +248,24 @@ export async function reframeKeys(clip: ClipView, media: MediaView, frameAspect:
   const vFrom = flicksToSeconds(clip.sourceIn);
   const vTo = vFrom + flicksToSeconds(clip.duration) * speed;
   const [from, to] = clip.reversed ? [total - vTo, total - vFrom] : [vFrom, vTo];
-  const points = await focusPoints(media, from, to, fit.axis, onProgress);
+  const faces = await faceTrack(facesName(media.fingerprint));
+  const byFaces = faces ? faceFocus(faces, from, to, fit.axis) : null;
+  const points = byFaces ?? (await focusPoints(media, from, to, fit.axis, onProgress));
   if (!points.length) throw new Error("no frames could be read");
   // Hold still while the subject stays within an eighth of the visible window of the middle.
   const path = cameraPath(points.map((p) => p.f), (0.125 * 1000) / fit.scale);
   const raw = points.map((p, i) => ({ t: clip.reversed ? total - p.t : p.t, v: offsetFor(path[i]!, fit) })).sort((a, b) => a.t - b.t);
   const pts = simplify(raw);
   const base: Transform = { ...IDENTITY_TRANSFORM, ...clip.transform, x: 0, y: 0, scale: fit.scale };
-  return pts.map((p) => ({ at: secondsToFlicks(p.t), transform: { ...base, [fit.axis]: p.v } }));
+  return { keys: pts.map((p) => ({ at: secondsToFlicks(p.t), transform: { ...base, [fit.axis]: p.v } })), by: byFaces ? "faces" : "action" };
 }
 
-/** Fill the frame with the clip and follow the action, as transform keyframes (one undo step). */
-export async function reframeClip(clip: ClipView): Promise<number> {
+/**
+ * Fill the frame with the clip and follow the action, as transform keyframes
+ * (one undo step). With `follow` "faces", the faces are found first (once
+ * per media file, on this device) and the window keeps them in frame.
+ */
+export async function reframeClip(clip: ClipView, follow: "action" | "faces" = "action"): Promise<number> {
   const session = useProject.getState().session;
   if (!session || useReframe.getState().busy) return 0;
   const view = session.view();
@@ -223,15 +275,32 @@ export async function reframeClip(clip: ClipView): Promise<number> {
     return 0;
   }
   useReframe.setState({ busy: true, progress: 0 });
-  useProject.setState({ notice: "Looking for the action…" });
+  let found = true;
   try {
-    const keys = await reframeKeys(clip, media, view.width / view.height, (p) => useReframe.setState({ progress: p }));
-    if (!keys) {
+    if (follow === "faces") {
+      useProject.setState({ notice: "Finding faces…" });
+      const { findFaces, useFaces } = await import("./faces");
+      const stop = useFaces.subscribe((s) => {
+        const job = s.jobs[clip.id];
+        if (job?.stage === "working") useReframe.setState({ progress: (job.done / Math.max(1, job.total)) * 0.9 });
+      });
+      try {
+        found = await findFaces(clip.id);
+      } finally {
+        stop();
+      }
+    }
+    useProject.setState({ notice: "Working out the framing…" });
+    const got = await reframe(clip, media, view.width / view.height, (p) => useReframe.setState({ progress: p }));
+    if (!got) {
       useProject.setState({ notice: "This clip already fills the frame" });
       return 0;
     }
+    const { keys, by } = got;
     session.setTransformKeys(clip.id, keys, "Smart reframe");
-    useProject.setState({ notice: `Reframed with ${keys.length} keyframe${keys.length === 1 ? "" : "s"}` });
+    const n = `${keys.length} keyframe${keys.length === 1 ? "" : "s"}`;
+    const note = by === "faces" ? `Reframed on the faces with ${n}` : follow === "faces" ? `${found ? "Too few faces to follow" : "Could not find faces"}; reframed on the action with ${n}` : `Reframed with ${n}`;
+    useProject.setState({ notice: note });
     return keys.length;
   } catch (err) {
     useProject.setState({ notice: `Could not reframe: ${err instanceof Error ? err.message : String(err)}` });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraPath, fillFit, focusOf, offsetFor, simplify } from "./reframe";
+import { cameraPath, faceFocus, fillFit, focusOf, offsetFor, simplify } from "./reframe";
 
 describe("smart reframe", () => {
   it("fills a vertical frame with a wide picture", () => {
@@ -54,5 +54,23 @@ describe("smart reframe", () => {
     expect(simplify(line)).toEqual([line[0], line[10]]);
     const bend = [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 2, v: 100 }, { t: 3, v: 100 }];
     expect(simplify(bend).length).toBe(4);
+  });
+
+  it("follows the faces, the closer face counting more", () => {
+    // 10 samples a second over 2 s: a small face on the left, a big one on the right.
+    const frames = Array.from({ length: 21 }, () => [0.1, 0.2, 0.1, 0.1, 0.6, 0.2, 0.3, 0.3]);
+    const pts = faceFocus({ fps: 10, from: 0, frames }, 0, 2, "x")!;
+    expect(pts).toHaveLength(8);
+    // (0.01 * 0.15 + 0.09 * 0.75) / 0.1
+    expect(pts[0]!.f).toBeCloseTo(0.69, 5);
+    expect(faceFocus({ fps: 10, from: 0, frames }, 0, 2, "y")![0]!.f).toBeCloseTo((0.01 * 0.25 + 0.09 * 0.35) / 0.1, 5);
+  });
+
+  it("lets the action lead when faces are rare", () => {
+    const frames = Array.from({ length: 21 }, (_, i) => (i < 4 ? [0.4, 0.4, 0.2, 0.2] : []));
+    expect(faceFocus({ fps: 10, from: 0, frames }, 0, 2, "x")).toBeNull();
+    const most = Array.from({ length: 21 }, (_, i) => (i % 5 === 0 ? [] : [0.4, 0.4, 0.2, 0.2]));
+    const pts = faceFocus({ fps: 10, from: 0, frames: most }, 0, 2, "x")!;
+    expect(pts.every((p) => Math.abs(p.f - 0.5) < 1e-9)).toBe(true);
   });
 });
