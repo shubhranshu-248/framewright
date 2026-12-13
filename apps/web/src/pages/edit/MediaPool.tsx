@@ -134,7 +134,7 @@ export function MediaPool() {
           {busy ? "Importing…" : "Import"}
         </button>
         <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
-          Library
+          Sounds &amp; stickers
         </button>
         {waiting.length > 0 ? (
           <button type="button" className="btn btn-accent" onClick={() => void reconnectFiles()}>
