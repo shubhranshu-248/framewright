@@ -345,6 +345,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.strokeStyle = b.selected ? theme.accent : b.colour;
   ctx.lineWidth = b.selected ? 2 : 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  if (b.dissolvePx > 0) drawDissolve(ctx, theme, b, y, h);
   if (w > 24) {
     ctx.save();
     ctx.beginPath();
@@ -352,7 +353,9 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
     ctx.clip();
     ctx.font = `12px ${theme.ui}`;
     ctx.textBaseline = "middle";
-    const textX = Math.max(x, 0) + 6;
+    // The name starts after the transition marker, so both stay readable.
+    const lead = b.dissolvePx > 0 ? b.x0 + Math.max(8, b.dissolvePx) : x;
+    const textX = Math.max(x, lead, 0) + 6;
     const textY = b.strip || b.peaks ? y + 11 : y + h / 2 + 1;
     if (b.strip || b.peaks) {
       // Keep the name readable over pictures.
@@ -389,6 +392,30 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/**
+ * The transition into this clip: a shaded band over its length with the
+ * crossing lines editors use for a dissolve, so a cut with a transition
+ * looks different from a straight cut at a glance.
+ */
+function drawDissolve(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox, y: number, h: number): void {
+  const x0 = b.x0;
+  const x1 = b.x0 + Math.max(8, b.dissolvePx);
+  if (x1 < 0 || x0 > b.width) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(22,24,27,0.55)";
+  ctx.fillRect(x0, y + 1, x1 - x0, h - 2);
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0 + 1, y + 2);
+  ctx.lineTo(x1 - 1, y + h - 2);
+  ctx.moveTo(x0 + 1, y + h - 2);
+  ctx.lineTo(x1 - 1, y + 2);
+  ctx.stroke();
+  ctx.strokeRect(x0 + 0.75, y + 0.75, x1 - x0 - 1.5, h - 1.5);
+  ctx.restore();
 }
 
 /** Tile the clip with frames from its own source range. */
