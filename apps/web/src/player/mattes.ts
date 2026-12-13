@@ -44,6 +44,11 @@ export function forget(pack: string): void {
   for (const k of [...bitmaps.keys()]) if (k.startsWith(`${pack}#`)) bitmaps.get(k)?.close(), bitmaps.delete(k);
 }
 
+/** Drop every matte read so far (after the cache folder is cleared). */
+export function forgetAllMattes(): void {
+  for (const pack of new Set([...indexes.keys(), ...known.keys()])) forget(pack);
+}
+
 /** The matte at media time `secs`, decoding it if needed. */
 export async function matteFor(pack: string, secs: number): Promise<ImageBitmap | null> {
   const got = await packOf(pack);
