@@ -4,7 +4,8 @@ import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
 import { ThumbnailPanel } from "./ThumbnailPanel";
-import { useProject, useRootView } from "../state/project";
+import { useProject } from "../state/project";
+import { currentTimeline, exportView, timelinesOf, useDeliverTimeline, useExportView } from "../state/timelines";
 import { exportSource } from "../state/media-files";
 import { timecode, timelineEnd } from "../player/resolve";
 import { usePlayback } from "../player/playback-store";
@@ -30,7 +31,8 @@ const QUALITIES: { id: ExportQuality; label: string }[] = [
 async function saveStill(fileName: string): Promise<void> {
   const session = useProject.getState().session;
   if (!session) return;
-  const view = session.rootView();
+  // The frame under the playhead of the timeline being edited.
+  const view = exportView(session, currentTimeline(session.view()));
   const t = usePlayback.getState().t;
   const name = `${fileName} ${timecode(t, view.fpsNum, view.fpsDen).replace(/:/g, "-")}.png`;
   try {
@@ -50,7 +52,7 @@ async function saveStill(fileName: string): Promise<void> {
 
 /** Save the titles of one track as a .srt or .vtt file, lined up with the export range. */
 function SubtitlesPanel({ name, from, to }: { name: string; from: number; to: number }) {
-  const view = useRootView();
+  const view = useExportView();
   const [track, setTrack] = useState<string | null>(null);
   if (!view) return null;
   const tracks = titleTracks(view);
@@ -105,7 +107,7 @@ function download(text: string, file: string, type: string): void {
 
 /** The cut as an OpenTimelineIO file or an EDL, to finish in another editor. */
 function InterchangePanel({ name }: { name: string }) {
-  const view = useRootView();
+  const view = useExportView();
   const [track, setTrack] = useState<string | null>(null);
   if (!view) return null;
   const tracks = edlTracks(view);
@@ -160,7 +162,7 @@ function speed(seconds: number, ms: number): string {
 }
 
 export default function DeliverPage() {
-  const view = useRootView();
+  const view = useExportView();
   const { jobs } = useRenderQueue();
   const [quality, setQuality] = useState<ExportQuality>("high");
   const [fileName, setFileName] = useState("");
@@ -221,6 +223,7 @@ export default function DeliverPage() {
       format,
       size,
       fileName: fileName.trim() || defaultName,
+      timeline: useDeliverTimeline.getState().seq,
       ...(ranged ? { range: { from, to: rangeTo } } : {}),
       ...(lufs !== undefined ? { loudness: lufs } : {}),
     };
@@ -249,6 +252,7 @@ export default function DeliverPage() {
             void addJob(true);
           }}
         >
+          <TimelineChoice />
           <label className="deliver__row">
             <span>Preset</span>
             <select aria-label="Preset" value={presetId} onChange={(e) => choosePreset(e.target.value)}>
@@ -494,4 +498,28 @@ export function timeLeft(progress: number, elapsedMs: number): string {
   if (left < 60) return ` · about ${Math.max(5, Math.round(left / 5) * 5)} s left`;
   const min = Math.round(left / 60);
   return min < 60 ? ` · about ${min} min left` : ` · about ${(left / 3600).toFixed(1)} h left`;
+}
+
+/** Which timeline to export, when the project has more than one. */
+function TimelineChoice() {
+  const session = useProject((s) => s.session);
+  const seq = useDeliverTimeline((s) => s.seq);
+  const view = useExportView();
+  if (!session || !view) return null;
+  const list = timelinesOf(session.rootView());
+  if (list.length === 0) return null;
+  const value = list.some((t) => t.id === seq) ? seq! : "";
+  return (
+    <label className="deliver__row">
+      <span>Timeline</span>
+      <select aria-label="Timeline" value={value} onChange={(e) => useDeliverTimeline.setState({ seq: e.target.value || null })}>
+        <option value="">Timeline 1 (main)</option>
+        {list.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }

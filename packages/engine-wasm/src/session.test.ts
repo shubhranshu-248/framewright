@@ -543,3 +543,25 @@ describe("compound clips", () => {
     expect(s.view().tracks[0]!.clips[0]!.id).toBe(clip);
   });
 });
+
+describe("more timelines", () => {
+  it("makes, opens, exports and deletes a second timeline", () => {
+    const { s, media } = withClip();
+    const seq = s.newTimeline("Vertical cut");
+    const inside = s.view();
+    expect(inside.focus?.id).toBe(seq);
+    expect(inside.sequences!.find((x) => x.id === seq)!.timeline).toBe(true);
+    expect(inside.tracks.map((t) => t.name)).toEqual(["V1", "A1"]);
+    s.appendToTimeline(media);
+    expect(s.view().tracks[0]!.clips).toHaveLength(1);
+    expect(s.timelineView(seq).tracks[0]!.clips).toHaveLength(1);
+    expect(s.timelineView(null).tracks[0]!.clips).toHaveLength(1);
+    s.openTimeline(null);
+    expect(s.view().focus).toBeUndefined();
+    s.openTimeline(seq);
+    s.deleteTimeline(seq);
+    expect(s.view().focus).toBeUndefined();
+    expect(s.view().sequences).toBeUndefined();
+    expect(() => s.timelineView(seq)).toThrow(EditError);
+  });
+});

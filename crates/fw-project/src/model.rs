@@ -1156,6 +1156,8 @@ pub struct SequenceView {
     /// The media entry clips use to place it.
     pub media: String,
     pub tracks: Vec<TrackView>,
+    /// A timeline of its own (made with New timeline), not a compound clip.
+    pub timeline: bool,
 }
 
 /// Most beats a project keeps (an hour at 240 BPM).

@@ -359,6 +359,7 @@ impl Project {
                     name: get_str(&m, "name"),
                     media: get_str(&m, "media"),
                     tracks,
+                    timeline: matches!(m.get("timeline"), Some(LoroValue::Bool(true))),
                 }
             })
             .collect();

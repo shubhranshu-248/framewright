@@ -21,6 +21,7 @@ mod magnetic;
 mod range_edit;
 #[cfg(test)]
 mod rollback_tests;
+mod timelines;
 pub use magnetic::magnetic_slot;
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -172,6 +173,10 @@ pub enum ProjectError {
     CannotCompound,
     #[error("this clip is not a compound clip, or it plays at another speed or backwards")]
     NotACompound,
+    #[error("a timeline cannot play inside itself")]
+    NestsItself,
+    #[error("no timeline {0}")]
+    UnknownSequence(String),
     #[error("the project file is damaged: {0}")]
     Corrupt(String),
 }
@@ -1067,6 +1072,9 @@ impl Project {
             .media(media)
             .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?;
         check_kind(t.kind, info)?;
+        if self.would_nest_itself(track, media) {
+            return Err(ProjectError::NestsItself);
+        }
         // A still holds its one picture for as long as the clip lasts.
         let source_in = if info.still {
             if duration <= Flicks::ZERO {
@@ -2675,6 +2683,9 @@ impl Project {
                     .media(&c.media)
                     .ok_or_else(|| ProjectError::UnknownMedia(c.media.clone()))?;
                 check_kind(to.kind, info)?;
+                if self.would_nest_itself(track, &c.media) {
+                    return Err(ProjectError::NestsItself);
+                }
             }
             check_free(to, None, *start, c.duration)?;
             let end = *start + c.duration;

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { ExportQuality, ExportResult } from "../export/render";
 import { formatInfo, withExtension, type ExportFormat } from "../export/formats";
 import { useProject } from "./project";
+import { exportView } from "./timelines";
 import { exportSource } from "./media-files";
 import type { Shape } from "../export/presets";
 import type { ProjectView, TransformKey } from "@framewright/engine-wasm";
@@ -22,6 +23,8 @@ export interface JobSettings {
   loudness?: number;
   /** Render the timeline reshaped to `size` (a 9:16, 1:1 or 16:9 version), filling the frame centred or following the action. */
   version?: { shape: Shape; follow: boolean };
+  /** Which timeline: an extra timeline's id; absent or null is the main one. */
+  timeline?: string | null;
 }
 
 /**
@@ -142,10 +145,10 @@ export async function runQueue(): Promise<void> {
       patch(job.id, { state: "running", progress: 0, note: "Starting", started });
       try {
         const { exportTimeline } = await import("../export/render");
-        const { quality, format, size, range, loudness, fileName, version } = job.settings;
+        const { quality, format, size, range, loudness, fileName, version, timeline } = job.settings;
         const view = version
-          ? await versionView(session.rootView(), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
-          : session.rootView();
+          ? await versionView(exportView(session, timeline ?? null), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
+          : exportView(session, timeline ?? null);
         if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
         const writable = job.handle ? await job.handle.createWritable() : undefined;
         const result = await exportTimeline(view, exportSource, {

@@ -1,0 +1,5 @@
+.tlpick { display: inline-flex; align-items: center; gap: 6px; }
+.tlpick__select { font: inherit; font-weight: 600; background: var(--fw-raised); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: 4px; padding: 1px 4px; }
+.tlpick__btn { font: 11px "JetBrains Mono", monospace; background: none; color: var(--fw-text-muted); border: 1px solid var(--fw-border); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+.tlpick__btn:hover, .tlpick__btn:focus-visible { color: var(--fw-text); border-color: var(--fw-text-muted); }
+.tlpick__btn--danger:hover { color: #e8697d; border-color: #e8697d; }

@@ -237,7 +237,7 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/compound").then((m) => (shift ? m.breakSelectedCompound() : m.makeCompoundFromSelection()));
       return;
     }
-    if (e.key === "Escape" && plain && !e.defaultPrevented && !isTyping(e.target) && useProject.getState().session?.view().focus) {
+    if (e.key === "Escape" && plain && !e.defaultPrevented && !isTyping(e.target) && escClosesCompound()) {
       e.preventDefault();
       void import("../state/compound").then((m) => m.closeCompound());
       return;
@@ -301,4 +301,13 @@ export function installEditShortcuts(target: Window = window): () => void {
   };
   target.addEventListener("keydown", onKey);
   return () => target.removeEventListener("keydown", onKey);
+}
+
+/** Esc backs out of an open compound clip, but never closes a timeline of its own. */
+function escClosesCompound(): boolean {
+  const view = useProject.getState().session?.view();
+  if (!view?.focus) return false;
+  const first = view.focus.path[0]?.id;
+  const base = first && view.sequences?.some((s) => s.id === first && s.timeline) ? 1 : 0;
+  return view.focus.path.length > base;
 }
