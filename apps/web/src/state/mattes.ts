@@ -2,7 +2,7 @@ import { flicksToSeconds, type ClipView, type ProjectView } from "@framewright/e
 import { create } from "zustand";
 import type { MatteIndex, MatteMessage, MatteRequest } from "../ai/matte-protocol";
 import { forget, known, packOf } from "../player/mattes";
-import { detectDevice, matteModel } from "../ai/models";
+import { MATTE_DEVICE, detectDevice, matteModel } from "../ai/models";
 import { packName } from "../ai/matte-pack";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
@@ -76,9 +76,14 @@ export async function analyseClip(clipId: string): Promise<boolean> {
     setJob(clipId, { stage: "error", message: "The original file is offline; relink it to remove the background" });
     return false;
   }
-  const device = await detectDevice();
-  if (!matteModel(kind).files[device]) {
-    setJob(clipId, { stage: "error", message: `${matteModel(kind).label} needs a graphics card with WebGPU; try People` });
+  const model = matteModel(kind);
+  if (model.paused) {
+    setJob(clipId, { stage: "error", message: `${model.paused}; choose People` });
+    return false;
+  }
+  const device = model.files[MATTE_DEVICE] ? MATTE_DEVICE : await detectDevice();
+  if (!model.files[device]) {
+    setJob(clipId, { stage: "error", message: `${model.label} needs a graphics card with WebGPU; try People` });
     return false;
   }
   const [from, to] = clipSpan(c, flicksToSeconds(m.duration));

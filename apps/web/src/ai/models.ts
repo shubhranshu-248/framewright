@@ -172,7 +172,24 @@ export interface MatteModel {
   dir: string;
   licence: string;
   files: Partial<Record<AsrDevice, { dtype: string; bytes: number }>>;
+  /** Not offered: it does not run in today's browsers (see the note on the model). */
+  paused?: string;
 }
+
+/**
+ * Where background removal runs. Laptop bench 13 Dec: MODNet gives broken
+ * mattes on WebGPU on both the RTX 4080 and the Intel iGPU (holes, half a
+ * head) with this ONNX Runtime build, and clean ones on the processor. Kept
+ * on the processor until the WebGPU output matches.
+ */
+export const MATTE_DEVICE: AsrDevice = "wasm";
+
+/**
+ * Where face finding runs. Laptop bench 13 Dec: the processor is fastest
+ * (22-28 samples a second, against 7-8.5 on the RTX and 4-4.6 on the iGPU)
+ * with identical boxes, so it always runs there.
+ */
+export const FACE_DEVICE: AsrDevice = "wasm";
 
 export const MATTE_MODELS: readonly MatteModel[] = [
   {
@@ -192,6 +209,9 @@ export const MATTE_MODELS: readonly MatteModel[] = [
     dir: "BiRefNet_lite-ONNX",
     licence: "MIT",
     files: { webgpu: { dtype: "fp16", bytes: 114_538_221 } },
+    // Laptop bench 13 Dec: WebGPU stops with "Too many storage buffers in
+    // shader (17, max 16)" on both GPUs, and the processor runs out of memory.
+    paused: "Any subject does not run in browsers yet",
   },
 ];
 
