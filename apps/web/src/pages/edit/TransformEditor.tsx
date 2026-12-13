@@ -205,20 +205,25 @@ function PipSelect({ aspect, onPick }: { aspect: number; onPick: (t: Transform) 
   );
 }
 
-/** Fill the frame and follow the action (wide shots in vertical projects, and the other way round). */
+/** Fill the frame and follow the action or the faces (wide shots in vertical projects, and the other way round). */
 function ReframeButton({ clip }: { clip: ClipView }) {
   const { busy, progress } = useReframe();
   if (clip.title || clip.adjustment || clip.freeze) return null;
   return (
-    <button
-      type="button"
-      className="btn"
+    <select
+      aria-label="Smart reframe"
+      value=""
       disabled={busy}
-      title="Enlarge the clip to fill the frame and slide it to follow the action, as keyframes (for wide shots in a vertical project, or the other way round)"
-      onClick={() => void reframeClip(clip)}
+      title="Enlarge the clip to fill the frame and slide it to keep the subject in view, as keyframes (for wide shots in a vertical project, or the other way round). Following faces finds them on this device first; the first time downloads a small face finder."
+      onChange={(e) => {
+        const follow = e.target.value as "action" | "faces" | "";
+        if (follow) void reframeClip(clip, follow);
+      }}
     >
-      {busy ? `Reframing… ${Math.round(progress * 100)}%` : "Smart reframe"}
-    </button>
+      <option value="">{busy ? `Reframing… ${Math.round(progress * 100)}%` : "Smart reframe…"}</option>
+      <option value="faces">Follow faces</option>
+      <option value="action">Follow the action</option>
+    </select>
   );
 }
 
