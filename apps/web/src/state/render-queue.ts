@@ -28,8 +28,10 @@ export interface JobSettings {
  * The timeline as a version of another shape, for a job: works out each
  * picture's shape and, with `follow`, where the action is in each clip.
  */
-export async function versionView(view: ProjectView, size: { width: number; height: number }, follow: boolean, onProgress: (f: number, note: string) => void, signal?: AbortSignal): Promise<ProjectView> {
+export async function versionView(full: ProjectView, size: { width: number; height: number }, follow: boolean, onProgress: (f: number, note: string) => void, signal?: AbortSignal): Promise<ProjectView> {
   const { fillable, reshapeView } = await import("../export/versions");
+  // Compound clips are reshaped clip by clip, as the clips inside them.
+  const view = (await import("../player/compound")).flattenView(full);
   const { mediaAspect, reframeKeys } = await import("./reframe");
   const clips = view.tracks.filter((t) => t.kind === "video").flatMap((t) => t.clips.filter((c) => fillable(view, c)));
   const aspects = new Map<string, number>();
@@ -142,8 +144,8 @@ export async function runQueue(): Promise<void> {
         const { exportTimeline } = await import("../export/render");
         const { quality, format, size, range, loudness, fileName, version } = job.settings;
         const view = version
-          ? await versionView(session.view(), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
-          : session.view();
+          ? await versionView(session.rootView(), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
+          : session.rootView();
         if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
         const writable = job.handle ? await job.handle.createWritable() : undefined;
         const result = await exportTimeline(view, exportSource, {

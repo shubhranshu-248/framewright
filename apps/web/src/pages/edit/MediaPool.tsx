@@ -11,6 +11,7 @@ import { useLinkedFiles } from "../../state/media-files";
 import { droppedHandles, pickFiles, reconnectFiles, relink, useFileLinks } from "../../state/file-links";
 import { binsOf, matches, parseQuery, stars, useBinPick, usedMedia, type Bin } from "../../state/bins";
 import "../../styles/bins.css";
+import { isSequenceMedia } from "../../player/compound";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -223,7 +224,10 @@ export function MediaPool() {
                 className="pool__item"
                 title={`Double-click or press Enter to add to the timeline; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
                 aria-pressed={sourceMedia === m.id}
-                onClick={() => useSource.getState().show(m.id)}
+                onClick={() => {
+                  // A compound clip's sequence has no file to show in the source viewer.
+                  if (!isSequenceMedia(m)) useSource.getState().show(m.id);
+                }}
                 onDoubleClick={() => append(m.id, m.hasVideo)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") append(m.id, m.hasVideo);
@@ -235,7 +239,7 @@ export function MediaPool() {
                 }}
               >
                 <span className="pool__thumb" aria-hidden="true">
-                  {thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
+                  {isSequenceMedia(m) ? <span className="pool__compound">▣</span> : thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
                 </span>
                 <span className="pool__name">{m.name}</span>
                 {m.rating ? (
@@ -253,7 +257,7 @@ export function MediaPool() {
                 ) : null}
                 <span className="timecode">{formatDuration(flicksToSeconds(m.duration))}</span>
               </button>
-              {!linked.has(m.fingerprint) ? (
+              {!linked.has(m.fingerprint) && !isSequenceMedia(m) ? (
                 <button
                   type="button"
                   className="pool__relink"

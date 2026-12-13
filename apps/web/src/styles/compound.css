@@ -1,0 +1,8 @@
+.tl__crumbs { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--fw-space-1); padding: 2px var(--fw-space-1); background: color-mix(in srgb, var(--fw-accent) 14%, transparent); border-bottom: 1px solid var(--fw-accent); font-size: 0.85em; }
+.tl__crumbs > span { display: inline-flex; align-items: center; gap: var(--fw-space-1); }
+.tl__crumbs button { background: none; border: 0; padding: 2px 4px; color: inherit; text-decoration: underline; cursor: pointer; }
+.tl__crumbs .tl__crumbs-close { margin-left: auto; text-decoration: none; border: 1px solid currentColor; border-radius: 4px; }
+.tl__crumbs-note { opacity: 0.75; margin-left: var(--fw-space-2); }
+.pool__compound { display: grid; place-items: center; width: 100%; height: 100%; font-size: 1.4em; color: var(--fw-accent); }
+.compound__actions { gap: var(--fw-space-1); }
+.tl:has(> .tl__crumbs) { align-content: start; }

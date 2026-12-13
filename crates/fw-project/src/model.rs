@@ -1142,6 +1142,20 @@ pub struct ProjectView {
     pub media_meta: Vec<(String, MediaMeta)>,
     /// Saved searches of the media pool, by name then id.
     pub bins: Vec<SmartBin>,
+    /// Nested timelines (compound clips), by id. Their clips play where a
+    /// clip of their media sits on the timeline.
+    pub sequences: Vec<SequenceView>,
+}
+
+/// A nested timeline: tracks whose clips start at 0, played by every clip
+/// of its media (fingerprint "seq:<id>").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SequenceView {
+    pub id: String,
+    pub name: String,
+    /// The media entry clips use to place it.
+    pub media: String,
+    pub tracks: Vec<TrackView>,
 }
 
 /// Most beats a project keeps (an hour at 240 BPM).
@@ -1177,14 +1191,30 @@ impl ProjectView {
             .unwrap_or_default()
     }
 
+    /// A track of the timeline or of a nested sequence.
     pub fn track(&self, id: &str) -> Option<&TrackView> {
-        self.tracks.iter().find(|t| t.id == id)
+        self.tracks
+            .iter()
+            .chain(self.sequences.iter().flat_map(|s| s.tracks.iter()))
+            .find(|t| t.id == id)
+    }
+
+    /// The sequence a nested track belongs to.
+    pub fn sequence_of_track(&self, track: &str) -> Option<&SequenceView> {
+        self.sequences
+            .iter()
+            .find(|s| s.tracks.iter().any(|t| t.id == track))
     }
 
     pub fn clip(&self, id: &str) -> Option<(&TrackView, &ClipView)> {
         self.tracks
             .iter()
+            .chain(self.sequences.iter().flat_map(|s| s.tracks.iter()))
             .find_map(|t| t.clips.iter().find(|c| c.id == id).map(|c| (t, c)))
+    }
+
+    pub fn sequence(&self, id: &str) -> Option<&SequenceView> {
+        self.sequences.iter().find(|s| s.id == id)
     }
 
     pub fn media(&self, id: &str) -> Option<&MediaInfo> {

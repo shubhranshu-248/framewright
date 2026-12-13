@@ -7,6 +7,7 @@ import { fadeLevel, speedOf } from "./resolve";
 import { CLEAN, cleanNode, deEssNode, loadClean } from "./clean";
 import { REVERB_WET, limiterCurve, roomImpulse } from "./deess";
 import { reverseSound } from "./reverse";
+import { flattenView } from "./compound";
 
 /**
  * Timeline audio on the Web Audio clock (P3-02). Audio is the master clock
@@ -80,7 +81,8 @@ export function clipBuffers(sink: Pick<AudioBufferSink, "buffers">, clip: Pick<A
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
-export function audioClipsFrom(view: ProjectView, t0: number): AudioClip[] {
+export function audioClipsFrom(full: ProjectView, t0: number): AudioClip[] {
+  const view = flattenView(full);
   const hasAudio = new Map(view.media.map((m) => [m.id, m.hasAudio]));
   const mediaSecs = new Map(view.media.map((m) => [m.id, flicksToSeconds(m.duration)]));
   const out: AudioClip[] = [];

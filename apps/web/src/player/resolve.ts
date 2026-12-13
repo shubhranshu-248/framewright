@@ -8,6 +8,7 @@ import { animateTitle } from "./title-anim";
 import { trackedMask } from "./mask-path";
 import { curvesIdentity } from "../color/curves";
 import { facesName, packName } from "../ai/matte-pack";
+import { flattenView } from "./compound";
 
 export interface VideoHit {
   clipId: string;
@@ -42,7 +43,8 @@ export function speedOf(c: { speed?: number; freeze?: boolean }): number {
  * The video clip seen at timeline time `t`: the top-most video track wins
  * (tracks are listed bottom first, so V2 covers V1).
  */
-export function videoAt(view: ProjectView, t: number): VideoHit | null {
+export function videoAt(full: ProjectView, t: number): VideoHit | null {
+  const view = flattenView(full);
   for (let i = view.tracks.length - 1; i >= 0; i--) {
     const track = view.tracks[i]!;
     if (track.kind !== "video" || track.hidden) continue;
@@ -117,7 +119,8 @@ export function fadeLevel(startSecs: number, durationSecs: number, fadeInSecs: n
   return g;
 }
 
-export function videoLayersAt(view: ProjectView, t: number): LayerHit[] {
+export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
+  const view = flattenView(full);
   const out: LayerHit[] = [];
   for (const track of view.tracks) {
     if (track.kind !== "video" || track.hidden) continue;

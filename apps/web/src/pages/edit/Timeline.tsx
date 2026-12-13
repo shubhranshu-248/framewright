@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../styles/shapes.css";
+import "../../styles/compound.css";
 import { shapePreset } from "../../player/shapes";
 import { PARTICLE_NAMES } from "../../player/particles";
 import { VISUAL_NAMES, visualPreset } from "../../player/visualiser";
@@ -10,6 +11,8 @@ import { player, usePlayback } from "../../player/playback-store";
 import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { isSequenceMedia } from "../../player/compound";
+import { closeCompound, openCompound } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { closeGapsPlan } from "../../timeline/gaps";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
@@ -201,6 +204,7 @@ export function Timeline() {
 
   const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
   const stills = useMemo(() => new Set(view?.media.filter((m) => m.still).map((m) => m.id) ?? []), [view]);
+  const compounds = useMemo(() => new Set(view?.media.filter(isSequenceMedia).map((m) => m.id) ?? []), [view]);
   const tm = useTimelineMedia();
   const pictures = useMemo(() => {
     const strips = new Map<string, NonNullable<(typeof tm.strips)[string]>>();
@@ -228,7 +232,7 @@ export function Timeline() {
     }
     for (const m of view.media) {
       const u = used.get(m.id);
-      if (u) requestTimelineMedia(m.fingerprint, { ...u, durationSecs: flicksToSeconds(m.duration) });
+      if (u && !isSequenceMedia(m)) requestTimelineMedia(m.fingerprint, { ...u, durationSecs: flicksToSeconds(m.duration) });
     }
   }, [view]);
   const height = view ? contentHeight(view) : 0;
@@ -260,10 +264,10 @@ export function Timeline() {
       if (!ctx) return;
       theme.current ??= readTheme(el);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(ctx, { view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, range, ...pictures }, theme.current);
+      draw(ctx, { view, vp, width, height, selected, also, target, names, stills, compounds, ghost, snapAt, range, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, also, target, names, stills, ghost, snapAt, range, pictures]);
+  }, [view, vp, width, height, selected, also, target, names, stills, compounds, ghost, snapAt, range, pictures]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {
@@ -662,6 +666,29 @@ export function Timeline() {
 
   return (
     <div className="tl" aria-label="Timeline">
+      {view.focus ? (
+        <nav className="tl__crumbs" aria-label="Compound clips open">
+          <button type="button" onClick={() => closeCompound(0)} title="Back to the main timeline">
+            Main timeline
+          </button>
+          {view.focus.path.map((p, i) => (
+            <span key={p.id}>
+              <span aria-hidden="true">›</span>
+              {i === view.focus!.path.length - 1 ? (
+                <strong aria-current="location">{p.name}</strong>
+              ) : (
+                <button type="button" onClick={() => closeCompound(i + 1)}>
+                  {p.name}
+                </button>
+              )}
+            </span>
+          ))}
+          <span className="tl__crumbs-note">Editing inside a compound clip: changes show everywhere it is used.</span>
+          <button type="button" className="tl__crumbs-close" onClick={() => closeCompound()} title="Close this compound clip (Esc)">
+            Close
+          </button>
+        </nav>
+      ) : null}
       <div className="tl__heads" style={{ height }}>
         <div className="tl__head tl__head--ruler">
           <button
@@ -844,6 +871,11 @@ export function Timeline() {
           aria-roledescription="timeline"
           aria-label="Timeline. Arrow keys move the playhead one frame, Shift+arrow one second; Delete removes the selected clip, Shift+Delete closes the gap; plus and minus zoom; backslash fits."
           onPointerDown={onDown}
+          onDoubleClick={(e) => {
+            const r = canvas.current!.getBoundingClientRect();
+            const hit = hitTest(view, vp, e.clientX - r.left, e.clientY - r.top);
+            if (hit.kind === "clip" && compounds.has(hit.clip.media)) openCompound(hit.clip.id);
+          }}
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={() => {

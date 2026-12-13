@@ -30,6 +30,8 @@ import { cutsFor } from "../../timeline/cuts";
 import { EnhanceSpeechRow } from "./EnhanceSpeech";
 import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
+import { sequenceOfClip } from "../../player/compound";
+import { CompoundInspector } from "./CompoundInspector";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -83,6 +85,8 @@ export function Inspector() {
       useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     }
   };
+  const seq = view ? sequenceOfClip(view, clip) : undefined;
+  if (view && seq) return <CompoundInspector view={view} clip={clip} seq={seq} count={count} />;
   const commitOpacity = () => {
     if (Math.round(opKeys.value / 10) === opacity) return;
     commitLevel(clip, "opacity", opKeys, opacity * 10, () => session()?.setClipOpacity(clip.id, opacity * 10), tryEdit);

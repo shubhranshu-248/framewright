@@ -10,12 +10,13 @@ use crate::model::{
     ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease,
     EffectKeys, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo,
     MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL,
-    PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SmartBin,
-    TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
-    TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL,
+    SequenceView, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView,
+    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 mod attributes;
+mod compound;
 mod magnetic;
 mod range_edit;
 pub use magnetic::magnetic_slot;
@@ -165,6 +166,10 @@ pub enum ProjectError {
         "a J or L cut needs two neighbouring video clips with sound at normal speed, enough media beyond the cut, and an offset shorter than both clips"
     )]
     CannotSplitEdit,
+    #[error("a compound clip needs one or more clips of the timeline, none on a locked track")]
+    CannotCompound,
+    #[error("this clip is not a compound clip, or it plays at another speed or backwards")]
+    NotACompound,
     #[error("the project file is damaged: {0}")]
     Corrupt(String),
 }
@@ -229,6 +234,7 @@ impl Project {
     }
 
     fn commit(&mut self, label: &str) {
+        self.refresh_sequences();
         let before = self.undo.undo_count();
         self.doc.set_next_commit_message(label);
         self.doc.commit();
@@ -554,6 +560,7 @@ impl Project {
         if view
             .tracks
             .iter()
+            .chain(view.sequences.iter().flat_map(|s| s.tracks.iter()))
             .any(|t| t.clips.iter().any(|c| c.media == media))
         {
             return Err(ProjectError::MediaInUse(info.name.clone()));
@@ -3425,38 +3432,37 @@ impl Project {
                 .collect(),
             _ => Vec::new(),
         };
-        let tracks: Vec<TrackView> = order
-            .into_iter()
-            .filter_map(|id: String| {
-                let t = as_map(info.get(&id)?);
-                let mut clips = by_track.remove(&id).unwrap_or_default();
-                clips.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.id.cmp(&b.id)));
-                Some(TrackView {
-                    kind: TrackKind::parse(&get_str(&t, "kind"))?,
-                    name: get_str(&t, "name"),
-                    clips,
-                    flags: TrackFlags {
-                        muted: matches!(t.get("muted"), Some(LoroValue::Bool(true))),
-                        solo: matches!(t.get("solo"), Some(LoroValue::Bool(true))),
-                        hidden: matches!(t.get("hidden"), Some(LoroValue::Bool(true))),
-                        locked: matches!(t.get("locked"), Some(LoroValue::Bool(true))),
-                    },
-                    volume_mb: get_i64(&t, "volume")
+        let mut build = |id: String| -> Option<TrackView> {
+            let t = as_map(info.get(&id)?);
+            let mut clips = by_track.remove(&id).unwrap_or_default();
+            clips.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.id.cmp(&b.id)));
+            Some(TrackView {
+                kind: TrackKind::parse(&get_str(&t, "kind"))?,
+                name: get_str(&t, "name"),
+                clips,
+                flags: TrackFlags {
+                    muted: matches!(t.get("muted"), Some(LoroValue::Bool(true))),
+                    solo: matches!(t.get("solo"), Some(LoroValue::Bool(true))),
+                    hidden: matches!(t.get("hidden"), Some(LoroValue::Bool(true))),
+                    locked: matches!(t.get("locked"), Some(LoroValue::Bool(true))),
+                },
+                volume_mb: get_i64(&t, "volume")
+                    .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+                    as i32,
+                pan: get_i64(&t, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
+                fx: read_fx(&t),
+                routing: TrackRouting {
+                    out: get_str(&t, "out_bus"),
+                    send: get_str(&t, "send_bus"),
+                    send_mb: get_i64(&t, "send_mb")
                         .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
                         as i32,
-                    pan: get_i64(&t, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
-                    fx: read_fx(&t),
-                    routing: TrackRouting {
-                        out: get_str(&t, "out_bus"),
-                        send: get_str(&t, "send_bus"),
-                        send_mb: get_i64(&t, "send_mb")
-                            .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
-                            as i32,
-                    },
-                    id,
-                })
+                },
+                id,
             })
-            .collect();
+        };
+        let tracks: Vec<TrackView> = order.into_iter().filter_map(&mut build).collect();
+        let sequences = self.sequence_views(&mut build);
 
         let mut markers: Vec<MarkerView> = as_map(&self.doc.get_map("markers").get_deep_value())
             .into_iter()
@@ -3551,6 +3557,7 @@ impl Project {
             .collect();
 
         ProjectView {
+            sequences,
             mix_buses,
             media_meta,
             bins,

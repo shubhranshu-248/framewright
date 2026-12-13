@@ -152,7 +152,10 @@ function attach(session: ProjectSession, notice: string | null, saveNow: boolean
   useProject.setState({ status: "ready", session, snapshots: [], error: null, notice });
   prev?.close();
   // Reopen the project's files from last time where the browser allows it.
-  const fps = session.view().media.map((m) => m.fingerprint);
+  const fps = session
+    .view()
+    .media.map((m) => m.fingerprint)
+    .filter((fp) => !fp.startsWith("seq:"));
   if (fps.length > 0) void import("./file-links").then((l) => l.restoreLinks(fps));
   // A restored or new project is saved straight away, so the next open
   // finds it rather than older snapshots.
@@ -176,6 +179,15 @@ export async function closeProject(): Promise<void> {
 }
 
 const noop = () => () => {};
+
+/** The whole project's timeline, even while editing inside a compound clip (export, delivery). */
+export function useRootView(): ProjectView | null {
+  const session = useProject((s) => s.session);
+  return useSyncExternalStore(
+    session ? (cb) => session.subscribe(cb) : noop,
+    () => session?.rootView() ?? null,
+  );
+}
 
 /** The project as React sees it; re-renders only when the project changes. */
 export function useProjectView(): ProjectView | null {
