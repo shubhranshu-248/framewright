@@ -607,6 +607,15 @@ export class ProjectSession {
   }
 
   /**
+   * Translated captions on a new track, hiding the track they came from so
+   * the two never show at once; one undo step ("Translate captions").
+   * Returns the new track id.
+   */
+  importTranslation(name: string, cues: readonly SubtitleCue[], style: TitleStyle, source = ""): string {
+    return this.edit(() => this.core.importTranslation(name, JSON.stringify(cues), JSON.stringify(style), source));
+  }
+
+  /**
    * Take several stretches (flicks) out of every unlocked track and close
    * up, in one undo step named `label`; captions lose the words inside.
    * Returns flicks removed.

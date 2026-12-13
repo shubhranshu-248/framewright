@@ -1221,12 +1221,49 @@ impl Project {
         self.import_cues(name, cues, style, "Auto captions")
     }
 
+    /// Translated captions on a new track, with the track they came from
+    /// (`source`, or "" for none) hidden so the two never show at once; one
+    /// undo step ("Translate captions").
+    pub fn import_translation(
+        &mut self,
+        name: &str,
+        cues: &[Cue],
+        style: &TitleStyle,
+        source: &str,
+    ) -> Result<String> {
+        let hide = if source.is_empty() {
+            None
+        } else {
+            match self.doc.get_map("track_info").get(source) {
+                Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) => Some(m),
+                _ => return Err(ProjectError::UnknownTrack(source.to_string())),
+            }
+        };
+        let track = self.import_cues_uncommitted(name, cues, style)?;
+        if let Some(m) = hide {
+            m.insert("hidden", true).map_err(corrupt)?;
+        }
+        self.commit("Translate captions");
+        Ok(track)
+    }
+
     fn import_cues(
         &mut self,
         name: &str,
         cues: &[Cue],
         style: &TitleStyle,
         label: &str,
+    ) -> Result<String> {
+        let track = self.import_cues_uncommitted(name, cues, style)?;
+        self.commit(label);
+        Ok(track)
+    }
+
+    fn import_cues_uncommitted(
+        &mut self,
+        name: &str,
+        cues: &[Cue],
+        style: &TitleStyle,
     ) -> Result<String> {
         if cues.is_empty() {
             return Err(ProjectError::NoCues);
@@ -1282,7 +1319,6 @@ impl Project {
                 },
             )?;
         }
-        self.commit(label);
         Ok(track)
     }
 

@@ -3,6 +3,7 @@ import { usePlayback } from "../../player/playback-store";
 import { useProjectView } from "../../state/project";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
+import { TranslateCaptions } from "./TranslateCaptions";
 import "../../styles/transcript.css";
 
 function clock(s: number): string {
@@ -23,6 +24,7 @@ export function Transcript() {
   const anchor = useTranscript((s) => s.anchor);
   const t = usePlayback((s) => s.t);
   const [find, setFind] = useState("");
+  const [translating, setTranslating] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const track = tracks.find((x) => x.id === chosen) ?? tracks[0];
   const lines = useMemo(() => transcriptOf(track), [track]);
@@ -99,7 +101,11 @@ export function Transcript() {
         <button type="button" className="btn btn--small" disabled={!picked.size} title="Cut the picked words from the video (Delete)" onClick={cutPicked}>
           Cut {picked.size ? `${picked.size} ` : ""}word{picked.size === 1 ? "" : "s"}
         </button>
+        <button type="button" className="btn btn--small" aria-expanded={translating} title="Translate these captions onto a new track, on this device" onClick={() => setTranslating((v) => !v)}>
+          Translate…
+        </button>
       </div>
+      {translating && <TranslateCaptions track={track} onClose={() => setTranslating(false)} />}
       <div className="transcript__text">
         {lines.map((l) => (
           <p key={l.clip} className="transcript__line">
