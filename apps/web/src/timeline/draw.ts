@@ -13,6 +13,7 @@ export function titleLabel(t: TitleStyle): string {
 import { flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { frameAt, type Filmstrip } from "../state/timeline-media";
 import { ROW_H, RULER_H, rows, rulerStep, span, xOf, type Viewport } from "./layout";
+import { mediaOf } from "../player/media-index";
 
 /**
  * Canvas renderer for the timeline (P3-04). One 2D canvas, drawn only when
@@ -202,7 +203,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         faded: moving || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,
         sourceIn: flicksToSeconds(clip.sourceIn),
-        mirror: clip.reversed ? flicksToSeconds(scene.view.media.find((m) => m.id === clip.media)?.duration ?? 0) : undefined,
+        mirror: clip.reversed ? flicksToSeconds(mediaOf(scene.view, clip.media)?.duration ?? 0) : undefined,
         speed: clip.freeze ? 0 : (clip.speed ?? 1000) / 1000,
         keysPx: [...(clip.transformKeys ?? []), ...(clip.opacityKeys ?? []), ...(clip.volumeKeys ?? [])].map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
         pxPerSec: vp.pxPerSec,
