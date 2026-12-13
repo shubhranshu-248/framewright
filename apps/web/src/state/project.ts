@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
-import { type ProjectFactory, type ProjectView, ProjectSession, loadEngine } from "@framewright/engine-wasm";
+import { type ProjectFactory, type ProjectSettings, type ProjectView, ProjectSession, loadEngine } from "@framewright/engine-wasm";
 import { Autosave, type Dir, MemoryDir, OpfsDir, type SaveState, type Snapshot, flushOnHide } from "@framewright/storage";
 import { setLutLoader } from "../player/luts";
 import { setPictureLoader } from "../player/pictures";
@@ -92,7 +92,7 @@ async function defaultDir(id: string): Promise<Dir> {
  * when given (a file or a template), as a new empty project when `seed` is
  * a name, else from its newest autosave, else empty.
  */
-export async function switchProject(id: string, seed?: Uint8Array | { name: string }, notice: string | null = null): Promise<void> {
+export async function switchProject(id: string, seed?: Uint8Array | ({ name: string } & Partial<ProjectSettings>), notice: string | null = null): Promise<void> {
   if (!factory) throw new Error("the engine is not loaded");
   // Check the seed before closing anything, so a bad file leaves the open project alone.
   const seeded = seed instanceof Uint8Array ? ProjectSession.open(factory, seed) : seed ? ProjectSession.create(factory, seed) : null;

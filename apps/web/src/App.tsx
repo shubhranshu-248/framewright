@@ -4,7 +4,7 @@ import { PageHost } from "./shell/PageHost";
 import { installPageShortcuts } from "./shell/shortcuts";
 import { installEditShortcuts } from "./shell/edit-shortcuts";
 import { warmAllPages } from "./shell/preload";
-import { RecoveryBanner, StatusLine } from "./shell/RecoveryBanner";
+import { RecoveryBanner, ShapeBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
@@ -21,6 +21,7 @@ export function App() {
     <div className="app">
       <TopBar />
       <RecoveryBanner />
+      <ShapeBanner />
       <PageHost />
       <StatusLine />
       <ShortcutsHelp />

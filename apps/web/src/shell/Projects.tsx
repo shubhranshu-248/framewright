@@ -1,3 +1,5 @@
+import { SHAPE_NAMES } from "../state/shape";
+import "../styles/new-project.css";
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { projectId, useProject } from "../state/project";
@@ -71,9 +73,15 @@ export function ProjectsDialog() {
         </button>
       </div>
       <div className="projects__actions">
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(newProject)}>
-          New project
-        </button>
+        <span className="projects__new" role="group" aria-label="New project">
+          <span className="muted">New project:</span>
+          {(["16:9", "9:16", "1:1"] as const).map((shape) => (
+            <button key={shape} type="button" className={`btn${shape === "16:9" ? " btn--primary" : ""}`} disabled={busy} title={`New ${SHAPE_NAMES[shape]} project`} onClick={() => run(() => newProject(shape))}>
+              <span className={`projects__shape projects__shape--${shape.replace(":", "x")}`} aria-hidden="true" />
+              {shape}
+            </button>
+          ))}
+        </span>
         <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>
           Open file…
         </button>

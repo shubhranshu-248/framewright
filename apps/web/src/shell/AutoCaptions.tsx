@@ -173,7 +173,7 @@ export function AutoCaptionsDialog() {
               <span>
                 {m.label}
                 <span className="muted">
-                  {m.hint} · {bytes === null ? "needs WebGPU" : got ? "downloaded" : formatBytes(bytes)}
+                  {m.hint} · {bytes === null ? "needs WebGPU" : got ? "downloaded" : formatBytes(bytes + (where === "wasm" && !models.some((x) => x.id === RUNTIME.dir) ? RUNTIME.bytes : 0))}
                   {where && bytes !== null ? (where === "webgpu" ? " · graphics card" : " · processor") : ""}
                 </span>
               </span>

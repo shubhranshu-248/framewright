@@ -1,0 +1,6 @@
+.projects__new { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.projects__new .btn { display: inline-flex; align-items: center; gap: 6px; }
+.projects__shape { display: inline-block; border: 1.5px solid currentColor; border-radius: 2px; }
+.projects__shape--16x9 { width: 16px; height: 9px; }
+.projects__shape--9x16 { width: 9px; height: 16px; }
+.projects__shape--1x1 { width: 12px; height: 12px; }
