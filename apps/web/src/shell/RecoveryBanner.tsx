@@ -12,7 +12,7 @@ export function RecoveryBanner() {
       <button type="button" className="btn-accent" onClick={() => restoreSnapshot(0)} autoFocus>
         Restore my work
       </button>
-      <button type="button" className="btn" onClick={() => startFresh()}>
+      <button type="button" className="btn" onClick={() => void startFresh()}>
         Start fresh
       </button>
     </div>

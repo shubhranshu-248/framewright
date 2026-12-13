@@ -296,6 +296,19 @@ impl WasmProject {
     }
 
     /// Move a video clip's sound to an audio clip; returns its id.
+    /// Detach a video clip's sound and give it `media`, as one undo step.
+    #[wasm_bindgen(js_name = detachAndReplaceMedia)]
+    pub fn detach_and_replace_media(
+        &mut self,
+        clip: &str,
+        media: &str,
+        label: &str,
+    ) -> Result<String, JsError> {
+        self.inner
+            .detach_and_replace_media(clip, media, label)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = detachAudio)]
     pub fn detach_audio(&mut self, clip: &str) -> Result<String, JsError> {
         self.inner.detach_audio(clip).map_err(err)
@@ -916,6 +929,13 @@ impl WasmProject {
             list.push((c, t, flicks(s, "start")?));
         }
         self.inner.move_clips(&list).map_err(err)
+    }
+
+    /// Throw away what a failed edit wrote before it failed. Returns
+    /// whether there was anything.
+    #[wasm_bindgen(js_name = rollbackPending)]
+    pub fn rollback_pending(&mut self) -> bool {
+        self.inner.rollback_pending()
     }
 
     /// Fold clips (JSON `[clipId, ...]`) into one compound clip named

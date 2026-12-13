@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, ProjectSession, factoryFrom } from "@framewright/engine-wasm";
 import { MemoryDir } from "@framewright/storage";
 import { App } from "../App";
-import { closeProject, restoreSnapshot, startFresh, startProject, useProject } from "./project";
+import { closeProject, projectId, restoreSnapshot, startFresh, startProject, useProject } from "./project";
 
 // Node build of the real engine (scripts/build-wasm.sh).
 const wasm = createRequire(import.meta.url)("../../../../packages/engine-wasm/pkg-node/fw_wasm.js");
@@ -63,15 +63,32 @@ describe("project startup, autosave and recovery", () => {
     expect(useProject.getState().notice).toBe("Restored from autosave");
   });
 
-  it("after a crash, start fresh opens an empty project", async () => {
-    const dir = new MemoryDir();
+  it("after a crash, start fresh opens an empty project beside the crashed one", async () => {
+    const dirs = new Map<string, MemoryDir>();
+    const openDir = async (id: string) => dirs.get(id) ?? dirs.set(id, new MemoryDir()).get(id)!;
+    const dir = await openDir("current");
     const old = ProjectSession.create(factory);
     old.addMedia(clipMedia);
     await dir.write("autosave-00000001.fwbin", old.toBytes());
     await dir.write("session.lock", new Uint8Array([1]));
-    await startProject({ loadFactory, openDir: async () => dir });
-    startFresh();
+    await startProject({ loadFactory, openDir });
+    await startFresh();
     expect(session().view().media).toHaveLength(0);
+    expect(projectId()).not.toBe("current");
+    // The crashed project's save is still there to open from Projects.
+    expect(await dir.read("autosave-00000001.fwbin")).not.toBeNull();
+  });
+
+  it("opens the save before a damaged newest autosave", async () => {
+    const dir = new MemoryDir();
+    const good = ProjectSession.create(factory);
+    good.addMedia(clipMedia);
+    await dir.write("autosave-00000001.fwbin", good.toBytes());
+    await dir.write("autosave-00000002.fwbin", new Uint8Array([70, 87, 80, 74, 1, 2, 3]));
+    await startProject({ loadFactory, openDir: async () => dir });
+    expect(useProject.getState().status).toBe("ready");
+    expect(session().view().media).toHaveLength(1);
+    expect(useProject.getState().notice).toMatch(/damaged/);
   });
 });
 

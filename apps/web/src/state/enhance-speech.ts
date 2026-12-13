@@ -156,17 +156,20 @@ export async function enhanceSpeech(clipId: string, strength: number): Promise<b
     const voice = blend(dry, wet, LATENCY, strength, length);
     const { encodeFlac } = await import("../export/flac");
     const base = media.name.replace(/\.[^.]+$/, "");
-    const file = new File([encodeFlac([voice], RATE, 24)], `${base} (enhanced).flac`, { type: "audio/flac" });
+    // Kept in the browser's storage like a recording, so the clip still
+    // plays after a reload.
+    const { keepFile } = await import("./keep");
+    const { file, handle } = await keepFile("enhanced", `${base} (enhanced).flac`, new Blob([encodeFlac([voice], RATE, 24)]), "audio/flac");
     const { importFiles } = await import("./import");
-    const got = await importFiles([file]);
+    const got = await importFiles([file], [handle]);
     const added = got.added[0];
     if (!added) throw new Error(got.failed[0]?.reason ?? "the cleaned sound could not be added");
     const now = session.view();
     const still = now.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
     if (!still) throw new Error("the clip was removed while its speech was being cleaned");
     const isVideo = now.tracks.find((t) => t.clips.some((c) => c.id === clipId))?.kind === "video" && media.hasVideo;
-    const target = isVideo ? session.detachAudio(clipId) : clipId;
-    session.replaceClipMedia([target], added, "Enhance speech");
+    if (isVideo) session.detachAndReplaceMedia(clipId, added, "Enhance speech");
+    else session.replaceClipMedia([clipId], added, "Enhance speech");
     set({ kind: "idle" });
     useProject.setState({ notice: `Speech enhanced: the clip now plays ${file.name}` });
     return true;
