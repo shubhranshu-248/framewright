@@ -5,6 +5,7 @@ import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
+import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { syncSelectedBySound, useSync } from "../../state/sync";
 import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
@@ -291,6 +292,7 @@ export function Inspector() {
         </div>
       ) : null}
       {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
+      {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
       {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
       {hasSound ? (
         <label className="inspector__row">
@@ -794,6 +796,17 @@ function HighlightButton() {
         onClick={() => void markHighlightsOfSelected()}
       >
         {busy ? "Listening…" : "Find highlights"}
+      </button>
+    </div>
+  );
+}
+
+function CaptionButton() {
+  return (
+    <div className="inspector__row">
+      <span>Captions</span>
+      <button type="button" className="btn" title="Turn this clip's speech into captions on a new track (runs on this device)" onClick={() => openAutoCaptions("selection")}>
+        Auto captions…
       </button>
     </div>
   );

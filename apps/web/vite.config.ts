@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 const isolation = {
@@ -10,8 +10,13 @@ const isolation = {
 
 export default defineConfig({
   plugins: [react()],
+  // ONNX Runtime's engine (.wasm, 27 MB) is fetched with the first AI model
+  // and kept in OPFS, not shipped in the app (section 9).
+  resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },
   server: { headers: isolation },
   preview: { headers: isolation },
+  // The speech worker loads transformers.js and ONNX Runtime as ES modules.
+  worker: { format: "es" },
   build: {
     target: "es2023",
     // One chunk per page so the first paint only parses the shell; the
