@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { IDENTITY_TRANSFORM, KEY_EASES, flicksToSeconds, type ClipView, type KeyEase, type Level, type ProjectView, type Transform } from "@framewright/engine-wasm";
 import { EASE_LABELS } from "../../player/easing";
 import "../../styles/easing.css";
-import { player, usePlayback } from "../../player/playback-store";
+import { player } from "../../player/playback-store";
 import { sourceAt, timelineAt } from "../../player/keyframes";
 import { timecode } from "../../player/resolve";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
+import { useUiTime } from "../../player/live-time";
 import {
   easedSegment,
   EFFECT_PROPS,
@@ -73,7 +74,7 @@ function useEdit() {
 export function PropertyList({ prop, onProp }: { prop: CurveProp["id"]; onProp: (id: CurveProp["id"]) => void }) {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const found = findClip(view, selected);
   const props = propsFor(view, found);
   useEffect(() => {
@@ -140,7 +141,7 @@ interface Drag {
 export function CurveGraph({ prop }: { prop: CurveProp["id"] }) {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
-  const playhead = usePlayback((s) => s.t);
+  const playhead = useUiTime();
   const found = findClip(view, selected);
   const props = propsFor(view, found);
   const p = props.find((x) => x.id === prop) ?? null;
