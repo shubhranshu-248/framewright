@@ -2978,16 +2978,13 @@ impl Project {
     }
 
     fn split_uncommitted(&mut self, clip: &str, at: Flicks) -> Result<String> {
-        let view = self.view();
-        let (t, c) = view
-            .clip(clip)
-            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        // One clip's map, not the whole view: a silence cut makes hundreds
+        // of splits in one step.
+        let (track, c) = self.clip_one(clip)?;
         if at <= c.start || at >= c.end() {
             return Err(ProjectError::SplitOutside);
         }
         let left = at - c.start;
-        let track = t.id.clone();
-        let c = c.clone();
         self.clip_map(clip)?
             .insert("duration", left.raw())
             .map_err(corrupt)?;
@@ -3166,37 +3163,47 @@ impl Project {
         {
             return Err(ProjectError::SplitOutside);
         }
-        let mut removed = Flicks::ZERO;
+        // Clips after this one on its track, which move left with the cuts.
+        let track = view
+            .clip(clip)
+            .map(|(t, _)| t)
+            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
+        let mut moving: Vec<(String, Flicks)> = track
+            .clips
+            .iter()
+            .filter(|o| o.start >= end)
+            .map(|o| (o.id.clone(), o.start))
+            .collect();
         // Latest first, so the original id always holds the earliest piece
-        // and earlier cut points do not move.
+        // and earlier cut points do not move. Each cut is a split or two and
+        // a delete; every piece moves once at the end, not once per cut, so
+        // hundreds of pauses stay one quick step.
+        let mut piece_end = end;
         for &(a, b) in merged.iter().rev() {
-            let piece_end = self.view().clip(clip).map(|(_, x)| x.end()).unwrap_or(end);
             if b < piece_end {
-                self.split_uncommitted(clip, b)?;
+                let right = self.split_uncommitted(clip, b)?;
+                moving.push((right, b));
             }
             let doomed = if a > start {
                 self.split_uncommitted(clip, a)?
             } else {
                 clip.to_string()
             };
-            let view = self.view();
-            let (t, _) = view
-                .clip(&doomed)
-                .ok_or_else(|| ProjectError::UnknownClip(doomed.clone()))?;
-            let later: Vec<(String, Flicks)> = t
-                .clips
-                .iter()
-                .filter(|o| o.start >= b)
-                .map(|o| (o.id.clone(), o.start))
-                .collect();
             self.doc.get_map("clips").delete(&doomed).map_err(corrupt)?;
-            for (id, s) in later {
+            piece_end = a;
+        }
+        for (id, s) in moving {
+            let shift = merged
+                .iter()
+                .filter(|(_, b)| *b <= s)
+                .fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a));
+            if shift > Flicks::ZERO {
                 self.clip_map(&id)?
-                    .insert("start", (s - (b - a)).raw())
+                    .insert("start", (s - shift).raw())
                     .map_err(corrupt)?;
             }
-            removed = removed + (b - a);
         }
+        let removed = merged.iter().fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a));
         self.commit("Remove pauses");
         Ok(removed)
     }
@@ -3287,6 +3294,13 @@ impl Project {
             return Err(ProjectError::TrackLocked(track.to_string()));
         }
         Ok(m)
+    }
+
+    /// One clip as the view would show it, with its track id, read from
+    /// that clip's map alone.
+    fn clip_one(&self, clip: &str) -> Result<(String, ClipView)> {
+        let m = as_map(&self.clip_map_any(clip)?.get_deep_value());
+        Ok((get_str(&m, "track"), read_clip(clip.to_string(), &m)))
     }
 
     /// A clip's map, locked track or not (for reading it).
@@ -3391,89 +3405,7 @@ impl Project {
             by_track
                 .entry(get_str(&c, "track"))
                 .or_default()
-                .push(fit_fades(ClipView {
-                    id,
-                    media: get_str(&c, "media"),
-                    start: Flicks(get_i64(&c, "start")),
-                    source_in: Flicks(get_i64(&c, "source_in")),
-                    duration: Flicks(get_i64(&c, "duration")),
-                    opacity: match c.get("opacity") {
-                        Some(LoroValue::I64(v)) => (*v).clamp(0, i64::from(OPACITY_FULL)) as u16,
-                        _ => OPACITY_FULL,
-                    },
-                    blend: BlendMode::parse(&get_str(&c, "blend")).unwrap_or_default(),
-                    volume_mb: get_i64(&c, "volume")
-                        .clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
-                        as i32,
-                    pan: get_i64(&c, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
-                    sound_fx: read_sound_fx(&get_str(&c, "sound_fx")),
-                    label: match get_str(&c, "label") {
-                        l if CLIP_LABELS.contains(&l.as_str()) => l,
-                        _ => String::new(),
-                    },
-                    fade_in: Flicks(get_i64(&c, "fade_in").max(0)),
-                    fade_out: Flicks(get_i64(&c, "fade_out").max(0)),
-                    dissolve: Flicks(get_i64(&c, "dissolve").max(0)),
-                    dissolve_kind: match get_str(&c, "dissolve_kind") {
-                        k if DISSOLVE_KINDS.contains(&k.as_str()) => k,
-                        _ => "cross".to_string(),
-                    },
-                    grade: read_grade(&c),
-                    transform: read_transform(&c),
-                    transform_keys: read_keys(&c),
-                    opacity_keys: read_level_keys(&c, Level::Opacity),
-                    volume_keys: read_level_keys(&c, Level::Volume),
-                    pan_keys: read_level_keys(&c, Level::Pan),
-                    effect_keys: EffectKeys {
-                        blur: read_level_keys(&c, Level::Blur),
-                        sharpen: read_level_keys(&c, Level::Sharpen),
-                        vignette: read_level_keys(&c, Level::Vignette),
-                        glow: read_level_keys(&c, Level::Glow),
-                        grain: read_level_keys(&c, Level::Grain),
-                    },
-                    speed: match c.get("speed") {
-                        Some(LoroValue::I64(v)) => {
-                            (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
-                        }
-                        _ => SPEED_NORMAL,
-                    },
-                    freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
-                    silent: matches!(c.get("silent"), Some(LoroValue::Bool(true))),
-                    reversed: matches!(c.get("reversed"), Some(LoroValue::Bool(true))),
-                    lut: get_str(&c, "lut"),
-                    lut_mix: match c.get("lut_mix") {
-                        Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
-                        _ => 1000,
-                    },
-                    keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
-                    frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
-                    cutout: match get_str(&c, "cutout") {
-                        k if CUTOUT_KINDS.contains(&k.as_str()) => k,
-                        _ => String::new(),
-                    },
-                    face_blur: match c.get("face_blur") {
-                        Some(LoroValue::I64(v)) => (*v).clamp(0, 100) as u16,
-                        _ => 0,
-                    },
-                    key: read_key(&c),
-                    luma_key: read_luma_key(&c),
-                    mask: read_mask(&c),
-                    curves: read_curves(&c),
-                    qualifier: c.get("qual").and_then(|v| match v {
-                        LoroValue::String(t) => ClipQualifier::from_text(t),
-                        _ => None,
-                    }),
-                    effects: ClipEffects {
-                        blur: read_amount(&c, "fx_blur"),
-                        sharpen: read_amount(&c, "fx_sharp"),
-                        vignette: read_amount(&c, "fx_vig"),
-                        glow: read_amount(&c, "fx_glow"),
-                        grain: read_amount(&c, "fx_grain"),
-                    },
-                    title: read_title(&c),
-                    adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
-                    mask_path: read_mask_path(&c),
-                }));
+                .push(read_clip(id, &c));
         }
 
         let order = match self.doc.get_movable_list("tracks").get_deep_value() {
@@ -4211,6 +4143,92 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => 0,
         },
         words: words_from_str(&get_str(c, "title_words")),
+    })
+}
+
+/// One clip's fields, as the view shows them.
+fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
+    fit_fades(ClipView {
+        id,
+        media: get_str(c, "media"),
+        start: Flicks(get_i64(c, "start")),
+        source_in: Flicks(get_i64(c, "source_in")),
+        duration: Flicks(get_i64(c, "duration")),
+        opacity: match c.get("opacity") {
+            Some(LoroValue::I64(v)) => (*v).clamp(0, i64::from(OPACITY_FULL)) as u16,
+            _ => OPACITY_FULL,
+        },
+        blend: BlendMode::parse(&get_str(c, "blend")).unwrap_or_default(),
+        volume_mb: get_i64(c, "volume").clamp(i64::from(VOLUME_MIN_MB), i64::from(VOLUME_MAX_MB))
+            as i32,
+        pan: get_i64(c, "pan").clamp(i64::from(PAN_MIN), i64::from(PAN_MAX)) as i16,
+        sound_fx: read_sound_fx(&get_str(c, "sound_fx")),
+        label: match get_str(c, "label") {
+            l if CLIP_LABELS.contains(&l.as_str()) => l,
+            _ => String::new(),
+        },
+        fade_in: Flicks(get_i64(c, "fade_in").max(0)),
+        fade_out: Flicks(get_i64(c, "fade_out").max(0)),
+        dissolve: Flicks(get_i64(c, "dissolve").max(0)),
+        dissolve_kind: match get_str(c, "dissolve_kind") {
+            k if DISSOLVE_KINDS.contains(&k.as_str()) => k,
+            _ => "cross".to_string(),
+        },
+        grade: read_grade(c),
+        transform: read_transform(c),
+        transform_keys: read_keys(c),
+        opacity_keys: read_level_keys(c, Level::Opacity),
+        volume_keys: read_level_keys(c, Level::Volume),
+        pan_keys: read_level_keys(c, Level::Pan),
+        effect_keys: EffectKeys {
+            blur: read_level_keys(c, Level::Blur),
+            sharpen: read_level_keys(c, Level::Sharpen),
+            vignette: read_level_keys(c, Level::Vignette),
+            glow: read_level_keys(c, Level::Glow),
+            grain: read_level_keys(c, Level::Grain),
+        },
+        speed: match c.get("speed") {
+            Some(LoroValue::I64(v)) => {
+                (*v).clamp(i64::from(SPEED_MIN), i64::from(SPEED_MAX)) as u32
+            }
+            _ => SPEED_NORMAL,
+        },
+        freeze: matches!(c.get("freeze"), Some(LoroValue::Bool(true))),
+        silent: matches!(c.get("silent"), Some(LoroValue::Bool(true))),
+        reversed: matches!(c.get("reversed"), Some(LoroValue::Bool(true))),
+        lut: get_str(c, "lut"),
+        lut_mix: match c.get("lut_mix") {
+            Some(LoroValue::I64(v)) => (*v).clamp(0, 1000) as u16,
+            _ => 1000,
+        },
+        keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
+        frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
+        cutout: match get_str(c, "cutout") {
+            k if CUTOUT_KINDS.contains(&k.as_str()) => k,
+            _ => String::new(),
+        },
+        face_blur: match c.get("face_blur") {
+            Some(LoroValue::I64(v)) => (*v).clamp(0, 100) as u16,
+            _ => 0,
+        },
+        key: read_key(c),
+        luma_key: read_luma_key(c),
+        mask: read_mask(c),
+        curves: read_curves(c),
+        qualifier: c.get("qual").and_then(|v| match v {
+            LoroValue::String(t) => ClipQualifier::from_text(t),
+            _ => None,
+        }),
+        effects: ClipEffects {
+            blur: read_amount(c, "fx_blur"),
+            sharpen: read_amount(c, "fx_sharp"),
+            vignette: read_amount(c, "fx_vig"),
+            glow: read_amount(c, "fx_glow"),
+            grain: read_amount(c, "fx_grain"),
+        },
+        title: read_title(c),
+        adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
+        mask_path: read_mask_path(c),
     })
 }
 
