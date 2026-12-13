@@ -24,6 +24,8 @@ pub use model::{
     TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView, Transform, TransformKey,
     TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
-pub use store::{Cue, Project, ProjectError, SCHEMA_VERSION, TITLE_WORDS_MAX, magnetic_slot};
+pub use store::{
+    Cue, MAX_UNDO_STEPS, Project, ProjectError, SCHEMA_VERSION, TITLE_WORDS_MAX, magnetic_slot,
+};
 
 pub use fw_core::Flicks;
