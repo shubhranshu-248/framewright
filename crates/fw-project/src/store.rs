@@ -30,6 +30,8 @@ pub const SCHEMA_VERSION: i64 = 1;
 
 /// Bytes at the start of a saved project so a wrong file fails clearly.
 const MAGIC: &[u8; 4] = b"FWPJ";
+/// How many edits Undo can step back through (and History lists).
+pub const MAX_UNDO_STEPS: usize = 10_000;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectError {
@@ -219,7 +221,7 @@ impl Project {
         let mut undo = UndoManager::new(&doc);
         // Every commit is its own step; edits are already coarse-grained.
         undo.set_merge_interval(0);
-        undo.set_max_undo_steps(10_000);
+        undo.set_max_undo_steps(MAX_UNDO_STEPS);
         let next_id = doc.get_map("clips").len() as u64
             + doc.get_map("media").len() as u64
             + doc.get_map("track_info").len() as u64;
@@ -264,13 +266,23 @@ impl Project {
     fn commit(&mut self, label: &str) {
         self.refresh_sequences();
         let before = self.undo.undo_count();
+        let pending = self.doc.get_pending_txn_len() > 0;
         self.doc.set_next_commit_message(label);
         self.doc.commit();
         // An edit that changes nothing (a move to where the clip already
-        // is) makes no undo step, so it gets no History entry either.
-        if self.undo.undo_count() > before {
+        // is) makes no undo step, so it gets no History entry either. At
+        // the cap the step count stays put (the oldest step is dropped), so
+        // pending changes are what tell a new step apart.
+        let stepped = self.undo.undo_count() > before || (before >= MAX_UNDO_STEPS && pending);
+        if stepped {
             self.undo_labels.push(label.to_string());
             self.redo_labels.clear();
+            // The undo manager forgets its oldest step past the cap; History
+            // must forget the same one, or it lists steps that cannot be undone.
+            if self.undo_labels.len() > MAX_UNDO_STEPS {
+                let extra = self.undo_labels.len() - MAX_UNDO_STEPS;
+                self.undo_labels.drain(..extra);
+            }
         }
     }
 
