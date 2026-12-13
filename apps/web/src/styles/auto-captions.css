@@ -1,0 +1,22 @@
+.captions { width: min(520px, 94vw); }
+.captions__note { margin: var(--fw-space-1) 0 var(--fw-space-2); font-size: var(--fw-size-xs); }
+.captions__group { border: 1px solid var(--fw-border); border-radius: 6px; margin: 0 0 var(--fw-space-2); padding: 6px 10px; display: grid; gap: 4px; }
+.captions__group legend { font-size: var(--fw-size-xs); color: var(--fw-text-muted); padding: 0 4px; }
+.captions__group label { display: flex; align-items: flex-start; gap: var(--fw-space-2); cursor: pointer; }
+.captions__group input { accent-color: var(--fw-accent); margin-top: 3px; }
+.captions__group label > span { display: flex; flex-direction: column; }
+.captions__group .muted { font-size: var(--fw-size-xs); }
+.captions__row { grid-template-columns: 1fr 1fr; gap: var(--fw-space-2); }
+.captions__row label { flex-direction: column; gap: 2px; font-size: var(--fw-size-xs); color: var(--fw-text-muted); }
+.captions__row select { width: 100%; height: 28px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
+.captions__consent { margin: 0 0 var(--fw-space-2); padding: 6px 10px; border-left: 3px solid var(--fw-accent); background: color-mix(in srgb, var(--fw-accent) 8%, transparent); font-size: var(--fw-size-xs); }
+.captions__status { display: grid; gap: 4px; margin: 0 0 var(--fw-space-2); font-size: var(--fw-size-xs); }
+.captions__status progress { width: 100%; accent-color: var(--fw-accent); }
+.captions__status--error { color: var(--fw-error); }
+.captions__preview { color: var(--fw-text-muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.captions__actions { display: flex; justify-content: flex-end; gap: var(--fw-space-2); }
+.captions__storage { margin-top: var(--fw-space-2); font-size: var(--fw-size-xs); }
+.captions__storage summary { cursor: pointer; color: var(--fw-text-muted); }
+.captions__models { list-style: none; margin: var(--fw-space-1) 0 0; padding: 0; display: grid; gap: 4px; }
+.captions__models li { display: flex; justify-content: space-between; align-items: center; gap: var(--fw-space-2); }
+.captions__models li > span { display: flex; flex-direction: column; }

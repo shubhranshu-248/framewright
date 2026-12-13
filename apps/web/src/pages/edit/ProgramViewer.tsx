@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
 import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
@@ -173,6 +174,14 @@ export function TimelineTimecode() {
         onClick={() => useMagnetic.getState().set(!magnetic)}
       >
         Magnetic
+      </button>
+      <button
+        type="button"
+        className="tl__switch"
+        title="Auto captions: turn the speech into captions on a new track (runs on this device)"
+        onClick={() => openAutoCaptions("timeline")}
+      >
+        Captions
       </button>
     </>
   );

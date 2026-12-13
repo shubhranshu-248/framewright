@@ -11,6 +11,7 @@ import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
 import "./state/spectrum-load";
 import { PasteAttributesDialog } from "./shell/PasteAttributes";
+import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 
 export function App() {
   useEffect(() => installPageShortcuts(), []);
@@ -27,6 +28,7 @@ export function App() {
       <ProjectsDialog />
       <LibraryDialog />
       <PasteAttributesDialog />
+      <AutoCaptionsDialog />
     </div>
   );
 }
