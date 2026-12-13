@@ -32,6 +32,7 @@ import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 import { sequenceOfClip } from "../../player/compound";
 import { CompoundInspector } from "./CompoundInspector";
+import { InspectorGroup } from "./InspectorGroup";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -164,287 +165,297 @@ export function Inspector() {
         </label>
       ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
-      {isVideo ? (
-        <>
-          <label className="inspector__row">
-            <span>Opacity</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={opacity}
-              onChange={(e) => setOpacity(Number(e.target.value))}
-              onPointerUp={commitOpacity}
-              onKeyUp={commitOpacity}
-              onBlur={commitOpacity}
-            />
-            <output className="timecode">{opacity}%</output>
-            <LevelKeyButtons clip={clip} level="opacity" state={opKeys} value={opacity * 10} onEdit={tryEdit} />
-          </label>
-          <label className="inspector__row">
-            <span>Blend</span>
-            <select value={clip.blend} onChange={(e) => tryEdit(() => session()?.setClipBlend(clip.id, e.target.value as BlendMode))}>
-              {BLEND_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {BLEND_LABEL[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {clip.adjustment ? null : <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />}
-        </>
-      ) : null}
-      {clip.freeze ? (
-        <p className="inspector__hint">
-          {media?.still ? "Picture" : "Freeze frame"}: holds one picture, without sound. Trim its end to hold it longer or shorter.
-        </p>
-      ) : title || clip.adjustment ? null : (
-        <>
-          <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
-          <div className="inspector__row">
-            <span>Ramp</span>
-            <select
-              aria-label="Speed ramp"
-              value=""
-              title="Cuts the clip into short parts that change speed smoothly. Undo puts it back."
-              onChange={(e) => {
-                const ramp = RAMPS.find((r) => r.id === e.target.value);
-                if (ramp) tryEdit(() => useProject.getState().session?.speedRamp(clip.id, rampSpeeds(ramp, clip.speed ?? 1000)));
-              }}
-            >
-              <option value="">Add a speed ramp…</option>
-              {RAMPS.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </>
-      )}
-      {isVideo && !title && !clip.adjustment && !clip.freeze ? (
-        <div className="inspector__row">
-          <span />
-          <button type="button" className="btn" title="Hold the picture at the playhead for 2 seconds (Shift+F)" onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.freezeAtPlayhead())}>
-            Freeze frame at playhead
-          </button>
-        </div>
-      ) : null}
-      {!title && !clip.freeze && media && !media.still ? (
-        <div className="inspector__row">
-          <span>Direction</span>
-          <label className="inspector__check" title="Play the clip backwards, picture and sound">
-            <input
-              type="checkbox"
-              checked={!!clip.reversed}
-              onChange={(e) => {
-                const on = e.target.checked;
-                tryEdit(() => session()?.setClipReversed(clip.id, on));
-              }}
-            />
-            Play backwards
-          </label>
-        </div>
-      ) : null}
-      {isVideo && !title && !clip.freeze && media && !media.still ? <SceneCutsButton /> : null}
-      {isVideo && hasSound && !clip.freeze ? (
-        <div className="inspector__row">
-          <span />
-          <button
-            type="button"
-            className="btn"
-            title="Put this clip's sound on an audio track of its own, to move, trim or mix it separately (Ctrl+Shift+L)"
-            onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.detachSelectedAudio())}
-          >
-            Detach audio
-          </button>
-        </div>
-      ) : null}
-      {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
-      {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
-      {isVideo && !clip.adjustment && !clip.reversed && (view?.beats ?? []).length ? <BeatPulse clip={clip} beats={view!.beats!} fps={view!.fpsNum / view!.fpsDen} onEdit={tryEdit} /> : null}
-      {isVideo && clip.silent && media?.hasAudio ? (
-        <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
-      ) : null}
-      {hasSound && !clip.freeze && (clip.speed ?? 1000) !== 1000 ? (
-        <div className="inspector__row">
-          <span>Pitch</span>
-          <label className="inspector__check">
-            <input
-              type="checkbox"
-              checked={clip.keepPitch !== false}
-              onChange={(e) => {
-                const keep = e.target.checked;
-                tryEdit(() => session()?.setClipKeepPitch(clip.id, keep));
-              }}
-            />
-            Keep the original pitch
-          </label>
-        </div>
-      ) : null}
-      {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
-        <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
-      ) : null}
-      {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
-        <FaceBlurRow view={view} clip={clip} onEdit={(amount) => tryEdit(() => session()?.setClipFaceBlur(clip.id, amount))} />
-      ) : null}
-      {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
-        <div className="inspector__row">
-          <span>Slow motion</span>
-          <label className="inspector__check">
-            <input
-              type="checkbox"
-              checked={!!clip.frameBlend}
-              onChange={(e) => {
-                const on = e.target.checked;
-                tryEdit(() => session()?.setClipFrameBlend(clip.id, on));
-              }}
-            />
-            Blend frames (smoother; applied on export)
-          </label>
-        </div>
-      ) : null}
-      {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
-      {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
-      {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
-      {hasSound ? (
-        <label className="inspector__row">
-          <span>Volume</span>
-          <input
-            type="range"
-            min={-60}
-            max={12}
-            step={0.5}
-            value={db}
-            onChange={(e) => setDb(Number(e.target.value))}
-            onPointerUp={commitDb}
-            onKeyUp={commitDb}
-            onBlur={commitDb}
-            onDoubleClick={() => {
-              setDb(0);
-              commitLevel(clip, "volume", volKeys, 0, () => session()?.setClipVolume(clip.id, 0), tryEdit);
-            }}
-            title="Double-click to reset to 0 dB"
-          />
-          <output className="timecode">{formatDb(db)}</output>
-          <LevelKeyButtons clip={clip} level="volume" state={volKeys} value={Math.round(db * 100)} onEdit={tryEdit} />
-        </label>
-      ) : null}
-      {hasSound ? <NormaliseRow /> : null}
-      {hasSound && !clip.freeze && !clip.title ? <EnhanceSpeechRow clip={clip} /> : null}
-      {hasSound ? (
-        <div className="inspector__row">
-          <span>Pan</span>
-          <PanSlider value={panKeys.value} label="Clip pan" onCommit={(p) => commitLevel(clip, "pan", panKeys, p, () => session()?.setClipPan(clip.id, p), tryEdit)} />
-          <LevelKeyButtons clip={clip} level="pan" state={panKeys} value={panKeys.value} onEdit={tryEdit} />
-        </div>
-      ) : null}
-      {hasSound ? (
-        <div className="inspector__row inspector__row--sound">
-          <span title="EQ and processing for this clip only, before the track's own">Clip sound</span>
-          <FxPanel
-            target={{ name: "Clip", ...clip.soundFx }}
-            live={() => undefined}
-            save={(eq, sw) => tryEdit(() => session()?.setClipSoundFx(clip.id, eq, sw))}
-          />
-        </div>
-      ) : null}
-      <div className="inspector__row inspector__row--fades">
-        <span>Fades</span>
-        <label>
-          In
-          <input
-            type="number"
-            min={0}
-            step={0.1}
-            value={fadeIn}
-            onChange={(e) => setFadeIn(e.target.value)}
-            onBlur={commitFades}
-            onKeyDown={(e) => e.key === "Enter" && commitFades()}
-          />
-        </label>
-        <label>
-          Out
-          <input
-            type="number"
-            min={0}
-            step={0.1}
-            value={fadeOut}
-            onChange={(e) => setFadeOut(e.target.value)}
-            onBlur={commitFades}
-            onKeyDown={(e) => e.key === "Enter" && commitFades()}
-          />
-        </label>
-      </div>
-      {isVideo ? (
-        <label className="inspector__row">
-          <span>Transition</span>
-          <input
-            type="number"
-            min={0}
-            step={0.1}
-            value={dissolve}
-            disabled={!found.afterCut}
-            onChange={(e) => setDissolve(e.target.value)}
-            onBlur={commitDissolve}
-            onKeyDown={(e) => e.key === "Enter" && commitDissolve()}
-            title={found.afterCut ? "Seconds of transition from the clip before" : "Needs a clip right before this one on the track"}
-          />
-        </label>
-      ) : null}
-      {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
-        <label className="inspector__row">
-          <span>Look</span>
-          <select
-            value={clip.dissolveKind ?? "cross"}
-            onChange={(e) => tryEdit(() => session()?.setDissolveKind(clip.id, e.target.value as DissolveKind))}
-          >
-            <optgroup label="Blend">
-              <option value="cross">Cross dissolve</option>
-              <option value="black">Dip to black</option>
-              <option value="white">Dip to white</option>
-              <option value="zoom">Zoom in</option>
-            </optgroup>
-            {(["wipe", "slide", "push"] as const).map((style) => (
-              <optgroup key={style} label={MOVE_NAME[style]}>
-                {(["left", "right", "up", "down"] as const).map((dir) => (
-                  <option key={dir} value={`${style}-${dir}`}>
-                    {MOVE_NAME[style]} {dir}
+      <InspectorGroup id="picture" title="Picture">
+        {isVideo ? (
+          <>
+            <label className="inspector__row">
+              <span>Opacity</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={opacity}
+                onChange={(e) => setOpacity(Number(e.target.value))}
+                onPointerUp={commitOpacity}
+                onKeyUp={commitOpacity}
+                onBlur={commitOpacity}
+              />
+              <output className="timecode">{opacity}%</output>
+              <LevelKeyButtons clip={clip} level="opacity" state={opKeys} value={opacity * 10} onEdit={tryEdit} />
+            </label>
+            <label className="inspector__row">
+              <span>Blend</span>
+              <select value={clip.blend} onChange={(e) => tryEdit(() => session()?.setClipBlend(clip.id, e.target.value as BlendMode))}>
+                {BLEND_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {BLEND_LABEL[m]}
                   </option>
                 ))}
-              </optgroup>
-            ))}
-          </select>
-          <span />
-        </label>
-      ) : null}
-      {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
-        <div className="inspector__row">
-          <span />
-          <button
-            type="button"
-            className="btn btn--small"
-            title={count > 1 ? "Give every cut among the selected clips this transition (one undo step)" : "Give every cut on this track this transition (one undo step)"}
-            onClick={() =>
-              tryEdit(() => {
-                const s = session();
-                if (!s || !view) return;
-                const cuts = cutsFor(view, clip.id, useSelection.getState().clips, clip.dissolve ?? 0);
-                s.setTransitions(cuts.map((x) => ({ clip: x.clip, length: x.length, kind: clip.dissolveKind ?? "cross" })));
-                useProject.setState({ notice: `Transition on ${cuts.length} cut${cuts.length === 1 ? "" : "s"}` });
-              })
-            }
-          >
-            {count > 1 ? "Apply to selected cuts" : "Apply to every cut on the track"}
-          </button>
+              </select>
+            </label>
+            {clip.adjustment ? null : <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />}
+          </>
+        ) : null}
+        {isVideo && !title && !clip.adjustment && !clip.freeze ? (
+          <div className="inspector__row">
+            <span />
+            <button type="button" className="btn" title="Hold the picture at the playhead for 2 seconds (Shift+F)" onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.freezeAtPlayhead())}>
+              Freeze frame at playhead
+            </button>
+          </div>
+        ) : null}
+      </InspectorGroup>
+      <InspectorGroup id="sound" title="Sound">
+        {isVideo && hasSound && !clip.freeze ? (
+          <div className="inspector__row">
+            <span />
+            <button
+              type="button"
+              className="btn"
+              title="Put this clip's sound on an audio track of its own, to move, trim or mix it separately (Ctrl+Shift+L)"
+              onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.detachSelectedAudio())}
+            >
+              Detach audio
+            </button>
+          </div>
+        ) : null}
+        {isVideo && clip.silent && media?.hasAudio ? (
+          <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
+        ) : null}
+        {hasSound ? (
+          <label className="inspector__row">
+            <span>Volume</span>
+            <input
+              type="range"
+              min={-60}
+              max={12}
+              step={0.5}
+              value={db}
+              onChange={(e) => setDb(Number(e.target.value))}
+              onPointerUp={commitDb}
+              onKeyUp={commitDb}
+              onBlur={commitDb}
+              onDoubleClick={() => {
+                setDb(0);
+                commitLevel(clip, "volume", volKeys, 0, () => session()?.setClipVolume(clip.id, 0), tryEdit);
+              }}
+              title="Double-click to reset to 0 dB"
+            />
+            <output className="timecode">{formatDb(db)}</output>
+            <LevelKeyButtons clip={clip} level="volume" state={volKeys} value={Math.round(db * 100)} onEdit={tryEdit} />
+          </label>
+        ) : null}
+        {hasSound ? <NormaliseRow /> : null}
+        {hasSound && !clip.freeze && !clip.title ? <EnhanceSpeechRow clip={clip} /> : null}
+        {hasSound ? (
+          <div className="inspector__row">
+            <span>Pan</span>
+            <PanSlider value={panKeys.value} label="Clip pan" onCommit={(p) => commitLevel(clip, "pan", panKeys, p, () => session()?.setClipPan(clip.id, p), tryEdit)} />
+            <LevelKeyButtons clip={clip} level="pan" state={panKeys} value={panKeys.value} onEdit={tryEdit} />
+          </div>
+        ) : null}
+        {hasSound ? (
+          <div className="inspector__row inspector__row--sound">
+            <span title="EQ and processing for this clip only, before the track's own">Clip sound</span>
+            <FxPanel
+              target={{ name: "Clip", ...clip.soundFx }}
+              live={() => undefined}
+              save={(eq, sw) => tryEdit(() => session()?.setClipSoundFx(clip.id, eq, sw))}
+            />
+          </div>
+        ) : null}
+      </InspectorGroup>
+      <InspectorGroup id="fades" title="Fades and transition">
+        <div className="inspector__row inspector__row--fades">
+          <span>Fades</span>
+          <label>
+            In
+            <input
+              type="number"
+              min={0}
+              step={0.1}
+              value={fadeIn}
+              onChange={(e) => setFadeIn(e.target.value)}
+              onBlur={commitFades}
+              onKeyDown={(e) => e.key === "Enter" && commitFades()}
+            />
+          </label>
+          <label>
+            Out
+            <input
+              type="number"
+              min={0}
+              step={0.1}
+              value={fadeOut}
+              onChange={(e) => setFadeOut(e.target.value)}
+              onBlur={commitFades}
+              onKeyDown={(e) => e.key === "Enter" && commitFades()}
+            />
+          </label>
         </div>
-      ) : null}
-      <p className="inspector__hint">
-        Fades and dissolves are in seconds.
-        {isVideo ? " A dissolve blends in from the clip just before this one." : ""}
-        {isVideo ? " Picture fades through black, or into the track below." : ""}
-        {hasSound ? " Sound fades with it." : ""}
-      </p>
+        {isVideo ? (
+          <label className="inspector__row">
+            <span>Transition</span>
+            <input
+              type="number"
+              min={0}
+              step={0.1}
+              value={dissolve}
+              disabled={!found.afterCut}
+              onChange={(e) => setDissolve(e.target.value)}
+              onBlur={commitDissolve}
+              onKeyDown={(e) => e.key === "Enter" && commitDissolve()}
+              title={found.afterCut ? "Seconds of transition from the clip before" : "Needs a clip right before this one on the track"}
+            />
+          </label>
+        ) : null}
+        {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
+          <label className="inspector__row">
+            <span>Look</span>
+            <select
+              value={clip.dissolveKind ?? "cross"}
+              onChange={(e) => tryEdit(() => session()?.setDissolveKind(clip.id, e.target.value as DissolveKind))}
+            >
+              <optgroup label="Blend">
+                <option value="cross">Cross dissolve</option>
+                <option value="black">Dip to black</option>
+                <option value="white">Dip to white</option>
+                <option value="zoom">Zoom in</option>
+              </optgroup>
+              {(["wipe", "slide", "push"] as const).map((style) => (
+                <optgroup key={style} label={MOVE_NAME[style]}>
+                  {(["left", "right", "up", "down"] as const).map((dir) => (
+                    <option key={dir} value={`${style}-${dir}`}>
+                      {MOVE_NAME[style]} {dir}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <span />
+          </label>
+        ) : null}
+        {isVideo && found.afterCut && (clip.dissolve ?? 0) > 0 ? (
+          <div className="inspector__row">
+            <span />
+            <button
+              type="button"
+              className="btn btn--small"
+              title={count > 1 ? "Give every cut among the selected clips this transition (one undo step)" : "Give every cut on this track this transition (one undo step)"}
+              onClick={() =>
+                tryEdit(() => {
+                  const s = session();
+                  if (!s || !view) return;
+                  const cuts = cutsFor(view, clip.id, useSelection.getState().clips, clip.dissolve ?? 0);
+                  s.setTransitions(cuts.map((x) => ({ clip: x.clip, length: x.length, kind: clip.dissolveKind ?? "cross" })));
+                  useProject.setState({ notice: `Transition on ${cuts.length} cut${cuts.length === 1 ? "" : "s"}` });
+                })
+              }
+            >
+              {count > 1 ? "Apply to selected cuts" : "Apply to every cut on the track"}
+            </button>
+          </div>
+        ) : null}
+        <p className="inspector__hint">
+          Fades and dissolves are in seconds.
+          {isVideo ? " A dissolve blends in from the clip just before this one." : ""}
+          {isVideo ? " Picture fades through black, or into the track below." : ""}
+          {hasSound ? " Sound fades with it." : ""}
+        </p>
+      </InspectorGroup>
+      <InspectorGroup id="speed" title="Speed and direction">
+        {clip.freeze ? (
+          <p className="inspector__hint">
+            {media?.still ? "Picture" : "Freeze frame"}: holds one picture, without sound. Trim its end to hold it longer or shorter.
+          </p>
+        ) : title || clip.adjustment ? null : (
+          <>
+            <SpeedRow key={clip.id} clipId={clip.id} speed={clip.speed ?? 1000} onEdit={tryEdit} />
+            <div className="inspector__row">
+              <span>Ramp</span>
+              <select
+                aria-label="Speed ramp"
+                value=""
+                title="Cuts the clip into short parts that change speed smoothly. Undo puts it back."
+                onChange={(e) => {
+                  const ramp = RAMPS.find((r) => r.id === e.target.value);
+                  if (ramp) tryEdit(() => useProject.getState().session?.speedRamp(clip.id, rampSpeeds(ramp, clip.speed ?? 1000)));
+                }}
+              >
+                <option value="">Add a speed ramp…</option>
+                {RAMPS.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+        {!title && !clip.freeze && media && !media.still ? (
+          <div className="inspector__row">
+            <span>Direction</span>
+            <label className="inspector__check" title="Play the clip backwards, picture and sound">
+              <input
+                type="checkbox"
+                checked={!!clip.reversed}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  tryEdit(() => session()?.setClipReversed(clip.id, on));
+                }}
+              />
+              Play backwards
+            </label>
+          </div>
+        ) : null}
+        {hasSound && !clip.freeze && (clip.speed ?? 1000) !== 1000 ? (
+          <div className="inspector__row">
+            <span>Pitch</span>
+            <label className="inspector__check">
+              <input
+                type="checkbox"
+                checked={clip.keepPitch !== false}
+                onChange={(e) => {
+                  const keep = e.target.checked;
+                  tryEdit(() => session()?.setClipKeepPitch(clip.id, keep));
+                }}
+              />
+              Keep the original pitch
+            </label>
+          </div>
+        ) : null}
+        {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
+          <div className="inspector__row">
+            <span>Slow motion</span>
+            <label className="inspector__check">
+              <input
+                type="checkbox"
+                checked={!!clip.frameBlend}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  tryEdit(() => session()?.setClipFrameBlend(clip.id, on));
+                }}
+              />
+              Blend frames (smoother; applied on export)
+            </label>
+          </div>
+        ) : null}
+      </InspectorGroup>
+      <InspectorGroup id="smart" title="Smart tools">
+        {isVideo && !title && !clip.freeze && media && !media.still ? <SceneCutsButton /> : null}
+        {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
+        {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
+        {isVideo && !clip.adjustment && !clip.reversed && (view?.beats ?? []).length ? <BeatPulse clip={clip} beats={view!.beats!} fps={view!.fpsNum / view!.fpsDen} onEdit={tryEdit} /> : null}
+        {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
+          <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
+        ) : null}
+        {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
+          <FaceBlurRow view={view} clip={clip} onEdit={(amount) => tryEdit(() => session()?.setClipFaceBlur(clip.id, amount))} />
+        ) : null}
+        {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
+        {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
+        {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
+      </InspectorGroup>
     </div>
   );
 }

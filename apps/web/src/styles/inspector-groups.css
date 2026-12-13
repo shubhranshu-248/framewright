@@ -1,0 +1,7 @@
+.inspector__group { border-top: 1px solid var(--fw-border, #2c2f34); padding: 2px 0; }
+.inspector__group-title { cursor: pointer; padding: 6px 0; font-size: var(--fw-size-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fw-text-muted); list-style: none; display: flex; align-items: center; gap: 6px; }
+.inspector__group-title::-webkit-details-marker { display: none; }
+.inspector__group-title::before { content: "▸"; display: inline-block; transition: transform 0.12s; }
+.inspector__group[open] > .inspector__group-title::before { transform: rotate(90deg); }
+.inspector__group-title:hover { color: var(--fw-text); }
+.inspector__group-body { padding-bottom: var(--fw-space-1); }
