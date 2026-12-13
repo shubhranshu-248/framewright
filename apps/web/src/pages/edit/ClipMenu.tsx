@@ -1,0 +1,98 @@
+import { useEffect, useRef } from "react";
+import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engine-wasm";
+import { useProject } from "../../state/project";
+import { useSelection } from "../../state/selection";
+import { usePlayback } from "../../player/playback-store";
+import { clipMenuState } from "../../timeline/clip-menu";
+import { LABEL_COLOURS } from "../../timeline/labels";
+import { copySelected, duplicateSelected, pasteAtPlayhead } from "../../state/clipboard";
+import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "../../state/compound";
+import { detachSelectedAudio, splitAtPlayhead } from "../../shell/edit-shortcuts";
+import "../../styles/clip-menu.css";
+
+/**
+ * Right-click on a timeline clip: the everyday edits that otherwise need a
+ * shortcut or a trip to the Inspector. Acts on the selection when the clip
+ * is part of it, else on the clip alone.
+ */
+export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y: number; onClose: () => void; onDelete: (ripple: boolean) => void }) {
+  const { view, clip, x, y, onClose, onDelete } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, []);
+  const selected = useSelection.getState().clips;
+  const state = clipMenuState(view, clip, selected, usePlayback.getState().t);
+  if (!state) return null;
+  const many = state.count > 1 ? ` ${state.count} clips` : "";
+  const run = (fn: () => unknown) => () => {
+    onClose();
+    fn();
+  };
+  const label = (l: ClipLabel | "") => {
+    const ids = useSelection.getState().clips;
+    useProject.getState().session?.setClipLabel(ids.length ? ids : [clip], l);
+    onClose();
+  };
+  // Keep the menu on screen near the right and bottom edges.
+  const left = Math.min(x, window.innerWidth - 230);
+  const top = Math.min(y, window.innerHeight - 360);
+  return (
+    <div
+      ref={ref}
+      className="menu clip-menu"
+      role="menu"
+      aria-label="Clip"
+      style={{ left: Math.max(4, left), top: Math.max(4, top) }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button[role=menuitem]:not(:disabled)") ?? [])];
+          const i = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+        }
+      }}
+    >
+      <Item text="Split at playhead" keys="S" disabled={!state.canSplit} onClick={run(splitAtPlayhead)} />
+      <hr />
+      <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
+      <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
+      <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
+      <hr />
+      <Item text="Detach audio" keys="Ctrl+Shift+L" disabled={!state.canDetach} onClick={run(detachSelectedAudio)} />
+      {state.compound ? (
+        <>
+          <Item text="Open compound clip" keys="Double-click" onClick={run(() => openCompound(clip))} />
+          <Item text="Break apart" keys="Shift+Alt+G" onClick={run(breakSelectedCompound)} />
+        </>
+      ) : (
+        <Item text={`Make compound clip${many ? ` of${many}` : ""}`} keys="Alt+G" disabled={!state.canCompound} onClick={run(makeCompoundFromSelection)} />
+      )}
+      <hr />
+      <div className="clip-menu__colours" role="group" aria-label="Clip colour">
+        <button type="button" className="clip-menu__swatch clip-menu__swatch--none" aria-label="No colour" title="No colour" onClick={() => label("")} />
+        {CLIP_LABELS.map((l) => (
+          <button key={l} type="button" className="clip-menu__swatch" style={{ background: LABEL_COLOURS[l].hex }} aria-label={LABEL_COLOURS[l].name} title={LABEL_COLOURS[l].name} onClick={() => label(l)} />
+        ))}
+      </div>
+      <hr />
+      <Item text={`Delete${many}`} keys="Del" danger onClick={run(() => onDelete(false))} />
+      <Item text="Delete and close gap" keys="Shift+Del" danger onClick={run(() => onDelete(true))} />
+    </div>
+  );
+}
+
+function Item({ text, keys, disabled, danger, onClick }: { text: string; keys: string; disabled?: boolean; danger?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" role="menuitem" className={danger ? "menu__danger" : undefined} disabled={disabled} onClick={onClick}>
+      <span>{text}</span>
+      <kbd>{keys}</kbd>
+    </button>
+  );
+}
