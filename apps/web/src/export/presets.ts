@@ -38,3 +38,9 @@ export function shapeWarning(preset: ExportPreset, frame: { width: number; heigh
   const want = preset.shapes.join(" or ");
   return `${preset.label} expects a ${want} frame and this project is ${shape} (${frame.width}×${frame.height}). Change the frame size in Project settings, or the platform will add bars.`;
 }
+
+/** The preset a new export starts on: the platform that fits the project's frame. */
+export function defaultPresetFor(frame: { width: number; height: number }): string {
+  const shape = shapeOf(frame);
+  return shape === "vertical" ? "shorts" : shape === "square" ? "instagram-feed" : "youtube-1080";
+}

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { PRESETS, shapeWarning } from "../export/presets";
+import { useEffect, useRef, useState } from "react";
+import { PRESETS, defaultPresetFor, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
@@ -203,6 +203,13 @@ export default function DeliverPage() {
     setQuality(p.quality);
     setLevel(p.loudness);
   }
+  // Start on the platform preset that fits the project's frame; Custom is one click away.
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (presetApplied.current || !view) return;
+    presetApplied.current = true;
+    choosePreset(defaultPresetFor(view));
+  });
   const [versions, setVersions] = useState<Shape[]>([]);
   const [follow, setFollow] = useState(true);
   const shapes = view ? otherShapes(view) : [];
@@ -440,7 +447,7 @@ function JobBody({ job }: { job: QueueJob }) {
       return (
         <>
           <p>
-            {job.note}: {Math.round(job.progress * 100)}%
+            {job.note}: {Math.round(job.progress * 100)}%{timeLeft(job.progress, performance.now() - job.started)}
           </p>
           <progress max={1} value={job.progress} aria-label={`Export progress of ${job.name}`} />
           <button type="button" className="btn" onClick={cancelRunning}>
@@ -478,4 +485,13 @@ function JobBody({ job }: { job: QueueJob }) {
       );
     }
   }
+}
+
+/** " · about 2 min left", once there is enough progress to judge. */
+export function timeLeft(progress: number, elapsedMs: number): string {
+  if (progress < 0.03 || elapsedMs < 3000 || progress >= 1) return "";
+  const left = (elapsedMs / progress) * (1 - progress) / 1000;
+  if (left < 60) return ` · about ${Math.max(5, Math.round(left / 5) * 5)} s left`;
+  const min = Math.round(left / 60);
+  return min < 60 ? ` · about ${min} min left` : ` · about ${(left / 3600).toFixed(1)} h left`;
 }
