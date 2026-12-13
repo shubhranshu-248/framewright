@@ -1,0 +1,5 @@
+.cutout__status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 var(--fw-space-1); font-size: var(--fw-size-xs); }
+.cutout__status progress { flex: 1 1 100%; accent-color: var(--fw-accent); }
+.cutout__status .muted { flex: 1 1 100%; }
+.cutout__ok { color: var(--fw-text-muted); }
+.cutout__error { color: var(--fw-error); flex: 1 1 100%; }

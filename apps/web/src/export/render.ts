@@ -1,3 +1,4 @@
+import { cutoutExact } from "../player/mattes";
 import {
   ALL_FORMATS,
   AudioBufferSink,
@@ -182,7 +183,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
       if (!o?.video?.track) continue;
       const sink = new CanvasSink(o.video.track, { width, height, fit: "contain" });
       const frame = await sink.getCanvas(frameSecs(hit));
-      if (frame) layers.push({ image: frame.canvas, ...base });
+      if (frame) layers.push({ image: await cutoutExact(frame.canvas, hit.cutout, frame.timestamp, `export:${hit.clipId}`), ...base });
     }
     compositor.render(layers);
     // A WebGPU canvas is only readable in the task that drew it: copy it now.
@@ -297,7 +298,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: frame.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+        if (frame) layers.push({ image: await cutoutExact(frame.canvas, hit.cutout, frame.timestamp, `export:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       }
       compositor.render(layers);
       await video.add(i / fps, 1 / fps);
@@ -426,7 +427,7 @@ async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, s
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: frame.canvas, ...look });
+        if (frame) layers.push({ image: await cutoutExact(frame.canvas, hit.cutout, frame.timestamp, `export:${hit.clipId}`), ...look });
       }
       compositor.render(layers);
       // A WebGPU canvas is only readable in the task that drew it: copy it now.

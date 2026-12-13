@@ -1,0 +1,114 @@
+/// <reference lib="webworker" />
+/**
+ * Background removal off the UI thread (section 9): decodes the clip's
+ * frames, runs a matting model on each, and writes the mattes (WebP with
+ * the matte in alpha) into one OPFS pack plus an index. Cancel is
+ * terminate(); the pack is only written once every frame is done.
+ */
+import { AutoModel, AutoProcessor, RawImage, env, type PreTrainedModel, type Processor, type Tensor } from "@huggingface/transformers";
+import type { MatteIndex, MatteMessage, MatteRequest } from "./matte-protocol";
+import { matteModel, RUNTIME } from "./models";
+import { opfsCache, writeManifest } from "./opfs-cache";
+
+declare const self: DedicatedWorkerGlobalScope;
+
+env.allowLocalModels = false;
+env.useBrowserCache = false;
+env.useCustomCache = true;
+env.customCache = opfsCache;
+
+const post = (m: MatteMessage) => self.postMessage(m);
+
+/** Mattes are stored no bigger than this on their long side; the picture's edges are smoothed when scaled up. */
+const LONG_SIDE = 640;
+
+let loaded: { key: string; model: PreTrainedModel; processor: Processor } | null = null;
+
+async function load(req: MatteRequest) {
+  const key = `${req.kind}/${req.device}`;
+  if (loaded?.key === key) return loaded;
+  const m = matteModel(req.kind);
+  const files = m.files[req.device];
+  if (!files) throw new Error(`${m.label} needs a graphics card with WebGPU`);
+  const progress = new Map<string, { loaded: number; total: number }>();
+  const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
+    if (p.status !== "progress" || !p.file) return;
+    progress.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
+    let l = 0;
+    let t = 0;
+    for (const v of progress.values()) {
+      l += v.loaded;
+      t += v.total;
+    }
+    post({ type: "loading", loaded: l, total: Math.max(t, files.bytes) });
+  };
+  const model = await AutoModel.from_pretrained(m.repo, { device: req.device, dtype: files.dtype as never, progress_callback });
+  const processor = await AutoProcessor.from_pretrained(m.repo, { progress_callback } as never);
+  loaded = { key, model, processor };
+  await writeManifest(m.dir, `Background removal: ${m.label} (${m.repo.split("/")[1]})`, m.licence).catch(() => 0);
+  if (req.device === "wasm") await writeManifest(RUNTIME.dir, RUNTIME.name, RUNTIME.licence).catch(() => 0);
+  return loaded;
+}
+
+async function run(req: MatteRequest): Promise<void> {
+  const { model, processor } = await load(req);
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import("mediabunny");
+  const input = new Input({ source: new BlobSource(req.file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw new Error("the picture cannot be decoded");
+    const stats = await track.computePacketStats(120);
+    const fps = Math.min(30, Math.max(1, Math.round(stats.averagePacketRate || 30)));
+    const aspect = track.displayWidth / Math.max(1, track.displayHeight);
+    const width = aspect >= 1 ? LONG_SIDE : Math.round(LONG_SIDE * aspect);
+    const height = aspect >= 1 ? Math.round(LONG_SIDE / aspect) : LONG_SIDE;
+    // Frames go to the model at about its own size; the processor resizes the rest of the way.
+    const sink = new CanvasSink(track, { width: width * 2, height: height * 2, fit: "fill", poolSize: 2 });
+    const start = Math.floor(req.from * fps);
+    const last = Math.ceil(req.to * fps);
+    const times = Array.from({ length: Math.max(1, last - start + 1) }, (_, i) => (start + i) / fps);
+    const out = new OffscreenCanvas(width, height);
+    const ctx = out.getContext("2d")!;
+    const rgba = new ImageData(width, height);
+    rgba.data.fill(255);
+    const parts: Blob[] = [];
+    const offsets = [0];
+    let i = 0;
+    for await (const frame of sink.canvasesAtTimestamps(times)) {
+      if (frame) {
+        const image = RawImage.fromCanvas(frame.canvas as OffscreenCanvas);
+        const { pixel_values } = (await processor(image)) as { pixel_values: Tensor };
+        // MODNet names its input "input", BiRefNet "input_image".
+        const outputs = (await model({ [req.kind === "subject" ? "input_image" : "input"]: pixel_values } as never)) as Record<string, Tensor>;
+        let t = Object.values(outputs)[0]!;
+        if (req.kind === "subject") t = t.sigmoid();
+        const first = (t as unknown as Tensor[])[0]!;
+        const matte = await RawImage.fromTensor(first.mul(255).to("uint8")).resize(width, height);
+        for (let p = 0; p < width * height; p++) rgba.data[p * 4 + 3] = matte.data[p]!;
+      } else rgba.data.fill(0);
+      ctx.putImageData(rgba, 0, 0);
+      if (!frame) rgba.data.fill(255);
+      const blob = await out.convertToBlob({ type: "image/webp", quality: 0.9 });
+      parts.push(blob);
+      offsets.push(offsets[offsets.length - 1]! + blob.size);
+      i++;
+      if (i % 5 === 0 || i === times.length) post({ type: "progress", done: i, total: times.length });
+    }
+    const index: MatteIndex = { version: 1, kind: req.kind, fps, from: start / fps, count: parts.length, width, height, offsets };
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("mattes", { create: true });
+    const w = await (await root.getFileHandle(`${req.pack}.bin`, { create: true })).createWritable();
+    await w.write(new Blob(parts));
+    await w.close();
+    const j = await (await root.getFileHandle(`${req.pack}.json`, { create: true })).createWritable();
+    await j.write(JSON.stringify(index));
+    await j.close();
+    post({ type: "done", index });
+  } finally {
+    input.dispose();
+  }
+}
+
+self.onmessage = (e: MessageEvent<MatteRequest>) => {
+  if (e.data?.type !== "run") return;
+  run(e.data).catch((err: unknown) => post({ type: "error", message: err instanceof Error ? err.message : String(err) }));
+};

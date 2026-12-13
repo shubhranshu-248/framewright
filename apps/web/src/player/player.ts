@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
+import { cutoutExact, cutoutNow } from "./mattes";
 import { onPictureLoaded } from "./pictures";
 import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom, type MixBusSpec, type TrackFx } from "./audio";
@@ -391,9 +392,11 @@ export class Player {
     if (token !== this.seekToken) return;
     const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(frameSecs(h)) ?? Promise.resolve(null)));
     if (token !== this.seekToken) return;
+    const cut = await Promise.all(hits.map((h, i) => (frames[i] && h.cutout ? cutoutExact(frames[i]!.canvas, h.cutout, frames[i]!.timestamp, `still:${h.clipId}`) : null)));
+    if (token !== this.seekToken) return;
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
-      const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : frames[i]?.canvas;
+      const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : (cut[i] ?? frames[i]?.canvas);
       if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, lumaKey: h.lumaKey, adjust: h.adjust, time: h.sourceSecs, effects: h.effects, mask: h.mask, curves: h.curves, qualifier: h.qualifier, highlight: h.highlight });
     });
     this.compose(layers);
@@ -429,7 +432,7 @@ export class Player {
         s.shown = next;
         changed = true;
       }
-      if (s.shown) layers.push({ image: s.shown.canvas, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+      if (s.shown) layers.push({ image: cutoutNow(s.shown.canvas, hit.cutout, s.shown.timestamp, `play:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       this.pump(s);
     }
     if (changed || layers.length === 0) {

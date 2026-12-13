@@ -126,3 +126,39 @@ export const LANGUAGES: readonly { code: string; name: string }[] = [
   { code: "id", name: "Indonesian" },
   { code: "vi", name: "Vietnamese" },
 ];
+
+/** Background removal models (ADR-012): a matte per frame says what to keep. */
+export interface MatteModel {
+  kind: "people" | "subject";
+  label: string;
+  hint: string;
+  repo: string;
+  dir: string;
+  licence: string;
+  files: Partial<Record<AsrDevice, { dtype: string; bytes: number }>>;
+}
+
+export const MATTE_MODELS: readonly MatteModel[] = [
+  {
+    kind: "people",
+    label: "People",
+    hint: "MODNet: fast, made for people (talking heads, presenters)",
+    repo: "Xenova/modnet",
+    dir: "modnet",
+    licence: "Apache-2.0",
+    files: { webgpu: { dtype: "fp32", bytes: 25_888_640 }, wasm: { dtype: "uint8", bytes: 6_627_048 } },
+  },
+  {
+    kind: "subject",
+    label: "Any subject",
+    hint: "BiRefNet lite: products, pets, objects; finer edges, slower, needs a graphics card",
+    repo: "onnx-community/BiRefNet_lite-ONNX",
+    dir: "BiRefNet_lite-ONNX",
+    licence: "MIT",
+    files: { webgpu: { dtype: "fp16", bytes: 114_538_221 } },
+  },
+];
+
+export function matteModel(kind: MatteModel["kind"]): MatteModel {
+  return MATTE_MODELS.find((m) => m.kind === kind) ?? MATTE_MODELS[0]!;
+}
