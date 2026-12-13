@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { deleteModel, listCachedModels, type ModelCacheEntry } from "@framewright/ai";
-import { ASR_MODELS, LANGUAGES, RUNTIME, asrModel, detectDevice, downloadBytes, formatBytes, type AsrDevice } from "../ai/models";
+import { ASR_MODELS, LANGUAGES, RUNTIME, asrDeviceFor, asrModel, defaultAsrModel, detectHardware, downloadBytes, formatBytes, type Hardware } from "../ai/models";
 import { cancelCaptions, makeCaptions, useAutoCaptions, type CaptionOptions } from "../state/auto-captions";
 import { useSelection } from "../state/selection";
 import { markedRange, useTimelineRange } from "../state/timeline-range";
@@ -29,10 +29,10 @@ const DEFAULTS: Omit<CaptionOptions, "device"> = {
   look: "subtitle",
 };
 
-function remembered(): Omit<CaptionOptions, "device"> {
+function remembered(): Omit<CaptionOptions, "device"> & { picked?: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(REMEMBER) ?? "null") as Partial<CaptionOptions> | null;
-    if (v && typeof v === "object") return { ...DEFAULTS, ...v };
+    if (v && typeof v === "object") return { ...DEFAULTS, ...v, picked: true };
   } catch {
     /* fall through */
   }
@@ -73,7 +73,7 @@ export function AutoCaptionsDialog() {
   const setOpen = useAutoCaptionsDialog((s) => s.set);
   const dialog = useRef<HTMLDialogElement>(null);
   const [o, setO] = useState(remembered);
-  const [device, setDevice] = useState<AsrDevice | null>(null);
+  const [hw, setHw] = useState<Hardware | null>(null);
   const [models, setModels] = useState<ModelCacheEntry[]>([]);
   const stage = useAutoCaptions((s) => s.stage);
   const running = useAutoCaptions((s) => s.abort !== null);
@@ -91,7 +91,12 @@ export function AutoCaptionsDialog() {
       const hint = useAutoCaptionsDialog.getState().source;
       if (hint && !running) setO((x) => ({ ...x, source: hint }));
       refresh();
-      if (!device) void detectDevice().then(setDevice);
+      if (!hw)
+        void detectHardware().then((h) => {
+          setHw(h);
+          // Until someone picks a model, offer the best one this machine runs quickly.
+          if (!remembered().picked) setO((x) => ({ ...x, model: defaultAsrModel(h) }));
+        });
       if (!running) useAutoCaptions.setState({ stage: { kind: "idle" } });
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,17 +105,18 @@ export function AutoCaptionsDialog() {
     if (stage.kind === "done" || stage.kind === "error") refresh();
   }, [stage.kind]);
 
-  const dev = device ?? "wasm";
   const model = asrModel(o.model);
-  const usable = downloadBytes(model, dev) !== null;
+  const dev = (hw && asrDeviceFor(model, hw)) ?? "wasm";
+  const usable = !!hw && asrDeviceFor(model, hw) !== null && downloadBytes(model, dev) !== null;
   const have = models.some((m) => m.id === model.dir);
   const runtime = dev === "wasm" && !models.some((m) => m.id === RUNTIME.dir) ? RUNTIME.bytes : 0;
   const size = (downloadBytes(model, dev) ?? 0) + runtime;
   const change = <K extends keyof typeof o>(k: K, v: (typeof o)[K]) => setO((x) => ({ ...x, [k]: v }));
 
   const start = () => {
-    localStorage.setItem(REMEMBER, JSON.stringify(o));
-    void makeCaptions({ ...o, device: dev });
+    localStorage.setItem(REMEMBER, JSON.stringify({ ...o, picked: undefined }));
+    const { picked: _picked, ...opts } = o;
+    void makeCaptions({ ...opts, device: dev });
   };
 
   return (
@@ -158,7 +164,8 @@ export function AutoCaptionsDialog() {
       <fieldset className="captions__group" disabled={running}>
         <legend>Accuracy</legend>
         {ASR_MODELS.map((m) => {
-          const bytes = downloadBytes(m, dev);
+          const where = hw ? asrDeviceFor(m, hw) : "wasm";
+          const bytes = where ? downloadBytes(m, where) : null;
           const got = models.some((x) => x.id === m.dir);
           return (
             <label key={m.id} className={bytes === null ? "muted" : undefined}>
@@ -167,12 +174,13 @@ export function AutoCaptionsDialog() {
                 {m.label}
                 <span className="muted">
                   {m.hint} · {bytes === null ? "needs WebGPU" : got ? "downloaded" : formatBytes(bytes)}
+                  {where && bytes !== null ? (where === "webgpu" ? " · graphics card" : " · processor") : ""}
                 </span>
               </span>
             </label>
           );
         })}
-        <p className="muted captions__note">{device ? (device === "webgpu" ? "Runs on your graphics card (WebGPU)." : "No WebGPU here: runs on the processor, slower.") : "Checking your graphics card…"}</p>
+        <p className="muted captions__note">{hw ? (hw.discrete ? "Each choice runs where it is quickest: Fast on the processor, Balanced and Best on your graphics card." : hw.webgpu ? "Fast and Balanced run on the processor, which beats a built-in graphics chip here; Best uses the graphics chip." : "No WebGPU here: everything runs on the processor.") : "Checking your graphics card…"}</p>
       </fieldset>
 
       <fieldset className="captions__group captions__row" disabled={running}>
@@ -207,7 +215,7 @@ export function AutoCaptionsDialog() {
             Cancel
           </button>
         ) : (
-          <button type="button" className="btn btn-accent" disabled={!device || !usable || (o.source === "selection" && !selected)} onClick={start}>
+          <button type="button" className="btn btn-accent" disabled={!hw || !usable || (o.source === "selection" && !selected)} onClick={start}>
             {have ? "Make captions" : `Download and make captions`}
           </button>
         )}
