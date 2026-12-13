@@ -12,6 +12,7 @@ import type {
   LevelKey,
   BlendMode,
   ClipView,
+  Cutout,
   Flicks,
   Grade,
   ImportTimeline,
@@ -425,6 +426,11 @@ export class ProjectSession {
 
   setClipKeepPitch(clip: string, keep: boolean): void {
     this.edit(() => this.core.setClipKeepPitch(clip, keep));
+  }
+
+  /** Remove the clip's background, keeping people or the main subject; null shows the whole picture. */
+  setClipCutout(clip: string, kind: Cutout | null): void {
+    this.edit(() => this.core.setClipCutout(clip, kind ?? ""));
   }
 
   /** Smoother slow motion: mix the two nearest frames. */

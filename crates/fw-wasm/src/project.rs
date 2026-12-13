@@ -673,6 +673,12 @@ impl WasmProject {
     }
 
     /// Keep a sped-up or slowed clip's pitch (time-stretch), or let it follow the speed.
+    /// Remove the background: "people", "subject", or "" for the whole picture.
+    #[wasm_bindgen(js_name = setClipCutout)]
+    pub fn set_clip_cutout(&mut self, clip: &str, kind: &str) -> Result<(), JsError> {
+        self.inner.set_clip_cutout(clip, kind).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipFrameBlend)]
     pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
         self.inner.set_clip_frame_blend(clip, on).map_err(err)
@@ -1529,6 +1535,8 @@ struct ClipDto<'a> {
     keep_pitch: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     frame_blend: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    cutout: &'a str,
     freeze: bool,
     silent: bool,
     reversed: bool,
@@ -2142,6 +2150,7 @@ fn view_json(v: &ProjectView) -> String {
                         speed: c.speed,
                         keep_pitch: c.keep_pitch,
                         frame_blend: c.frame_blend,
+                        cutout: c.cutout.as_str(),
                         freeze: c.freeze,
                         silent: c.silent,
                         reversed: c.reversed,

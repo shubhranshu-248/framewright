@@ -137,6 +137,8 @@ pub enum ProjectError {
     InvalidTitle,
     #[error("a subtitle file needs at least one cue")]
     NoCues,
+    #[error("background removal keeps \"people\" or the \"subject\", or \"\" for none")]
+    InvalidCutout,
     #[error("no mix bus with id {0}")]
     UnknownBus(String),
     #[error("a project can have up to 16 mix buses, named in up to 40 characters")]
@@ -1785,6 +1787,9 @@ impl Project {
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
+        if !c.cutout.is_empty() {
+            m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
+        }
         if c.reversed {
             m.insert("reversed", true).map_err(corrupt)?;
         }
@@ -2032,6 +2037,23 @@ impl Project {
     /// Choose whether a sped-up or slowed clip keeps its pitch.
     /// Blend neighbouring frames when a clip plays slower than its media
     /// (smoother slow motion), or show whole frames. One undo step.
+    /// Remove the background of a video clip, keeping "people" or the main
+    /// "subject", or "" to show the whole picture again. One undo step.
+    pub fn set_clip_cutout(&mut self, clip: &str, kind: &str) -> Result<()> {
+        if !CUTOUT_KINDS.contains(&kind) {
+            return Err(ProjectError::InvalidCutout);
+        }
+        self.clip_map(clip)?
+            .insert("cutout", kind)
+            .map_err(corrupt)?;
+        self.commit(if kind.is_empty() {
+            "Keep background"
+        } else {
+            "Remove background"
+        });
+        Ok(())
+    }
+
     pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<()> {
         self.clip_map(clip)?
             .insert("frame_blend", on)
@@ -2881,6 +2903,9 @@ impl Project {
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
+        if !c.cutout.is_empty() {
+            m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -3302,6 +3327,10 @@ impl Project {
                     },
                     keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
                     frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
+                    cutout: match get_str(&c, "cutout") {
+                        k if CUTOUT_KINDS.contains(&k.as_str()) => k,
+                        _ => String::new(),
+                    },
                     key: read_key(&c),
                     luma_key: read_luma_key(&c),
                     mask: read_mask(&c),
@@ -3750,6 +3779,9 @@ fn words_ok(words: &[(u32, u32)]) -> bool {
 
 /// A caption: start, duration, text and its words' (start, end) ms.
 pub type Cue = (Flicks, Flicks, String, Vec<(u32, u32)>);
+
+/// Background removal choices: none, people (portrait matting) or any main subject.
+pub const CUTOUT_KINDS: [&str; 3] = ["", "people", "subject"];
 
 /// The most timed words one title can carry.
 pub const TITLE_WORDS_MAX: usize = 1000;

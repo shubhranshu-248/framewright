@@ -6,6 +6,7 @@ import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
+import { CutoutRow } from "./Cutout";
 import { syncSelectedBySound, useSync } from "../../state/sync";
 import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
@@ -274,6 +275,9 @@ export function Inspector() {
             Keep the original pitch
           </label>
         </div>
+      ) : null}
+      {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
+        <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
       ) : null}
       {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
         <div className="inspector__row">

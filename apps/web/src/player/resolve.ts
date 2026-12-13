@@ -7,6 +7,7 @@ import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
 import { trackedMask } from "./mask-path";
 import { curvesIdentity } from "../color/curves";
+import { packName } from "../ai/matte-pack";
 
 export interface VideoHit {
   clipId: string;
@@ -96,6 +97,8 @@ export interface LayerHit extends VideoHit {
   effects?: ClipEffects | undefined;
   /** Export mixes the two nearest source frames (smoother slow motion). */
   frameBlend?: boolean;
+  /** Background removal: the matte pack to take the frame's alpha from. */
+  cutout?: string;
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -309,6 +312,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     speed: speedOf(c),
     ...reversal(view, c),
     ...(c.frameBlend && !c.freeze ? { frameBlend: true } : {}),
+    ...cutoutOf(view, c),
     opacity,
     blend: c.blend ?? "normal",
     title,
@@ -351,4 +355,11 @@ export function progressAt(view: Pick<ProjectView, "markers">, c: Pick<ClipView,
   if (len <= 0) return { progress: 0, progressTicks: [] };
   const ticks = (view.markers ?? []).map((m) => (flicksToSeconds(m.at) - start) / len).filter((f) => f > 0 && f < 1);
   return { progress: Math.min(1, Math.max(0, (t - start) / len)), progressTicks: ticks };
+}
+
+/** The matte pack for a clip with its background removed. */
+function cutoutOf(view: ProjectView, c: ClipView): { cutout?: string } {
+  if (!c.cutout || c.title || c.adjustment) return {};
+  const m = view.media.find((x) => x.id === c.media);
+  return m && m.hasVideo && !m.still ? { cutout: packName(m.fingerprint, c.cutout) } : {};
 }
