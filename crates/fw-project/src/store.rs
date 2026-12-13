@@ -1174,6 +1174,7 @@ impl Project {
             if let Some(own) = &other.title {
                 let next = TitleStyle {
                     text: own.text.clone(),
+                    words: own.words.clone(),
                     ..style.clone()
                 };
                 if &next != own {
@@ -1197,6 +1198,32 @@ impl Project {
         cues: &[(Flicks, Flicks, String)],
         style: &TitleStyle,
     ) -> Result<String> {
+        let cues: Vec<Cue> = cues
+            .iter()
+            .map(|(s, d, t)| (*s, *d, t.clone(), Vec::new()))
+            .collect();
+        self.import_cues(name, &cues, style, "Import subtitles")
+    }
+
+    /// As `import_subtitles`, each cue also carrying when its words are
+    /// spoken ((start, end) ms from the cue's start, one pair per word), so
+    /// word-by-word looks follow the real speech. One undo step.
+    pub fn import_captions(
+        &mut self,
+        name: &str,
+        cues: &[Cue],
+        style: &TitleStyle,
+    ) -> Result<String> {
+        self.import_cues(name, cues, style, "Auto captions")
+    }
+
+    fn import_cues(
+        &mut self,
+        name: &str,
+        cues: &[Cue],
+        style: &TitleStyle,
+        label: &str,
+    ) -> Result<String> {
         if cues.is_empty() {
             return Err(ProjectError::NoCues);
         }
@@ -1204,7 +1231,10 @@ impl Project {
             return Err(ProjectError::InvalidTitle);
         }
         let mut end = Flicks::ZERO;
-        for (start, duration, _) in cues {
+        for (start, duration, _, words) in cues {
+            if !words_ok(words) {
+                return Err(ProjectError::InvalidTitle);
+            }
             if *start < Flicks::ZERO {
                 return Err(ProjectError::NegativeStart);
             }
@@ -1227,7 +1257,7 @@ impl Project {
         t.insert("kind", TrackKind::Video.as_str())
             .map_err(corrupt)?;
         t.insert("name", name).map_err(corrupt)?;
-        for (start, duration, text) in cues {
+        for (start, duration, text, words) in cues {
             let id = self.new_id("c");
             let c = self
                 .doc
@@ -1243,11 +1273,12 @@ impl Project {
                 &c,
                 &TitleStyle {
                     text: text.clone(),
+                    words: words.clone(),
                     ..style.clone()
                 },
             )?;
         }
-        self.commit("Import subtitles");
+        self.commit(label);
         Ok(track)
     }
 
@@ -3623,6 +3654,7 @@ fn title_ok(style: &TitleStyle) -> bool {
         && (style.visual_color.is_empty() || is_hex(&style.visual_color))
         && TitleStyle::PATHS.contains(&style.path.as_str())
         && (-100..=100).contains(&style.bend)
+        && words_ok(&style.words)
         && TitleStyle::FONTS.contains(&style.font.as_str())
         && TitleStyle::ALIGNS.contains(&style.align.as_str())
         && (300..=900).contains(&style.weight)
@@ -3677,8 +3709,50 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
         .map_err(corrupt)?;
     m.insert("title_path", t.path.as_str()).map_err(corrupt)?;
     m.insert("title_bend", i64::from(t.bend)).map_err(corrupt)?;
+    m.insert("title_words", words_to_str(&t.words).as_str())
+        .map_err(corrupt)?;
     Ok(())
 }
+
+/// Word times as "start-end,start-end" milliseconds.
+fn words_to_str(words: &[(u32, u32)]) -> String {
+    words
+        .iter()
+        .map(|(s, e)| format!("{s}-{e}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Read word times back; anything malformed reads as none (paced by length).
+fn words_from_str(s: &str) -> Vec<(u32, u32)> {
+    if s.is_empty() {
+        return Vec::new();
+    }
+    let parsed: Option<Vec<(u32, u32)>> = s
+        .split(',')
+        .map(|p| {
+            let (a, b) = p.split_once('-')?;
+            Some((a.parse().ok()?, b.parse().ok()?))
+        })
+        .collect();
+    match parsed {
+        Some(w) if words_ok(&w) => w,
+        _ => Vec::new(),
+    }
+}
+
+/// At most TITLE_WORDS_MAX words, each ending after it starts, in order.
+fn words_ok(words: &[(u32, u32)]) -> bool {
+    words.len() <= TITLE_WORDS_MAX
+        && words.iter().all(|(s, e)| s <= e)
+        && words.windows(2).all(|w| w[0].0 <= w[1].0)
+}
+
+/// A caption: start, duration, text and its words' (start, end) ms.
+pub type Cue = (Flicks, Flicks, String, Vec<(u32, u32)>);
+
+/// The most timed words one title can carry.
+pub const TITLE_WORDS_MAX: usize = 1000;
 
 fn write_grade(m: &LoroMap, g: &Grade) -> Result<()> {
     for (v, (key, _, _)) in g.values().into_iter().zip(Grade::FIELDS) {
@@ -3980,6 +4054,7 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             Some(LoroValue::I64(v)) => (*v).clamp(-100, 100) as i16,
             _ => 0,
         },
+        words: words_from_str(&get_str(c, "title_words")),
     })
 }
 

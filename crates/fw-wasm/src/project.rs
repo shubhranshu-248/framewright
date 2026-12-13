@@ -1266,6 +1266,44 @@ impl WasmProject {
         self.inner.ripple_delete_clips(&ids).map_err(err)
     }
 
+    /// Captions with word times (auto captions), one undo step; returns the new track.
+    #[wasm_bindgen(js_name = importCaptions)]
+    pub fn import_captions(
+        &mut self,
+        name: &str,
+        cues: &str,
+        style: &str,
+    ) -> Result<String, JsError> {
+        let parsed: Vec<CueDto> =
+            serde_json::from_str(cues).map_err(|e| JsError::new(&format!("bad cue list: {e}")))?;
+        let cues: Vec<fw_project::Cue> = parsed
+            .into_iter()
+            .map(|c| {
+                let words = c.words.iter().map(|w| (w[0], w[1])).collect();
+                (Flicks(c.start), Flicks(c.duration), c.text, words)
+            })
+            .collect();
+        let style = parse_title(style)?;
+        self.inner.import_captions(name, &cues, &style).map_err(err)
+    }
+
+    /// Extract many stretches (pairs of flicks, flat) in one undo step named
+    /// `label`; captions lose the words inside. Returns flicks removed.
+    #[wasm_bindgen(js_name = removeRanges)]
+    pub fn remove_ranges(&mut self, ranges: &[f64], label: &str) -> Result<f64, JsError> {
+        if ranges.len() % 2 != 0 {
+            return Err(JsError::new("ranges must come in pairs"));
+        }
+        let rs = ranges
+            .chunks(2)
+            .map(|r| Ok((flicks(r[0], "from")?, flicks(r[1], "to")?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        self.inner
+            .remove_ranges(&rs, label)
+            .map(|f| f.raw() as f64)
+            .map_err(err)
+    }
+
     /// Remove `from..to` from every unlocked track; `close_gap` extracts (closes up), else lifts.
     #[wasm_bindgen(js_name = removeRange)]
     pub fn remove_range(&mut self, from: f64, to: f64, close_gap: bool) -> Result<u32, JsError> {
@@ -1861,6 +1899,7 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         visual_color: t.visual_color.into_owned(),
         path: t.path.into_owned(),
         bend: t.bend,
+        words: t.words.iter().map(|w| (w[0], w[1])).collect(),
     })
 }
 
@@ -1913,6 +1952,9 @@ struct CueDto {
     start: i64,
     duration: i64,
     text: String,
+    /// (start, end) ms from the cue's start, one pair per word.
+    #[serde(default)]
+    words: Vec<[u32; 2]>,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -1970,6 +2012,8 @@ struct TitleDto<'a> {
     path: std::borrow::Cow<'a, str>,
     #[serde(default)]
     bend: i16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    words: Vec<[u32; 2]>,
 }
 
 fn default_particle_count() -> u16 {
@@ -2195,6 +2239,7 @@ fn view_json(v: &ProjectView) -> String {
                             visual_color: t.visual_color.as_str().into(),
                             path: t.path.as_str().into(),
                             bend: t.bend,
+                            words: t.words.iter().map(|&(a, b)| [a, b]).collect(),
                         }),
                         adjustment: c.adjustment,
                         mask_path: c

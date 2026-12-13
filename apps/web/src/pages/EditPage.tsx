@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Panel } from "./Panel";
 import { History } from "./edit/History";
 import { SourceViewer } from "./edit/SourceViewer";
@@ -7,24 +6,29 @@ import { Timeline } from "./edit/Timeline";
 import { ProgramViewer, TimelineTimecode } from "./edit/ProgramViewer";
 import { Inspector } from "./edit/Inspector";
 import { MulticamPanel } from "./edit/Multicam";
+import { Transcript } from "./edit/Transcript";
+import { useEditLeftTab, type LeftTab } from "../state/transcript";
+
+const TAB_NAMES: Record<LeftTab, string> = { media: "Media", transcript: "Transcript", history: "History" };
 
 export default function EditPage() {
-  const [tab, setTab] = useState<"media" | "history">("media");
+  const tab = useEditLeftTab((s) => s.tab);
+  const setTab = (t: LeftTab) => useEditLeftTab.setState({ tab: t });
   return (
     <>
       <Panel
-        title={tab === "media" ? "Media" : "History"}
+        title={TAB_NAMES[tab]}
         extra={
           <span className="panel__tabs" aria-label="Left panel">
-            {(["media", "history"] as const).map((t) => (
+            {(["media", "transcript", "history"] as const).map((t) => (
               <button key={t} type="button" aria-pressed={tab === t} className="panel__tab" onClick={() => setTab(t)}>
-                {t === "media" ? "Media" : "History"}
+                {TAB_NAMES[t]}
               </button>
             ))}
           </span>
         }
       >
-        {tab === "media" ? <MediaPool /> : <History />}
+        {tab === "media" ? <MediaPool /> : tab === "transcript" ? <Transcript /> : <History />}
       </Panel>
       <SourceViewer />
       <ProgramViewer />

@@ -590,6 +590,20 @@ export class ProjectSession {
     return this.edit(() => this.core.importSubtitles(name, JSON.stringify(cues), JSON.stringify(style)));
   }
 
+  /** Captions whose cues carry word times, on a new track, one undo step ("Auto captions"). */
+  importCaptions(name: string, cues: readonly SubtitleCue[], style: TitleStyle): string {
+    return this.edit(() => this.core.importCaptions(name, JSON.stringify(cues), JSON.stringify(style)));
+  }
+
+  /**
+   * Take several stretches (flicks) out of every unlocked track and close
+   * up, in one undo step named `label`; captions lose the words inside.
+   * Returns flicks removed.
+   */
+  removeRanges(ranges: readonly (readonly [Flicks, Flicks])[], label: string): Flicks {
+    return this.edit(() => this.core.removeRanges(Float64Array.from(ranges.flat()), label));
+  }
+
   /**
    * Ramp a clip's speed: one part per value in `speeds` (thousandths, 100
    * to 10000), each playing an equal share of the clip's media. One undo

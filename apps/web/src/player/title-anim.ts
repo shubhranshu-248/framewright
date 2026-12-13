@@ -41,6 +41,14 @@ export function wordTimes(words: readonly string[], len: number): number[] {
   });
 }
 
+/** Real word times when the caption has them (auto captions) for every word, else paced by length. */
+export function spokenTimes(style: TitleStyle, len: number): number[] {
+  const words = wordsOf(style.text);
+  const real = style.words;
+  if (real && real.length === words.length && words.length > 0) return real.map(([s]) => s / 1000);
+  return wordTimes(words, len);
+}
+
 /** Index of the word being spoken `t` seconds into the caption, or -1 before the first. */
 export function wordAt(times: readonly number[], t: number): number {
   let i = -1;
@@ -78,7 +86,7 @@ export function animateTitle(
   }
   if (anim === "words" || anim === "karaoke") {
     // Captions pace themselves over the whole clip; only the end fades.
-    const times = wordTimes(wordsOf(style.text), len);
+    const times = spokenTimes(style, len);
     const i = wordAt(times, tIn);
     const shown = anim === "words" ? { wordsShown: i + 1 } : { activeWord: i };
     return { opacity: easeOut(fout), transform, style: { ...style, ...shown } };

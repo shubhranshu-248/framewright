@@ -80,6 +80,22 @@ describe("ProjectSession over the real engine", () => {
     expect(() => s.importSubtitles("Subtitles", [], style)).toThrow(EditError);
   });
 
+  it("keeps auto captions' word times and cuts words out in one undo step", () => {
+    const { s, clip } = withClip();
+    const style = { text: "", size: 54, color: "#ffffff", x: 500, y: 880, backdrop: false, animation: "karaoke" as const };
+    const track = s.importCaptions("Captions", [{ start: 1 * S, duration: 3 * S, text: "um hello there", words: [[0, 400], [1000, 1500], [2000, 2500]] }], style);
+    const cap = () => s.view().tracks.find((t) => t.id === track)!.clips[0]!;
+    expect(cap().title?.words).toEqual([[0, 400], [1000, 1500], [2000, 2500]]);
+    const removed = s.removeRanges([[1 * S, 1.5 * S]], "Remove filler words");
+    expect(removed).toBeCloseTo(S / 2, -2);
+    expect(cap().title?.text).toBe("hello there");
+    expect(cap().title?.words).toEqual([[500, 1000], [1500, 2000]]);
+    expect(s.view().tracks.flatMap((t) => t.clips).filter((c) => c.media).reduce((n, c) => n + c.duration, 0)).toBeCloseTo(9.5 * S, -2);
+    s.undo();
+    expect(cap().title?.text).toBe("um hello there");
+    expect(s.view().tracks.flatMap((t) => t.clips).find((c) => c.id === clip)?.duration).toBe(10 * S);
+  });
+
   it("ramps a clip's speed in one undo step", () => {
     const { s, clip } = withClip();
     const parts = s.speedRamp(clip, [1000, 2000, 1000]);

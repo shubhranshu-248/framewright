@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TitleStyle } from "@framewright/engine-wasm";
-import { animateTitle, wordAt, wordTimes, wordsOf } from "./title-anim";
+import { animateTitle, spokenTimes, wordAt, wordTimes, wordsOf } from "./title-anim";
 
 const style: TitleStyle = { text: "so we went\nall the way", size: 60, color: "#ffffff", x: 500, y: 850, backdrop: false, animation: "karaoke" };
 
@@ -31,5 +31,18 @@ describe("word-by-word captions", () => {
     const words = animateTitle({ ...style, animation: "words" }, undefined, 1.5, 1.5, len);
     expect(words.style.wordsShown).toBe(mid.style.activeWord! + 1);
     expect(words.style.text).toBe(style.text);
+  });
+});
+
+describe("captions with real word times", () => {
+  it("lights each word when it is actually said", () => {
+    const timed: TitleStyle = { ...style, text: "so we went", words: [[0, 200], [1500, 1700], [1800, 2600]] };
+    expect(spokenTimes(timed, 3)).toEqual([0, 1.5, 1.8]);
+    expect(animateTitle(timed, undefined, 1.0, 2, 3).style.activeWord).toBe(0);
+    expect(animateTitle(timed, undefined, 1.6, 1.4, 3).style.activeWord).toBe(1);
+  });
+  it("falls back to pacing once the text is retyped", () => {
+    const edited: TitleStyle = { ...style, text: "so we went home", words: [[0, 200], [1500, 1700], [1800, 2600]] };
+    expect(spokenTimes(edited, 3)).toEqual(wordTimes(wordsOf(edited.text), 3));
   });
 });

@@ -110,6 +110,8 @@ export interface TitleStyle {
   path?: TitlePath;
   /** How strongly the path bends, -100..100 (an arc: positive bulges up, negative sags). */
   bend?: number;
+  /** When each word of `text` is said: [start, end] ms from the clip's start (auto captions). */
+  words?: [number, number][];
   /** Set while drawing per-letter animation (never stored): seconds since the title started, and between letters. */
   lettersAt?: { t: number; stagger: number };
   /** Set while drawing word-by-word captions (never stored): words after this many are hidden. */
@@ -123,6 +125,8 @@ export interface SubtitleCue {
   start: Flicks;
   duration: Flicks;
   text: string;
+  /** [start, end] ms from the cue's start, one pair per word (auto captions). */
+  words?: [number, number][];
 }
 
 export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters";
@@ -597,6 +601,8 @@ export interface ProjectCore {
   splitClipAt(clip: string, times: Float64Array): string[];
   cutRanges(clip: string, ranges: Float64Array): number;
   importSubtitles(name: string, cuesJson: string, styleJson: string): string;
+  importCaptions(name: string, cuesJson: string, styleJson: string): string;
+  removeRanges(ranges: Float64Array, label: string): number;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;
   undo(): string | undefined;

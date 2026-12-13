@@ -60,6 +60,7 @@ describe("wordsToCaptions", () => {
     expect(caps[0]!.start).toBe(0);
     expect(caps[0]!.end).toBeCloseTo(2.05);
     expect(caps[1]!.end).toBeCloseTo(4.25);
+    expect(caps[1]!.words).toEqual([[0, 300], [350, 500], [550, 1000]]);
   });
 
   it("never runs into the next caption", () => {
@@ -114,5 +115,6 @@ describe("placeWords", () => {
 describe("captionsToCues", () => {
   it("turns seconds into flicks", () => {
     expect(captionsToCues([{ start: 1, end: 2.5, text: "hi" }])).toEqual([{ start: FLICKS_PER_SECOND, duration: 1.5 * FLICKS_PER_SECOND, text: "hi" }]);
+    expect(captionsToCues([{ start: 1, end: 2.5, text: "hi", words: [[0, 300]] }])[0]!.words).toEqual([[0, 300]]);
   });
 });

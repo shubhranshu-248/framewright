@@ -291,6 +291,10 @@ pub struct TitleStyle {
     /// How strongly the path bends, -100 to 100; for an arc, positive
     /// bulges up and negative sags like a smile.
     pub bend: i16,
+    /// When each word is spoken, as (start, end) milliseconds from the
+    /// clip's start, one pair per word of `text` in order (auto captions).
+    /// Empty means word-by-word looks pace the words by their length.
+    pub words: Vec<(u32, u32)>,
 }
 
 /// The kinds of transition a clip can start with: blends ("cross"), dips
@@ -362,6 +366,7 @@ impl Default for TitleStyle {
             visual_color: String::new(),
             path: "none".into(),
             bend: 0,
+            words: Vec::new(),
         }
     }
 }
