@@ -6,6 +6,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { ANGLES_MAX, angleAt, anglesOf, programClips, spanOf, useMulticam, withCut, type Angle } from "../../state/multicam";
 import "../../styles/multicam.css";
+import { useUiTime } from "../../player/live-time";
 
 /** Open the multicam viewer on the selected clips. */
 export function openMulticam(): void {
@@ -70,7 +71,7 @@ class AnglePreview {
 export function MulticamPanel() {
   const { open, angles: ids, cuts } = useMulticam();
   const view = useProjectView();
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const playing = usePlayback((s) => s.playing);
   const angles: Angle[] = useMemo(() => (view && open ? anglesOf(view, ids) : []), [view, open, ids]);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);

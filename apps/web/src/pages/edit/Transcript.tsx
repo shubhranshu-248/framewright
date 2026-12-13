@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { usePlayback } from "../../player/playback-store";
 import { useProjectView } from "../../state/project";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { TranslateCaptions } from "./TranslateCaptions";
 import "../../styles/transcript.css";
+import { useUiTime } from "../../player/live-time";
 
 function clock(s: number): string {
   const m = Math.floor(s / 60);
@@ -22,7 +22,7 @@ export function Transcript() {
   const chosen = useTranscript((s) => s.track);
   const picked = useTranscript((s) => s.picked);
   const anchor = useTranscript((s) => s.anchor);
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const [find, setFind] = useState("");
   const [translating, setTranslating] = useState(false);
   const box = useRef<HTMLDivElement>(null);

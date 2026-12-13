@@ -1,7 +1,7 @@
 import type { ClipView, Level } from "@framewright/engine-wasm";
-import { usePlayback } from "../../player/playback-store";
 import { fixedLevel, levelAt, levelKeysOf, sourceAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
+import { useUiTime } from "../../player/live-time";
 
 const SECOND = 705_600_000;
 
@@ -22,7 +22,7 @@ export function useLevelKeys(
   clip: ClipView | null,
   level: Level,
 ): LevelKeyState {
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const view = useProjectView();
   if (!clip)
     return {

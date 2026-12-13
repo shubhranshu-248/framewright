@@ -6,12 +6,12 @@ import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
 import { Player } from "../../player/player";
 import { attachPlayer, usePlayback } from "../../player/playback-store";
-import { timecode } from "../../player/resolve";
 import { useView } from "../../state/view";
 import type { PageId } from "../registry";
 import { currentLoop, toggleViewerFullscreen, useGuides, useLoop } from "../../state/loop";
 import { useGallery } from "../../state/gallery";
 import { WipeOverlay } from "../../color/Gallery";
+import { LiveTimecode } from "../../player/live-time";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -26,7 +26,10 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   const active = useView((s) => s.page === page);
   const view = useProjectView();
   const playerRef = useRef<Player | null>(null);
-  const { t, playing, proxy, offline, rate } = usePlayback();
+  const playing = usePlayback((s) => s.playing);
+  const proxy = usePlayback((s) => s.proxy);
+  const offline = usePlayback((s) => s.offline);
+  const rate = usePlayback((s) => s.rate);
   const width = view?.width ?? 1920;
   const height = view?.height ?? 1080;
   const scale = Math.min(1, PREVIEW_MAX_WIDTH / width);
@@ -84,12 +87,11 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
     return () => ro.disconnect();
   }, [guides, wiping, cw, ch]);
 
-  const tc = timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1);
   return (
     <div className="panel">
       <div className="panel__head">
         <strong>Program</strong>
-        <span className="timecode">{tc}</span>
+        <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
         {proxy ? <span className="pool__badge pool__badge--ready">Proxy</span> : null}
         {rate !== 0 && rate !== 1 ? (
           <span className="pool__badge" aria-label={`Shuttle ${rate < 0 ? "backwards " : ""}${Math.abs(rate)} times speed`}>
@@ -160,11 +162,10 @@ function SafeGuides({ box }: { box: { left: number; top: number; width: number; 
 /** The playhead's timecode, for the timeline header. */
 export function TimelineTimecode() {
   const view = useProjectView();
-  const t = usePlayback((s) => s.t);
   const magnetic = useMagnetic((s) => s.on);
   return (
     <>
-      <span className="timecode">{timecode(t, view?.fpsNum ?? 30, view?.fpsDen ?? 1)}</span>
+      <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
       <button
         type="button"
         className="tl__switch tl__magnet"

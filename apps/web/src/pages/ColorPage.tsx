@@ -3,7 +3,6 @@ import { GRADE_RANGE, NEUTRAL_GRADE, flicksToSeconds, type ClipView, type Grade,
 import { Panel } from "./Panel";
 import { ProgramViewer } from "./edit/ProgramViewer";
 import type { Player } from "../player/player";
-import { usePlayback } from "../player/playback-store";
 import { timecode } from "../player/resolve";
 import { useProject, useProjectView } from "../state/project";
 import { useMediaCache } from "../state/media-cache";
@@ -18,6 +17,7 @@ import "../styles/qualifier.css";
 import { LutControls } from "../color/LutControls";
 import { ColorWheels } from "../color/ColorWheels";
 import { Gallery } from "../color/Gallery";
+import { useUiTime } from "../player/live-time";
 
 interface Control {
   key: keyof Grade;
@@ -67,7 +67,7 @@ function isNeutral(g: Grade | undefined): boolean {
 
 export default function ColorPage() {
   const view = useProjectView();
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const clip = clipUnderPlayhead(view, t);
   const player = useRef<Player | null>(null);
   const [live, setLive] = useState<Player | null>(null);
@@ -182,7 +182,7 @@ let clipboard: Grade | null = null;
 function CopyGrade({ grade }: { grade: Grade }) {
   const [, force] = useState(0);
   const view = useProjectView();
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const target = clipUnderPlayhead(view, t);
   return (
     <>

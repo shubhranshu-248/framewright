@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { IDENTITY_TRANSFORM, KEY_EASES, type ClipView, type KeyEase, type Transform } from "@framewright/engine-wasm";
 import { EASE_LABELS } from "../../player/easing";
-import { player, usePlayback } from "../../player/playback-store";
+import { player } from "../../player/playback-store";
 import { kenBurnsKeys, sourceAt, timelineAt, transformAt } from "../../player/keyframes";
 import { useProject, useProjectView } from "../../state/project";
 import { reframeClip, useReframe } from "../../state/reframe";
 import { stabiliseClip, useStabilise, type StabiliseMode } from "../../state/stabilise";
 import { PIP_PRESETS, pipGroups } from "../../player/pip";
+import { useUiTime } from "../../player/live-time";
 
 interface Control {
   key: keyof Transform;
@@ -41,7 +42,7 @@ function same(a: Transform, b: Transform): boolean {
  * viewer; releasing saves one undo step. Double-click a slider to reset it.
  */
 export function TransformEditor({ clip, onEdit }: { clip: ClipView; onEdit: (fn: () => void) => void }) {
-  const t = usePlayback((s) => s.t);
+  const t = useUiTime();
   const keys = clip.transformKeys ?? [];
   const animated = keys.length > 0;
   const view = useProjectView();
