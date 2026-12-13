@@ -611,6 +611,7 @@ export interface ProjectCore {
   cutRanges(clip: string, ranges: Float64Array): number;
   importSubtitles(name: string, cuesJson: string, styleJson: string): string;
   importCaptions(name: string, cuesJson: string, styleJson: string): string;
+  importTranslation(name: string, cuesJson: string, styleJson: string, source: string): string;
   removeRanges(ranges: Float64Array, label: string): number;
   setClipOpacity(clip: string, opacity: number): void;
   setClipBlend(clip: string, blend: string): void;

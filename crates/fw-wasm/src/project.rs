@@ -1286,17 +1286,26 @@ impl WasmProject {
         cues: &str,
         style: &str,
     ) -> Result<String, JsError> {
-        let parsed: Vec<CueDto> =
-            serde_json::from_str(cues).map_err(|e| JsError::new(&format!("bad cue list: {e}")))?;
-        let cues: Vec<fw_project::Cue> = parsed
-            .into_iter()
-            .map(|c| {
-                let words = c.words.iter().map(|w| (w[0], w[1])).collect();
-                (Flicks(c.start), Flicks(c.duration), c.text, words)
-            })
-            .collect();
+        let cues = parse_cues(cues)?;
         let style = parse_title(style)?;
         self.inner.import_captions(name, &cues, &style).map_err(err)
+    }
+
+    /// Translated captions on a new track, hiding `source` ("" for none), one
+    /// undo step; returns the new track.
+    #[wasm_bindgen(js_name = importTranslation)]
+    pub fn import_translation(
+        &mut self,
+        name: &str,
+        cues: &str,
+        style: &str,
+        source: &str,
+    ) -> Result<String, JsError> {
+        let cues = parse_cues(cues)?;
+        let style = parse_title(style)?;
+        self.inner
+            .import_translation(name, &cues, &style, source)
+            .map_err(err)
     }
 
     /// Extract many stretches (pairs of flicks, flat) in one undo step named
@@ -1474,6 +1483,18 @@ fn sound_fx_dto(fx: &fw_project::TrackFx) -> Option<SoundFxDto> {
 
 fn is_centre(v: &i16) -> bool {
     *v == 0
+}
+
+fn parse_cues(cues: &str) -> Result<Vec<fw_project::Cue>, JsError> {
+    let parsed: Vec<CueDto> =
+        serde_json::from_str(cues).map_err(|e| JsError::new(&format!("bad cue list: {e}")))?;
+    Ok(parsed
+        .into_iter()
+        .map(|c| {
+            let words = c.words.iter().map(|w| (w[0], w[1])).collect();
+            (Flicks(c.start), Flicks(c.duration), c.text, words)
+        })
+        .collect())
 }
 
 fn is_zero_u16(v: &u16) -> bool {
