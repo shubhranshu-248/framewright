@@ -85,7 +85,7 @@ export function ProjectSettingsDialog() {
         <div className="help__head">
           <h2 id="settings-title">Project settings</h2>
           <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
-            ✕
+            ×
           </button>
         </div>
         <div className="settings__grid">

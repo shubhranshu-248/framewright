@@ -60,14 +60,14 @@ export function LibraryDialog() {
   return (
     <dialog ref={dialog} className="help library" aria-labelledby="library-title" onClose={() => setOpen(false)}>
       <div className="help__head">
-        <h2 id="library-title">Library</h2>
+        <h2 id="library-title">Sounds &amp; stickers</h2>
         <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
           ×
         </button>
       </div>
       <p className="muted library__note">Made by Framewright itself, free to use in anything you publish.</p>
       <div className="library__bar">
-        <div role="tablist" aria-label="Library" className="library__tabs">
+        <div role="tablist" aria-label="Sounds and stickers" className="library__tabs">
           <button type="button" role="tab" aria-selected={tab === "sfx"} className="btn" onClick={() => setTab("sfx")}>
             Sound effects
           </button>

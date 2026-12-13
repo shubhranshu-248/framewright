@@ -103,7 +103,7 @@ export function ShortcutsHelp() {
       <div className="help__head">
         <h2 id="help-title">Keyboard shortcuts</h2>
         <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
-          ✕
+          ×
         </button>
       </div>
       <div className="help__groups">

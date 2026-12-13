@@ -1,3 +1,4 @@
+import "../styles/left-panel.css";
 import { Panel } from "./Panel";
 import { History } from "./edit/History";
 import { SourceViewer } from "./edit/SourceViewer";
@@ -19,7 +20,8 @@ export default function EditPage() {
   return (
     <>
       <Panel
-        title={TAB_NAMES[tab]}
+        className="area-left"
+        title={null}
         extra={
           <span className="panel__tabs" aria-label="Left panel">
             {(["media", "transcript", "history"] as const).map((t) => (

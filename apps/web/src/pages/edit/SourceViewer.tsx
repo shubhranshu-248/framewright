@@ -56,6 +56,8 @@ export function SourceViewer() {
     );
     player.current = p;
     const off = p.subscribe(setState);
+    // Show the first frame at once (match frame seeks elsewhere below).
+    if (!useSource.getState().seek) void p.seek(0);
     return () => {
       off();
       p.dispose();
