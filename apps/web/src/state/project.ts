@@ -1,10 +1,23 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { type ProjectFactory, type ProjectView, ProjectSession, loadEngine } from "@framewright/engine-wasm";
-import { Autosave, type Dir, MemoryDir, OpfsDir, type Snapshot, flushOnHide } from "@framewright/storage";
+import { Autosave, type Dir, MemoryDir, OpfsDir, type SaveState, type Snapshot, flushOnHide } from "@framewright/storage";
 import { setLutLoader } from "../player/luts";
 import { setPictureLoader } from "../player/pictures";
 import { originalFile } from "./media-files";
+
+/** The top bar's save badge: Saving…, Saved, or Not saved. */
+export const useSaveState = create<SaveState>(() => ({ pending: false, savedAt: null, error: null }));
+
+function newAutosave(dir: Dir): Autosave {
+  useSaveState.setState({ pending: false, savedAt: null, error: null });
+  return new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs, onState: (st) => useSaveState.setState(st) });
+}
+
+/** Write unsaved changes now (the badge's retry). */
+export function saveNow(): Promise<void> {
+  return autosave?.flush() ?? Promise.resolve();
+}
 
 /**
  * The open project. The project data lives in the engine;
@@ -87,7 +100,7 @@ export async function switchProject(id: string, seed?: Uint8Array | { name: stri
   detach = null;
   await autosave?.close();
   const dir = await openDirFn(id);
-  autosave = new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs });
+  autosave = newAutosave(dir);
   const { snapshots } = await autosave.open();
   currentId = id;
   rememberLast(id);
@@ -108,7 +121,7 @@ export async function startProject(deps: StartDeps = {}): Promise<void> {
     autosaveMs = deps.autosaveMs ?? 2000;
     currentId = lastProject();
     const dir = await openDirFn(currentId);
-    autosave = new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs });
+    autosave = newAutosave(dir);
     const { crashed, snapshots } = await autosave.open();
     if (crashed && snapshots.length > 0) {
       useProject.setState({ status: "recovery", snapshots });

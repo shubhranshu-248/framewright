@@ -1,10 +1,11 @@
 import { useCallback, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import "../styles/save-badge.css";
 import { PAGES, preloadPage, type PageId } from "../pages/registry";
 import { useView } from "../state/view";
 import { markSwitchStart } from "../perf/switch-timer";
 import markUrl from "./mark.svg";
 import { useShortcutsHelp } from "./ShortcutsHelp";
-import { useProjectView } from "../state/project";
+import { saveNow, useProjectView, useSaveState } from "../state/project";
 import { useProjectSettings } from "./ProjectSettings";
 import { useProjectsDialog } from "./Projects";
 
@@ -17,8 +18,6 @@ export function goToPage(page: PageId, startedAt?: number): void {
 
 export function TopBar() {
   const page = useView((s) => s.page);
-  const mode = useView((s) => s.mode);
-  const setMode = useView((s) => s.setMode);
   const tabRefs = useRef(new Map<PageId, HTMLButtonElement>());
   const projectName = useProjectView()?.name ?? "Untitled project";
 
@@ -48,7 +47,7 @@ export function TopBar() {
         <button type="button" className="topbar__name" title="Project settings" onClick={() => useProjectSettings.getState().set(true)}>
           {projectName}
         </button>
-        <span className="topbar__saved">Saved</span>
+        <SaveBadge />
         <button type="button" className="btn topbar__projects" title="Projects: new, open, save a copy, templates" onClick={() => useProjectsDialog.getState().set(true)}>
           Projects
         </button>
@@ -86,21 +85,39 @@ export function TopBar() {
       </div>
 
       <div className="topbar__actions">
-        <div className="mode" role="group" aria-label="Editing mode">
-          <button type="button" aria-pressed={mode === "quick"} onClick={() => setMode("quick")}>
-            Quick
-          </button>
-          <button type="button" aria-pressed={mode === "pro"} onClick={() => setMode("pro")}>
-            Pro
-          </button>
-        </div>
         <button type="button" className="btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => useShortcutsHelp.getState().set(true)}>
           ?
         </button>
-        <button type="button" className="btn-accent" onPointerDown={(e) => e.button === 0 && goToPage("deliver", e.timeStamp)}>
-          Export
+        <button
+          type="button"
+          className="btn-accent"
+          title="Go to Deliver to export"
+          onPointerDown={(e) => e.button === 0 && goToPage("deliver", e.timeStamp)}
+          onClick={(e) => {
+            // Keyboard (Enter, Space): pointer presses already went on pointer down.
+            if (e.detail === 0) goToPage("deliver");
+          }}
+        >
+          Export…
         </button>
       </div>
     </header>
+  );
+}
+
+/** Saving…, Saved (with the time on hover), or Not saved with a retry. */
+function SaveBadge() {
+  const { pending, savedAt, error } = useSaveState();
+  if (error)
+    return (
+      <button type="button" className="topbar__saved topbar__saved--error" title={`The last save failed: ${error}. Click to try again.`} onClick={() => void saveNow()}>
+        Not saved · Retry
+      </button>
+    );
+  const at = savedAt ? new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <span className={`topbar__saved${pending ? " topbar__saved--pending" : ""}`} title={at ? `Saved in this browser at ${at}` : "Saved in this browser"}>
+      {pending ? "Saving…" : "Saved"}
+    </span>
   );
 }

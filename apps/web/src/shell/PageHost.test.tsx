@@ -5,7 +5,7 @@ import { useView } from "../state/view";
 import { preloadPage, PAGES } from "../pages/registry";
 
 beforeEach(async () => {
-  useView.setState({ page: "edit", mounted: new Set(["edit"]), mode: "pro" });
+  useView.setState({ page: "edit", mounted: new Set(["edit"]) });
   await Promise.all(PAGES.map((p) => preloadPage(p.id)));
 });
 afterEach(cleanup);

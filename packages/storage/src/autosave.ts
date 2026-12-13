@@ -29,7 +29,19 @@ export interface OpenResult {
   snapshots: Snapshot[];
 }
 
+/** What the "Saved" badge shows. */
+export interface SaveState {
+  /** Changes not yet written (waiting for the timer or being written). */
+  pending: boolean;
+  /** When the last save finished (epoch ms), or null before the first. */
+  savedAt: number | null;
+  /** Why the last save failed; null once one succeeds. */
+  error: string | null;
+}
+
 export interface AutosaveOptions {
+  /** Told whenever the save state changes. */
+  onState?: (s: SaveState) => void;
   intervalMs?: number;
   keep?: number;
   now?: () => number;
@@ -48,12 +60,17 @@ export class Autosave {
   private dirty = false;
   private lastSave = -Infinity;
   private inFlight: Promise<void> = Promise.resolve();
+  private writing = 0;
+  private savedAt: number | null = null;
+  private error: string | null = null;
+  private readonly onState: (s: SaveState) => void;
 
   constructor(
     private readonly dir: Dir,
     private readonly serialise: () => Uint8Array,
     opts: AutosaveOptions = {},
   ) {
+    this.onState = opts.onState ?? (() => {});
     this.intervalMs = opts.intervalMs ?? 2000;
     this.keep = opts.keep ?? 5;
     this.now = opts.now ?? (() => performance.now());
@@ -73,7 +90,9 @@ export class Autosave {
 
   /** Call after every committed edit. */
   changed(): void {
+    const was = this.dirty;
     this.dirty = true;
+    if (!was) this.report();
     if (this.timer !== null) return;
     const wait = Math.max(0, this.lastSave + this.intervalMs - this.now());
     this.timer = this.setTimer(() => {
@@ -95,8 +114,34 @@ export class Autosave {
     const bytes = this.serialise();
     this.lastSave = this.now();
     const seq = ++this.seq;
-    this.inFlight = this.inFlight.then(() => this.writeSnapshot(seq, bytes));
+    this.writing++;
+    this.inFlight = this.inFlight
+      .then(() => this.writeSnapshot(seq, bytes))
+      .then(
+        () => {
+          this.savedAt = Date.now();
+          this.error = null;
+        },
+        (e: unknown) => {
+          // Keep the changes marked unsaved so the next edit, or a retry, writes them.
+          this.dirty = true;
+          this.error = e instanceof Error ? e.message : String(e);
+        },
+      )
+      .finally(() => {
+        this.writing--;
+        this.report();
+      });
     return this.inFlight;
+  }
+
+  /** The badge's state now. */
+  state(): SaveState {
+    return { pending: this.dirty || this.writing > 0, savedAt: this.savedAt, error: this.error };
+  }
+
+  private report(): void {
+    this.onState(this.state());
   }
 
   /** Clean close: save, then drop the session lock. */

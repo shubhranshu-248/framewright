@@ -9,16 +9,13 @@ interface ViewState {
   page: PageId;
   /** Pages that have been mounted at least once; they stay mounted. */
   mounted: ReadonlySet<PageId>;
-  mode: "quick" | "pro";
   show: (page: PageId) => void;
   mount: (pages: readonly PageId[]) => void;
-  setMode: (mode: "quick" | "pro") => void;
 }
 
 export const useView = create<ViewState>((set) => ({
   page: "edit",
   mounted: new Set<PageId>(["edit"]),
-  mode: "pro",
   show: (page) =>
     set((s) =>
       s.page === page && s.mounted.has(page)
@@ -30,5 +27,4 @@ export const useView = create<ViewState>((set) => ({
       const missing = pages.filter((p) => !s.mounted.has(p));
       return missing.length === 0 ? s : { mounted: new Set([...s.mounted, ...missing]) };
     }),
-  setMode: (mode) => set({ mode }),
 }));
