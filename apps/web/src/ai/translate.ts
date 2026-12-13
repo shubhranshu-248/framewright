@@ -11,11 +11,31 @@ let makeWorker: () => WorkerLike = () => new Worker(new URL("./translate.worker.
 /** Loaded models stay in this worker between runs; cancelling throws them away. */
 let worker: WorkerLike | null = null;
 let busy = false;
+/** A model left loaded holds hundreds of MB (GPU memory too): let it go after a quiet minute. */
+const IDLE_MS = 60_000;
+let idle: ReturnType<typeof setTimeout> | null = null;
+
+function stopIdle(): void {
+  if (idle) clearTimeout(idle);
+  idle = null;
+}
+
+function releaseLater(w: WorkerLike): void {
+  stopIdle();
+  idle = setTimeout(() => {
+    idle = null;
+    if (worker === w && !busy) {
+      w.terminate();
+      worker = null;
+    }
+  }, IDLE_MS);
+}
 
 /** Tests swap in a fake worker; any worker kept from before is let go. */
 export function setMtWorkerFactory(f: () => WorkerLike): void {
   makeWorker = f;
   worker = null;
+  stopIdle();
 }
 
 /** Translate each text along the route; the result has one entry per input, in order. */
@@ -23,6 +43,7 @@ export function translateTexts(req: Omit<MtRequest, "type">, onProgress?: (p: Mt
   if (busy) return Promise.reject(new Error("a translation is already running"));
   if (signal?.aborted) return Promise.reject(new MtCancelledError("cancelled"));
   busy = true;
+  stopIdle();
   const w = (worker ??= makeWorker());
   return new Promise<string[]>((resolve, reject) => {
     const finish = (err: Error | null, texts?: string[]) => {
@@ -30,6 +51,7 @@ export function translateTexts(req: Omit<MtRequest, "type">, onProgress?: (p: Mt
       w.onmessage = null;
       w.onerror = null;
       signal?.removeEventListener("abort", abort);
+      if (worker === w) releaseLater(w);
       if (err) reject(err);
       else resolve(texts ?? []);
     };

@@ -47,6 +47,28 @@ describe("transcribe", () => {
     expect(made).toBeLessThanOrEqual(1);
   });
 
+  it("lets the model go after a quiet minute, and loads it again when needed", async () => {
+    vi.useFakeTimers();
+    try {
+      let made = 0;
+      const fake = new FakeWorker();
+      setAsrWorkerFactory(() => (made++, fake));
+      const a = transcribe(req());
+      fake.emit({ type: "done" });
+      await a;
+      vi.advanceTimersByTime(59_000);
+      expect(fake.terminate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2_000);
+      expect(fake.terminate).toHaveBeenCalledTimes(1);
+      const b = transcribe(req());
+      fake.emit({ type: "done" });
+      await b;
+      expect(made).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops the worker at once on cancel", async () => {
     const fake = new FakeWorker();
     setAsrWorkerFactory(() => fake);
