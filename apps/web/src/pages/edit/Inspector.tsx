@@ -27,6 +27,7 @@ import { PanSlider } from "../mix/Pan";
 import { ClipLabelRow } from "./ClipLabel";
 import { TITLE_TOKENS } from "../../player/title-tokens";
 import { cutsFor } from "../../timeline/cuts";
+import { EnhanceSpeechRow } from "./EnhanceSpeech";
 import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 
@@ -326,6 +327,7 @@ export function Inspector() {
         </label>
       ) : null}
       {hasSound ? <NormaliseRow /> : null}
+      {hasSound && !clip.freeze && !clip.title ? <EnhanceSpeechRow clip={clip} /> : null}
       {hasSound ? (
         <div className="inspector__row">
           <span>Pan</span>
