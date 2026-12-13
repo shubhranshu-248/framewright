@@ -601,6 +601,8 @@ export interface ProjectCore {
   moveClips(items: string): void;
   deleteClips(ids: string): void;
   makeCompound(ids: string, name: string): string;
+  rollbackPending(): boolean;
+  detachAndReplaceMedia(clip: string, media: string, label: string): string;
   breakCompound(clip: string): string;
   renameSequence(seq: string, name: string): void;
   addSequenceTrack(seq: string, kind: string, name: string): string;

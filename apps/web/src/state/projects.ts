@@ -91,7 +91,11 @@ export function freeName(taken: readonly string[]): string {
 export async function openProject(id: string): Promise<void> {
   if (id === projectId()) return;
   const name = useProjects.getState().projects.find((p) => p.id === id)?.name ?? "project";
-  await openAs(id, undefined, `Opened ${name}`);
+  try {
+    await openAs(id, undefined, `Opened ${name}`);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
 }
 
 /** Open a saved .framewright file as a new project in the list. */

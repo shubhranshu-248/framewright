@@ -19,6 +19,8 @@ mod attributes;
 mod compound;
 mod magnetic;
 mod range_edit;
+#[cfg(test)]
+mod rollback_tests;
 pub use magnetic::magnetic_slot;
 
 /// Version of the document layout. Older files are migrated on open; newer
@@ -231,6 +233,27 @@ impl Project {
         self.next_id += 1;
         // The peer id keeps ids from two editors of one project apart.
         format!("{prefix}{:x}-{:x}", self.doc.peer_id(), self.next_id)
+    }
+
+    /// Throw away whatever a failed edit wrote before it failed, so the
+    /// next edit does not carry it into its own undo step. Returns whether
+    /// anything was undone. Not an undo step itself.
+    pub fn rollback_pending(&mut self) -> bool {
+        if self.doc.get_pending_txn_len() == 0 {
+            return false;
+        }
+        // Make the partial writes one undo step, then undo it straight
+        // away: the undo manager keeps later undo steps consistent, which
+        // a hand-made revert would not. The left-over redo entry is never
+        // reached because redo follows the History labels, cleared here
+        // as after any edit.
+        let before = self.undo.undo_count();
+        self.doc.commit();
+        if self.undo.undo_count() > before {
+            let _ = self.undo.undo();
+        }
+        self.redo_labels.clear();
+        true
     }
 
     fn commit(&mut self, label: &str) {
@@ -601,6 +624,29 @@ impl Project {
         media: &str,
         label: &str,
     ) -> Result<usize> {
+        let n = self.replace_clip_media_uncommitted(clips, media)?;
+        if n > 0 {
+            self.commit(label);
+        }
+        Ok(n)
+    }
+
+    /// Detach a video clip's sound onto an audio track and swap that sound
+    /// clip's media for `media` (cleaned speech), as one undo step named
+    /// `label`. Returns the sound clip.
+    pub fn detach_and_replace_media(
+        &mut self,
+        clip: &str,
+        media: &str,
+        label: &str,
+    ) -> Result<String> {
+        let sound = self.detach_uncommitted(clip, None, None)?;
+        self.replace_clip_media_uncommitted(std::slice::from_ref(&sound), media)?;
+        self.commit(label);
+        Ok(sound)
+    }
+
+    fn replace_clip_media_uncommitted(&mut self, clips: &[String], media: &str) -> Result<usize> {
         let view = self.view();
         let info = view
             .media(media)
@@ -662,9 +708,6 @@ impl Project {
                 m.insert("fade_in", fi.raw()).map_err(corrupt)?;
                 m.insert("fade_out", fo.raw()).map_err(corrupt)?;
             }
-        }
-        if !plan.is_empty() {
-            self.commit(label);
         }
         Ok(plan.len())
     }
@@ -3176,7 +3219,7 @@ impl Project {
 
     /// Redo the last undone edit.
     pub fn redo(&mut self) -> Result<Option<String>> {
-        if !self.undo.can_redo() {
+        if !self.undo.can_redo() || self.redo_labels.is_empty() {
             return Ok(None);
         }
         self.undo.redo().map_err(corrupt)?;

@@ -115,6 +115,11 @@ export class ProjectSession {
     this.refocus();
   }
 
+  /** Detach a video clip's sound and give it `media` (one undo step). Returns the sound clip. */
+  detachAndReplaceMedia(clip: string, media: string, label: string): string {
+    return this.edit(() => this.core.detachAndReplaceMedia(clip, media, label));
+  }
+
   /** Fold clips into one compound clip named `name`. Returns its id. */
   makeCompound(clips: string[], name: string): string {
     return this.edit(() => this.core.makeCompound(JSON.stringify(clips), name));
@@ -767,6 +772,9 @@ export class ProjectSession {
     try {
       out = fn();
     } catch (e) {
+      // A refused edit may have written part of itself first: drop that so
+      // the next edit's undo step does not carry it.
+      if (this.core.rollbackPending()) this.changed();
       throw new EditError(e instanceof Error ? e.message : String(e));
     }
     this.changed();
