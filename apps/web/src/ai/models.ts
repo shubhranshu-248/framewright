@@ -177,12 +177,16 @@ export interface MatteModel {
 }
 
 /**
- * Where background removal runs. Laptop bench 13 Dec: MODNet gives broken
- * mattes on WebGPU on both the RTX 4080 and the Intel iGPU (holes, half a
- * head) with this ONNX Runtime build, and clean ones on the processor. Kept
- * on the processor until the WebGPU output matches.
+ * Where background removal runs. Laptop bench 13 Dec: MODNet on WebGPU
+ * gave broken mattes until the WebGPU provider was told to keep the NCHW
+ * layout (matte.worker.ts); with it the output matches the processor's
+ * (mean difference 3.6e-7) and an RTX 4080 Laptop does 7-8 fps on 1080p
+ * against 1.2-2 fps on the processor. An Intel iGPU (1.4 fps) is no faster
+ * than the processor, so only a graphics card of its own gets WebGPU.
  */
-export const MATTE_DEVICE: AsrDevice = "wasm";
+export function matteDeviceFor(hw: Hardware): AsrDevice {
+  return hw.discrete ? "webgpu" : "wasm";
+}
 
 /**
  * Where face finding runs. Laptop bench 13 Dec: the processor is fastest

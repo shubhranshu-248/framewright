@@ -2,7 +2,7 @@ import { flicksToSeconds, type ClipView, type ProjectView } from "@framewright/e
 import { create } from "zustand";
 import type { MatteIndex, MatteMessage, MatteRequest } from "../ai/matte-protocol";
 import { forget, known, packOf } from "../player/mattes";
-import { MATTE_DEVICE, detectDevice, matteModel } from "../ai/models";
+import { detectHardware, matteDeviceFor, matteModel } from "../ai/models";
 import { packName } from "../ai/matte-pack";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
@@ -81,7 +81,8 @@ export async function analyseClip(clipId: string): Promise<boolean> {
     setJob(clipId, { stage: "error", message: `${model.paused}; choose People` });
     return false;
   }
-  const device = model.files[MATTE_DEVICE] ? MATTE_DEVICE : await detectDevice();
+  const best = matteDeviceFor(await detectHardware());
+  const device = model.files[best] ? best : "wasm";
   if (!model.files[device]) {
     setJob(clipId, { stage: "error", message: `${model.label} needs a graphics card with WebGPU; try People` });
     return false;

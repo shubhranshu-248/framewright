@@ -24,3 +24,12 @@ describe("where each speech model runs (ADR-011 measurements)", () => {
     expect(defaultAsrModel(cpu)).toBe("fast");
   });
 });
+
+describe("matteDeviceFor", () => {
+  it("uses WebGPU only with a graphics card of its own", async () => {
+    const { matteDeviceFor } = await import("./models");
+    expect(matteDeviceFor({ webgpu: true, discrete: true })).toBe("webgpu");
+    expect(matteDeviceFor({ webgpu: true, discrete: false })).toBe("wasm");
+    expect(matteDeviceFor({ webgpu: false, discrete: false })).toBe("wasm");
+  });
+});
