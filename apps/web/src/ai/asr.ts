@@ -13,11 +13,31 @@ let makeWorker: () => WorkerLike = () => new Worker(new URL("./asr.worker.ts", i
 /** The loaded model stays in this worker between runs; cancelling throws it away. */
 let worker: WorkerLike | null = null;
 let busy = false;
+/** A model left loaded holds hundreds of MB (GPU memory too): let it go after a quiet minute. */
+const IDLE_MS = 60_000;
+let idle: ReturnType<typeof setTimeout> | null = null;
+
+function stopIdle(): void {
+  if (idle) clearTimeout(idle);
+  idle = null;
+}
+
+function releaseLater(w: WorkerLike): void {
+  stopIdle();
+  idle = setTimeout(() => {
+    idle = null;
+    if (worker === w && !busy) {
+      w.terminate();
+      worker = null;
+    }
+  }, IDLE_MS);
+}
 
 /** Tests swap in a fake worker; any worker kept from before is let go. */
 export function setAsrWorkerFactory(f: () => WorkerLike): void {
   makeWorker = f;
   worker = null;
+  stopIdle();
 }
 
 /**
@@ -29,6 +49,7 @@ export function transcribe(req: Omit<AsrRequest, "type">, onProgress?: (p: AsrPr
   if (busy) return Promise.reject(new Error("captions are already being made"));
   if (signal?.aborted) return Promise.reject(new AsrCancelledError("cancelled"));
   busy = true;
+  stopIdle();
   const w = (worker ??= makeWorker());
   const words: AsrWord[] = [];
   return new Promise<AsrWord[]>((resolve, reject) => {
@@ -37,6 +58,7 @@ export function transcribe(req: Omit<AsrRequest, "type">, onProgress?: (p: AsrPr
       w.onmessage = null;
       w.onerror = null;
       signal?.removeEventListener("abort", abort);
+      if (worker === w) releaseLater(w);
       if (err) reject(err);
       else resolve(words);
     };
