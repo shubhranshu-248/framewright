@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
@@ -476,7 +476,20 @@ export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleS
   { label: "Top", hint: "Centred near the top", style: { align: "center", x: 500, y: 150 } },
 ];
 
+/** The title just added: its text box takes the focus with the text selected, ready to type over. */
+let typeInto: string | null = null;
+export function focusTitleText(clipId: string): void {
+  typeInto = clipId;
+}
+
 function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleStyle; onEdit: (fn: () => void) => void }) {
+  const textBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (typeInto !== clipId) return;
+    typeInto = null;
+    textBox.current?.focus();
+    textBox.current?.select();
+  }, [clipId]);
   const [text, setText] = useState(style.text);
   const [size, setSize] = useState(style.size);
   useEffect(() => setText(style.text), [style.text]);
@@ -492,7 +505,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
     <>
       <label className="inspector__row inspector__row--text">
         <span>Text</span>
-        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
+        <textarea ref={textBox} rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
       </label>
       <p className="inspector__hint" title={TITLE_TOKENS.map((t) => `${t.token}: ${t.hint}`).join("\n")}>
         Live text: {TITLE_TOKENS.map((t) => t.token).join(" ")}

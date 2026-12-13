@@ -1,3 +1,5 @@
+import { SHAPE_NAMES, SHAPE_SIZE, type FrameShape } from "./shape";
+import type { ProjectSettings } from "@framewright/engine-wasm";
 import { create } from "zustand";
 import { MemoryDir, OpfsDir, type Dir } from "@framewright/storage";
 import { FIRST_PROJECT, projectId, switchProject, useProject } from "./project";
@@ -68,16 +70,16 @@ function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${rnd}`;
 }
 
-async function openAs(id: string, seed: Uint8Array | { name: string } | undefined, notice: string): Promise<void> {
+async function openAs(id: string, seed: Uint8Array | ({ name: string } & Partial<ProjectSettings>) | undefined, notice: string): Promise<void> {
   refreshProjects();
   await switchProject(id, seed, notice);
   refreshProjects();
 }
 
 /** Start an empty project (the open one is saved and stays in the list). */
-export async function newProject(): Promise<void> {
+export async function newProject(shape: FrameShape = "16:9"): Promise<void> {
   refreshProjects();
-  await openAs(newId("p"), { name: freeName(useProjects.getState().projects.map((p) => p.name)) }, "New project");
+  await openAs(newId("p"), { name: freeName(useProjects.getState().projects.map((p) => p.name)), ...SHAPE_SIZE[shape] }, `New ${SHAPE_NAMES[shape]} project`);
 }
 
 /** "Untitled project", or the first "Untitled project N" not in use. */

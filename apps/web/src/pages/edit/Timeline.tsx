@@ -11,13 +11,14 @@ import { player, usePlayback } from "../../player/playback-store";
 import { rateFor, stretchLimits } from "../../timeline/rate";
 import { timecode, timelineEnd } from "../../player/resolve";
 import { useSelection } from "../../state/selection";
+import { focusTitleText } from "./Inspector";
 import { MEDIA_DRAG_TYPE, dropPlan } from "../../timeline/drop";
 import { isSequenceMedia } from "../../player/compound";
 import { closeCompound, openCompound } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { closeGapsPlan } from "../../timeline/gaps";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
-import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
+import { draw, readTheme, titleLabel, type Ghost, type Theme } from "../../timeline/draw";
 import { useTimelineRange } from "../../state/timeline-range";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
 import {
@@ -42,7 +43,9 @@ export function addTitleAtPlayhead(): void {
   if (!s) return;
   try {
     const id = s.addTitle("Title", secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), useSelection.getState().track ?? undefined);
+    focusTitleText(id);
     useSelection.getState().select(id);
+    useProject.setState({ notice: "Added a title: type its text in the Inspector" });
   } catch (e) {
     useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
   }
@@ -943,7 +946,7 @@ function ClipList(props: {
                 onClick={() => onSelect(c.id)}
                 data-clip={c.id}
               >
-                {`${r.track.name}: ${names.get(c.media) ?? "clip"}, ${timecode(s.start, view.fpsNum, view.fpsDen)} to ${timecode(s.end, view.fpsNum, view.fpsDen)}`}
+                {`${r.track.name}: ${c.title ? spokenTitle(c.title) : (names.get(c.media) ?? "clip")}, ${timecode(s.start, view.fpsNum, view.fpsDen)} to ${timecode(s.end, view.fpsNum, view.fpsDen)}`}
               </button>
             </li>
           );
@@ -1102,4 +1105,11 @@ export function dropMedia(view: ProjectView, media: string, over: string | null,
     useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
     return null;
   }
+}
+
+/** How a title, shape or particles clip is named for screen readers. */
+function spokenTitle(t: TitleStyle): string {
+  const first = t.text.trim().split("\n")[0];
+  if (first) return `title "${first}"`;
+  return titleLabel(t).replace(/^\S+\s*/, "").trim() || "empty title";
 }

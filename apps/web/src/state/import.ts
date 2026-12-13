@@ -1,5 +1,6 @@
 import { secondsToFlicks } from "@framewright/engine-wasm";
 import { useProject } from "./project";
+import { offerShapeFor } from "./shape";
 import { ensureProxy, ensureThumbnail } from "./media-cache";
 import { registerFile } from "./media-files";
 import { STILL_SECONDS, isImageFile, probeStill } from "./stills";
@@ -54,38 +55,51 @@ export async function importFiles(
   }
   // The demuxer is loaded on first import, not with the Edit page.
   const { fingerprintMedia, probeMedia } = await import("@framewright/media-web/src/import");
-  const jobs = media.map(async ({ file, handle }) => {
+  // Files are read side by side, then added in the order they were picked
+  // (reading finishes in any order).
+  const wasEmpty = session.rootView().media.length === 0;
+  const shapes: ({ width: number; height: number; rotation: number } | null)[] = media.map(() => null);
+  const jobs = media.map(async ({ file, handle }, i): Promise<(() => string) | null> => {
     try {
       if (isImageFile(file)) {
         const [, fingerprint] = await Promise.all([probeStill(file, file.name), fingerprintMedia(file)]);
         registerFile(fingerprint, file);
         if (handle) void import("./file-links").then((l) => l.saveHandle(fingerprint, handle));
         void ensureThumbnail(fingerprint, file).catch(() => {});
-        const known = session.view().media.find((m) => m.fingerprint === fingerprint);
-        if (known) return known.id;
-        return session.addStill({ name: file.name, fingerprint, duration: secondsToFlicks(STILL_SECONDS) });
+        return () => session.view().media.find((m) => m.fingerprint === fingerprint)?.id ?? session.addStill({ name: file.name, fingerprint, duration: secondsToFlicks(STILL_SECONDS) });
       }
       const [probe, fingerprint] = await Promise.all([probeMedia(file, file.name), fingerprintMedia(file)]);
+      shapes[i] = probe.video;
       registerFile(fingerprint, file);
       if (handle) void import("./file-links").then((l) => l.saveHandle(fingerprint, handle));
       // Thumbnails and proxies build in the background; import returns now.
       void ensureThumbnail(fingerprint, file).catch(() => {});
       ensureProxy(fingerprint, file, probe);
-      const known = session.view().media.find((m) => m.fingerprint === fingerprint);
-      if (known) return known.id;
-      return session.addMedia({
-        name: file.name,
-        fingerprint,
-        duration: secondsToFlicks(probe.durationSecs),
-        hasVideo: probe.video !== null,
-        hasAudio: probe.audio !== null,
-      });
+      return () =>
+        session.view().media.find((m) => m.fingerprint === fingerprint)?.id ??
+        session.addMedia({
+          name: file.name,
+          fingerprint,
+          duration: secondsToFlicks(probe.durationSecs),
+          hasVideo: probe.video !== null,
+          hasAudio: probe.audio !== null,
+        });
     } catch (e) {
       out.failed.push({ name: file.name, reason: e instanceof Error ? e.message : String(e) });
       return null;
     }
   });
-  for (const id of await Promise.all(jobs)) if (id) out.added.push(id);
+  const adds = await Promise.all(jobs);
+  const first = shapes.find((v) => v !== null);
+  if (first) offerShapeFor(first, wasEmpty);
+  adds.forEach((add, i) => {
+    if (!add) return;
+    try {
+      out.added.push(add());
+    } catch (e) {
+      out.failed.push({ name: media[i]!.file.name, reason: e instanceof Error ? e.message : String(e) });
+    }
+  });
   // Timelines go last, so media dropped with them is there to match.
   if (timelines.length > 0) {
     await importTimelines(timelines, out);
