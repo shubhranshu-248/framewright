@@ -1,0 +1,4 @@
+.topbar__saved--pending::before { background: var(--fw-text-muted); }
+button.topbar__saved { background: none; border: 0; cursor: pointer; padding: 0; font: inherit; }
+.topbar__saved--error { color: var(--fw-danger, #e5484d); font-size: var(--fw-size-xs); }
+.topbar__saved--error::before { background: var(--fw-danger, #e5484d); }

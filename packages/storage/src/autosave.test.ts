@@ -118,3 +118,31 @@ describe("Autosave", () => {
     expect(await a.snapshots()).toHaveLength(0);
   });
 });
+
+describe("save state", () => {
+  it("reports pending, saved and a failed save that a retry fixes", async () => {
+    const dir = new MemoryDir();
+    const states: { pending: boolean; error: string | null; saved: boolean }[] = [];
+    const a = new Autosave(dir, () => new Uint8Array([1]), {
+      setTimer: () => 0,
+      clearTimer: () => {},
+      onState: (s) => states.push({ pending: s.pending, error: s.error, saved: s.savedAt !== null }),
+    });
+    await a.open();
+    a.changed();
+    expect(states.at(-1)).toEqual({ pending: true, error: null, saved: false });
+    await a.flush();
+    expect(states.at(-1)).toEqual({ pending: false, error: null, saved: true });
+
+    const write = dir.write.bind(dir);
+    dir.write = async () => {
+      throw new Error("disk full");
+    };
+    a.changed();
+    await a.flush();
+    expect(states.at(-1)).toEqual({ pending: true, error: "disk full", saved: true });
+    dir.write = write;
+    await a.flush();
+    expect(states.at(-1)).toEqual({ pending: false, error: null, saved: true });
+  });
+});

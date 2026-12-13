@@ -178,7 +178,7 @@ export function TimelineTimecode() {
       </button>
       <button
         type="button"
-        className="tl__switch"
+        className="tl__switch tl__magnet"
         title="Auto captions: turn the speech into captions on a new track (runs on this device)"
         onClick={() => openAutoCaptions("timeline")}
       >
