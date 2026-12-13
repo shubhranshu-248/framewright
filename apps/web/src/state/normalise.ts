@@ -1,4 +1,5 @@
 import { flicksToSeconds, type ClipView, type ProjectView } from "@framewright/engine-wasm";
+import { hasOwnSound } from "../player/sound";
 import { create } from "zustand";
 import { integratedLoudness, samplePeak } from "../export/loudness";
 import { playbackSource } from "./media-files";
@@ -58,8 +59,8 @@ async function channelsOf(fingerprint: string, from: number, to: number): Promis
 /** The selected clips that have sound to measure, in timeline order. */
 export function soundClipsOf(view: ProjectView, ids: readonly string[]): ClipView[] {
   const pick = new Set(ids);
-  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
-  return view.tracks.flatMap((t) => t.clips.filter((c) => pick.has(c.id) && withSound.has(c.media) && !c.title && !c.freeze && !c.silent));
+  const sound = hasOwnSound(view);
+  return view.tracks.flatMap((t) => t.clips.filter((c) => pick.has(c.id) && sound(c)));
 }
 
 export const useNormalise = create<{ busy: boolean }>(() => ({ busy: false }));

@@ -1,4 +1,5 @@
 import { useProject } from "../state/project";
+import { hasOwnSound } from "../player/sound";
 import { useMagnetic } from "../state/magnetic";
 import { editPoints, nextEditPoint } from "../timeline/edit-points";
 import { player, usePlayback } from "../player/playback-store";
@@ -119,11 +120,11 @@ export function detachSelectedAudio(): number {
   const view = session.view();
   const sel = useSelection.getState();
   const ids = sel.clips.length ? sel.clips : sel.clip ? [sel.clip] : [];
-  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
+  const sound = hasOwnSound(view);
   const clips = view.tracks
     .filter((t) => t.kind === "video")
     .flatMap((t) => t.clips)
-    .filter((c) => ids.includes(c.id) && withSound.has(c.media) && !c.title && !c.freeze && !c.silent);
+    .filter((c) => ids.includes(c.id) && sound(c));
   if (!clips.length) {
     useProject.setState({ notice: "Select a video clip with sound to detach it" });
     return 0;

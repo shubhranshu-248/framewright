@@ -1,4 +1,5 @@
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView } from "@framewright/engine-wasm";
+import { hasOwnSound } from "../player/sound";
 import { create } from "zustand";
 import { useProject } from "./project";
 import { useSelection } from "./selection";
@@ -98,10 +99,10 @@ export const useHighlights = create<{ busy: boolean }>(() => ({ busy: false }));
 function selectedSoundClip(view: ProjectView): ClipView | null {
   const sel = useSelection.getState();
   const id = sel.clip ?? sel.clips[0];
-  const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
+  const sound = hasOwnSound(view);
   for (const t of view.tracks) {
     const c = t.clips.find((x) => x.id === id);
-    if (c && withSound.has(c.media) && !c.title && !c.freeze && !c.silent) return c;
+    if (c && sound(c)) return c;
   }
   return null;
 }
