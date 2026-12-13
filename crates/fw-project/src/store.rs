@@ -139,6 +139,8 @@ pub enum ProjectError {
     NoCues,
     #[error("background removal keeps \"people\" or the \"subject\", or \"\" for none")]
     InvalidCutout,
+    #[error("face blur strength is 0 (off) to 100")]
+    InvalidFaceBlur,
     #[error("no mix bus with id {0}")]
     UnknownBus(String),
     #[error("a project can have up to 16 mix buses, named in up to 40 characters")]
@@ -1790,6 +1792,10 @@ impl Project {
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
+        if c.face_blur > 0 {
+            m.insert("face_blur", i64::from(c.face_blur))
+                .map_err(corrupt)?;
+        }
         if c.reversed {
             m.insert("reversed", true).map_err(corrupt)?;
         }
@@ -2050,6 +2056,22 @@ impl Project {
             "Keep background"
         } else {
             "Remove background"
+        });
+        Ok(())
+    }
+
+    /// Blur the faces in a video clip, 1 to 100, or 0 to show them. One undo step.
+    pub fn set_clip_face_blur(&mut self, clip: &str, amount: u16) -> Result<()> {
+        if amount > 100 {
+            return Err(ProjectError::InvalidFaceBlur);
+        }
+        self.clip_map(clip)?
+            .insert("face_blur", i64::from(amount))
+            .map_err(corrupt)?;
+        self.commit(if amount == 0 {
+            "Show faces"
+        } else {
+            "Blur faces"
         });
         Ok(())
     }
@@ -2906,6 +2928,10 @@ impl Project {
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
+        if c.face_blur > 0 {
+            m.insert("face_blur", i64::from(c.face_blur))
+                .map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -3330,6 +3356,10 @@ impl Project {
                     cutout: match get_str(&c, "cutout") {
                         k if CUTOUT_KINDS.contains(&k.as_str()) => k,
                         _ => String::new(),
+                    },
+                    face_blur: match c.get("face_blur") {
+                        Some(LoroValue::I64(v)) => (*v).clamp(0, 100) as u16,
+                        _ => 0,
                     },
                     key: read_key(&c),
                     luma_key: read_luma_key(&c),

@@ -164,6 +164,10 @@ pub struct ClipView {
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.
     pub cutout: String,
+    /// Blur every face found in the picture, 0 (off) to 100 (strongest).
+    /// The faces are found on the device and cached; the project only
+    /// records the strength.
+    pub face_blur: u16,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

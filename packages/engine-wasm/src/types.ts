@@ -355,6 +355,8 @@ export interface ClipView {
   frameBlend?: boolean;
   /** Background removal keeping "people" or the main "subject"; absent when off. */
   cutout?: Cutout;
+  /** Faces blurred, 1..100; absent when off. */
+  faceBlur?: number;
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
   freeze?: boolean;
   /** The clip's own sound is off (detached to an audio track). Older views may omit it. */
@@ -543,6 +545,7 @@ export interface ProjectCore {
   setClipKeepPitch(clip: string, keep: boolean): void;
   setClipFrameBlend(clip: string, on: boolean): void;
   setClipCutout(clip: string, kind: string): void;
+  setClipFaceBlur(clip: string, amount: number): void;
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;

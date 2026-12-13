@@ -433,6 +433,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipCutout(clip, kind ?? ""));
   }
 
+  /** Blur every face in the clip, 1..100, or 0 to show them. */
+  setClipFaceBlur(clip: string, amount: number): void {
+    this.edit(() => this.core.setClipFaceBlur(clip, Math.round(amount)));
+  }
+
   /** Smoother slow motion: mix the two nearest frames. */
   setClipFrameBlend(clip: string, on: boolean): void {
     this.edit(() => this.core.setClipFrameBlend(clip, on));

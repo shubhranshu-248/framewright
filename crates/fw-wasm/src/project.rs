@@ -679,6 +679,12 @@ impl WasmProject {
         self.inner.set_clip_cutout(clip, kind).map_err(err)
     }
 
+    /// Blur faces, 1..=100, or 0 to show them.
+    #[wasm_bindgen(js_name = setClipFaceBlur)]
+    pub fn set_clip_face_blur(&mut self, clip: &str, amount: u16) -> Result<(), JsError> {
+        self.inner.set_clip_face_blur(clip, amount).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipFrameBlend)]
     pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
         self.inner.set_clip_frame_blend(clip, on).map_err(err)
@@ -1470,6 +1476,10 @@ fn is_centre(v: &i16) -> bool {
     *v == 0
 }
 
+fn is_zero_u16(v: &u16) -> bool {
+    *v == 0
+}
+
 fn is_zero_u8(v: &u8) -> bool {
     *v == 0
 }
@@ -1537,6 +1547,8 @@ struct ClipDto<'a> {
     frame_blend: bool,
     #[serde(skip_serializing_if = "str::is_empty")]
     cutout: &'a str,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    face_blur: u16,
     freeze: bool,
     silent: bool,
     reversed: bool,
@@ -2151,6 +2163,7 @@ fn view_json(v: &ProjectView) -> String {
                         keep_pitch: c.keep_pitch,
                         frame_blend: c.frame_blend,
                         cutout: c.cutout.as_str(),
+                        face_blur: c.face_blur,
                         freeze: c.freeze,
                         silent: c.silent,
                         reversed: c.reversed,

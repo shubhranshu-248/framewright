@@ -7,7 +7,7 @@ import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
 import { trackedMask } from "./mask-path";
 import { curvesIdentity } from "../color/curves";
-import { packName } from "../ai/matte-pack";
+import { facesName, packName } from "../ai/matte-pack";
 
 export interface VideoHit {
   clipId: string;
@@ -99,6 +99,8 @@ export interface LayerHit extends VideoHit {
   frameBlend?: boolean;
   /** Background removal: the matte pack to take the frame's alpha from. */
   cutout?: string;
+  /** Face blur: the found faces' file name and the strength 1..100. */
+  faces?: { name: string; amount: number };
 }
 
 /** Every video clip under `t`, bottom track first, as compositor layers. */
@@ -358,8 +360,12 @@ export function progressAt(view: Pick<ProjectView, "markers">, c: Pick<ClipView,
 }
 
 /** The matte pack for a clip with its background removed. */
-function cutoutOf(view: ProjectView, c: ClipView): { cutout?: string } {
-  if (!c.cutout || c.title || c.adjustment) return {};
+function cutoutOf(view: ProjectView, c: ClipView): { cutout?: string; faces?: { name: string; amount: number } } {
+  if ((!c.cutout && !c.faceBlur) || c.title || c.adjustment) return {};
   const m = view.media.find((x) => x.id === c.media);
-  return m && m.hasVideo && !m.still ? { cutout: packName(m.fingerprint, c.cutout) } : {};
+  if (!m || !m.hasVideo || m.still) return {};
+  return {
+    ...(c.cutout ? { cutout: packName(m.fingerprint, c.cutout) } : {}),
+    ...(c.faceBlur ? { faces: { name: facesName(m.fingerprint), amount: c.faceBlur } } : {}),
+  };
 }
