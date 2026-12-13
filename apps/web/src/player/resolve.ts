@@ -9,6 +9,7 @@ import { trackedMask } from "./mask-path";
 import { curvesIdentity } from "../color/curves";
 import { facesName, packName } from "../ai/matte-pack";
 import { flattenView } from "./compound";
+import { mediaOf } from "./media-index";
 
 export interface VideoHit {
   clipId: string;
@@ -281,19 +282,19 @@ function solidHit(clipId: string, color: string, opacity: number, startSecs: num
  */
 function pictureOf(view: ProjectView, c: ClipView): string | undefined {
   if (!c.freeze) return undefined;
-  const m = view.media.find((x) => x.id === c.media);
+  const m = mediaOf(view, c.media);
   return m?.still ? m.fingerprint : undefined;
 }
 
 function reversal(view: ProjectView, c: ClipView): { reversed?: boolean; mediaSecs?: number } {
   if (!c.reversed) return {};
-  const m = view.media.find((x) => x.id === c.media);
+  const m = mediaOf(view, c.media);
   return { reversed: true, mediaSecs: m ? flicksToSeconds(m.duration) : 0 };
 }
 
 function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
   let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
-  const media = view.media.find((m) => m.id === c.media);
+  const media = mediaOf(view, c.media);
   if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
   let transform = c.transformKeys?.length ? transformAt(c.transformKeys, c.freeze ? keySecs(c, t) : sourceSecs) : c.transform;
   let title = c.title ?? null;
@@ -365,7 +366,7 @@ export function progressAt(view: Pick<ProjectView, "markers">, c: Pick<ClipView,
 /** The matte pack for a clip with its background removed. */
 function cutoutOf(view: ProjectView, c: ClipView): { cutout?: string; faces?: { name: string; amount: number } } {
   if ((!c.cutout && !c.faceBlur) || c.title || c.adjustment) return {};
-  const m = view.media.find((x) => x.id === c.media);
+  const m = mediaOf(view, c.media);
   if (!m || !m.hasVideo || m.still) return {};
   return {
     ...(c.cutout ? { cutout: packName(m.fingerprint, c.cutout) } : {}),
