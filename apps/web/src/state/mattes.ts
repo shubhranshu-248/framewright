@@ -6,6 +6,7 @@ import { detectDevice, matteModel } from "../ai/models";
 import { packName } from "../ai/matte-pack";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
+import { SerialWorker } from "../ai/serial-worker";
 
 /**
  * Background removal (8.6): a matte per frame, worked out once per clip
@@ -38,7 +39,8 @@ export type MatteJob = { stage: "loading"; loaded: number; total: number } | { s
 /** Running and failed jobs by clip id; a clip with no entry is idle. */
 export const useMattes = create<{ jobs: Record<string, MatteJob>; ready: Record<string, true> }>(() => ({ jobs: {}, ready: {} }));
 
-const workers = new Map<string, Worker>();
+/** One worker for every clip: the model loads once, and one clip is worked on at a time. */
+const worker = new SerialWorker<MatteMessage>(() => new Worker(new URL("../ai/matte.worker.ts", import.meta.url), { type: "module" }));
 
 function setJob(clip: string, job: MatteJob | null): void {
   useMattes.setState((s) => {
@@ -67,7 +69,7 @@ export async function analyseClip(clipId: string): Promise<boolean> {
   const view = session?.view();
   const c = view?.tracks.flatMap((t) => t.clips).find((x) => x.id === clipId);
   const m = c && view?.media.find((x) => x.id === c.media);
-  if (!c?.cutout || !m || workers.has(clipId)) return false;
+  if (!c?.cutout || !m || worker.has(clipId)) return false;
   const kind = c.cutout;
   const src = await exportSource(m.fingerprint);
   if (!src || src.proxy) {
@@ -84,21 +86,12 @@ export async function analyseClip(clipId: string): Promise<boolean> {
   const pack = packName(m.fingerprint, kind);
   const old = (await packOf(pack))?.index;
   const span: [number, number] = old && old.kind === kind ? [Math.min(from, old.from), Math.max(to, old.from + (old.count - 1) / old.fps)] : [from, to];
-  const w = new Worker(new URL("../ai/matte.worker.ts", import.meta.url), { type: "module" });
-  workers.set(clipId, w);
   setJob(clipId, { stage: "loading", loaded: 0, total: matteModel(kind).files[device]!.bytes });
-  return new Promise<boolean>((resolve) => {
-    const end = (ok: boolean) => {
-      w.terminate();
-      workers.delete(clipId);
-      resolve(ok);
-    };
-    w.onerror = (e) => {
-      setJob(clipId, { stage: "error", message: e.message || "background removal stopped" });
-      end(false);
-    };
-    w.onmessage = (e: MessageEvent<MatteMessage>) => {
-      const msg = e.data;
+  const request: MatteRequest = { type: "run", kind, device, file: src.blob, from: span[0], to: span[1], pack };
+  return worker.run(clipId, {
+    request,
+    onError: (message) => setJob(clipId, { stage: "error", message: message || "background removal stopped" }),
+    onMessage: (msg) => {
       if (msg.type === "loading") setJob(clipId, { stage: "loading", loaded: msg.loaded, total: msg.total });
       else if (msg.type === "progress") setJob(clipId, { stage: "working", done: msg.done, total: msg.total });
       else if (msg.type === "done") {
@@ -108,15 +101,14 @@ export async function analyseClip(clipId: string): Promise<boolean> {
         setJob(clipId, null);
         useMattes.setState((s) => ({ ready: { ...s.ready, [pack]: true } }));
         useProject.setState({ notice: `Background removed (${msg.index.count} frames)` });
-        end(true);
+        return true;
       } else {
         setJob(clipId, { stage: "error", message: /fetch|network/i.test(msg.message) ? "Could not download the model. Check the internet connection and try again." : msg.message });
-        end(false);
+        return true;
       }
-    };
-    const req: MatteRequest = { type: "run", kind, device, file: src.blob, from: span[0], to: span[1], pack };
-    w.postMessage(req);
-  });
+      return false;
+    },
+  }).then((ok) => ok && !useMattes.getState().jobs[clipId]);
 }
 
 /** Work the mattes out only if the clip does not have them all yet. */
@@ -128,7 +120,6 @@ export async function ensureMattes(clipId: string): Promise<boolean> {
 }
 
 export function cancelAnalysis(clipId: string): void {
-  workers.get(clipId)?.terminate();
-  workers.delete(clipId);
+  worker.cancel(clipId);
   setJob(clipId, null);
 }

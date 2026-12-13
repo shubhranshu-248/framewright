@@ -7,13 +7,15 @@ import { faceTrack, forgetFaces, knownFaces } from "../player/faces";
 import { clipSpan } from "./mattes";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
+import { SerialWorker } from "../ai/serial-worker";
 
 /** Face finding jobs by clip id: running or failed. */
 export type FaceJob = { stage: "loading"; loaded: number; total: number } | { stage: "working"; done: number; total: number } | { stage: "error"; message: string };
 
 export const useFaces = create<{ jobs: Record<string, FaceJob>; ready: Record<string, number> }>(() => ({ jobs: {}, ready: {} }));
 
-const workers = new Map<string, Worker>();
+/** One worker for every clip: the face finder loads once, one clip at a time. */
+const worker = new SerialWorker<FacesMessage>(() => new Worker(new URL("../ai/faces.worker.ts", import.meta.url), { type: "module" }));
 
 function setJob(clip: string, job: FaceJob | null): void {
   useFaces.setState((s) => {
@@ -49,7 +51,7 @@ export async function findFaces(clipId: string): Promise<boolean> {
   const view = useProject.getState().session?.view();
   const c = view?.tracks.flatMap((t) => t.clips).find((x) => x.id === clipId);
   const m = c && view?.media.find((x) => x.id === c.media);
-  if (!c || !m || !view || workers.has(clipId)) return false;
+  if (!c || !m || !view || worker.has(clipId)) return false;
   if (await clipFaces(view, c)) return true;
   const src = await exportSource(m.fingerprint);
   if (!src || src.proxy) {
@@ -61,21 +63,12 @@ export async function findFaces(clipId: string): Promise<boolean> {
   const old = await faceTrack(name);
   const span: [number, number] = old ? [Math.min(from, old.from), Math.max(to, old.from + (old.frames.length - 1) / old.fps)] : [from, to];
   const device = await detectDevice();
-  const w = new Worker(new URL("../ai/faces.worker.ts", import.meta.url), { type: "module" });
-  workers.set(clipId, w);
   setJob(clipId, { stage: "loading", loaded: 0, total: 1 });
-  return new Promise<boolean>((resolve) => {
-    const end = (ok: boolean) => {
-      w.terminate();
-      workers.delete(clipId);
-      resolve(ok);
-    };
-    w.onerror = (e) => {
-      setJob(clipId, { stage: "error", message: e.message || "face finding stopped" });
-      end(false);
-    };
-    w.onmessage = (e: MessageEvent<FacesMessage>) => {
-      const msg = e.data;
+  const request: FacesRequest = { type: "run", device, file: src.blob, from: span[0], to: span[1], pack: name };
+  return worker.run(clipId, {
+    request,
+    onError: (message) => setJob(clipId, { stage: "error", message: message || "face finding stopped" }),
+    onMessage: (msg) => {
       if (msg.type === "loading") setJob(clipId, { stage: "loading", loaded: msg.loaded, total: msg.total });
       else if (msg.type === "progress") setJob(clipId, { stage: "working", done: msg.done, total: msg.total });
       else if (msg.type === "done") {
@@ -86,19 +79,17 @@ export async function findFaces(clipId: string): Promise<boolean> {
         const n = mostFaces(msg.track);
         useProject.setState({ notice: n ? `Blurring up to ${n} face${n === 1 ? "" : "s"} at once` : "No faces found in this clip" });
         void import("../player/playback-store").then((p) => p.player()?.refresh());
-        end(true);
+        return true;
       } else {
         setJob(clipId, { stage: "error", message: /fetch|network/i.test(msg.message) ? "Could not download the face finder. Check the internet connection and try again." : msg.message });
-        end(false);
+        return true;
       }
-    };
-    const req: FacesRequest = { type: "run", device, file: src.blob, from: span[0], to: span[1], pack: name };
-    w.postMessage(req);
-  });
+      return false;
+    },
+  }).then((ok) => ok && !useFaces.getState().jobs[clipId]);
 }
 
 export function cancelFaces(clipId: string): void {
-  workers.get(clipId)?.terminate();
-  workers.delete(clipId);
+  worker.cancel(clipId);
   setJob(clipId, null);
 }
