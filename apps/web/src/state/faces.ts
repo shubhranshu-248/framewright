@@ -2,7 +2,7 @@ import { flicksToSeconds, type ClipView, type ProjectView } from "@framewright/e
 import { create } from "zustand";
 import type { FaceTrack, FacesMessage, FacesRequest } from "../ai/faces-protocol";
 import { facesName } from "../ai/matte-pack";
-import { detectDevice } from "../ai/models";
+import { FACE_DEVICE } from "../ai/models";
 import { faceTrack, forgetFaces, knownFaces } from "../player/faces";
 import { clipSpan } from "./mattes";
 import { exportSource } from "./media-files";
@@ -62,7 +62,7 @@ export async function findFaces(clipId: string): Promise<boolean> {
   const [from, to] = clipSpan(c, flicksToSeconds(m.duration));
   const old = await faceTrack(name);
   const span: [number, number] = old ? [Math.min(from, old.from), Math.max(to, old.from + (old.frames.length - 1) / old.fps)] : [from, to];
-  const device = await detectDevice();
+  const device = FACE_DEVICE;
   setJob(clipId, { stage: "loading", loaded: 0, total: 1 });
   const request: FacesRequest = { type: "run", device, file: src.blob, from: span[0], to: span[1], pack: name };
   return worker.run(clipId, {

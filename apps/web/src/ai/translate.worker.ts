@@ -2,9 +2,10 @@
 /**
  * Caption translation off the UI thread (section 9): loads OPUS-MT pairs
  * with transformers.js on the processor (8-bit, small and quick for short
- * lines) and translates the captions a few at a time, reporting progress.
+ * lines) and translates the captions one line at a time, reporting progress.
  * Cancel is terminate(): nothing here outlives the worker.
  */
+import { translateLines, type Translate } from "./translate-lines";
 import { env, pipeline, type TranslationPipeline } from "@huggingface/transformers";
 import { RUNTIME } from "./models";
 import { opfsCache, writeManifest } from "./opfs-cache";
@@ -48,8 +49,6 @@ async function load(s: MtStep, index: number): Promise<TranslationPipeline> {
   return mt;
 }
 
-const BATCH = 8;
-
 async function run(req: MtRequest): Promise<void> {
   const models: TranslationPipeline[] = [];
   for (let i = 0; i < req.route.length; i++) models.push(await load(req.route[i]!, i));
@@ -58,15 +57,10 @@ async function run(req: MtRequest): Promise<void> {
   let done = 0;
   post({ type: "progress", done, total });
   for (const mt of models) {
-    const out: string[] = [];
-    for (let i = 0; i < texts.length; i += BATCH) {
-      const batch = texts.slice(i, i + BATCH);
-      const got = (await mt(batch, { max_new_tokens: 256 } as never)) as { translation_text: string }[];
-      batch.forEach((t, k) => out.push(t.trim() ? (got[k]?.translation_text ?? "").trim() : ""));
-      done += batch.length;
-      post({ type: "progress", done, total });
-    }
-    texts = out;
+    texts = await translateLines(mt as unknown as Translate, texts, () => {
+      done++;
+      if (done % 4 === 0 || done === total) post({ type: "progress", done, total });
+    });
   }
   post({ type: "done", texts });
 }

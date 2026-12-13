@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listCachedModels } from "@framewright/ai";
 import type { ClipView, Cutout, ProjectView } from "@framewright/engine-wasm";
-import { MATTE_MODELS, formatBytes, matteModel, detectDevice, type AsrDevice } from "../../ai/models";
+import { MATTE_DEVICE, MATTE_MODELS, formatBytes, matteModel, detectDevice, type AsrDevice } from "../../ai/models";
 import { analyseClip, cancelAnalysis, clipReady, ensureMattes, useMattes } from "../../state/mattes";
 import "../../styles/cutout.css";
 
@@ -28,7 +28,7 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
   }, [view, clip, kind, readyTick, job?.stage]);
   useEffect(() => {
     void listCachedModels().then((l) => setCached(new Set(l.map((m) => m.id))));
-    void detectDevice().then(setDevice);
+    void detectDevice().then((d) => setDevice(d === "webgpu" ? MATTE_DEVICE : d));
   }, [kind, job?.stage]);
 
   const model = kind ? matteModel(kind) : null;
@@ -45,10 +45,10 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
           }}
         >
           <option value="">Keep the background</option>
-          {MATTE_MODELS.map((m) => (
-            <option key={m.kind} value={m.kind} disabled={device !== null && !m.files[device]}>
+          {MATTE_MODELS.filter((m) => !m.paused || m.kind === kind).map((m) => (
+            <option key={m.kind} value={m.kind} disabled={!!m.paused || (device !== null && !m.files[device])}>
               Remove: keep {m.label.toLowerCase()}
-              {device !== null && !m.files[device] ? " (needs WebGPU)" : ""}
+              {m.paused ? " (not available yet)" : device !== null && !m.files[device] ? " (needs WebGPU)" : ""}
             </option>
           ))}
         </select>
