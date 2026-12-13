@@ -1,0 +1,9 @@
+/* Deliver: settings on the left; the queue and the extras (thumbnail, chapters, subtitles) share the right. */
+.page--deliver { grid-template-rows: minmax(0, auto) minmax(0, 1fr); }
+.page--deliver > .panel:first-child { grid-column: 1; grid-row: 1 / -1; }
+.page--deliver .area-queue { grid-column: 2; grid-row: 1; max-height: 45vh; }
+.page--deliver .area-extras { grid-column: 2; grid-row: 2; }
+.page--deliver .area-extras .deliver__sub:first-child { margin-top: 0; }
+@media (max-width: 860px) {
+  .page--deliver > .panel, .page--deliver .area-queue { grid-row: auto !important; max-height: none; }
+}

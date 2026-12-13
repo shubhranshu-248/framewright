@@ -1,3 +1,4 @@
+import "../styles/deliver-layout.css";
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, defaultPresetFor, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
@@ -383,6 +384,11 @@ export default function DeliverPage() {
             </button>
           </div>
         </form>
+      </Panel>
+      <Panel title="Render queue" className="area-queue">
+        <RenderQueue jobs={jobs} />
+      </Panel>
+      <Panel title="Also for this video" className="area-extras">
         <h3 className="deliver__sub">Thumbnail</h3>
         <ThumbnailPanel name={fileName.trim() || defaultName} />
         <h3 className="deliver__sub">YouTube chapters</h3>
@@ -391,9 +397,6 @@ export default function DeliverPage() {
         <SubtitlesPanel name={fileName.trim() || defaultName} from={from} to={rangeTo} />
         <h3 className="deliver__sub">Other editors</h3>
         <InterchangePanel name={fileName.trim() || defaultName} />
-      </Panel>
-      <Panel title="Render queue">
-        <RenderQueue jobs={jobs} />
       </Panel>
     </>
   );
