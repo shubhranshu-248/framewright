@@ -15,6 +15,7 @@ import {
   useProjects,
 } from "../state/projects";
 import "../styles/projects.css";
+import { StorageSection } from "./StorageSection";
 
 export const useProjectsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
   open: false,
@@ -35,6 +36,7 @@ export function ProjectsDialog() {
   const setOpen = useProjectsDialog((s) => s.set);
   const { projects, templates } = useProjects();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [tplName, setTplName] = useState("");
@@ -139,6 +141,11 @@ export function ProjectsDialog() {
           Save as template
         </button>
       </form>
+
+      <details className="projects__storage" onToggle={(e) => setStorageOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>Storage on this device</summary>
+        {storageOpen && open ? <StorageSection /> : null}
+      </details>
     </dialog>
   );
 }

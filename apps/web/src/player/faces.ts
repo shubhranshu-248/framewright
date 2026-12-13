@@ -32,6 +32,12 @@ export function faceTrack(name: string): Promise<FaceTrack | null> {
   return p;
 }
 
+/** Drop every face track read so far (after the cache folder is cleared). */
+export function forgetAllFaces(): void {
+  tracks.clear();
+  knownFaces.clear();
+}
+
 export function forgetFaces(name: string): void {
   tracks.delete(name);
   knownFaces.delete(name);

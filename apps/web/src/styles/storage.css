@@ -1,0 +1,8 @@
+.storage { display: flex; flex-direction: column; gap: var(--fw-space-1); }
+.storage h4 { margin: var(--fw-space-1) 0 0; font-size: var(--fw-size-sm); }
+.storage__total, .storage__note { margin: 0; font-size: var(--fw-size-sm); }
+.storage__bar { width: 100%; height: 6px; }
+.storage__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.storage__list li { display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-1); }
+.storage__list li > span { display: flex; flex-direction: column; min-width: 0; }
+.storage__list .muted { font-size: var(--fw-size-xs); }
