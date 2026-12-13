@@ -1,0 +1,15 @@
+/* Adjustable Edit page (see pages/edit/Splitters.tsx). */
+.page--edit { grid-template-rows: minmax(0, var(--edit-top, 55%)) minmax(0, 1fr); }
+@media (min-width: 1101px) {
+  .page--edit { grid-template-columns: minmax(220px, var(--edit-left, 20%)) minmax(0, 1fr) minmax(0, 1fr) minmax(240px, var(--edit-right, 22%)); }
+}
+.splitters { display: contents; }
+.split { position: absolute; z-index: 5; background: transparent; touch-action: none; }
+.split:hover, .split:focus-visible { background: color-mix(in srgb, var(--fw-accent) 55%, transparent); outline: none; }
+.split--top { left: 0; right: 0; height: 6px; top: calc(var(--edit-top, 55%) - 3px); cursor: row-resize; }
+.split--left, .split--right { top: 0; width: 6px; height: var(--edit-top, 55%); cursor: col-resize; }
+.split--left { left: calc(max(220px, var(--edit-left, 20%)) - 3px); }
+.split--right { right: calc(max(240px, var(--edit-right, 22%)) - 3px); }
+@media (max-width: 1100px) {
+  .split--left, .split--right { display: none; }
+}

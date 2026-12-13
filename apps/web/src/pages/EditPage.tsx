@@ -8,6 +8,7 @@ import { Inspector } from "./edit/Inspector";
 import { MulticamPanel } from "./edit/Multicam";
 import { Transcript } from "./edit/Transcript";
 import { useEditLeftTab, type LeftTab } from "../state/transcript";
+import { EditSplitters } from "./edit/Splitters";
 
 const TAB_NAMES: Record<LeftTab, string> = { media: "Media", transcript: "Transcript", history: "History" };
 
@@ -39,6 +40,7 @@ export default function EditPage() {
         <Timeline />
       </Panel>
       <MulticamPanel />
+      <EditSplitters />
     </>
   );
 }
