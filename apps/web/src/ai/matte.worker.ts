@@ -74,8 +74,9 @@ async function run(req: MatteRequest): Promise<void> {
     const times = Array.from({ length: Math.max(1, last - start + 1) }, (_, i) => (start + i) / fps);
     const out = new OffscreenCanvas(width, height);
     const ctx = out.getContext("2d")!;
-    const rgba = new ImageData(width, height);
-    rgba.data.fill(255);
+    ctx.imageSmoothingQuality = "high";
+    // The matte at the model's own size; the canvas scales it (much quicker than resizing in JS).
+    let small: { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; image: ImageData } | null = null;
     const parts: Blob[] = [];
     const offsets = [0];
     let i = 0;
@@ -88,11 +89,25 @@ async function run(req: MatteRequest): Promise<void> {
         let t = Object.values(outputs)[0]!;
         if (req.kind === "subject") t = t.sigmoid();
         const first = (t as unknown as Tensor[])[0]!;
-        const matte = await RawImage.fromTensor(first.mul(255).to("uint8")).resize(width, height);
-        for (let p = 0; p < width * height; p++) rgba.data[p * 4 + 3] = matte.data[p]!;
-      } else rgba.data.fill(0);
-      ctx.putImageData(rgba, 0, 0);
-      if (!frame) rgba.data.fill(255);
+        const dims = first.dims;
+        const mw = dims[dims.length - 1]!;
+        const mh = dims[dims.length - 2]!;
+        if (!small || small.canvas.width !== mw || small.canvas.height !== mh) {
+          const canvas: OffscreenCanvas = new OffscreenCanvas(mw, mh);
+          const blank: ImageData = new ImageData(mw, mh);
+          blank.data.fill(255);
+          small = { canvas, ctx: canvas.getContext("2d")!, image: blank };
+        }
+        const data = first.data as ArrayLike<number>;
+        const px: Uint8ClampedArray = small.image.data;
+        for (let p = 0; p < mw * mh; p++) {
+          const v = data[p]!;
+          px[p * 4 + 3] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255);
+        }
+        small.ctx.putImageData(small.image, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(small.canvas, 0, 0, width, height);
+      } else ctx.clearRect(0, 0, width, height);
       const blob = await out.convertToBlob({ type: "image/webp", quality: 0.9 });
       parts.push(blob);
       offsets.push(offsets[offsets.length - 1]! + blob.size);
