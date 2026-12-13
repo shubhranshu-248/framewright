@@ -89,6 +89,42 @@ export function formatBytes(n: number): string {
   return `${n} B`;
 }
 
+/** What this machine has: WebGPU at all, and a graphics card of its own (not an Intel iGPU). */
+export interface Hardware {
+  webgpu: boolean;
+  discrete: boolean;
+}
+
+export async function detectHardware(): Promise<Hardware> {
+  try {
+    const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+    const a = gpu ? await gpu.requestAdapter({ powerPreference: "high-performance" }) : null;
+    if (!a) return { webgpu: false, discrete: false };
+    const info = (a as GPUAdapter & { info?: { vendor?: string; isFallbackAdapter?: boolean } }).info;
+    const vendor = info?.vendor ?? "";
+    return { webgpu: true, discrete: !!vendor && !/intel/i.test(vendor) && !info?.isFallbackAdapter };
+  } catch {
+    return { webgpu: false, discrete: false };
+  }
+}
+
+/**
+ * Where a speech model runs fastest (ADR-011, measured): word-by-word
+ * decoding makes small models quicker on the processor than even an RTX
+ * 4080, and an Intel iGPU loses to the processor for both base and small.
+ * Turbo needs WebGPU and wins on a graphics card. Null: cannot run here.
+ */
+export function asrDeviceFor(m: AsrModel, hw: Hardware): AsrDevice | null {
+  if (m.id === "best") return hw.webgpu ? "webgpu" : null;
+  if (m.id === "balanced") return hw.discrete ? "webgpu" : "wasm";
+  return "wasm";
+}
+
+/** The first choice offered: the most accurate model when a graphics card makes it quick, else Fast. */
+export function defaultAsrModel(hw: Hardware): AsrModelId {
+  return hw.discrete ? "best" : "fast";
+}
+
 /** WebGPU when the browser gives us an adapter, else the CPU (WASM). */
 export async function detectDevice(): Promise<AsrDevice> {
   try {
