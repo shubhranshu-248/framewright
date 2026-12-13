@@ -3244,7 +3244,15 @@ impl Project {
 
     /// Serialise the whole project.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        let snapshot = self.doc.export(ExportMode::Snapshot).map_err(corrupt)?;
+        // Only the current state, not every edit that led to it: nothing
+        // reads the history from a file (undo starts afresh on open), and
+        // a long session's history would make every autosave bigger.
+        let snapshot = self
+            .doc
+            .export(ExportMode::shallow_snapshot_owned(
+                self.doc.oplog_frontiers(),
+            ))
+            .map_err(corrupt)?;
         let mut out = Vec::with_capacity(snapshot.len() + 12);
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&SCHEMA_VERSION.to_le_bytes());
