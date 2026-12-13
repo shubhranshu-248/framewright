@@ -16,6 +16,7 @@ import { isSequenceMedia } from "../../player/compound";
 import { closeCompound, openCompound } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
 import { closeGapsPlan } from "../../timeline/gaps";
+import { ClipMenu } from "./ClipMenu";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, type Ghost, type Theme } from "../../timeline/draw";
 import { useTimelineRange } from "../../state/timeline-range";
@@ -201,6 +202,7 @@ export function Timeline() {
   const range = useMemo(() => ({ in: rangeIn, out: rangeOut }), [rangeIn, rangeOut]);
   const [width, setWidth] = useState(0);
   const [menu, setMenu] = useState<{ track: string; x: number; y: number } | null>(null);
+  const [clipMenu, setClipMenu] = useState<{ clip: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const names = useMemo(() => new Map(view?.media.map((m) => [m.id, m.name]) ?? []), [view]);
@@ -891,6 +893,19 @@ export function Timeline() {
           }}
         />
       ) : null}
+      {clipMenu ? (
+        <ClipMenu
+          view={view}
+          clip={clipMenu.clip}
+          x={clipMenu.x}
+          y={clipMenu.y}
+          onClose={() => {
+            setClipMenu(null);
+            canvas.current?.focus();
+          }}
+          onDelete={remove}
+        />
+      ) : null}
       <div className="tl__view" ref={box} style={{ height }}>
         <canvas
           ref={canvas}
@@ -905,6 +920,15 @@ export function Timeline() {
             const r = canvas.current!.getBoundingClientRect();
             const hit = hitTest(view, vp, e.clientX - r.left, e.clientY - r.top);
             if (hit.kind === "clip" && compounds.has(hit.clip.media)) openCompound(hit.clip.id);
+          }}
+          onContextMenu={(e) => {
+            const r = canvas.current!.getBoundingClientRect();
+            const hit = hitTest(view, vp, e.clientX - r.left, e.clientY - r.top);
+            if (hit.kind !== "clip") return;
+            e.preventDefault();
+            // Right-click on a clip outside the selection picks it alone.
+            if (!useSelection.getState().clips.includes(hit.clip.id)) select(hit.clip.id);
+            setClipMenu({ clip: hit.clip.id, x: e.clientX, y: e.clientY });
           }}
           onPointerMove={onMove}
           onPointerUp={onUp}

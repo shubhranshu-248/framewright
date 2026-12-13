@@ -1,0 +1,8 @@
+.clip-menu { min-width: 230px; }
+.clip-menu button[role="menuitem"] { display: flex; justify-content: space-between; gap: 16px; }
+.clip-menu kbd { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--fw-text-muted); background: none; border: 0; }
+.clip-menu hr { border: 0; border-top: 1px solid var(--fw-border); margin: 4px 2px; }
+.clip-menu__colours { display: flex; gap: 6px; padding: 6px 10px; }
+.clip-menu .clip-menu__swatch { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.35); }
+.clip-menu .clip-menu__swatch:hover, .clip-menu .clip-menu__swatch:focus-visible { outline: 2px solid var(--fw-text); outline-offset: 1px; background-clip: padding-box; }
+.clip-menu .clip-menu__swatch--none { background: transparent; border: 1px dashed var(--fw-text-muted); }
