@@ -27,6 +27,11 @@ let loaded: { key: string; model: PreTrainedModel; processor: Processor } | null
 async function load(req: MatteRequest) {
   const key = `${req.kind}/${req.device}`;
   if (loaded?.key === key) return loaded;
+  // One model at a time: free the other kind's GPU memory first.
+  if (loaded) {
+    await loaded.model.dispose().catch(() => undefined);
+    loaded = null;
+  }
   const m = matteModel(req.kind);
   const files = m.files[req.device];
   if (!files) throw new Error(`${m.label} needs a graphics card with WebGPU`);
