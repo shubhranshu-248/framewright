@@ -122,7 +122,7 @@ export interface TitleStyle {
 
 /** One subtitle line on the timeline. */
 /** What background removal keeps: people (portrait matting) or the main subject. */
-export type Cutout = "people" | "subject";
+export type Cutout = "people" | "subject" | "object";
 
 export interface SubtitleCue {
   start: Flicks;
@@ -353,8 +353,10 @@ export interface ClipView {
   keepPitch?: boolean;
   /** Slow motion mixes the two nearest frames; absent when off. */
   frameBlend?: boolean;
-  /** Background removal keeping "people" or the main "subject"; absent when off. */
+  /** Background removal keeping "people", the main "subject" or a picked "object"; absent when off. */
   cutout?: Cutout;
+  /** Where the "object" was picked: "x,y,flicks" (thousandths of the frame, media time). */
+  cutoutAt?: string;
   /** Faces blurred, 1..100; absent when off. */
   faceBlur?: number;
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
@@ -563,6 +565,7 @@ export interface ProjectCore {
   setClipKeepPitch(clip: string, keep: boolean): void;
   setClipFrameBlend(clip: string, on: boolean): void;
   setClipCutout(clip: string, kind: string): void;
+  setClipCutoutObject(clip: string, x: number, y: number, at: number): void;
   setClipFaceBlur(clip: string, amount: number): void;
   setClipReversed(clip: string, reversed: boolean): void;
   setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;

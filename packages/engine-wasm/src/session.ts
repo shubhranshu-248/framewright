@@ -537,6 +537,12 @@ export class ProjectSession {
     this.edit(() => this.core.setClipCutout(clip, kind ?? ""));
   }
 
+  /** Keep only the object picked at (x, y), 0..1 of the frame, at media time `at` (flicks). */
+  setClipCutoutObject(clip: string, x: number, y: number, at: number): void {
+    const milli = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000);
+    this.edit(() => this.core.setClipCutoutObject(clip, milli(x), milli(y), Math.max(0, Math.round(at))));
+  }
+
   /** Blur every face in the clip, 1..100, or 0 to show them. */
   setClipFaceBlur(clip: string, amount: number): void {
     this.edit(() => this.core.setClipFaceBlur(clip, Math.round(amount)));

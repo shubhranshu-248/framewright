@@ -2,7 +2,12 @@ import type { AsrDevice } from "./models";
 
 export interface MatteRequest {
   type: "run";
-  kind: "people" | "subject";
+  kind: "people" | "subject" | "object";
+  /**
+   * For "object": the click, 0..1 of the clip's picture as placed in the
+   * frame, at media second `at`; `frameAspect` is the project's width over height.
+   */
+  point?: { x: number; y: number; at: number; frameAspect: number };
   device: AsrDevice;
   /** The media file. */
   file: Blob;
@@ -16,7 +21,7 @@ export interface MatteRequest {
 /** Where each frame's matte sits in the pack (offsets has count + 1 entries). */
 export interface MatteIndex {
   version: 1;
-  kind: "people" | "subject";
+  kind: "people" | "subject" | "object";
   fps: number;
   /** Media seconds of frame 0. */
   from: number;

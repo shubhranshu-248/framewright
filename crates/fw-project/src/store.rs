@@ -1898,6 +1898,10 @@ impl Project {
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
+        if !c.cutout_at.is_empty() {
+            m.insert("cutout_at", c.cutout_at.as_str())
+                .map_err(corrupt)?;
+        }
         if c.face_blur > 0 {
             m.insert("face_blur", i64::from(c.face_blur))
                 .map_err(corrupt)?;
@@ -2155,14 +2159,31 @@ impl Project {
         if !CUTOUT_KINDS.contains(&kind) {
             return Err(ProjectError::InvalidCutout);
         }
-        self.clip_map(clip)?
-            .insert("cutout", kind)
-            .map_err(corrupt)?;
+        let m = self.clip_map(clip)?;
+        m.insert("cutout", kind).map_err(corrupt)?;
+        if kind != "object" {
+            m.delete("cutout_at").map_err(corrupt)?;
+        }
         self.commit(if kind.is_empty() {
             "Keep background"
         } else {
             "Remove background"
         });
+        Ok(())
+    }
+
+    /// Keep only the object the user clicked: `x`, `y` in thousandths of the
+    /// frame, at media time `at`. The object is followed through the clip
+    /// from there. One undo step.
+    pub fn set_clip_cutout_object(&mut self, clip: &str, x: u16, y: u16, at: Flicks) -> Result<()> {
+        if x > 1000 || y > 1000 || at.raw() < 0 {
+            return Err(ProjectError::InvalidCutout);
+        }
+        let m = self.clip_map(clip)?;
+        m.insert("cutout", "object").map_err(corrupt)?;
+        m.insert("cutout_at", format!("{x},{y},{}", at.raw()).as_str())
+            .map_err(corrupt)?;
+        self.commit("Keep the picked object");
         Ok(())
     }
 
@@ -3034,6 +3055,10 @@ impl Project {
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
+        if !c.cutout_at.is_empty() {
+            m.insert("cutout_at", c.cutout_at.as_str())
+                .map_err(corrupt)?;
+        }
         if c.face_blur > 0 {
             m.insert("face_blur", i64::from(c.face_blur))
                 .map_err(corrupt)?;
@@ -3859,8 +3884,18 @@ fn words_ok(words: &[(u32, u32)]) -> bool {
 /// A caption: start, duration, text and its words' (start, end) ms.
 pub type Cue = (Flicks, Flicks, String, Vec<(u32, u32)>);
 
-/// Background removal choices: none, people (portrait matting) or any main subject.
-pub const CUTOUT_KINDS: [&str; 3] = ["", "people", "subject"];
+/// Background removal choices: none, people (portrait matting), any main
+/// subject, or one object the user picked by clicking it.
+pub const CUTOUT_KINDS: [&str; 4] = ["", "people", "subject", "object"];
+
+/// The picked point of an "object" cutout: x and y in thousandths, media flicks.
+pub fn parse_cutout_at(s: &str) -> Option<(u16, u16, i64)> {
+    let mut it = s.split(',');
+    let x: u16 = it.next()?.parse().ok()?;
+    let y: u16 = it.next()?.parse().ok()?;
+    let at: i64 = it.next()?.parse().ok()?;
+    (it.next().is_none() && x <= 1000 && y <= 1000 && at >= 0).then_some((x, y, at))
+}
 
 /// The most timed words one title can carry.
 pub const TITLE_WORDS_MAX: usize = 1000;
@@ -4228,6 +4263,10 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
         cutout: match get_str(c, "cutout") {
             k if CUTOUT_KINDS.contains(&k.as_str()) => k,
+            _ => String::new(),
+        },
+        cutout_at: match get_str(c, "cutout_at") {
+            at if parse_cutout_at(&at).is_some() => at,
             _ => String::new(),
         },
         face_blur: match c.get("face_blur") {

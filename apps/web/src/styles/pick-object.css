@@ -1,0 +1,3 @@
+/* Click-to-select cutout: the viewer takes one click. */
+.pick-object { position: absolute; cursor: crosshair; outline: 2px dashed var(--fw-accent); outline-offset: -2px; }
+.pick-object__note { position: absolute; left: 50%; top: var(--fw-space-2); transform: translateX(-50%); display: flex; align-items: center; gap: var(--fw-space-2); padding: 4px 10px; border-radius: var(--fw-radius-control); background: rgb(22 24 27 / 0.85); color: var(--fw-text); font-size: 12px; white-space: nowrap; cursor: default; }

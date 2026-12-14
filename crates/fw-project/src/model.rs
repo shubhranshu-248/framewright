@@ -160,10 +160,13 @@ pub struct ClipView {
     pub keep_pitch: bool,
     /// Slow motion mixes the two nearest frames instead of repeating one.
     pub frame_blend: bool,
-    /// Background removal: "" (off), "people" or "subject" (which model
+    /// Background removal: "" (off), "people", "subject" or "object" (which model
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.
     pub cutout: String,
+    /// For an "object" cutout: where it was picked, "x,y,flicks" (x and y in
+    /// thousandths of the frame, media time); empty otherwise.
+    pub cutout_at: String,
     /// Blur every face found in the picture, 0 (off) to 100 (strongest).
     /// The faces are found on the device and cached; the project only
     /// records the strength.
