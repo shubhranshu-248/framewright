@@ -51,6 +51,29 @@ export interface Layer {
  * (picture fractions), then on, ellipse, feather (fraction of the width)
  * and invert.
  */
+/**
+ * One layer's whole uniform block (272 bytes) in the layout the blend shader
+ * reads, so each layer takes a single GPU write.
+ */
+export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time">, lutMix: number, lutWidth: number): ArrayBuffer {
+  const buf = new ArrayBuffer(272);
+  const f = new Float32Array(buf);
+  const u = new Uint32Array(buf);
+  f[0] = layer.opacity;
+  u[1] = BLEND_ID[layer.blend];
+  u[2] = layer.adjust ? 1 : 0;
+  f.set(gradeUniform(layer.grade), 16 / 4);
+  f.set(transformUniform(layer.adjust ? undefined : layer.transform), 48 / 4);
+  f.set([lutMix, lutWidth, 0, 0], 80 / 4);
+  f.set(keyUniform(layer.key), 96 / 4);
+  f.set(effectsUniform(layer.effects), 128 / 4);
+  f.set(maskUniform(layer.mask), 144 / 4);
+  f.set(lumaKeyUniform(layer.lumaKey), 176 / 4);
+  f.set(grainUniform(layer.effects, layer.time), 192 / 4);
+  f.set(wheelUniform(layer.grade), 208 / 4);
+  return buf;
+}
+
 export function maskUniform(m: ClipMask | undefined): Float32Array {
   if (!m) return new Float32Array(8);
   return new Float32Array([m.x / 1000, m.y / 1000, m.width / 2000, m.height / 2000, 1, m.shape === "ellipse" ? 1 : 0, m.feather / 1000, m.invert ? 1 : 0]);
@@ -633,6 +656,7 @@ class GpuCompositor implements Compositor {
     const { width, height } = this.canvas;
     if (width === this.size[0] && height === this.size[1]) return;
     for (const t of [...this.layerTex, ...this.acc]) t.destroy();
+    this.binds.clear();
     this.layerTex = [];
     this.shown = [];
     this.size = [width, height];
@@ -684,10 +708,6 @@ class GpuCompositor implements Compositor {
       const tex = layer.adjust ? this.acc[src]! : this.layer(i);
       if (!layer.adjust) this.upload(layer.image, tex, i);
       const params = this.param(i);
-      device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
-      device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend], layer.adjust ? 1 : 0]));
-      device.queue.writeBuffer(params, 16, gradeUniform(layer.grade));
-      device.queue.writeBuffer(params, 48, transformUniform(layer.adjust ? undefined : layer.transform));
       // Curves are baked together with the LUT (at its mix) into one LUT used at full strength.
       const baked = !!(layer.curves || layer.qualifier);
       const lut = baked
@@ -696,13 +716,7 @@ class GpuCompositor implements Compositor {
           ? this.lutTexture(layer.lut.id)
           : null;
       const lutMix = baked ? 1 : (layer.lut?.mix ?? 0);
-      device.queue.writeBuffer(params, 80, new Float32Array([lut ? lutMix : 0, lut ? lut.width : 2, 0, 0]));
-      device.queue.writeBuffer(params, 96, keyUniform(layer.key));
-      device.queue.writeBuffer(params, 128, effectsUniform(layer.effects));
-      device.queue.writeBuffer(params, 144, maskUniform(layer.mask));
-      device.queue.writeBuffer(params, 176, lumaKeyUniform(layer.lumaKey));
-      device.queue.writeBuffer(params, 192, grainUniform(layer.effects, layer.time));
-      device.queue.writeBuffer(params, 208, wheelUniform(layer.grade));
+      device.queue.writeBuffer(params, 0, layerUniform(layer, lut ? lutMix : 0, lut ? lut.width : 2));
       const dst = 1 - src;
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: this.acc[dst]!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }],
@@ -799,7 +813,29 @@ class GpuCompositor implements Compositor {
     return this.params[i]!;
   }
 
+  /** Bind groups by the objects they bind; cleared whenever a texture they use goes. */
+  private binds = new Map<string, GPUBindGroup>();
+  private ids = new WeakMap<object, number>();
+  private nextId = 1;
+
+  private idOf(o: object): number {
+    let id = this.ids.get(o);
+    if (!id) this.ids.set(o, (id = this.nextId++));
+    return id;
+  }
+
   private bind(pipe: GPURenderPipeline, bg: GPUTexture, fg: GPUTexture, params: GPUBuffer, lut: GPUTexture): GPUBindGroup {
+    const key = `${this.idOf(pipe)}:${this.idOf(bg)}:${this.idOf(fg)}:${this.idOf(params)}:${this.idOf(lut)}`;
+    let g = this.binds.get(key);
+    if (!g) {
+      if (this.binds.size >= 128) this.binds.clear();
+      g = this.makeBind(pipe, bg, fg, params, lut);
+      this.binds.set(key, g);
+    }
+    return g;
+  }
+
+  private makeBind(pipe: GPURenderPipeline, bg: GPUTexture, fg: GPUTexture, params: GPUBuffer, lut: GPUTexture): GPUBindGroup {
     return this.device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [
@@ -839,6 +875,7 @@ class GpuCompositor implements Compositor {
         const [oldest, old] = this.curveLuts.entries().next().value!;
         this.curveLuts.delete(oldest);
         old.destroy();
+        this.binds.clear();
       }
     }
     return tex;
