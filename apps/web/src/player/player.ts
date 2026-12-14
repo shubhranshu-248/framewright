@@ -440,8 +440,15 @@ export class Player {
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !isDrawn(hits[i]!)) });
   }
 
+  /** Bumped by every drawPlaying run; a run that waited and was overtaken stops. */
+  private drawGen = 0;
+
   private async drawPlaying(view: ProjectView): Promise<void> {
     if (!this.compositor) return;
+    // Runs start every animation frame without waiting for the last one. One
+    // that waited for a decoder to open must not draw over a newer frame.
+    const gen = ++this.drawGen;
+    const current = () => this.playing && gen === this.drawGen;
     const hits = this.layersAt(view, this.t);
     const live = new Set(hits.map((h) => h.clipId));
     // Clips about to start get their decoders now, so the cut has a frame ready.
@@ -454,7 +461,6 @@ export class Player {
     // Redraw when a layer appears, goes, fades, moves or types on, even if no new frame came.
     const key = hits.map((h) => `${h.clipId}:${h.title?.text.length ?? ""}:${h.opacity.toFixed(3)}:${h.grade ? Object.values(h.grade).join(",") : ""}:${h.transform ? Object.values(h.transform).join(",") : ""}`).join("|");
     let changed = key !== this.lastLayerKey;
-    this.lastLayerKey = key;
     for (const hit of hits) {
       if (isDrawn(hit)) {
         const image = drawnImage(hit, this.canvas.width, this.canvas.height);
@@ -462,7 +468,7 @@ export class Player {
         continue;
       }
       let s = this.streams.get(hit.clipId) ?? (await this.openStream(hit));
-      if (!this.playing) return;
+      if (!current()) return;
       if (!s) continue;
       // A decoder slower than real time falls further behind every frame;
       // jump it ahead to the playhead instead (at most once a second).
@@ -473,7 +479,7 @@ export class Player {
         this.streams.delete(hit.clipId);
         void s.it.return(undefined).catch(() => {});
         const fresh = await this.openStream(hit);
-        if (!this.playing) return;
+        if (!current()) return;
         if (fresh) {
           fresh.shown = held;
           fresh.reseekAt = now;
@@ -498,6 +504,8 @@ export class Player {
     // decodes its first frame, rather than flash black or the track below.
     if (waiting) return;
     if (changed || layers.length === 0) {
+      // Remembered only once drawn, so a run that stops early leaves it to the next.
+      this.lastLayerKey = key;
       this.compose(layers);
       if (changed) this.stats.drawn++;
     }
