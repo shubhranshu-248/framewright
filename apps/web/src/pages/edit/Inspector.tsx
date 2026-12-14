@@ -8,6 +8,7 @@ import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
+import { slowZoomPhotos } from "../../state/ken-burns";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { CutoutRow } from "./Cutout";
 import { FaceBlurRow } from "./FaceBlur";
@@ -514,6 +515,7 @@ export function Inspector() {
             </label>
           </div>
         ) : null}
+        {isVideo && media?.still && !clip.title ? <SlowZoomButton /> : null}
         {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
         {isVideo && hasSound && media?.hasVideo && !media.still && !clip.freeze ? <JumpZoomButton /> : null}
         {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
@@ -926,6 +928,22 @@ function PauseButton() {
         onClick={() => void removePausesFromSelected()}
       >
         {busy ? "Listening…" : "Remove pauses"}
+      </button>
+    </div>
+  );
+}
+
+function SlowZoomButton() {
+  return (
+    <div className="inspector__row">
+      <span>Photos</span>
+      <button
+        type="button"
+        className="btn"
+        title="Each selected photo drifts slowly in or out over its time on screen, alternating from photo to photo (one undo step)"
+        onClick={() => slowZoomPhotos()}
+      >
+        Slow zoom
       </button>
     </div>
   );
