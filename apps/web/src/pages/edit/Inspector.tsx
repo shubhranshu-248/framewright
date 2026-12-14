@@ -6,6 +6,7 @@ import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
+import { zoomJumpCuts } from "../../state/jump-zoom";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { CutoutRow } from "./Cutout";
 import { FaceBlurRow } from "./FaceBlur";
@@ -512,6 +513,7 @@ export function Inspector() {
           </div>
         ) : null}
         {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
+        {isVideo && hasSound && media?.hasVideo && !media.still && !clip.freeze ? <JumpZoomButton /> : null}
         {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
         {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}
       </InspectorGroup>
@@ -922,6 +924,22 @@ function PauseButton() {
         onClick={() => void removePausesFromSelected()}
       >
         {busy ? "Listening…" : "Remove pauses"}
+      </button>
+    </div>
+  );
+}
+
+function JumpZoomButton() {
+  return (
+    <div className="inspector__row">
+      <span>Jump cuts</span>
+      <button
+        type="button"
+        className="btn"
+        title="Push every other piece of a cut-up talking clip in to 115%, keeping the face in place, so each cut looks like a new shot (one undo step)"
+        onClick={() => void zoomJumpCuts()}
+      >
+        Zoom every other cut
       </button>
     </div>
   );

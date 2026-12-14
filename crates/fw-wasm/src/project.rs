@@ -466,6 +466,16 @@ impl WasmProject {
         self.inner.set_clip_transform(clip, &t.into()).map_err(err)
     }
 
+    /// Many clips' transforms as one undo step: JSON `[[clipId, transform], ...]`.
+    #[wasm_bindgen(js_name = setClipTransforms)]
+    pub fn set_clip_transforms(&mut self, list: &str, label: &str) -> Result<(), JsError> {
+        let list: Vec<(String, TransformDto)> = serde_json::from_str(list)
+            .map_err(|e| JsError::new(&format!("bad transform values: {e}")))?;
+        let list: Vec<(String, fw_project::Transform)> =
+            list.into_iter().map(|(c, t)| (c, t.into())).collect();
+        self.inner.set_clip_transforms(&list, label).map_err(err)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
