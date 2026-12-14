@@ -5,6 +5,7 @@ import { onPictureLoaded } from "./pictures";
 import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
 import { AudioEngine, audioClipsFrom, audioSignature, type MixBusSpec, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
+import { StillCache } from "./still-cache";
 import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
 import { copyCanvas, reverseFrames } from "./reverse";
 import { drawnImage, isDrawn } from "./title";
@@ -356,6 +357,7 @@ export class Player {
     this.offPicture();
     this.disposed = true;
     this.seekToken++;
+    this.stills.clear();
     this.pause();
     this.audio.dispose();
     for (const p of this.sources.values()) void p.then((s) => s?.input.dispose());
@@ -420,14 +422,48 @@ export class Player {
     return () => this.taps.delete(tap);
   }
 
-  private async drawStill(): Promise<void> {
-    const token = ++this.seekToken;
+  /** The still-drawing loop while it runs, and whether a newer frame is wanted. */
+  private stillLoop: Promise<void> | null = null;
+  private stillWanted = false;
+  private readonly stills = new StillCache();
+
+  /**
+   * Draw the frame at the playhead. While one is being drawn, further calls
+   * only ask for one more pass at the newest time, so fast scrubbing never
+   * queues up decodes; the returned promise settles once the newest is shown.
+   */
+  private drawStill(): Promise<void> {
+    this.seekToken++;
+    this.stillWanted = true;
+    this.stillLoop ??= (async () => {
+      try {
+        while (this.stillWanted && !this.disposed) {
+          this.stillWanted = false;
+          await this.drawStillOnce();
+        }
+      } finally {
+        this.stillLoop = null;
+      }
+    })();
+    return this.stillLoop;
+  }
+
+  /** One still frame from `sink`, from the cache when it was shown recently. */
+  private async stillFrame(sink: CanvasSink, t: number): Promise<WrappedCanvas | null> {
+    const hit = this.stills.get(sink, t);
+    if (hit) return hit;
+    const f = await sink.getCanvas(t);
+    return f ? this.stills.put(sink, f) : null;
+  }
+
+  private async drawStillOnce(): Promise<void> {
+    const token = this.seekToken;
     await this.ready;
     const view = this.getView();
     const hits = view ? this.layersAt(view, this.t) : [];
     const srcs = await Promise.all(hits.map((h) => (isDrawn(h) ? Promise.resolve(null) : this.source(h.mediaId))));
     if (token !== this.seekToken) return;
-    const frames = await Promise.all(hits.map((h, i) => srcs[i]?.sink?.getCanvas(frameSecs(h)) ?? Promise.resolve(null)));
+    const frames = await Promise.all(hits.map((h, i) => { const sink = srcs[i]?.sink; return sink ? this.stillFrame(sink, frameSecs(h)) : Promise.resolve(null); }));
     if (token !== this.seekToken) return;
     const cut = await Promise.all(hits.map((h, i) => (frames[i] && (h.cutout || h.faces) ? facesExact(frames[i]!.canvas, h.faces?.name, h.faces?.amount ?? 0, frames[i]!.timestamp, `stillf:${h.clipId}`).then((f) => cutoutExact(f, h.cutout, frames[i]!.timestamp, `still:${h.clipId}`)) : null)));
     if (token !== this.seekToken) return;
