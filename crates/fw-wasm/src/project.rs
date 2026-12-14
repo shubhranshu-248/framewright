@@ -447,6 +447,16 @@ impl WasmProject {
         self.inner.set_clip_grade(clip, &g.into()).map_err(err)
     }
 
+    /// Many clips' grades as one undo step: JSON `[[clipId, grade], ...]`.
+    #[wasm_bindgen(js_name = setClipGrades)]
+    pub fn set_clip_grades(&mut self, grades: &str, label: &str) -> Result<(), JsError> {
+        let list: Vec<(String, GradeDto)> = serde_json::from_str(grades)
+            .map_err(|e| JsError::new(&format!("bad colour values: {e}")))?;
+        let list: Vec<(String, fw_project::Grade)> =
+            list.into_iter().map(|(c, g)| (c, g.into())).collect();
+        self.inner.set_clip_grades(&list, label).map_err(err)
+    }
+
     /// Position, size, rotation and crop as JSON: `{x, y, scale, rotation,
     /// cropLeft, cropRight, cropTop, cropBottom}` (see `fw_project::Transform`).
     #[wasm_bindgen(js_name = setClipTransform)]

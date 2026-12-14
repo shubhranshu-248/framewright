@@ -17,6 +17,7 @@ use crate::model::{
 
 mod attributes;
 mod compound;
+mod grades;
 mod light;
 mod magnetic;
 mod range_edit;

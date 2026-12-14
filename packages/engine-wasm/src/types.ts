@@ -569,6 +569,7 @@ export interface ProjectCore {
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;
   setClipGrade(clip: string, grade: string): void;
+  setClipGrades(gradesJson: string, label: string): void;
   setClipTransform(clip: string, transform: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
