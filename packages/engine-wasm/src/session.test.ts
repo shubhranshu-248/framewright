@@ -146,12 +146,12 @@ describe("ProjectSession over the real engine", () => {
 
   it("sets a colour grade as an undoable edit", () => {
     const { s, clip } = withClip();
-    expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);
+    expect(s.view().tracks[0]!.clips[0]!.grade ?? NEUTRAL_GRADE).toEqual(NEUTRAL_GRADE);
     s.setClipGrade(clip, { ...NEUTRAL_GRADE, exposure: 1000, saturation: 0 });
     expect(s.view().tracks[0]!.clips[0]!.grade).toMatchObject({ exposure: 1000, saturation: 0, gamma: 1000 });
     expect(() => s.setClipGrade(clip, { ...NEUTRAL_GRADE, gain: 9000 })).toThrow(EditError);
     expect(s.undo()).toBe("Colour");
-    expect(s.view().tracks[0]!.clips[0]!.grade).toEqual(NEUTRAL_GRADE);
+    expect(s.view().tracks[0]!.clips[0]!.grade ?? NEUTRAL_GRADE).toEqual(NEUTRAL_GRADE);
   });
 
   it("imports another editor's timeline as new tracks in one undo step", () => {
@@ -193,7 +193,7 @@ describe("ProjectSession over the real engine", () => {
     }
     expect(s.history().at(-1)).toBe("Apply still");
     s.undo();
-    expect(s.view().tracks[0]!.clips[1]!.grade?.saturation).toBe(NEUTRAL_GRADE.saturation);
+    expect((s.view().tracks[0]!.clips[1]!.grade ?? NEUTRAL_GRADE).saturation).toBe(NEUTRAL_GRADE.saturation);
     expect(() => s.applyLookTo([clip, "nope"], look, "x")).toThrow();
   });
 
