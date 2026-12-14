@@ -8,7 +8,7 @@
 import type { InferenceSession, Tensor } from "onnxruntime-web";
 import { makeCanvas } from "../player/canvas";
 import { fromPaddedPlanar, padUp, toPaddedPlanar } from "./interpolate-frames";
-import { INTERPOLATE_MODEL } from "./models";
+import { detectHardware, INTERPOLATE_MODEL, matteDeviceFor } from "./models";
 import { ortEngineUrls } from "./ort-runtime";
 
 type Ort = typeof import("onnxruntime-web");
@@ -35,10 +35,16 @@ async function load(gpu: boolean): Promise<{ ort: Ort; session: InferenceSession
   return { ort, session };
 }
 
-let onGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+/** Null until the first use decides; false once the graphics card has failed. */
+let onGpu: boolean | null = null;
 
 function interpolator(): Promise<{ ort: Ort; session: InferenceSession }> {
-  loading ??= load(onGpu).catch((e: unknown) => {
+  // Like the mattes: a graphics card of its own runs it; an iGPU or a
+  // software adapter is slower than the processor.
+  loading ??= (async () => {
+    onGpu ??= matteDeviceFor(await detectHardware()) === "webgpu";
+    return load(onGpu);
+  })().catch((e: unknown) => {
     loading = null;
     throw e;
   });
