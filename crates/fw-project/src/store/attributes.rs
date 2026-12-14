@@ -43,7 +43,7 @@ fn plain_fields(a: Attribute) -> Vec<&'static str> {
             v.extend(MASK_FIELDS);
             v
         }
-        Attribute::Audio => vec!["volume", "pan", "sound_fx"],
+        Attribute::Audio => vec!["volume", "pan", "sound_fx", "voice"],
     }
 }
 

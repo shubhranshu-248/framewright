@@ -710,6 +710,12 @@ impl WasmProject {
         self.inner.set_clip_slow_frames(clip, mode).map_err(err)
     }
 
+    /// A voice effect ("" = off; see fw_project VOICES).
+    #[wasm_bindgen(js_name = setClipVoice)]
+    pub fn set_clip_voice(&mut self, clip: &str, voice: &str) -> Result<(), JsError> {
+        self.inner.set_clip_voice(clip, voice).map_err(err)
+    }
+
     /// Motion blur shutter in thousandths of a frame (0 = off).
     #[wasm_bindgen(js_name = setClipMotionBlur)]
     pub fn set_clip_motion_blur(&mut self, clip: &str, shutter: u16) -> Result<(), JsError> {
@@ -1677,6 +1683,8 @@ struct ClipDto<'a> {
     #[serde(skip_serializing_if = "is_zero_u16")]
     motion_blur: u16,
     #[serde(skip_serializing_if = "str::is_empty")]
+    voice: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
     cutout: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     cutout_at: &'a str,
@@ -2302,6 +2310,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 frame_blend: c.frame_blend,
                 upscale: c.upscale,
                 motion_blur: c.motion_blur,
+                voice: c.voice.as_str(),
                 interpolate: c.interpolate,
                 cutout: c.cutout.as_str(),
                 cutout_at: c.cutout_at.as_str(),

@@ -169,6 +169,8 @@ pub struct ClipView {
     /// Motion blur on moving pictures (keyframed or animated), as a shutter
     /// in thousandths of a frame (0 = off, 500 = the film look, 1000 = a full frame).
     pub motion_blur: u16,
+    /// Voice effect on the clip's sound: "" (off) or one of `VOICES`.
+    pub voice: String,
     /// Background removal: "" (off), "people", "subject" or "object" (which model
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.
@@ -1381,4 +1383,16 @@ impl Attribute {
 /// Colour labels a clip can carry, as the app names them.
 pub const CLIP_LABELS: [&str; 8] = [
     "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink",
+];
+
+/// Voice effects a clip's sound can take (pitch shifts and character filters).
+pub const VOICES: [&str; 8] = [
+    "deep",
+    "high",
+    "chipmunk",
+    "robot",
+    "telephone",
+    "radio",
+    "megaphone",
+    "underwater",
 ];

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { VOICES } from "../../player/voice";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type SlowFrames, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
@@ -280,6 +281,19 @@ export function Inspector() {
             <PanSlider value={panKeys.value} label="Clip pan" onCommit={(p) => commitLevel(clip, "pan", panKeys, p, () => session()?.setClipPan(clip.id, p), tryEdit)} />
             <LevelKeyButtons clip={clip} level="pan" state={panKeys} value={panKeys.value} onEdit={tryEdit} />
           </div>
+        ) : null}
+        {hasSound ? (
+          <label className="inspector__row" title="Change how the voice sounds: pitch it up or down, or give it a character">
+            <span>Voice</span>
+            <select aria-label="Voice effect" value={clip.voice ?? ""} onChange={(e) => tryEdit(() => session()?.setClipVoice(clip.id, e.target.value))}>
+              <option value="">Natural</option>
+              {VOICES.map((v) => (
+                <option key={v.id} value={v.id} title={v.hint}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
         ) : null}
         {hasSound ? (
           <div className="inspector__row inspector__row--sound">

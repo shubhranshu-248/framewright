@@ -559,6 +559,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSlowFrames(clip, mode));
   }
 
+  /** A voice effect on a clip's sound ("" = off). */
+  setClipVoice(clip: string, voice: string): void {
+    this.edit(() => this.core.setClipVoice(clip, voice));
+  }
+
   /** Motion blur on a clip's movement: shutter in thousandths of a frame (0 = off). */
   setClipMotionBlur(clip: string, shutter: number): void {
     this.edit(() => this.core.setClipMotionBlur(clip, shutter));
