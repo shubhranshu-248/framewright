@@ -463,7 +463,16 @@ export class Player {
   private async stillFrame(sink: CanvasSink, t: number): Promise<WrappedCanvas | null> {
     const hit = this.stills.get(sink, t);
     if (hit) return hit;
-    const f = await sink.getCanvas(t);
+    let f: WrappedCanvas | null;
+    try {
+      f = await sink.getCanvas(t);
+    } catch (e) {
+      // The file was reopened (its proxy finished, or it was relinked) while
+      // this frame was decoding: draw again from the new source.
+      if (!isDisposed(e)) throw e;
+      this.stillWanted = true;
+      return null;
+    }
     return f ? this.stills.put(sink, f) : null;
   }
 
@@ -619,4 +628,9 @@ export class Player {
       await s.it.return(undefined).catch(() => {});
     }
   }
+}
+
+/** Mediabunny's error for reading a file whose input was closed. */
+function isDisposed(e: unknown): boolean {
+  return e instanceof Error && (e.name === "InputDisposedError" || /has been disposed/i.test(e.message));
 }

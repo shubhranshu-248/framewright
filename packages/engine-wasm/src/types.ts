@@ -656,6 +656,7 @@ export interface ProjectCore {
   speedRamp(clip: string, speeds: Uint32Array): string[];
   splitClipAt(clip: string, times: Float64Array): string[];
   cutRanges(clip: string, ranges: Float64Array): number;
+  remixClip(clip: string, pieces: Float64Array, joinFade: number, endFade: number, label: string): string[];
   importSubtitles(name: string, cuesJson: string, styleJson: string): string;
   importCaptions(name: string, cuesJson: string, styleJson: string): string;
   importTranslation(name: string, cuesJson: string, styleJson: string, source: string): string;

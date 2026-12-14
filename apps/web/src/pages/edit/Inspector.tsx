@@ -7,6 +7,7 @@ import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
+import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { CutoutRow } from "./Cutout";
 import { FaceBlurRow } from "./FaceBlur";
@@ -489,6 +490,7 @@ export function Inspector() {
         {isVideo && !title && !clip.freeze && media && !media.still ? <SceneCutsButton /> : null}
         {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
         {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
+        {!isVideo && media?.hasAudio && !clip.freeze && !clip.reversed && (clip.speed ?? 1000) === 1000 ? <FitMusicButton /> : null}
         {isVideo && !clip.adjustment && !clip.reversed && (view?.beats ?? []).length ? <BeatPulse clip={clip} beats={view!.beats!} fps={view!.fpsNum / view!.fpsDen} onEdit={tryEdit} /> : null}
         {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
           <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
@@ -924,6 +926,24 @@ function PauseButton() {
         onClick={() => void removePausesFromSelected()}
       >
         {busy ? "Listening…" : "Remove pauses"}
+      </button>
+    </div>
+  );
+}
+
+function FitMusicButton() {
+  const { busy } = useMusicFit();
+  return (
+    <div className="inspector__row">
+      <span>Fit music</span>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="Cut or repeat part of the song on the beat so it ends with the picture, keeping its opening and ending (one undo step)"
+        onClick={() => void fitMusicToVideo()}
+      >
+        {busy ? "Listening…" : "End with the video"}
       </button>
     </div>
   );
