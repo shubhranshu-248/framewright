@@ -4354,6 +4354,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             glow: read_amount(c, "fx_glow"),
             grain: read_amount(c, "fx_grain"),
             denoise: read_amount(c, "fx_denoise"),
+            smooth_skin: read_amount(c, "fx_skin"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4566,6 +4567,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_glow", fx.glow),
         ("fx_grain", fx.grain),
         ("fx_denoise", fx.denoise),
+        ("fx_skin", fx.smooth_skin),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;

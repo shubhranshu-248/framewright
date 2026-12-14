@@ -42,3 +42,14 @@ describe("film looks", () => {
     expect(grainUniform({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 }, 1)[2]).toBe(0);
   });
 });
+
+describe("skin smoothing", () => {
+  it("finds skin of every tone and leaves sky, grass, white and pure red alone", async () => {
+    const { skinWeight } = await import("../player/compositor");
+    for (const c of [[0.92, 0.76, 0.65], [0.78, 0.57, 0.44], [0.45, 0.3, 0.22]] as const) expect(skinWeight(c)).toBeGreaterThan(0.9);
+    for (const c of [[0.4, 0.6, 0.9], [0.3, 0.6, 0.2], [0.95, 0.95, 0.95], [0.9, 0.1, 0.1], [0.05, 0.03, 0.02]] as const) expect(skinWeight(c)).toBe(0);
+  });
+  it("passes the amount to the shader in the last grain lane", () => {
+    expect(grainUniform({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0, smoothSkin: 500 }, 1)[3]).toBeCloseTo(0.5);
+  });
+});

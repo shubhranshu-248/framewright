@@ -550,6 +550,8 @@ pub struct ClipEffects {
     pub grain: u16,
     /// Smooths sensor noise while keeping edges (low-light phone footage).
     pub denoise: u16,
+    /// Softens skin (skin-coloured areas only), keeping eyes, hair and edges.
+    pub smooth_skin: u16,
 }
 
 impl ClipEffects {
@@ -561,6 +563,7 @@ impl ClipEffects {
             self.glow,
             self.grain,
             self.denoise,
+            self.smooth_skin,
         ]
         .iter()
         .all(|v| *v <= 1000)
