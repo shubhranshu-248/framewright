@@ -83,6 +83,9 @@ importers:
       mediabunny:
         specifier: ^1.66.6
         version: 1.66.6
+      misaki-js:
+        specifier: 0.2.0
+        version: 0.2.0
       onnxruntime-web:
         specifier: 1.31.0-dev.20260914-8d85527a0
         version: 1.31.0-dev.20260914-8d85527a0
@@ -2027,6 +2030,10 @@ packages:
     peerDependenciesMeta:
       kerberos:
         optional: true
+
+  misaki-js@0.2.0:
+    resolution: {integrity: sha512-87ueVp5Fn3quKG8dPrXWbfP9RI6sh16phJz1UBSS8tcx7JZr6h/EciayxP0MF5J6Pyfx9mCzcp/CIJZ33LQu0w==}
+    engines: {node: '>=18'}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -4309,6 +4316,8 @@ snapshots:
       - '@types/node'
       - bufferutil
       - utf-8-validate
+
+  misaki-js@0.2.0: {}
 
   mri@1.2.0: {}
 

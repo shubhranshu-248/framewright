@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceoverPanel } from "./mix/Voiceover";
+import { TextVoiceoverPanel } from "./mix/TextVoiceover";
 import type { MixBusView, ProjectView, TrackView } from "@framewright/engine-wasm";
 import { BusStrip, TrackRoute, nextBusName } from "./mix/Buses";
 import { Panel } from "./Panel";
@@ -112,6 +113,7 @@ export default function AudioPage() {
         )}
         {view && tracks.length > 1 ? <Ducking view={view} tracks={tracks} /> : null}
         {view ? <VoiceoverPanel /> : null}
+        {view ? <TextVoiceoverPanel /> : null}
         {tracks.length ? (
           <>
             <h3 className="deliver__sub">Loudness</h3>
