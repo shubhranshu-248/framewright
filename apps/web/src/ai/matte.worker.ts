@@ -5,10 +5,11 @@
  * the matte in alpha) into one OPFS pack plus an index. Cancel is
  * terminate(); the pack is only written once every frame is done.
  */
-import { AutoModel, AutoProcessor, RawImage, env, type PreTrainedModel, type Processor, type Tensor } from "@huggingface/transformers";
+import { AutoModel, AutoProcessor, RawImage, SamModel, env, type PreTrainedModel, type Processor, type Tensor } from "@huggingface/transformers";
 import type { MatteIndex, MatteMessage, MatteRequest } from "./matte-protocol";
 import { matteModel, RUNTIME } from "./models";
 import { opfsCache, writeManifest } from "./opfs-cache";
+import { bestMask, insidePoint, mediaPoint, walkOrder } from "./object-track";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -50,7 +51,8 @@ async function load(req: MatteRequest) {
   // ONNX Runtime's WebGPU provider defaults to the NHWC layout, which gives
   // MODNet broken mattes (holes, half a head); NCHW matches the processor.
   const session_options = req.device === "webgpu" ? { executionProviders: [{ name: "webgpu", preferredLayout: "NCHW" }] } : undefined;
-  const model = await AutoModel.from_pretrained(m.repo, { device: req.device, dtype: files.dtype as never, progress_callback, ...(session_options ? { session_options } : {}) } as never);
+  const Model = req.kind === "object" ? SamModel : AutoModel;
+  const model = await Model.from_pretrained(m.repo, { device: req.device, dtype: files.dtype as never, progress_callback, ...(session_options ? { session_options } : {}) } as never);
   const processor = await AutoProcessor.from_pretrained(m.repo, { progress_callback } as never);
   loaded = { key, model, processor };
   await writeManifest(m.dir, `Background removal: ${m.label} (${m.repo.split("/")[1]})`, m.licence).catch(() => 0);
@@ -58,7 +60,92 @@ async function load(req: MatteRequest) {
   return loaded;
 }
 
+/** Write the finished pack and its index, then report it. */
+async function save(req: MatteRequest, parts: Blob[], index: Omit<MatteIndex, "offsets">): Promise<void> {
+  const offsets = [0];
+  for (const p of parts) offsets.push(offsets[offsets.length - 1]! + p.size);
+  const full: MatteIndex = { ...index, offsets };
+  const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("mattes", { create: true });
+  const w = await (await root.getFileHandle(`${req.pack}.bin`, { create: true })).createWritable();
+  await w.write(new Blob(parts));
+  await w.close();
+  const j = await (await root.getFileHandle(`${req.pack}.json`, { create: true })).createWritable();
+  await j.write(JSON.stringify(full));
+  await j.close();
+  post({ type: "done", index: full });
+}
+
+/**
+ * A picked object: Segment Anything, prompted with the click on the frame it
+ * was made on, then on each next frame with a point inside the last mask,
+ * forwards to the end and back to the start.
+ */
+async function runObject(req: MatteRequest): Promise<void> {
+  const point = req.point;
+  if (!point) throw new Error("no object was picked");
+  const { model, processor } = await load(req);
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import("mediabunny");
+  const input = new Input({ source: new BlobSource(req.file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw new Error("the picture cannot be decoded");
+    const stats = await track.computePacketStats(120);
+    const fps = Math.min(30, Math.max(1, Math.round(stats.averagePacketRate || 30)));
+    const aspect = track.displayWidth / Math.max(1, track.displayHeight);
+    const width = aspect >= 1 ? LONG_SIDE : Math.round(LONG_SIDE * aspect);
+    const height = aspect >= 1 ? Math.round(LONG_SIDE / aspect) : LONG_SIDE;
+    const sink = new CanvasSink(track, { width, height, fit: "fill", poolSize: 2 });
+    const start = Math.floor(req.from * fps);
+    const last = Math.ceil(req.to * fps);
+    const count = Math.max(1, last - start + 1);
+    const picked = Math.round(point.at * fps) - start;
+    const order = walkOrder(count, picked);
+    const out = new OffscreenCanvas(width, height);
+    const ctx = out.getContext("2d")!;
+    const image: ImageData = new ImageData(width, height);
+    image.data.fill(255);
+    const parts: Blob[] = new Array(count);
+    let p = mediaPoint(point.x, point.y, point.frameAspect, aspect);
+    const startPoint = p;
+    let done = 0;
+    for (const i of order) {
+      // The backward pass starts again from the click, not from the last frame.
+      if (i === picked - 1) p = startPoint;
+      const frame = await sink.getCanvas((start + i) / fps);
+      ctx.clearRect(0, 0, width, height);
+      if (frame) {
+        const raw = RawImage.fromCanvas(frame.canvas as OffscreenCanvas);
+        const inputs = (await processor(raw, { input_points: [[[p.x * width, p.y * height]]], input_labels: [[[1]]] })) as Record<string, unknown> & {
+          original_sizes: [number, number][];
+          reshaped_input_sizes: [number, number][];
+        };
+        const outputs = (await model(inputs as never)) as { pred_masks: Tensor; iou_scores: Tensor };
+        const masks = (await (processor as unknown as { post_process_masks: (...a: unknown[]) => Promise<Tensor[]> }).post_process_masks(
+          outputs.pred_masks,
+          inputs.original_sizes,
+          inputs.reshaped_input_sizes,
+        ))[0]!;
+        const pick = bestMask(outputs.iou_scores.data as ArrayLike<number>);
+        const [mh, mw] = masks.dims.slice(-2) as [number, number];
+        const all = masks.data as Uint8Array;
+        const mask = all.subarray(pick * mw * mh, (pick + 1) * mw * mh);
+        const px = image.data;
+        for (let k = 0; k < mw * mh && k < width * height; k++) px[k * 4 + 3] = mask[k] ? 255 : 0;
+        ctx.putImageData(image, 0, 0);
+        p = insidePoint(mask, mw, mh) ?? p;
+      }
+      parts[i] = await out.convertToBlob({ type: "image/webp", quality: 0.9 });
+      done++;
+      if (done % 5 === 0 || done === count) post({ type: "progress", done, total: count });
+    }
+    await save(req, parts, { version: 1, kind: req.kind, fps, from: start / fps, count, width, height });
+  } finally {
+    input.dispose();
+  }
+}
+
 async function run(req: MatteRequest): Promise<void> {
+  if (req.kind === "object") return runObject(req);
   const { model, processor } = await load(req);
   const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import("mediabunny");
   const input = new Input({ source: new BlobSource(req.file), formats: ALL_FORMATS });

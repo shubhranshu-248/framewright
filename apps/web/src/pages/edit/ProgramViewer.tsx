@@ -11,6 +11,8 @@ import type { PageId } from "../registry";
 import { currentLoop, toggleViewerFullscreen, useGuides, useLoop } from "../../state/loop";
 import { useGallery } from "../../state/gallery";
 import { WipeOverlay } from "../../color/Gallery";
+import { PickOverlay } from "./PickOverlay";
+import { usePickObject } from "../../state/pick-object";
 import { LiveTimecode } from "../../player/live-time";
 
 /** Longest canvas side for preview; full resolution is for export only. */
@@ -71,6 +73,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
     if (active) playerRef.current?.refresh();
   }, [view, active]);
 
+  const picking = usePickObject((s) => s.clip !== null);
   const loop = useLoop((s) => s.on);
   const guides = useGuides((s) => s.on);
   // The stills gallery's wipe shows only on the Color page.
@@ -103,6 +106,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
         {wiping && box ? <WipeOverlay box={box} /> : null}
+        {picking && page === "edit" ? <PickOverlay canvas={canvas} /> : null}
         {guides && box ? <SafeGuides box={box} /> : null}
         {offline ? <p className="viewer__note">Media offline: import the file again to play this clip.</p> : null}
         <div className="transport">

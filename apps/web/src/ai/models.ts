@@ -165,7 +165,7 @@ export const LANGUAGES: readonly { code: string; name: string }[] = [
 
 /** Background removal models (ADR-012): a matte per frame says what to keep. */
 export interface MatteModel {
-  kind: "people" | "subject";
+  kind: "people" | "subject" | "object";
   label: string;
   hint: string;
   repo: string;
@@ -216,6 +216,16 @@ export const MATTE_MODELS: readonly MatteModel[] = [
     // Laptop bench 13 Dec: WebGPU stops with "Too many storage buffers in
     // shader (17, max 16)" on both GPUs, and the processor runs out of memory.
     paused: "Any subject does not run in browsers yet",
+  },
+  {
+    kind: "object",
+    label: "Picked object",
+    hint: "SlimSAM (Segment Anything): click the thing to keep, it is followed through the clip",
+    repo: "Xenova/slimsam-77-uniform",
+    dir: "slimsam-77-uniform",
+    licence: "Apache-2.0",
+    // Vision encoder + prompt decoder: 23.3 + 16.6 MB in fp32, 8.88 + 4.9 MB quantized.
+    files: { webgpu: { dtype: "fp32", bytes: 39_900_000 }, wasm: { dtype: "q8", bytes: 13_780_000 } },
   },
 ];
 

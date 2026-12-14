@@ -692,6 +692,21 @@ impl WasmProject {
         self.inner.set_clip_cutout(clip, kind).map_err(err)
     }
 
+    /// Keep only the clicked object: x, y in thousandths, at media flicks (f64).
+    #[wasm_bindgen(js_name = setClipCutoutObject)]
+    pub fn set_clip_cutout_object(
+        &mut self,
+        clip: &str,
+        x: u16,
+        y: u16,
+        at: f64,
+    ) -> Result<(), JsError> {
+        let at = flicks(at, "time")?;
+        self.inner
+            .set_clip_cutout_object(clip, x, y, at)
+            .map_err(err)
+    }
+
     /// Blur faces, 1..=100, or 0 to show them.
     #[wasm_bindgen(js_name = setClipFaceBlur)]
     pub fn set_clip_face_blur(&mut self, clip: &str, amount: u16) -> Result<(), JsError> {
@@ -1657,6 +1672,8 @@ struct ClipDto<'a> {
     upscale: bool,
     #[serde(skip_serializing_if = "str::is_empty")]
     cutout: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    cutout_at: &'a str,
     #[serde(skip_serializing_if = "is_zero_u16")]
     face_blur: u16,
     freeze: bool,
@@ -2245,6 +2262,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 frame_blend: c.frame_blend,
                 upscale: c.upscale,
                 cutout: c.cutout.as_str(),
+                cutout_at: c.cutout_at.as_str(),
                 face_blur: c.face_blur,
                 freeze: c.freeze,
                 silent: c.silent,
