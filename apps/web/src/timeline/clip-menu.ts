@@ -2,6 +2,7 @@ import type { ClipView, ProjectView } from "@framewright/engine-wasm";
 import { hasOwnSound } from "../player/sound";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { sequenceOfClip } from "../player/compound";
+import { layoutClips } from "../state/layouts";
 
 /** What the clip right-click menu offers for `clipId` with `selected` picked and the playhead at `t` seconds. */
 export interface ClipMenuState {
@@ -15,6 +16,8 @@ export interface ClipMenuState {
   compound: boolean;
   /** Every one is on a track that can take a compound clip (not inside a locked track). */
   canCompound: boolean;
+  /** 2 to 9 picture clips on unlocked video tracks, which a layout (side by side, grid) can show together. */
+  canArrange: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -34,5 +37,6 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     canDetach: found.some((f) => f.kind === "video" && sound(f.clip)),
     compound: found.length === 1 && !!sequenceOfClip(view, self.clip),
     canCompound: found.every((f) => !f.locked),
+    canArrange: layoutClips(view, [...ids]) !== null,
   };
 }

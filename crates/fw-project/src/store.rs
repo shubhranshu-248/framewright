@@ -15,6 +15,7 @@ use crate::model::{
     Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
+mod arrange;
 mod attributes;
 mod compound;
 mod grades;
@@ -167,6 +168,8 @@ pub enum ProjectError {
     CuesOverlap,
     #[error("the timeline file has no clips this project can use")]
     NothingToImport,
+    #[error("a layout needs 2 to 9 clips with a picture")]
+    LayoutSize,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
