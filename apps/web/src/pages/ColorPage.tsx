@@ -16,6 +16,7 @@ import { QualifierControls } from "../color/QualifierControls";
 import "../styles/qualifier.css";
 import { LutControls } from "../color/LutControls";
 import { ColorWheels } from "../color/ColorWheels";
+import { AutoColour } from "../color/AutoColour";
 import { Gallery } from "../color/Gallery";
 import { useUiTime } from "../player/live-time";
 
@@ -111,6 +112,14 @@ function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<P
   const savedKey = Object.values(saved).join(",");
   useEffect(() => setDraft(clip.grade ?? NEUTRAL_GRADE), [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const view = useProjectView();
+  const others = useMemo(
+    () =>
+      gradableClips(view)
+        .filter((o) => o.clip.id !== clip.id && !o.clip.adjustment)
+        .map((o) => ({ clip: o.clip, label: `${o.track} · ${timecode(flicksToSeconds(o.clip.start), view?.fpsNum ?? 30, view?.fpsDen ?? 1)} · ${nameOf(view, o.clip)}` })),
+    [view, clip.id],
+  );
   const commit = (g: Grade) => {
     player.current?.previewGrade(null, null);
     if (Object.values(g).join(",") === savedKey) return;
@@ -165,6 +174,7 @@ function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<P
         );
       })}
       <div className="grade__actions">
+        <AutoColour clip={clip} base={saved} onGrade={commit} others={others} />
         <button type="button" className="btn" disabled={isNeutral(draft)} onClick={() => commit({ ...NEUTRAL_GRADE })}>
           Reset all
         </button>
