@@ -783,6 +783,31 @@ impl WasmProject {
         Ok(self.inner.cut_ranges(clip, &pairs).map_err(err)?.raw() as f64)
     }
 
+    /// Play timeline ranges of a clip `times` thousandths faster and pull
+    /// later clips left, one undo step named `label`. `ranges` is flat
+    /// [start, end, ...] in timeline flicks; returns the flicks saved.
+    #[wasm_bindgen(js_name = speedUpRanges)]
+    pub fn speed_up_ranges(
+        &mut self,
+        clip: &str,
+        ranges: &[f64],
+        times: u32,
+        label: &str,
+    ) -> Result<f64, JsError> {
+        if ranges.len() % 2 != 0 {
+            return Err(JsError::new("ranges must come in start, end pairs"));
+        }
+        let pairs = ranges
+            .chunks(2)
+            .map(|p| Ok((flicks(p[0], "range start")?, flicks(p[1], "range end")?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        Ok(self
+            .inner
+            .speed_up_ranges(clip, &pairs, times, label)
+            .map_err(err)?
+            .raw() as f64)
+    }
+
     /// Replace a clip by pieces of its media back to back (fit music to a
     /// length). `pieces` is flat [sourceIn, duration, ...] in flicks. One undo
     /// step; returns the pieces' ids in order.

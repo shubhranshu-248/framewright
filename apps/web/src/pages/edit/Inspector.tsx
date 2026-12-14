@@ -5,7 +5,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
-import { removePausesFromSelected, useSilences } from "../../state/silences";
+import { PAUSE_SPEED, removePausesFromSelected, speedUpPausesInSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
 import { slowZoomPhotos } from "../../state/ken-burns";
@@ -923,15 +923,26 @@ function PauseButton() {
   return (
     <div className="inspector__row">
       <span>Pauses</span>
-      <button
-        type="button"
-        className="btn"
-        disabled={busy}
-        title="Find gaps in the speech longer than 0.6 s and cut them out, closing up the clip (one undo step)"
-        onClick={() => void removePausesFromSelected()}
-      >
-        {busy ? "Listening…" : "Remove pauses"}
-      </button>
+      <div className="inspector__buttons">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          title="Find gaps in the speech longer than 0.6 s and cut them out, closing up the clip (one undo step)"
+          onClick={() => void removePausesFromSelected()}
+        >
+          {busy ? "Listening…" : "Remove pauses"}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          title={`Play gaps in the speech longer than 0.6 s ${PAUSE_SPEED / 1000}× faster instead of cutting them: a quicker pace that keeps every moment (one undo step)`}
+          onClick={() => void speedUpPausesInSelected()}
+        >
+          Speed up
+        </button>
+      </div>
     </div>
   );
 }

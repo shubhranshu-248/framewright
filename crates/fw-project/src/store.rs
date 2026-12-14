@@ -24,6 +24,7 @@ mod range_edit;
 mod remix;
 #[cfg(test)]
 mod rollback_tests;
+mod speed_up;
 mod timelines;
 mod transforms;
 pub use magnetic::magnetic_slot;

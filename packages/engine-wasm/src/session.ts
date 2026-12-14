@@ -785,6 +785,11 @@ export class ProjectSession {
     return this.edit(() => this.core.cutRanges(clip, Float64Array.from(ranges.flat())));
   }
 
+  /** Play timeline ranges (flicks) of a clip `times` thousandths faster, closing up after them; one undo step. Returns flicks saved. */
+  speedUpRanges(clip: string, ranges: readonly (readonly [Flicks, Flicks])[], times: number, label: string): Flicks {
+    return this.edit(() => this.core.speedUpRanges(clip, Float64Array.from(ranges.flat()), times, label));
+  }
+
   /** Replace a clip by pieces of its media (in-point, length in flicks) back to back, joined with short fades; one undo step. */
   remixClip(clip: string, pieces: readonly (readonly [Flicks, Flicks])[], joinFade: Flicks, endFade: Flicks, label: string): string[] {
     return this.edit(() => this.core.remixClip(clip, Float64Array.from(pieces.flat()), joinFade, endFade, label));
