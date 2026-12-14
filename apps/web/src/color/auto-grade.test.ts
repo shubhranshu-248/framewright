@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NEUTRAL_GRADE } from "@framewright/engine-wasm";
 import { gradeLinear } from "../player/compositor";
-import { AUTO_KEYS, autoKeys, autoTarget, fitGrade, statsOf, type Rgb } from "./auto-grade";
+import { AUTO_KEYS, AUTO_MID, autoKeys, autoTarget, fitGrade, statsOf, type Rgb } from "./auto-grade";
 
 /** A deterministic "scene": a spread of greys and colours. */
 function scene(): Rgb[] {
@@ -40,6 +40,15 @@ describe("auto colour", () => {
     expect(g.tint).toBe(0);
   });
 
+  it("does not darken a bright scene that is still within reason", () => {
+    const shot = scene().map((c) => gradeLinear(c, { ...NEUTRAL_GRADE, exposure: 700 }));
+    const before = statsOf(shot);
+    expect(before.p50).toBeLessThan(AUTO_MID[1]);
+    expect(before.p50).toBeGreaterThan(AUTO_MID[0]);
+    const g = fitGrade(shot, autoTarget(before), NEUTRAL_GRADE, AUTO_KEYS);
+    expect(Math.abs(g.exposure)).toBeLessThan(150);
+  });
+
   it("leaves a neutral, well-exposed frame nearly alone", () => {
     const shot = scene();
     const g = fitGrade(shot, autoTarget(statsOf(shot)));
@@ -65,5 +74,14 @@ describe("auto colour", () => {
     const g = fitGrade(shot, autoTarget(statsOf(shot)), { ...NEUTRAL_GRADE, lift: 120, gamma: 1100 });
     expect(g.lift).toBe(120);
     expect(g.gamma).toBe(1100);
+  });
+});
+
+describe("frame sample", () => {
+  it("keeps the picture's shape so a vertical clip has no bars to measure", async () => {
+    const { sampleSize } = await import("./frame-sample");
+    expect(sampleSize(1080, 1920)).toEqual([108, 192]);
+    expect(sampleSize(1920, 1080)).toEqual([192, 108]);
+    expect(sampleSize(0, 0)).toEqual([192, 108]);
   });
 });

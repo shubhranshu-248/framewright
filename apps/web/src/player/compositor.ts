@@ -440,14 +440,18 @@ fn skin(c: vec3f) -> f32 {
 fn smooth_skin(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   let k = skin(c.rgb);
   if (k <= 0.0) { return c; }
-  let r = vec2f(0.006, 0.006 * size.x / size.y);
+  // Reach and tolerance grow with the amount, so full strength is clearly
+  // visible (about 1.6% of the width, wider than pores and fine lines).
+  let reach = 0.004 + 0.012 * p.fx2.w;
+  let r = vec2f(reach, reach * size.x / size.y);
+  let tol = 0.05 + 0.08 * p.fx2.w;
   var acc = c.rgb;
   var wsum = 1.0;
-  for (var i = 1; i < 24; i++) {
+  for (var i = 1; i < 32; i++) {
     let fi = f32(i);
     let a = fi * 2.39996;
-    let s = textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 24.0) * r, 0.0).rgb;
-    let d = (luma(s) - luma(c.rgb)) / 0.06;
+    let s = textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 32.0) * r, 0.0).rgb;
+    let d = (luma(s) - luma(c.rgb)) / tol;
     let w = exp(-0.5 * d * d) * skin(s);
     acc += s * w;
     wsum += w;

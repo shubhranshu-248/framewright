@@ -28,7 +28,9 @@ export async function modelBytes(url: string, onProgress?: (loaded: number, tota
   if (hit) return new Uint8Array(await hit.arrayBuffer());
   const r = await fetch(url, { mode: "cors", credentials: "omit" });
   if (!r.ok || !r.body) throw new Error(`Failed to fetch the model: HTTP ${r.status}`);
-  const total = Number(r.headers.get("content-length")) || 0;
+  // A compressed response's length counts compressed bytes, while the
+  // stream hands out the decompressed ones: only trust it when uncompressed.
+  const total = r.headers.get("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
   const reader = r.body.getReader();
   const parts: Uint8Array[] = [];
   let loaded = 0;
@@ -37,7 +39,7 @@ export async function modelBytes(url: string, onProgress?: (loaded: number, tota
     if (done) break;
     parts.push(value);
     loaded += value.byteLength;
-    onProgress?.(loaded, total || loaded);
+    onProgress?.(loaded, Math.max(total, loaded));
   }
   const bytes = new Uint8Array(loaded);
   let o = 0;

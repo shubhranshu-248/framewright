@@ -13,6 +13,13 @@ export function sourceTimeOf(c: ClipView, t: number, mediaSecs: number): number 
   return c.reversed ? Math.max(0, mediaSecs - s) : s;
 }
 
+/** A small sample size with the picture's own aspect: the long side 192 px. */
+export function sampleSize(w: number, h: number): [number, number] {
+  if (!(w > 0 && h > 0)) return [192, 108];
+  const k = 192 / Math.max(w, h);
+  return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+}
+
 /** Linear-light pixels of a clip's ungraded frame at timeline time `t` (decoded small), or null. */
 export async function clipPixels(view: ProjectView, c: ClipView, t: number): Promise<Rgb[] | null> {
   const m = view.media.find((x) => x.id === c.media);
@@ -20,7 +27,7 @@ export async function clipPixels(view: ProjectView, c: ClipView, t: number): Pro
   if (m.still) {
     const bmp = await loadPicture(m.fingerprint);
     if (!bmp) return null;
-    const k = Math.min(1, 192 / bmp.width, 108 / bmp.height);
+    const k = Math.min(1, 192 / Math.max(bmp.width, bmp.height));
     const c2 = makeCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
     const ctx = c2.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(bmp, 0, 0, c2.width, c2.height);
@@ -33,7 +40,9 @@ export async function clipPixels(view: ProjectView, c: ClipView, t: number): Pro
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track || !(await track.canDecode())) return null;
-    const sink = new CanvasSink(track, { width: 192, height: 108, fit: "contain", poolSize: 1 });
+    // Keep the picture's own shape (a vertical clip in a 16:9 box would add black bars that read as shadows).
+    const [w, h] = sampleSize(track.displayWidth, track.displayHeight);
+    const sink = new CanvasSink(track, { width: w, height: h, fit: "fill", poolSize: 1 });
     const f = await sink.getCanvas(sourceTimeOf(c, t, flicksToSeconds(m.duration)));
     if (!f) return null;
     const ctx = (f.canvas as HTMLCanvasElement).getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | null;

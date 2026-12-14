@@ -92,9 +92,14 @@ export function statsOf(px: readonly Rgb[]): LookStats {
  * and a half stops between the 10th and 90th percentiles, no mid-tone cast,
  * and the saturation it has.
  */
+/** The band of middle brightness (log2 linear luma) Auto leaves alone. */
+export const AUTO_MID = [Math.log2(0.1), Math.log2(0.3)] as const;
+
 export function autoTarget(s: LookStats): LookStats {
-  const mid = Math.log2(0.18);
-  const p50 = s.p50 + 0.5 * (mid - s.p50);
+  // Middle brightness only moves when it is outside a comfortable band
+  // (linear 0.10 to 0.30), and then to the band's edge: a snowy or night
+  // scene is meant to look bright or dark, just not badly exposed.
+  const p50 = Math.min(AUTO_MID[1], Math.max(AUTO_MID[0], s.p50));
   const spread = s.p90 - s.p10;
   const want = spread + 0.4 * (4.5 - spread);
   // Only take out a cast when the frame has something close to grey to read it from (a field of
@@ -106,10 +111,14 @@ export function autoTarget(s: LookStats): LookStats {
 /** Above this mean saturation, the least saturated pixels are not grey and say nothing about a cast. */
 export const GREY_SAT = 0.6;
 
-function loss(a: LookStats, t: LookStats): number {
+function toneLoss(a: LookStats, t: LookStats): number {
   const spreadA = a.p90 - a.p10;
   const spreadT = t.p90 - t.p10;
-  return (a.p50 - t.p50) ** 2 + 0.5 * (spreadA - spreadT) ** 2 + 4 * (a.rg - t.rg) ** 2 + 4 * (a.bg - t.bg) ** 2 + 0.5 * (a.sat - t.sat) ** 2;
+  return (a.p50 - t.p50) ** 2 + 0.5 * (spreadA - spreadT) ** 2 + 0.5 * (a.sat - t.sat) ** 2;
+}
+
+function castLoss(a: LookStats, t: LookStats): number {
+  return (a.rg - t.rg) ** 2 + (a.bg - t.bg) ** 2;
 }
 
 /** How far each fitted setting may move from neutral (gentler than the sliders allow). */
@@ -128,29 +137,39 @@ export function autoKeys(s: LookStats): readonly Fitted[] {
 export function fitGrade(px: readonly Rgb[], target: LookStats, base: Grade = NEUTRAL_GRADE, keys: readonly Fitted[] = MATCH_KEYS): Grade {
   const pick = px.length > 1500 ? px.filter((_, i) => i % Math.ceil(px.length / 1500) === 0) : px;
   let g: Grade = { ...base, exposure: 0, contrast: 1000, temperature: 0, tint: 0, saturation: keys.includes("saturation") ? 1000 : base.saturation };
-  const cost = (x: Grade) => loss(statsOf(pick.map((c) => gradeLinear(c, x))), target);
-  let best = cost(g);
-  for (const stepScale of [400, 160, 60, 20, 8]) {
-    for (let round = 0; round < 4; round++) {
-      let moved = false;
-      for (const k of keys) {
-        for (const dir of [1, -1]) {
-          const step = k === "exposure" ? stepScale * 2 : stepScale;
-          const [lo, hi] = LIMITS[k];
-          const range = GRADE_RANGE[k];
-          const v = Math.min(hi, range[1], Math.max(lo, range[0], g[k] + dir * step));
-          if (v === g[k]) continue;
-          const tryG = { ...g, [k]: v };
-          const c = cost(tryG);
-          if (c < best - 1e-9) {
-            best = c;
-            g = tryG;
-            moved = true;
+  const stats = (x: Grade) => statsOf(pick.map((c) => gradeLinear(c, x)));
+  // White balance and tone are fitted in turns, each against its own error,
+  // so a brightness change cannot be "paid for" with a colour shift.
+  const wb = keys.filter((k) => k === "temperature" || k === "tint");
+  const tone = keys.filter((k) => k !== "temperature" && k !== "tint");
+  const descend = (ks: readonly Fitted[], cost: (s: LookStats) => number) => {
+    let best = cost(stats(g));
+    for (const stepScale of [400, 160, 60, 20, 8]) {
+      for (let round = 0; round < 4; round++) {
+        let moved = false;
+        for (const k of ks) {
+          for (const dir of [1, -1]) {
+            const step = k === "exposure" ? stepScale * 2 : stepScale;
+            const [lo, hi] = LIMITS[k];
+            const range = GRADE_RANGE[k];
+            const v = Math.min(hi, range[1], Math.max(lo, range[0], g[k] + dir * step));
+            if (v === g[k]) continue;
+            const tryG = { ...g, [k]: v };
+            const c = cost(stats(tryG));
+            if (c < best - 1e-9) {
+              best = c;
+              g = tryG;
+              moved = true;
+            }
           }
         }
+        if (!moved) break;
       }
-      if (!moved) break;
     }
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    if (wb.length) descend(wb, (s) => castLoss(s, target));
+    if (tone.length) descend(tone, (s) => toneLoss(s, target));
   }
   for (const k of keys) g = { ...g, [k]: Math.round(g[k]) };
   return g;
