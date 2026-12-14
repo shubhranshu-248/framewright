@@ -2287,7 +2287,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 reversed: c.reversed,
                 lut: c.lut.as_str(),
                 lut_mix: c.lut_mix,
-                effects: (c.effects != fw_project::ClipEffects::default()).then(|| EffectsDto {
+                effects: (c.effects != fw_project::ClipEffects::default()).then_some(EffectsDto {
                     blur: c.effects.blur,
                     sharpen: c.effects.sharpen,
                     vignette: c.effects.vignette,
