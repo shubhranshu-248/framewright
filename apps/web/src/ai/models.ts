@@ -271,3 +271,40 @@ export const INTERPOLATE_MODEL = {
   bytes: 10_709_342,
   multiple: 32,
 } as const;
+
+/**
+ * AI voice-over from typed text (ADR-020): Kokoro 82M v1.0 (Apache-2.0),
+ * 8-bit, 24 kHz, with misaki-js (Apache-2.0, no eSpeak) turning English text
+ * into Kokoro's phonemes. Model, voices and pronunciation data download on
+ * first use and can be deleted in Storage.
+ */
+export const TTS_MODEL = {
+  name: "Kokoro 82M",
+  repo: "onnx-community/Kokoro-82M-v1.0-ONNX",
+  dir: "Kokoro-82M-v1.0-ONNX",
+  base: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/",
+  file: "onnx/model_quantized.onnx",
+  licence: "Apache-2.0",
+  bytes: 92_400_000,
+  /** Pronunciation data (gzip over the wire is about 7 MB per accent). */
+  g2p: { name: "misaki-js", base: "https://cdn.jsdelivr.net/npm/misaki-js@0.2.0/data/", licence: "Apache-2.0", bytes: 14_000_000 },
+  rate: 24000,
+  /** Tokens per run, without the two pads. */
+  maxTokens: 510,
+} as const;
+
+/** The voices offered, best first (quality grades from Kokoro's VOICES.md). */
+export const TTS_VOICES = [
+  { id: "af_heart", label: "Heart (US, female)" },
+  { id: "af_bella", label: "Bella (US, female)" },
+  { id: "af_nicole", label: "Nicole (US, female, soft)" },
+  { id: "am_michael", label: "Michael (US, male)" },
+  { id: "am_fenrir", label: "Fenrir (US, male)" },
+  { id: "am_puck", label: "Puck (US, male)" },
+  { id: "bf_emma", label: "Emma (UK, female)" },
+  { id: "bf_isabella", label: "Isabella (UK, female)" },
+  { id: "bm_george", label: "George (UK, male)" },
+  { id: "bm_fable", label: "Fable (UK, male)" },
+] as const;
+
+export type TtsVoice = (typeof TTS_VOICES)[number]["id"];

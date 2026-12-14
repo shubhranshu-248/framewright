@@ -21,8 +21,10 @@ export function cachePath(url: string): { dir: string; parts: string[] } | null 
     const parts = seg.slice(4);
     return parts.every(safe) && safe(seg[1]!) ? { dir: seg[1]!, parts } : null;
   }
-  // The ONNX Runtime engine (.wasm and its .mjs loader).
   const file = seg[seg.length - 1] ?? "";
+  // The pronunciation data for text-to-speech: cdn.jsdelivr.net/npm/misaki-js@<v>/data/<file>.
+  if (u.hostname === "cdn.jsdelivr.net" && seg[0] === "npm" && /^misaki-js@[\w.-]+$/.test(seg[1] ?? "") && seg[2] === "data" && seg.length === 4 && safe(file)) return { dir: "misaki-js", parts: [file] };
+  // The ONNX Runtime engine (.wasm and its .mjs loader).
   if (/^ort-wasm.*\.(wasm|mjs)$/.test(file)) return { dir: "onnx-runtime", parts: [file] };
   return null;
 }

@@ -14,6 +14,11 @@ describe("cachePath", () => {
     expect(cachePath("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0/dist/ort-wasm-simd-threaded.asyncify.wasm")).toEqual({ dir: "onnx-runtime", parts: ["ort-wasm-simd-threaded.asyncify.wasm"] });
   });
 
+  it("keeps the text-to-speech pronunciation data in one folder", () => {
+    expect(cachePath("https://cdn.jsdelivr.net/npm/misaki-js@0.2.0/data/us_gold.json")).toEqual({ dir: "misaki-js", parts: ["us_gold.json"] });
+    expect(cachePath("https://cdn.jsdelivr.net/npm/misaki-js@0.2.0/src/index.js")).toBeNull();
+  });
+
   it("refuses anything else", () => {
     expect(cachePath("/models/onnx-community/whisper-base/config.json")).toBeNull();
     expect(cachePath("https://example.com/x.bin")).toBeNull();
