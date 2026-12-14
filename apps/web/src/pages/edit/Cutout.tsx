@@ -39,7 +39,7 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
   return (
     <div className="cutout">
       <label className="inspector__row">
-        <span>Background</span>
+        <span>Cutout</span>
         <select value={kind ?? ""} disabled={!!job && job.stage !== "error"} onChange={(e) => {
             const next = (e.target.value || null) as Cutout | null;
             onEdit(next);

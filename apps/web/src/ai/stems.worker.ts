@@ -79,6 +79,7 @@ async function run(req: StemsRequest): Promise<void> {
   const weightR = new Float32Array(n);
   let device = req.device;
   let s = await load(device);
+  post({ type: "ready", segments: starts.length });
   for (const [i, start] of starts.entries()) {
     const l = segmentOf(req.left, start, seg);
     const r = segmentOf(req.right, start, seg);
