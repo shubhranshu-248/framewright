@@ -1,10 +1,44 @@
 import { useState } from "react";
-import { NEUTRAL_GRADE, flicksToSeconds, type ClipView, type Grade } from "@framewright/engine-wasm";
+import { NEUTRAL_GRADE, flicksToSeconds, type ClipView, type Grade, type ProjectView } from "@framewright/engine-wasm";
 import { gradeLinear } from "../player/compositor";
 import { useUiTime } from "../player/live-time";
 import { useProject, useProjectView } from "../state/project";
 import { MATCH_KEYS, autoKeys, autoTarget, fitGrade, statsOf } from "./auto-grade";
 import { clipPixels } from "./frame-sample";
+
+/** The middle of a clip on the timeline, seconds. */
+function middleOf(c: ClipView): number {
+  return flicksToSeconds(c.start) + flicksToSeconds(c.duration) / 2;
+}
+
+/** The look a clip's frame at `t` should reach: its own Auto target, or a reference clip's graded frame. */
+async function gradeFor(view: ProjectView, clip: ClipView, t: number, base: Grade, ref: { clip: ClipView; t: number; grade: Grade } | null): Promise<Grade> {
+  const px = await clipPixels(view, clip, t);
+  if (!px?.length) throw new Error("this frame could not be read");
+  const stats = statsOf(px);
+  if (!ref) return fitGrade(px, autoTarget(stats), base, autoKeys(stats));
+  const rp = await clipPixels(view, ref.clip, ref.t);
+  if (!rp?.length) throw new Error("the other clip's frame could not be read");
+  return fitGrade(px, statsOf(rp.map((c) => gradeLinear(c, ref.grade))), base, MATCH_KEYS);
+}
+
+/**
+ * Auto or Match on many clips (each at its middle frame), as one undo step.
+ * Clips whose frame cannot be read are left as they are.
+ */
+async function gradeAll(view: ProjectView, clips: readonly ClipView[], ref: { clip: ClipView; t: number; grade: Grade } | null): Promise<number> {
+  const out: [string, Grade][] = [];
+  for (const [i, c] of clips.entries()) {
+    useProject.setState({ notice: `${ref ? "Matching" : "Balancing"} clip ${i + 1} of ${clips.length}…` });
+    try {
+      out.push([c.id, await gradeFor(view, c, middleOf(c), c.grade ?? NEUTRAL_GRADE, ref)]);
+    } catch {
+      // Unreadable (missing media): leave it alone.
+    }
+  }
+  if (out.length) useProject.getState().session?.setClipGrades(out, ref ? "Match every clip" : "Auto colour every clip");
+  return out.length;
+}
 
 /**
  * One-click Auto (exposure, contrast and white balance from the frame under
@@ -19,18 +53,8 @@ export function AutoColour({ clip, base, onGrade, others }: { clip: ClipView; ba
     if (!view || busy) return;
     setBusy(true);
     try {
-      const px = await clipPixels(view, clip, t);
-      if (!px?.length) throw new Error("this frame could not be read");
-      const stats = statsOf(px);
-      let goal = autoTarget(stats);
-      if (target !== "auto") {
-        const mid = flicksToSeconds(target.start) + flicksToSeconds(target.duration) / 2;
-        const ref = await clipPixels(view, target, mid);
-        if (!ref?.length) throw new Error("the other clip's frame could not be read");
-        const look = target.grade ?? NEUTRAL_GRADE;
-        goal = statsOf(ref.map((c) => gradeLinear(c, look)));
-      }
-      onGrade(fitGrade(px, goal, base, target === "auto" ? autoKeys(stats) : MATCH_KEYS));
+      const ref = target === "auto" ? null : { clip: target, t: middleOf(target), grade: target.grade ?? NEUTRAL_GRADE };
+      onGrade(await gradeFor(view, clip, t, base, ref));
       useProject.setState({ notice: target === "auto" ? "Auto colour applied (Undo to go back)" : "Matched to the other clip (Undo to go back)" });
     } catch (e) {
       useProject.setState({ notice: `Could not set the colour: ${e instanceof Error ? e.message : String(e)}` });
@@ -60,6 +84,29 @@ export function AutoColour({ clip, base, onGrade, others }: { clip: ClipView; ba
               {o.label}
             </option>
           ))}
+        </select>
+      ) : null}
+      {others.length ? (
+        <select
+          aria-label="Colour every clip"
+          value=""
+          disabled={busy}
+          title="Balance or match every clip on the timeline in one step (Undo takes it all back)"
+          onChange={(e) => {
+            const how = e.target.value;
+            if (!view || busy || !how) return;
+            const all = [clip, ...others.map((o) => o.clip)].filter((c) => !c.adjustment);
+            const ref = how === "match" ? { clip, t, grade: base } : null;
+            setBusy(true);
+            void gradeAll(view, how === "match" ? all.filter((c) => c.id !== clip.id) : all, ref)
+              .then((n) => useProject.setState({ notice: n ? `${how === "match" ? "Matched" : "Balanced"} ${n} clip${n === 1 ? "" : "s"} (Undo to go back)` : "No clip could be read" }))
+              .catch((err) => useProject.setState({ notice: `Could not set the colour: ${err instanceof Error ? err.message : String(err)}` }))
+              .finally(() => setBusy(false));
+          }}
+        >
+          <option value="">Every clip…</option>
+          <option value="auto">Auto colour every clip</option>
+          <option value="match">Match every clip to this one</option>
         </select>
       ) : null}
     </>

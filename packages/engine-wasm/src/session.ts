@@ -661,6 +661,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipGrade(clip, JSON.stringify(grade)));
   }
 
+  /** Many clips' grades as one undo step named `label`. */
+  setClipGrades(grades: readonly (readonly [string, Grade])[], label: string): void {
+    this.edit(() => this.core.setClipGrades(JSON.stringify(grades), label));
+  }
+
   /** Cross-dissolve from the clip before; 0 makes it a straight cut again. */
   setClipDissolve(clip: string, length: Flicks): void {
     this.edit(() => this.core.setClipDissolve(clip, length));
