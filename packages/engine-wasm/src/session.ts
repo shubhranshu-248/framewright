@@ -554,6 +554,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipFaceBlur(clip, Math.round(amount)));
   }
 
+  /** How faces are hidden: "blur", "pixelate" or "bar". One undo step. */
+  setClipFaceStyle(clip: string, style: "blur" | "pixelate" | "bar"): void {
+    this.edit(() => this.core.setClipFaceStyle(clip, style));
+  }
+
   /** Smoother slow motion: mix the two nearest frames. */
   setClipFrameBlend(clip: string, on: boolean): void {
     this.edit(() => this.core.setClipFrameBlend(clip, on));

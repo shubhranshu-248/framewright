@@ -182,6 +182,9 @@ pub struct ClipView {
     /// The faces are found on the device and cached; the project only
     /// records the strength.
     pub face_blur: u16,
+    /// How faces are hidden: "" (blurred), "pixelate" (large blocks) or
+    /// "bar" (a solid black box).
+    pub face_style: String,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

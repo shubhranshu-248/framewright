@@ -485,7 +485,7 @@ export class Player {
     if (token !== this.seekToken) return;
     const frames = await Promise.all(hits.map((h, i) => { const sink = srcs[i]?.sink; return sink ? this.stillFrame(sink, frameSecs(h)) : Promise.resolve(null); }));
     if (token !== this.seekToken) return;
-    const cut = await Promise.all(hits.map((h, i) => (frames[i] && (h.cutout || h.faces) ? facesExact(frames[i]!.canvas, h.faces?.name, h.faces?.amount ?? 0, frames[i]!.timestamp, `stillf:${h.clipId}`).then((f) => cutoutExact(f, h.cutout, frames[i]!.timestamp, `still:${h.clipId}`)) : null)));
+    const cut = await Promise.all(hits.map((h, i) => (frames[i] && (h.cutout || h.faces) ? facesExact(frames[i]!.canvas, h.faces, frames[i]!.timestamp, `stillf:${h.clipId}`).then((f) => cutoutExact(f, h.cutout, frames[i]!.timestamp, `still:${h.clipId}`)) : null)));
     if (token !== this.seekToken) return;
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
@@ -553,7 +553,7 @@ export class Player {
         changed = true;
       }
       if (!s.shown && performance.now() - s.openedAt < FIRST_FRAME_WAIT_MS) waiting = true;
-      if (s.shown) layers.push({ image: cutoutNow(facesNow(s.shown.canvas, hit.faces?.name, hit.faces?.amount ?? 0, s.shown.timestamp, `playf:${hit.clipId}`), hit.cutout, s.shown.timestamp, `play:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+      if (s.shown) layers.push({ image: cutoutNow(facesNow(s.shown.canvas, hit.faces, s.shown.timestamp, `playf:${hit.clipId}`), hit.cutout, s.shown.timestamp, `play:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       this.pump(s);
     }
     // Keep the last picture on screen while a layer that just came in

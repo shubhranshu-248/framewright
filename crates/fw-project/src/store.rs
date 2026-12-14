@@ -158,6 +158,8 @@ pub enum ProjectError {
     InvalidCutout,
     #[error("face blur strength is 0 (off) to 100")]
     InvalidFaceBlur,
+    #[error("faces are hidden with \"blur\", \"pixelate\" or \"bar\"")]
+    InvalidFaceStyle,
     #[error("no mix bus with id {0}")]
     UnknownBus(String),
     #[error("a project can have up to 16 mix buses, named in up to 40 characters")]
@@ -1924,6 +1926,10 @@ impl Project {
             m.insert("face_blur", i64::from(c.face_blur))
                 .map_err(corrupt)?;
         }
+        if !c.face_style.is_empty() {
+            m.insert("face_style", c.face_style.as_str())
+                .map_err(corrupt)?;
+        }
         if c.reversed {
             m.insert("reversed", true).map_err(corrupt)?;
         }
@@ -2202,6 +2208,26 @@ impl Project {
         m.insert("cutout_at", format!("{x},{y},{}", at.raw()).as_str())
             .map_err(corrupt)?;
         self.commit("Keep the picked object");
+        Ok(())
+    }
+
+    /// How a clip's faces are hidden: "" or "blur", "pixelate" or "bar". One undo step.
+    pub fn set_clip_face_style(&mut self, clip: &str, style: &str) -> Result<()> {
+        let style = if style == "blur" { "" } else { style };
+        if !FACE_STYLES.contains(&style) {
+            return Err(ProjectError::InvalidFaceStyle);
+        }
+        let m = self.clip_map(clip)?;
+        if style.is_empty() {
+            m.delete("face_style").map_err(corrupt)?;
+        } else {
+            m.insert("face_style", style).map_err(corrupt)?;
+        }
+        self.commit(match style {
+            "pixelate" => "Pixelate faces",
+            "bar" => "Cover faces",
+            _ => "Blur faces",
+        });
         Ok(())
     }
 
@@ -3161,6 +3187,10 @@ impl Project {
         }
         if c.face_blur > 0 {
             m.insert("face_blur", i64::from(c.face_blur))
+                .map_err(corrupt)?;
+        }
+        if !c.face_style.is_empty() {
+            m.insert("face_style", c.face_style.as_str())
                 .map_err(corrupt)?;
         }
         if c.freeze {
@@ -4305,6 +4335,9 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
 }
 
 /// One clip's fields, as the view shows them.
+/// How faces can be hidden; "" is a blur.
+const FACE_STYLES: [&str; 3] = ["", "pixelate", "bar"];
+
 fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
     fit_fades(ClipView {
         id,
@@ -4379,6 +4412,10 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         face_blur: match c.get("face_blur") {
             Some(LoroValue::I64(v)) => (*v).clamp(0, 100) as u16,
             _ => 0,
+        },
+        face_style: match get_str(c, "face_style") {
+            s if FACE_STYLES.contains(&s.as_str()) => s,
+            _ => String::new(),
         },
         key: read_key(c),
         luma_key: read_luma_key(c),

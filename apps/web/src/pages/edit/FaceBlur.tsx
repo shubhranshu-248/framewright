@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import type { ClipView, ProjectView } from "@framewright/engine-wasm";
 import { FACE_MODEL, formatBytes } from "../../ai/models";
 import { cancelFaces, clipFaces, findFaces, mostFaces, useFaces } from "../../state/faces";
+import { useProject } from "../../state/project";
+
+const LOOKS: { value: "blur" | "pixelate" | "bar"; label: string; verb: string }[] = [
+  { value: "blur", label: "Blur", verb: "blurred" },
+  { value: "pixelate", label: "Pixelate", verb: "pixelated" },
+  { value: "bar", label: "Black box", verb: "covered" },
+];
 
 /**
  * Face blur for a video clip (8.6): faces are found once on this device
- * (a 233 kB model), then blurred in the viewer and the export at the
- * chosen strength. 0 shows them again.
+ * (a 233 kB model), then blurred, pixelated or covered with a black box in
+ * the viewer and the export. 0 shows them again.
  */
 export function FaceBlurRow({ view, clip, onEdit }: { view: ProjectView; clip: ClipView; onEdit: (amount: number) => void }) {
   const job = useFaces((s) => s.jobs[clip.id]);
@@ -24,6 +31,14 @@ export function FaceBlurRow({ view, clip, onEdit }: { view: ProjectView; clip: C
   }, [view, clip, ready, job?.stage]);
 
   const on = (clip.faceBlur ?? 0) > 0;
+  const look = LOOKS.find((l) => l.value === (clip.faceStyle ?? "blur")) ?? LOOKS[0]!;
+  const setLook = (style: "blur" | "pixelate" | "bar") => {
+    try {
+      useProject.getState().session?.setClipFaceStyle(clip.id, style);
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  };
   return (
     <div className="cutout">
       <div className="inspector__row">
@@ -38,15 +53,27 @@ export function FaceBlurRow({ view, clip, onEdit }: { view: ProjectView; clip: C
               if (next) setTimeout(() => void findFaces(clip.id), 0);
             }}
           />
-          Blur faces
+          Hide faces
         </label>
       </div>
       {on && (
         <>
           <label className="inspector__row">
-            <span>Strength</span>
-            <input type="range" min={1} max={100} value={amount} aria-label="Face blur strength" onChange={(e) => setAmount(Number(e.target.value))} onPointerUp={() => amount !== clip.faceBlur && onEdit(amount)} onKeyUp={() => amount !== clip.faceBlur && onEdit(amount)} />
+            <span>Look</span>
+            <select value={look.value} aria-label="How faces are hidden" onChange={(e) => setLook(e.target.value as "blur" | "pixelate" | "bar")}>
+              {LOOKS.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
           </label>
+          {look.value !== "bar" ? (
+            <label className="inspector__row">
+              <span>Strength</span>
+              <input type="range" min={1} max={100} value={amount} aria-label="Face blur strength" onChange={(e) => setAmount(Number(e.target.value))} onPointerUp={() => amount !== clip.faceBlur && onEdit(amount)} onKeyUp={() => amount !== clip.faceBlur && onEdit(amount)} />
+            </label>
+          ) : null}
           <div className="cutout__status">
             {job?.stage === "loading" ? (
               <>
@@ -77,7 +104,7 @@ export function FaceBlurRow({ view, clip, onEdit }: { view: ProjectView; clip: C
                 Find faces
               </button>
             ) : found !== null ? (
-              <span className="cutout__ok">{found ? `Up to ${found} face${found === 1 ? "" : "s"} at once, blurred in the viewer and the export.` : "No faces found in this clip."}</span>
+              <span className="cutout__ok">{found ? `Up to ${found} face${found === 1 ? "" : "s"} at once, ${look.verb} in the viewer and the export.` : "No faces found in this clip."}</span>
             ) : null}
           </div>
         </>
