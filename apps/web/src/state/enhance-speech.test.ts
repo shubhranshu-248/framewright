@@ -18,3 +18,16 @@ describe("enhance speech", () => {
     expect(bestLag(dry, wet, 1000)).toBe(640);
   });
 });
+
+describe("chunksOf", () => {
+  it("covers the file once, each piece with a lead-in", async () => {
+    const { chunksOf } = await import("./enhance-speech");
+    expect(chunksOf(150, 60, 1)).toEqual([
+      { from: 0, keep: 0, to: 60 },
+      { from: 59, keep: 60, to: 120 },
+      { from: 119, keep: 120, to: 150 },
+    ]);
+    expect(chunksOf(30, 60, 1)).toEqual([{ from: 0, keep: 0, to: 30 }]);
+    expect(chunksOf(0)).toEqual([]);
+  });
+});

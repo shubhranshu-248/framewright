@@ -61,8 +61,49 @@ export function bestLag(dry: Float32Array, wet: Float32Array, max = 2048): numbe
   return best;
 }
 
-/** The whole sound of a media file, mixed to mono, at its own rate. */
-async function decodeMono(fingerprint: string): Promise<{ mono: Float32Array; rate: number }> {
+/** Seconds of sound cleaned at a time, so memory stays small on long files. */
+export const CHUNK_SECS = 60;
+/**
+ * Seconds run through the model before each chunk and thrown away, so it has
+ * settled. A whole number of the model's 768-sample frames (256, about 4 s), and chunks
+ * start on whole minutes (3,750 frames), so every chunk sees the sound cut
+ * into frames exactly as one long run would.
+ */
+export const LEAD_SECS = (256 * 768) / RATE;
+
+/** The pieces to clean: run the model over [from, to), keep [keep, to). */
+export function chunksOf(end: number, size = CHUNK_SECS, lead = LEAD_SECS): { from: number; keep: number; to: number }[] {
+  const out: { from: number; keep: number; to: number }[] = [];
+  for (let keep = 0; keep < end; keep += size) out.push({ from: Math.max(0, keep - lead), keep, to: Math.min(end, keep + size) });
+  return out;
+}
+
+type Sink = { buffers(from: number, to: number): AsyncIterable<{ timestamp: number; buffer: AudioBuffer }> };
+
+/** Part of a file's sound, mixed to mono, at its own rate. */
+async function decodeMono(sink: Sink, rate: number, from: number, to: number): Promise<Float32Array> {
+  const mono = new Float32Array(Math.max(1, Math.ceil((to - from) * rate)));
+  for await (const b of sink.buffers(from, to)) {
+    const at = Math.round((b.timestamp - from) * rate);
+    const chans = b.buffer.numberOfChannels;
+    for (let ch = 0; ch < chans; ch++) {
+      const d = b.buffer.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) {
+        const k = at + i;
+        if (k >= 0 && k < mono.length) mono[k] = mono[k]! + d[i]! / chans;
+      }
+    }
+  }
+  return mono;
+}
+
+/**
+ * The whole sound of a media file cleaned and blended at `strength`, at
+ * 48 kHz, `length` samples long. Worked a minute at a time (each with a
+ * second of lead-in), so a two-hour file needs the result and one minute in
+ * memory rather than several copies of the whole file.
+ */
+async function cleanFile(fingerprint: string, strength: number, length: number, onProgress: (f: number) => void): Promise<Float32Array> {
   const src = await exportSource(fingerprint);
   if (!src || src.proxy) throw new Error("the original file is offline; relink it first");
   const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await import("mediabunny");
@@ -72,23 +113,25 @@ async function decodeMono(fingerprint: string): Promise<{ mono: Float32Array; ra
     if (!track || !(await track.canDecode())) throw new Error("the sound cannot be decoded");
     const rate = track.sampleRate;
     const end = await track.computeDuration();
-    const mono = new Float32Array(Math.ceil(end * rate));
-    for await (const b of new AudioBufferSink(track).buffers(0, end)) {
-      const at = Math.round(b.timestamp * rate);
-      const chans = b.buffer.numberOfChannels;
-      for (let ch = 0; ch < chans; ch++) {
-        const d = b.buffer.getChannelData(ch);
-        for (let i = 0; i < d.length; i++) {
-          const k = at + i;
-          if (k >= 0 && k < mono.length) mono[k] = mono[k]! + d[i]! / chans;
-        }
-      }
+    const sink = new AudioBufferSink(track);
+    const voice = new Float32Array(Math.max(length, Math.ceil(end * RATE)));
+    const parts = chunksOf(end);
+    for (const [i, c] of parts.entries()) {
+      const mono = await decodeMono(sink, rate, c.from, c.to);
+      const { dry, wet } = await runGtcrn(mono, rate, (f) => onProgress((i + f) / parts.length));
+      const piece = blend(dry, wet, LATENCY, strength, Math.round((c.to - c.from) * RATE));
+      const skip = Math.round((c.keep - c.from) * RATE);
+      const at = Math.round(c.keep * RATE);
+      voice.set(piece.subarray(skip, skip + Math.max(0, voice.length - at)), at);
     }
-    return { mono, rate };
+    return voice;
   } finally {
     input.dispose();
   }
 }
+
+/** The model's engine, fetched once per session. */
+let gtcrnWasm: Promise<ArrayBuffer> | null = null;
 
 /**
  * Run GTCRN over mono sound offline. Returns the dry input and the model's
@@ -104,7 +147,8 @@ export async function runGtcrn(mono: Float32Array, rate: number, onProgress: (f:
   const seconds = mono.length / rate;
   const total = Math.ceil((PAD + seconds) * RATE) + LATENCY + 768;
   const ctx = new OfflineAudioContext(2, total, RATE);
-  const wasmBinary = await loadGtcrn({ url: wasmUrl });
+  gtcrnWasm ??= loadGtcrn({ url: wasmUrl });
+  const wasmBinary = await gtcrnWasm;
   await ctx.audioWorklet.addModule(workletUrl);
   const buf = ctx.createBuffer(1, mono.length, rate);
   buf.copyToChannel(mono as Float32Array<ArrayBuffer>, 0);
@@ -148,12 +192,9 @@ export async function enhanceSpeech(clipId: string, strength: number): Promise<b
   const set = (stage: EnhanceStage) => useEnhance.setState({ stage });
   set({ kind: "working", clip: clipId, progress: 0 });
   try {
-    const { mono, rate } = await decodeMono(media.fingerprint);
-    set({ kind: "working", clip: clipId, progress: 0.05 });
-    const { dry, wet } = await runGtcrn(mono, rate, (f) => set({ kind: "working", clip: clipId, progress: 0.05 + f * 0.85 }));
     // As long as the media, so every clip range that fits the original fits this too.
-    const length = Math.max(Math.ceil(flicksToSeconds(media.duration) * RATE), Math.ceil((mono.length / rate) * RATE));
-    const voice = blend(dry, wet, LATENCY, strength, length);
+    const length = Math.ceil(flicksToSeconds(media.duration) * RATE);
+    const voice = await cleanFile(media.fingerprint, strength, length, (f) => set({ kind: "working", clip: clipId, progress: 0.02 + f * 0.88 }));
     const { encodeFlac } = await import("../export/flac");
     const base = media.name.replace(/\.[^.]+$/, "");
     // Kept in the browser's storage like a recording, so the clip still
