@@ -41,6 +41,7 @@ import { WebpAnimWriter, webpPlan } from "./webp";
 import { encodeFlac } from "./flac";
 import { makeCanvas } from "../player/canvas";
 import { ZipWriter, frameName } from "./zip";
+import { yieldToPage } from "./yield";
 
 /**
  * Export (P4-01): every frame of the timeline is decoded from the original
@@ -467,7 +468,7 @@ async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, s
       }
       if (i % 3 === 0) opts.onProgress?.(i / count, `Frame ${i + 1} of ${count}`);
       // Let the page breathe: quantising is done on the main thread.
-      if (i % 10 === 9) await new Promise((r) => setTimeout(r, 0));
+      if (i % 10 === 9) await yieldToPage();
     }
     opts.onProgress?.(1, "Finishing the file");
     const blob = zip ? zip.finish() : gif ? gif.finish() : webp!.finish();
