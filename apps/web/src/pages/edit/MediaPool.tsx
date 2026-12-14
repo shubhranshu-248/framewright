@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { ScreenRecord } from "./ScreenRecord";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
@@ -136,6 +137,7 @@ export function MediaPool() {
         <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
           Sounds &amp; stickers
         </button>
+        <ScreenRecord disabled={!view || busy} />
         {waiting.length > 0 ? (
           <button type="button" className="btn btn-accent" onClick={() => void reconnectFiles()}>
             Reconnect {waiting.length} file{waiting.length === 1 ? "" : "s"}
