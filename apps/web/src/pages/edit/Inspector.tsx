@@ -8,6 +8,8 @@ import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { removePausesFromSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
+import { addLogo, useLogo, type LogoCorner } from "../../state/logo";
+import "../../styles/logo.css";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { CutoutRow } from "./Cutout";
 import { FaceBlurRow } from "./FaceBlur";
@@ -88,6 +90,7 @@ export function Inspector() {
       <>
         <p className="pool__empty">Select a clip to see its settings.</p>
         <MarkerList />
+        <LogoRow />
       </>
     );
   const session = () => useProject.getState().session;
@@ -926,6 +929,29 @@ function PauseButton() {
         onClick={() => void removePausesFromSelected()}
       >
         {busy ? "Listening…" : "Remove pauses"}
+      </button>
+    </div>
+  );
+}
+
+function LogoRow() {
+  const { corner, busy } = useLogo();
+  const view = useProjectView();
+  const hasClips = !!view?.tracks.some((t) => t.clips.length);
+  return (
+    <div className="logo-row">
+      <strong>Logo</strong>
+      <div className="inspector__row">
+        <span>Corner</span>
+        <select aria-label="Logo corner" value={corner} onChange={(e) => useLogo.setState({ corner: e.target.value as LogoCorner })}>
+          <option value="top-right">Top right</option>
+          <option value="top-left">Top left</option>
+          <option value="bottom-right">Bottom right</option>
+          <option value="bottom-left">Bottom left</option>
+        </select>
+      </div>
+      <button type="button" className="btn" disabled={busy || !hasClips} title="Put an image (PNG, WebP, SVG or JPEG) over the whole video, small in a corner, on its own top track" onClick={() => void addLogo()}>
+        {busy ? "Adding…" : "Add a logo…"}
       </button>
     </div>
   );
