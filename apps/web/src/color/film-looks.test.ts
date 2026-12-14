@@ -36,4 +36,9 @@ describe("film looks", () => {
     expect(grainUniform(fx, 1)[1]).not.toBe(grainUniform(fx, 1 + 1 / 30)[1]);
     expect(grainUniform({ ...fx, grain: 0 }, 1)[1]).toBe(0);
   });
+
+  it("passes denoise to the shader beside the grain", () => {
+    expect(grainUniform({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0, denoise: 600 }, 1)[2]).toBeCloseTo(0.6);
+    expect(grainUniform({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 }, 1)[2]).toBe(0);
+  });
 });

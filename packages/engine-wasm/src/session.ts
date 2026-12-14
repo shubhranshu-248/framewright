@@ -450,16 +450,16 @@ export class ProjectSession {
   }
 
   /** Keep the pitch (time-stretch) or let it follow the speed like tape. */
-  /** Set a clip's blur, sharpen, vignette, glow and grain. */
+  /** Set a clip's blur, sharpen, vignette, glow, grain and denoise. */
   setClipEffects(clip: string, fx: ClipEffects): void {
-    this.edit(() => this.core.setClipEffects(clip, fx.blur, fx.sharpen, fx.vignette, fx.glow ?? 0, fx.grain ?? 0));
+    this.edit(() => this.core.setClipEffects(clip, effectAmounts(fx)));
   }
 
   /** A ready-made look: grade, curves and effects together, as one undo step named `label`. */
   applyLook(clip: string, look: { grade: Grade; curves: ClipCurves; effects: ClipEffects }, label: string): void {
     const fx = look.effects;
     this.edit(() =>
-      this.core.applyLook(clip, JSON.stringify(look.grade), JSON.stringify(look.curves), Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow, fx.grain]), label),
+      this.core.applyLook(clip, JSON.stringify(look.grade), JSON.stringify(look.curves), effectAmounts(fx), label),
     );
   }
 
@@ -851,4 +851,9 @@ export class ProjectSession {
 
 export function endOf(clips: readonly ClipView[]): Flicks {
   return clips.reduce((e, c) => Math.max(e, c.start + c.duration), 0);
+}
+
+/** Effects in the order the engine takes them. */
+function effectAmounts(fx: ClipEffects): Uint16Array {
+  return Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow ?? 0, fx.grain ?? 0, fx.denoise ?? 0]);
 }

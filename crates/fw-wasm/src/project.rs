@@ -602,34 +602,18 @@ impl WasmProject {
         self.inner.set_clip_mask(clip, mask).map_err(err)
     }
 
-    /// Blur, sharpen and vignette for a clip, each in thousandths (0 = off).
+    /// A clip's effects as `[blur, sharpen, vignette, glow, grain, denoise]`,
+    /// each in thousandths (0 = off).
     #[wasm_bindgen(js_name = setClipEffects)]
-    pub fn set_clip_effects(
-        &mut self,
-        clip: &str,
-        blur: u16,
-        sharpen: u16,
-        vignette: u16,
-        glow: u16,
-        grain: u16,
-    ) -> Result<(), JsError> {
+    pub fn set_clip_effects(&mut self, clip: &str, fx: &[u16]) -> Result<(), JsError> {
         self.inner
-            .set_clip_effects(
-                clip,
-                ClipEffects {
-                    blur,
-                    sharpen,
-                    vignette,
-                    glow,
-                    grain,
-                },
-            )
+            .set_clip_effects(clip, effects_of(fx)?)
             .map_err(err)
     }
 
     /// A ready-made look in one undo step: grade and curves as JSON (as for
     /// setClipGrade and setClipCurves), effects as `[blur, sharpen,
-    /// vignette, glow, grain]`.
+    /// vignette, glow, grain, denoise]`.
     #[wasm_bindgen(js_name = applyLook)]
     pub fn apply_look(
         &mut self,
@@ -643,17 +627,8 @@ impl WasmProject {
             .map_err(|e| JsError::new(&format!("bad colour values: {e}")))?;
         let dto: CurvesDto =
             serde_json::from_str(curves).map_err(|e| JsError::new(&format!("curves: {e}")))?;
-        let [blur, sharpen, vignette, glow, grain] = fx else {
-            return Err(JsError::new("effects need five amounts"));
-        };
         let curves = ClipCurves::from(dto);
-        let fx = ClipEffects {
-            blur: *blur,
-            sharpen: *sharpen,
-            vignette: *vignette,
-            glow: *glow,
-            grain: *grain,
-        };
+        let fx = effects_of(fx)?;
         self.inner
             .apply_look(clip, &g.into(), &curves, fx, label)
             .map_err(err)
@@ -676,6 +651,7 @@ impl WasmProject {
                 vignette: d.effects.vignette,
                 glow: d.effects.glow,
                 grain: d.effects.grain,
+                denoise: d.effects.denoise,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -1790,6 +1766,23 @@ struct EffectsDto {
     vignette: u16,
     glow: u16,
     grain: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    denoise: u16,
+}
+
+/// `[blur, sharpen, vignette, glow, grain, denoise]` (denoise may be left off).
+fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
+    if !(5..=6).contains(&fx.len()) {
+        return Err(JsError::new("effects need five or six amounts"));
+    }
+    Ok(ClipEffects {
+        blur: fx[0],
+        sharpen: fx[1],
+        vignette: fx[2],
+        glow: fx[3],
+        grain: fx[4],
+        denoise: fx.get(5).copied().unwrap_or(0),
+    })
 }
 
 #[derive(Serialize, serde::Deserialize, Default)]
@@ -2301,6 +2294,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     vignette: c.effects.vignette,
                     glow: c.effects.glow,
                     grain: c.effects.grain,
+                    denoise: c.effects.denoise,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,

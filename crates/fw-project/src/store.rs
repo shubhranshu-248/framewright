@@ -583,7 +583,7 @@ impl Project {
         Ok(())
     }
 
-    /// Set a clip's blur, sharpen, vignette, glow and grain.
+    /// Set a clip's blur, sharpen, vignette, glow, grain and denoise.
     pub fn set_clip_effects(&mut self, clip: &str, fx: ClipEffects) -> Result<()> {
         if !fx.is_valid() {
             return Err(ProjectError::InvalidEffect);
@@ -4325,6 +4325,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             vignette: read_amount(c, "fx_vig"),
             glow: read_amount(c, "fx_glow"),
             grain: read_amount(c, "fx_grain"),
+            denoise: read_amount(c, "fx_denoise"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4536,6 +4537,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_vig", fx.vignette),
         ("fx_glow", fx.glow),
         ("fx_grain", fx.grain),
+        ("fx_denoise", fx.denoise),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;
