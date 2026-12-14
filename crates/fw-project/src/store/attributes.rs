@@ -23,7 +23,11 @@ const EFFECT_FIELDS: [&str; 6] = [
 /// their times move with the clip they land on).
 fn plain_fields(a: Attribute) -> Vec<&'static str> {
     match a {
-        Attribute::Motion => Transform::FIELDS.iter().map(|f| f.0).collect(),
+        Attribute::Motion => {
+            let mut v: Vec<&str> = Transform::FIELDS.iter().map(|f| f.0).collect();
+            v.push("mblur");
+            v
+        }
         Attribute::Opacity => vec!["opacity", "blend"],
         Attribute::Color => {
             let mut v: Vec<&str> = Grade::FIELDS.iter().map(|f| f.0).collect();

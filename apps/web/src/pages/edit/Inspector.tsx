@@ -43,6 +43,14 @@ function formatDb(db: number): string {
 }
 
 /** Settings of the selected clip. Sliders preview locally and commit once on release, so one drag is one undo step. */
+/** Motion blur shutter choices (thousandths of a frame). */
+const MOTION_BLUR: readonly (readonly [number, string])[] = [
+  [0, "Off"],
+  [250, "Light (90° shutter)"],
+  [500, "Film (180° shutter)"],
+  [1000, "Strong (360° shutter)"],
+];
+
 export function Inspector() {
   const view = useProjectView();
   const selected = useSelection((s) => s.clip);
@@ -195,6 +203,23 @@ export function Inspector() {
               </select>
             </label>
             {clip.adjustment ? null : <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />}
+            {clip.adjustment ? null : (
+              <label className="inspector__row" title="Smears the picture along its path while it moves (keyframes or a title animation), like a real camera shutter">
+                <span>Motion blur</span>
+                <select
+                  aria-label="Motion blur"
+                  value={String(clip.motionBlur ?? 0)}
+                  onChange={(e) => tryEdit(() => session()?.setClipMotionBlur(clip.id, Number(e.target.value)))}
+                >
+                  {MOTION_BLUR.some(([v]) => v === (clip.motionBlur ?? 0)) ? null : <option value={String(clip.motionBlur)}>Custom</option>}
+                  {MOTION_BLUR.map(([v, label]) => (
+                    <option key={v} value={String(v)}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </>
         ) : null}
         {isVideo && !title && !clip.adjustment && !clip.freeze ? (

@@ -559,6 +559,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipSlowFrames(clip, mode));
   }
 
+  /** Motion blur on a clip's movement: shutter in thousandths of a frame (0 = off). */
+  setClipMotionBlur(clip: string, shutter: number): void {
+    this.edit(() => this.core.setClipMotionBlur(clip, shutter));
+  }
+
   /** On export, sharpen a clip smaller than the frame with the AI upscaler. */
   setClipUpscale(clip: string, on: boolean): void {
     this.edit(() => this.core.setClipUpscale(clip, on));

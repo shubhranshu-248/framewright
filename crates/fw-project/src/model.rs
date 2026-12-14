@@ -166,6 +166,9 @@ pub struct ClipView {
     /// Slow motion makes the in-between frames with an AI frame
     /// interpolator on export (falls back to frame blending).
     pub interpolate: bool,
+    /// Motion blur on moving pictures (keyframed or animated), as a shutter
+    /// in thousandths of a frame (0 = off, 500 = the film look, 1000 = a full frame).
+    pub motion_blur: u16,
     /// Background removal: "" (off), "people", "subject" or "object" (which model
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.

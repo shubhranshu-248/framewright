@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectsUniform, gradeUniform, grainUniform, keyUniform, layerUniform, lumaKeyUniform, maskUniform, transformUniform, wheelUniform } from "./compositor";
+import { effectsUniform, gradeUniform, grainUniform, keyUniform, LAYER_BYTES, layerUniform, lumaKeyUniform, motionUniform, maskUniform, transformUniform, wheelUniform } from "./compositor";
 
 describe("layerUniform", () => {
   it("lays every part out where the old separate writes put it", () => {
@@ -14,7 +14,8 @@ describe("layerUniform", () => {
       time: 1.5,
     };
     const buf = layerUniform(layer, 0.75, 33);
-    expect(buf.byteLength).toBe(272);
+    expect(buf.byteLength).toBe(LAYER_BYTES);
+    expect(new Uint32Array(buf)[3]).toBe(0);
     const f = new Float32Array(buf);
     const u = new Uint32Array(buf);
     expect(f[0]).toBe(0.5);
@@ -30,6 +31,17 @@ describe("layerUniform", () => {
     at(176, lumaKeyUniform(undefined));
     at(192, grainUniform(layer.effects, 1.5));
     at(208, wheelUniform(layer.grade));
+  });
+
+  it("turns on motion blur with the change in placement around the frame", () => {
+    const t = (x: number, scale: number, rotation: number) => ({ x, y: 0, scale, rotation, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 });
+    const motion = { from: t(-50, 1000, 0), now: t(0, 1000, 0), to: t(50, 2000, 900) };
+    const buf = layerUniform({ opacity: 1, blend: "normal", transform: motion.now, motion }, 0, 2);
+    expect(new Uint32Array(buf)[3]).toBe(1);
+    const m = Array.from(new Float32Array(buf).slice(272 / 4, 304 / 4));
+    expect(m.slice(0, 4).map((v) => +v.toFixed(4))).toEqual([-0.05, 0, 1, 0]);
+    expect(m.slice(4, 8).map((v) => +v.toFixed(4))).toEqual([0.05, 0, 2, +(Math.PI / 2).toFixed(4)]);
+    expect(motionUniform(undefined)).toBeUndefined();
   });
 
   it("drops the transform for adjustment layers", () => {

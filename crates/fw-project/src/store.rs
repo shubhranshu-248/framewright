@@ -1896,6 +1896,10 @@ impl Project {
         if c.interpolate {
             m.insert("interpolate", true).map_err(corrupt)?;
         }
+        if c.motion_blur > 0 {
+            m.insert("mblur", i64::from(c.motion_blur))
+                .map_err(corrupt)?;
+        }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
@@ -2226,6 +2230,25 @@ impl Project {
         m.insert("frame_blend", mode == "blend").map_err(corrupt)?;
         m.insert("interpolate", mode == "ai").map_err(corrupt)?;
         self.commit(label);
+        Ok(())
+    }
+
+    /// Motion blur for a clip's movement: shutter in thousandths of a frame (0 = off).
+    pub fn set_clip_motion_blur(&mut self, clip: &str, shutter: u16) -> Result<()> {
+        if shutter > 1000 {
+            return Err(ProjectError::InvalidEffect);
+        }
+        let m = self.clip_map(clip)?;
+        if shutter > 0 {
+            m.insert("mblur", i64::from(shutter)).map_err(corrupt)?;
+        } else if m.get("mblur").is_some() {
+            m.delete("mblur").map_err(corrupt)?;
+        }
+        self.commit(if shutter > 0 {
+            "Motion blur"
+        } else {
+            "No motion blur"
+        });
         Ok(())
     }
 
@@ -3087,6 +3110,10 @@ impl Project {
         }
         if c.interpolate {
             m.insert("interpolate", true).map_err(corrupt)?;
+        }
+        if c.motion_blur > 0 {
+            m.insert("mblur", i64::from(c.motion_blur))
+                .map_err(corrupt)?;
         }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
@@ -4299,6 +4326,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
         upscale: matches!(c.get("upscale"), Some(LoroValue::Bool(true))),
         interpolate: matches!(c.get("interpolate"), Some(LoroValue::Bool(true))),
+        motion_blur: read_amount(c, "mblur"),
         cutout: match get_str(c, "cutout") {
             k if CUTOUT_KINDS.contains(&k.as_str()) => k,
             _ => String::new(),
