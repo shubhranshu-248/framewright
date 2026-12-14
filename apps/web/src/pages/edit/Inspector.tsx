@@ -28,6 +28,7 @@ import { ClipLabelRow } from "./ClipLabel";
 import { TITLE_TOKENS } from "../../player/title-tokens";
 import { cutsFor } from "../../timeline/cuts";
 import { EnhanceSpeechRow } from "./EnhanceSpeech";
+import { SeparateSoundRow } from "./SeparateSound";
 import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 import { sequenceOfClip } from "../../player/compound";
@@ -247,6 +248,7 @@ export function Inspector() {
         ) : null}
         {hasSound ? <NormaliseRow /> : null}
         {hasSound && !clip.freeze && !clip.title ? <EnhanceSpeechRow clip={clip} /> : null}
+        {hasSound && !clip.freeze && !clip.title ? <SeparateSoundRow clip={clip} /> : null}
         {hasSound ? (
           <div className="inspector__row">
             <span>Pan</span>
