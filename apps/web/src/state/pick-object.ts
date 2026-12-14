@@ -3,7 +3,7 @@ import { secondsToFlicks, type ProjectView } from "@framewright/engine-wasm";
 import { frameSecs, videoLayersAt } from "../player/resolve";
 import { sourceUv } from "../player/compositor";
 import { useProject } from "./project";
-import { usePlayback } from "../player/playback-store";
+import { player, usePlayback } from "../player/playback-store";
 
 /**
  * Click-to-select cutout: while a clip waits for its object to be picked,
@@ -19,6 +19,10 @@ export function startPicking(clip: string): void {
 export function stopPicking(): void {
   usePickObject.setState({ clip: null });
 }
+
+// While picking, show the clip's whole picture: with its old cutout the
+// viewer may show nothing at all to click on.
+usePickObject.subscribe((s) => player()?.showUncut(s.clip));
 
 /**
  * Where a click at (fx, fy), 0..1 of the frame, lands on `clip`'s picture at

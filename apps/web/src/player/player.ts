@@ -328,7 +328,18 @@ export class Player {
       ...(g && h.clipId === g.clipId ? { grade: g.grade } : {}),
       ...(tf && h.clipId === tf.clipId ? { transform: tf.transform } : {}),
       ...(q && h.clipId === q.clipId ? { qualifier: q.qualifier ?? undefined, highlight: q.highlight && !!q.qualifier } : {}),
+      ...(this.uncut === h.clipId ? { cutout: undefined } : {}),
     }));
+  }
+
+  /** A clip shown without its cutout (while its object is being picked again), or null. */
+  private uncut: string | null = null;
+
+  /** Show a clip's whole picture, ignoring its cutout; null goes back to normal. */
+  showUncut(clipId: string | null): void {
+    if (this.uncut === clipId) return;
+    this.uncut = clipId;
+    if (!this.playing) void this.drawStill();
   }
 
   /** What the running sound schedule was built from (see audioSignature). */

@@ -9,7 +9,7 @@ import { AutoModel, AutoProcessor, RawImage, SamModel, env, type PreTrainedModel
 import type { MatteIndex, MatteMessage, MatteRequest } from "./matte-protocol";
 import { matteModel, RUNTIME } from "./models";
 import { opfsCache, writeManifest } from "./opfs-cache";
-import { bestMask, insidePoint, mediaPoint, walkOrder } from "./object-track";
+import { followMask, maskArea, mediaPoint, promptPoints, walkOrder, wholeMask } from "./object-track";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -77,9 +77,15 @@ async function save(req: MatteRequest, parts: Blob[], index: Omit<MatteIndex, "o
 
 /**
  * A picked object: Segment Anything, prompted with the click on the frame it
- * was made on, then on each next frame with a point inside the last mask,
- * forwards to the end and back to the start.
+ * was made on (keeping the whole thing rather than a part), then on each next
+ * frame with points spread inside the last mask, keeping the candidate that
+ * overlaps it most (or the last mask when none does), forwards to the end and
+ * back to the start. Worked at up to OBJECT_FPS: the image encoder is the
+ * slow part and the mask moves little between those frames.
  */
+/** Frames a second a picked object is followed at. */
+const OBJECT_FPS = 15;
+
 async function runObject(req: MatteRequest): Promise<void> {
   const point = req.point;
   if (!point) throw new Error("no object was picked");
@@ -90,7 +96,7 @@ async function runObject(req: MatteRequest): Promise<void> {
     const track = await input.getPrimaryVideoTrack();
     if (!track || !(await track.canDecode())) throw new Error("the picture cannot be decoded");
     const stats = await track.computePacketStats(120);
-    const fps = Math.min(30, Math.max(1, Math.round(stats.averagePacketRate || 30)));
+    const fps = Math.min(OBJECT_FPS, Math.max(1, Math.round(stats.averagePacketRate || 30)));
     const aspect = track.displayWidth / Math.max(1, track.displayHeight);
     const width = aspect >= 1 ? LONG_SIDE : Math.round(LONG_SIDE * aspect);
     const height = aspect >= 1 ? Math.round(LONG_SIDE / aspect) : LONG_SIDE;
@@ -105,17 +111,21 @@ async function runObject(req: MatteRequest): Promise<void> {
     const image: ImageData = new ImageData(width, height);
     image.data.fill(255);
     const parts: Blob[] = new Array(count);
-    let p = mediaPoint(point.x, point.y, point.frameAspect, aspect);
-    const startPoint = p;
+    const click = mediaPoint(point.x, point.y, point.frameAspect, aspect);
+    let prev: Uint8Array | null = null;
+    // Where the forward pass started from, for the backward pass.
+    let firstMask: Uint8Array | null = null;
     let done = 0;
     for (const i of order) {
-      // The backward pass starts again from the click, not from the last frame.
-      if (i === picked - 1) p = startPoint;
+      // The backward pass starts again from the picked frame's mask, not the last frame's.
+      if (i === picked - 1) prev = firstMask;
       const frame = await sink.getCanvas((start + i) / fps);
       ctx.clearRect(0, 0, width, height);
       if (frame) {
         const raw = RawImage.fromCanvas(frame.canvas as OffscreenCanvas);
-        const inputs = (await processor(raw, { input_points: [[[p.x * width, p.y * height]]], input_labels: [[[1]]] })) as Record<string, unknown> & {
+        const pts = prev ? promptPoints(prev, width, height) : [];
+        const prompt = pts.length ? pts : [click];
+        const inputs = (await processor(raw, { input_points: [[prompt.map((q) => [q.x * width, q.y * height])]], input_labels: [[prompt.map(() => 1)]] })) as Record<string, unknown> & {
           original_sizes: [number, number][];
           reshaped_input_sizes: [number, number][];
         };
@@ -125,14 +135,24 @@ async function runObject(req: MatteRequest): Promise<void> {
           inputs.original_sizes,
           inputs.reshaped_input_sizes,
         ))[0]!;
-        const pick = bestMask(outputs.iou_scores.data as ArrayLike<number>);
         const [mh, mw] = masks.dims.slice(-2) as [number, number];
         const all = masks.data as Uint8Array;
-        const mask = all.subarray(pick * mw * mh, (pick + 1) * mw * mh);
-        const px = image.data;
-        for (let k = 0; k < mw * mh && k < width * height; k++) px[k * 4 + 3] = mask[k] ? 255 : 0;
-        ctx.putImageData(image, 0, 0);
-        p = insidePoint(mask, mw, mh) ?? p;
+        const n = Math.floor(all.length / (mw * mh));
+        const cands = Array.from({ length: n }, (_, k) => all.subarray(k * mw * mh, (k + 1) * mw * mh));
+        let mask: Uint8Array | null;
+        if (!prev) {
+          mask = cands[wholeMask(outputs.iou_scores.data as ArrayLike<number>, cands.map(maskArea))] ?? null;
+        } else {
+          const k = followMask(cands, prev);
+          mask = k >= 0 ? cands[k]! : prev;
+        }
+        if (mask) {
+          const px = image.data;
+          for (let k = 0; k < mw * mh && k < width * height; k++) px[k * 4 + 3] = mask[k] ? 255 : 0;
+          ctx.putImageData(image, 0, 0);
+          prev = Uint8Array.from(mask);
+          if (i === picked) firstMask = prev;
+        }
       }
       parts[i] = await out.convertToBlob({ type: "image/webp", quality: 0.9 });
       done++;
