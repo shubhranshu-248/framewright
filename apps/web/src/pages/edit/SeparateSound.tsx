@@ -11,7 +11,7 @@ export function SeparateSoundRow({ clip }: { clip: ClipView }) {
   const tip = `HT-Demucs (${STEMS_MODEL.licence}), downloaded once on first use (${formatBytes(STEMS_MODEL.bytes)}). The result is saved as a new file the clip plays; the original is not changed (Undo swaps it back).`;
   return (
     <div className="inspector__row inspector__row--wrap">
-      <span>Separate</span>
+      <span title="Keep only the voice, or only the music">Keep</span>
       <span className="inspector__inline">
         {mine && stage.kind === "working" ? (
           <>
@@ -25,10 +25,10 @@ export function SeparateSoundRow({ clip }: { clip: ClipView }) {
         ) : (
           <>
             <button type="button" className="btn btn--small" disabled={busy} title={`Remove the music and background, keep the voice. ${tip}`} onClick={() => void separateSound(clip.id, "voice")}>
-              Keep voice only
+              Voice only
             </button>
             <button type="button" className="btn btn--small" disabled={busy} title={`Remove the voice, keep the music. ${tip}`} onClick={() => void separateSound(clip.id, "music")}>
-              Keep music only
+              Music only
             </button>
           </>
         )}

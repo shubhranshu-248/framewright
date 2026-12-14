@@ -24,7 +24,7 @@ function synthesize(text: string, voice: TtsVoice, speed: number, onStage: (prog
       .run("tts", {
         request: { type: "run", text, voice, speed },
         onMessage: (m) => {
-          if (m.type === "loading") onStage(0.1 * (m.loaded / Math.max(1, m.total)), `Downloading the ${m.what} (${Math.round((100 * m.loaded) / Math.max(1, m.total))}%)`);
+          if (m.type === "loading") onStage(0.1 * (m.loaded / Math.max(1, m.total)), `Downloading the ${m.what} (${m.total > m.loaded ? `${Math.round((100 * m.loaded) / m.total)}%` : `${(m.loaded / 1e6).toFixed(1)} MB`})`);
           if (m.type === "progress") onStage(0.1 + 0.8 * (m.done / m.total), `Speaking sentence ${m.done} of ${m.total}`);
           if (m.type === "done") resolve({ audio: m.audio, rate: m.rate });
           if (m.type === "error") reject(new Error(m.message));

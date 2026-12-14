@@ -1,2 +1,4 @@
-.inspector__inline { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.inspector__inline select { flex: 1; min-width: 0; }
+/* A row's controls side by side across both value columns, wrapping onto a second line when the Inspector is narrow. */
+.inspector__inline { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.inspector__inline select { flex: 1 0 6.5em; min-width: 6.5em; }
+.inspector__inline .btn { white-space: nowrap; }
