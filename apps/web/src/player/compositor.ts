@@ -1,3 +1,4 @@
+import { isStill } from "./still-images";
 import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, LumaKey, Transform } from "@framewright/engine-wasm";
 import { bakeLook } from "../color/curves";
 import { lutFor } from "./luts";
@@ -633,6 +634,7 @@ class GpuCompositor implements Compositor {
     if (width === this.size[0] && height === this.size[1]) return;
     for (const t of [...this.layerTex, ...this.acc]) t.destroy();
     this.layerTex = [];
+    this.shown = [];
     this.size = [width, height];
     this.acc = [this.accTex(), this.accTex()];
   }
@@ -680,7 +682,7 @@ class GpuCompositor implements Compositor {
     layers.forEach((layer, i) => {
       // An adjustment layer reads the picture so far instead of an upload.
       const tex = layer.adjust ? this.acc[src]! : this.layer(i);
-      if (!layer.adjust) this.upload(layer.image, tex);
+      if (!layer.adjust) this.upload(layer.image, tex, i);
       const params = this.param(i);
       device.queue.writeBuffer(params, 0, new Float32Array([layer.opacity]));
       device.queue.writeBuffer(params, 4, new Uint32Array([BLEND_ID[layer.blend], layer.adjust ? 1 : 0]));
@@ -728,13 +730,18 @@ class GpuCompositor implements Compositor {
    * refusal the frame's pixels are read back and written with writeTexture:
    * slower, but it works everywhere.
    */
-  private upload(image: HTMLCanvasElement | OffscreenCanvas, tex: GPUTexture): void {
+  private upload(image: HTMLCanvasElement | OffscreenCanvas, tex: GPUTexture, i: number): void {
     const w = Math.min(this.canvas.width, image.width);
     const h = Math.min(this.canvas.height, image.height);
     if (w === 0 || h === 0) return;
+    // A title, fill or still already in this layer's texture needs no new copy.
+    if (this.shown[i] === image) return;
+    this.shown[i] = null;
+    const keep = isStill(image) ? image : null;
     if (!this.cpuUpload) {
       try {
         this.device.queue.copyExternalImageToTexture({ source: image }, { texture: tex }, [w, h]);
+        this.shown[i] = keep;
         return;
       } catch {
         this.cpuUpload = true;
@@ -745,7 +752,11 @@ class GpuCompositor implements Compositor {
     if (!ctx) return;
     const px = ctx.getImageData(0, 0, w, h);
     this.device.queue.writeTexture({ texture: tex }, px.data, { bytesPerRow: w * 4 }, [w, h]);
+    this.shown[i] = keep;
   }
+
+  /** The unchanging picture each layer texture holds now, if any (see still-images). */
+  private shown: (object | null)[] = [];
 
   /** True after the first refused GPU copy (see upload). */
   private cpuUpload = false;

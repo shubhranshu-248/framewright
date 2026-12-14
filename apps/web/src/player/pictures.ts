@@ -1,3 +1,4 @@
+import { markStill } from "./still-images";
 import { makeCanvas } from "./canvas";
 
 /**
@@ -71,7 +72,7 @@ export function pictureImage(fp: string, width: number, height: number): HTMLCan
     const ctx = c.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bmp, ...containRect(bmp.width, bmp.height, width, height));
-    canvases.set(key, c);
+    canvases.set(key, markStill(c));
     if (canvases.size > CACHE_MAX) canvases.delete(canvases.keys().next().value!);
   }
   return c;
