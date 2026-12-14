@@ -452,6 +452,22 @@ export function Inspector() {
         {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
           <FaceBlurRow view={view} clip={clip} onEdit={(amount) => tryEdit(() => session()?.setClipFaceBlur(clip.id, amount))} />
         ) : null}
+        {isVideo && !clip.title && !clip.adjustment && media?.hasVideo ? (
+          <div className="inspector__row">
+            <span>Upscale</span>
+            <label className="inspector__check" title="Real-ESRGAN, downloaded on first use (about 5 MB). Only clips smaller than the frame change.">
+              <input
+                type="checkbox"
+                checked={!!clip.upscale}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  tryEdit(() => session()?.setClipUpscale(clip.id, on));
+                }}
+              />
+              Sharpen small footage with AI (applied on export)
+            </label>
+          </div>
+        ) : null}
         {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
         {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}
         {hasSound && !clip.freeze && !clip.silent ? <HighlightButton /> : null}

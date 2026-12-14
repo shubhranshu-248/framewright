@@ -160,6 +160,9 @@ pub struct ClipView {
     pub keep_pitch: bool,
     /// Slow motion mixes the two nearest frames instead of repeating one.
     pub frame_blend: bool,
+    /// On export, sharpen a picture smaller than the frame with an AI
+    /// upscaler instead of stretching it.
+    pub upscale: bool,
     /// Background removal: "" (off), "people", "subject" or "object" (which model
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.

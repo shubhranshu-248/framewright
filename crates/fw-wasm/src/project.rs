@@ -718,6 +718,11 @@ impl WasmProject {
         self.inner.set_clip_frame_blend(clip, on).map_err(err)
     }
 
+    #[wasm_bindgen(js_name = setClipUpscale)]
+    pub fn set_clip_upscale(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
+        self.inner.set_clip_upscale(clip, on).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipKeepPitch)]
     pub fn set_clip_keep_pitch(&mut self, clip: &str, keep: bool) -> Result<(), JsError> {
         self.inner.set_clip_keep_pitch(clip, keep).map_err(err)
@@ -1663,6 +1668,8 @@ struct ClipDto<'a> {
     keep_pitch: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     frame_blend: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    upscale: bool,
     #[serde(skip_serializing_if = "str::is_empty")]
     cutout: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
@@ -2253,6 +2260,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 speed: c.speed,
                 keep_pitch: c.keep_pitch,
                 frame_blend: c.frame_blend,
+                upscale: c.upscale,
                 cutout: c.cutout.as_str(),
                 cutout_at: c.cutout_at.as_str(),
                 face_blur: c.face_blur,

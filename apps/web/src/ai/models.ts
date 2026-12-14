@@ -233,6 +233,21 @@ export function matteModel(kind: MatteModel["kind"]): MatteModel {
   return MATTE_MODELS.find((m) => m.kind === kind) ?? MATTE_MODELS[0]!;
 }
 
+/**
+ * Upscaling on export (ADR-017): Real-ESRGAN general x4v3 (SRVGGNetCompact,
+ * 1.2 M parameters), BSD-3-Clause like the upstream weights. Four times the
+ * size in one pass; dynamic width and height.
+ */
+export const UPSCALE_MODEL = {
+  name: "Real-ESRGAN general x4v3",
+  repo: "jonathanst29/tinier-upscale-models",
+  dir: "tinier-upscale-models",
+  url: "https://huggingface.co/jonathanst29/tinier-upscale-models/resolve/main/realesr-general-x4v3.onnx",
+  licence: "BSD-3-Clause",
+  bytes: 4_600_000,
+  factor: 4,
+} as const;
+
 /** Face detection for face blur (ADR-013): YuNet 2023mar, MIT, 233 kB. */
 export const FACE_MODEL = {
   name: "YuNet face detector",

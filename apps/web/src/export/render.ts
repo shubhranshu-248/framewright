@@ -33,6 +33,8 @@ import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "../player/
 import { copyCanvas, reverseFrames } from "../player/reverse";
 import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
+import { needsUpscale } from "../ai/upscale-tiles";
+import { upscaleInto } from "../ai/upscale";
 import { prepareSpectra } from "../player/spectrum";
 import { planLoudness } from "./loudness";
 import { formatInfo, type ExportFormat } from "./formats";
@@ -123,6 +125,10 @@ interface Walker {
   done: boolean;
   /** Scratch canvas for frame blending, made on first use. */
   mix?: HTMLCanvasElement | OffscreenCanvas;
+  /** Decoded at the file's own size, to go through the upscaler. */
+  upscale?: boolean;
+  /** The upscaled frame, reused. */
+  big?: HTMLCanvasElement | OffscreenCanvas;
 }
 
 /**
@@ -190,8 +196,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
     for (const hit of videoLayersAt(view, t)) {
       const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight };
       if (isDrawn(hit)) {
-        if (hit.picture) await loadPicture(hit.picture);
-        const image = drawnImage(hit, width, height);
+        const image = await drawnFor(hit, width, height);
         if (image) layers.push({ image, ...base });
         continue;
       }
@@ -310,8 +315,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       const layers: Layer[] = [];
       for (const hit of hits) {
         if (isDrawn(hit)) {
-          if (hit.picture) await loadPicture(hit.picture);
-          const image = drawnImage(hit, width, height);
+          const image = await drawnFor(hit, width, height);
           if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
           continue;
         }
@@ -439,8 +443,7 @@ async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, s
       for (const hit of hits) {
         const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, curves: hit.curves, qualifier: hit.qualifier };
         if (isDrawn(hit)) {
-          if (hit.picture) await loadPicture(hit.picture);
-          const image = drawnImage(hit, width, height);
+          const image = await drawnFor(hit, width, height);
           if (image) layers.push({ image, ...look });
           continue;
         }
@@ -498,14 +501,25 @@ async function frameFor(
   if (!w) {
     const o = await open(hit.mediaId);
     if (!o?.video?.track) return null;
-    // Scale to the project frame, keeping the picture's shape.
-    const sink = new CanvasSink(o.video.track, { width, height, fit: "contain", poolSize: 3 });
+    // Scale to the project frame, keeping the picture's shape; a clip set to
+    // upscale (and smaller than the frame) decodes at its own size instead.
+    const upscale = !!hit.upscale && needsUpscale(o.video.width, o.video.height, width, height);
+    const sink = upscale ? new CanvasSink(o.video.track, { poolSize: 3 }) : new CanvasSink(o.video.track, { width, height, fit: "contain", poolSize: 3 });
     const it = hit.reversed
       ? (reverseFrames((a, b) => sink.canvases(a, b), hit.mediaSecs ?? 0, hit.sourceSecs, hit.mediaSecs ?? 0, copyCanvas) as AsyncGenerator<WrappedCanvas, void, unknown>)
       : sink.canvases(hit.sourceSecs);
-    w = { it, current: null, next: null, done: false };
+    w = { it, current: null, next: null, done: false, ...(upscale ? { upscale } : {}) };
     walkers.set(hit.clipId, w);
   }
+  const frame = await walkTo(hit, w);
+  if (!frame || !w.upscale) return frame;
+  const { width: fw, height: fh } = frame.canvas;
+  w.big = await upscaleInto(frame.canvas, fw, fh, width, height, w.big);
+  return { ...frame, canvas: w.big as HTMLCanvasElement };
+}
+
+/** Step the clip's decoded frames to the hit's source time (mixing two for frame blending). */
+async function walkTo(hit: LayerHit, w: Walker): Promise<WrappedCanvas | null> {
   const eps = 1e-4;
   for (;;) {
     if (!w.next && !w.done) {
@@ -524,6 +538,28 @@ async function frameFor(
     }
     return w.current;
   }
+}
+
+const bigPictures = new Map<string, Promise<HTMLCanvasElement | OffscreenCanvas>>();
+
+/**
+ * A drawn layer's picture: titles and colours as the viewer draws them, and
+ * stills set to upscale (smaller than the frame) through the upscaler, once
+ * per file and frame size.
+ */
+async function drawnFor(hit: LayerHit, width: number, height: number): Promise<HTMLCanvasElement | null> {
+  if (!hit.picture) return drawnImage(hit, width, height);
+  const bmp = await loadPicture(hit.picture);
+  if (!hit.upscale || !bmp || !needsUpscale(bmp.width, bmp.height, width, height)) return drawnImage(hit, width, height);
+  const key = `${hit.picture}|${width}x${height}`;
+  let p = bigPictures.get(key);
+  if (!p) {
+    p = upscaleInto(bmp, bmp.width, bmp.height, width, height);
+    p.catch(() => bigPictures.delete(key));
+    bigPictures.set(key, p);
+    if (bigPictures.size > 8) bigPictures.delete(bigPictures.keys().next().value!);
+  }
+  return (await p) as HTMLCanvasElement;
 }
 
 /** `a` with `f` (0..1) of `b` over it, in the walker's scratch canvas. */
