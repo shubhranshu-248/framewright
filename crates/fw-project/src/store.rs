@@ -17,6 +17,7 @@ use crate::model::{
 
 mod attributes;
 mod compound;
+mod light;
 mod magnetic;
 mod range_edit;
 #[cfg(test)]
@@ -1076,14 +1077,12 @@ impl Project {
         source_in: Flicks,
         duration: Flicks,
     ) -> Result<String> {
-        let view = self.view();
-        let t = view
-            .track(track)
-            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
-        let info = view
-            .media(media)
+        let (kind, locked) = self.track_kind(track)?;
+        let info = self
+            .media_one(media)
             .ok_or_else(|| ProjectError::UnknownMedia(media.to_string()))?;
-        check_kind(t.kind, info)?;
+        let info = &info;
+        check_kind(kind, info)?;
         if self.would_nest_itself(track, media) {
             return Err(ProjectError::NestsItself);
         }
@@ -1097,7 +1096,7 @@ impl Project {
             check_range(info, source_in, duration)?;
             source_in
         };
-        check_free(t, None, start, duration)?;
+        self.check_free_on(track, locked, start, duration)?;
 
         let id = self.new_id("c");
         let c = self
@@ -1150,17 +1149,14 @@ impl Project {
         if !title_ok(style) {
             return Err(ProjectError::InvalidTitle);
         }
-        let view = self.view();
-        let t = view
-            .track(track)
-            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
-        if t.kind != TrackKind::Video {
+        let (kind, locked) = self.track_kind(track)?;
+        if kind != TrackKind::Video {
             return Err(ProjectError::TitleNeedsVideoTrack);
         }
         if duration <= Flicks::ZERO {
             return Err(ProjectError::EmptyClip);
         }
-        check_free(t, None, start, duration)?;
+        self.check_free_on(track, locked, start, duration)?;
         let id = self.new_id("c");
         let c = self
             .doc
@@ -1185,17 +1181,14 @@ impl Project {
         start: Flicks,
         duration: Flicks,
     ) -> Result<String> {
-        let view = self.view();
-        let t = view
-            .track(track)
-            .ok_or_else(|| ProjectError::UnknownTrack(track.to_string()))?;
-        if t.kind != TrackKind::Video {
+        let (kind, locked) = self.track_kind(track)?;
+        if kind != TrackKind::Video {
             return Err(ProjectError::TitleNeedsVideoTrack);
         }
         if duration <= Flicks::ZERO {
             return Err(ProjectError::EmptyClip);
         }
-        check_free(t, None, start, duration)?;
+        self.check_free_on(track, locked, start, duration)?;
         let id = self.new_id("c");
         let c = self
             .doc
