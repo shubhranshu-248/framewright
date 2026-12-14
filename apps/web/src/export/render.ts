@@ -1,4 +1,5 @@
 import { cutoutExact } from "../player/mattes";
+import { playPlan } from "../player/voice";
 import { facesExact } from "../player/faces";
 import {
   ALL_FORMATS,
@@ -705,13 +706,15 @@ async function mixAudio(
     // A clip already playing when the range starts is decoded from there.
     const begin = Math.max(clip.startSecs, base);
     const srcFrom = clip.sourceInSecs + (begin - clip.startSecs) * clip.speed;
-    if (clip.keepPitch) {
-      for await (const { buffer, at } of keepPitch(clipBuffers(o.audio, clip, srcFrom, srcEnd), srcFrom, srcEnd, clip.speed)) {
+    const plan = playPlan(clip.speed, !!clip.keepPitch, clip.voice);
+    if (plan.stretch !== 1) {
+      for await (const { buffer, at } of keepPitch(clipBuffers(o.audio, clip, srcFrom, srcEnd), srcFrom, srcEnd, plan.stretch)) {
         check();
         const node = ctx.createBufferSource();
         node.buffer = buffer;
+        node.playbackRate.value = plan.rate;
         node.connect(gain);
-        node.start(ctxAt(begin + at));
+        node.start(ctxAt(begin + at / plan.rate));
       }
       continue;
     }

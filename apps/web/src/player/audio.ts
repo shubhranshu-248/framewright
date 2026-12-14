@@ -1,4 +1,5 @@
 import type { AudioBufferSink } from "mediabunny";
+import { playPlan, voiceChain } from "./voice";
 import { flicksToSeconds, type KeyEase, type ProjectView } from "@framewright/engine-wasm";
 import { eased } from "./easing";
 import { timelineAt } from "./keyframes";
@@ -41,6 +42,8 @@ export interface AudioClip {
   speed: number;
   /** Time-stretch so the pitch stays put; otherwise the pitch follows the speed, like tape. */
   keepPitch?: boolean;
+  /** Voice effect (see voice.ts); omitted = none. */
+  voice?: string;
   /** Volume keyframes at timeline seconds, in millibels; they replace `gain` when present. */
   volumeKeys?: { t: number; mb: number; ease?: KeyEase }[];
   /** Plays backwards: source times count from the end of the media, `mediaSecs` long. */
@@ -141,6 +144,7 @@ export function audioClipsFrom(full: ProjectView, t0: number): AudioClip[] {
         trackFx: { eq: track.eq ?? [0, 0, 0], compressor: !!track.compressor, clean: !!track.clean, deEss: !!track.deEss, reverb: !!track.reverb, limiter: !!track.limiter },
         speed,
         keepPitch: speed !== 1 && c.keepPitch !== false,
+        ...(c.voice ? { voice: c.voice } : {}),
         ...(c.reversed ? { reversed: true, mediaSecs: mediaSecs.get(c.media) ?? 0 } : {}),
         ...(outBus ? { outBus } : {}),
         ...(sendBus ? { sendBus, sendGain: dbToGain((track.sendMb ?? 0) / 100) } : {}),
@@ -521,7 +525,7 @@ function readMeter(b: Bus, scratch: Float32Array<ArrayBuffer>): StereoPeak {
 export function clipOut(
   ctx: BaseAudioContext,
   gain: AudioNode,
-  clip: Pick<AudioClip, "pan" | "clipFx"> & Partial<Pick<AudioClip, "panKeys" | "startSecs" | "durationSecs">>,
+  clip: Pick<AudioClip, "pan" | "clipFx"> & Partial<Pick<AudioClip, "panKeys" | "startSecs" | "durationSecs" | "voice">>,
   to: AudioNode,
   at?: { ctxAt: (t: number) => number; from: number },
 ): AudioNode[] {
@@ -539,6 +543,11 @@ export function clipOut(
     const fx = makeFx(ctx, out, clip.clipFx);
     made.push(fx.input);
     out = fx.input;
+  }
+  const voice = voiceChain(ctx, clip.voice, out);
+  if (voice) {
+    made.push(...voice.nodes);
+    out = voice.input;
   }
   gain.connect(out);
   return made;
@@ -733,7 +742,8 @@ export class AudioEngine {
     const fromSrc = clip.sourceInSecs + Math.max(0, this.t0 - clip.startSecs) * clip.speed;
     const toSrc = clip.sourceInSecs + clip.durationSecs * clip.speed;
     const it = clipBuffers(sink, clip, fromSrc, toSrc);
-    if (clip.keepPitch) return this.feedStretched(run, clip, it, fromSrc, toSrc, clipGain);
+    const plan = playPlan(clip.speed, !!clip.keepPitch, clip.voice);
+    if (plan.stretch !== 1) return this.feedStretched(run, clip, it, fromSrc, toSrc, clipGain, plan);
     try {
       for await (const block of it) {
         if (run !== this.run) break;
@@ -757,21 +767,22 @@ export class AudioEngine {
     }
   }
 
-  /** Play a clip time-stretched, so a speed change keeps its pitch. */
-  private async feedStretched(run: number, clip: AudioClip, it: AsyncGenerator<Block>, fromSrc: number, toSrc: number, clipGain: GainNode) {
+  /** Play a clip time-stretched, so a speed change keeps its pitch (or a voice shifts it). */
+  private async feedStretched(run: number, clip: AudioClip, it: AsyncGenerator<Block>, fromSrc: number, toSrc: number, clipGain: GainNode, plan: { rate: number; stretch: number }) {
     const ctx = this.ctx!;
     const startTl = clip.startSecs + (fromSrc - clip.sourceInSecs) / clip.speed;
-    const stretched = keepPitch(it, fromSrc, toSrc, clip.speed);
+    const stretched = keepPitch(it, fromSrc, toSrc, plan.stretch);
     try {
       for await (const { buffer, at } of stretched) {
         if (run !== this.run) break;
-        const when = this.ctxStart + (startTl + at - this.t0);
+        const when = this.ctxStart + (startTl + at / plan.rate - this.t0);
         const late = Math.max(0, ctx.currentTime - when);
-        if (late < buffer.duration) {
+        if (late < buffer.duration / plan.rate) {
           const node = ctx.createBufferSource();
           node.buffer = buffer;
+          node.playbackRate.value = plan.rate;
           node.connect(clipGain);
-          node.start(when + late, late);
+          node.start(when + late, late * plan.rate);
           node.onended = () => this.nodes.delete(node);
           this.nodes.add(node);
         }

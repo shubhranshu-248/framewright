@@ -77,6 +77,8 @@ pub enum ProjectError {
     InvalidMediaMeta,
     #[error("slow motion frames must be repeat, blend or ai, got {0}")]
     InvalidSlowFrames(String),
+    #[error("unknown voice effect {0}")]
+    InvalidVoice(String),
     #[error("a smart bin needs a name (up to 60 characters) and a search (up to 300)")]
     InvalidBin,
     #[error("no smart bin with id {0}")]
@@ -1901,6 +1903,9 @@ impl Project {
             m.insert("mblur", i64::from(c.motion_blur))
                 .map_err(corrupt)?;
         }
+        if !c.voice.is_empty() {
+            m.insert("voice", c.voice.as_str()).map_err(corrupt)?;
+        }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
@@ -2231,6 +2236,27 @@ impl Project {
         m.insert("frame_blend", mode == "blend").map_err(corrupt)?;
         m.insert("interpolate", mode == "ai").map_err(corrupt)?;
         self.commit(label);
+        Ok(())
+    }
+
+    /// A voice effect on a clip's sound ("" turns it off).
+    pub fn set_clip_voice(&mut self, clip: &str, voice: &str) -> Result<()> {
+        if !voice.is_empty() && !crate::model::VOICES.contains(&voice) {
+            return Err(ProjectError::InvalidVoice(voice.to_string()));
+        }
+        let m = self.clip_map(clip)?;
+        if voice.is_empty() {
+            if m.get("voice").is_some() {
+                m.delete("voice").map_err(corrupt)?;
+            }
+        } else {
+            m.insert("voice", voice).map_err(corrupt)?;
+        }
+        self.commit(if voice.is_empty() {
+            "No voice effect"
+        } else {
+            "Voice effect"
+        });
         Ok(())
     }
 
@@ -3115,6 +3141,9 @@ impl Project {
         if c.motion_blur > 0 {
             m.insert("mblur", i64::from(c.motion_blur))
                 .map_err(corrupt)?;
+        }
+        if !c.voice.is_empty() {
+            m.insert("voice", c.voice.as_str()).map_err(corrupt)?;
         }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
@@ -4328,6 +4357,10 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         upscale: matches!(c.get("upscale"), Some(LoroValue::Bool(true))),
         interpolate: matches!(c.get("interpolate"), Some(LoroValue::Bool(true))),
         motion_blur: read_amount(c, "mblur"),
+        voice: match get_str(c, "voice") {
+            v if crate::model::VOICES.contains(&v.as_str()) => v,
+            _ => String::new(),
+        },
         cutout: match get_str(c, "cutout") {
             k if CUTOUT_KINDS.contains(&k.as_str()) => k,
             _ => String::new(),

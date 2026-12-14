@@ -360,6 +360,8 @@ export interface ClipView {
   upscale?: boolean;
   /** Motion blur on movement: shutter in thousandths of a frame (left out when off). */
   motionBlur?: number;
+  /** Voice effect on the sound ("deep", "robot", …); left out when off. */
+  voice?: string;
   /** Slow motion: make in-between frames with AI on export. */
   interpolate?: boolean;
   /** Background removal keeping "people", the main "subject" or a picked "object"; absent when off. */
@@ -576,6 +578,7 @@ export interface ProjectCore {
   setClipFrameBlend(clip: string, on: boolean): void;
   setClipUpscale(clip: string, on: boolean): void;
   setClipMotionBlur(clip: string, shutter: number): void;
+  setClipVoice(clip: string, voice: string): void;
   setClipSlowFrames(clip: string, mode: SlowFrames): void;
   setClipCutout(clip: string, kind: string): void;
   setClipCutoutObject(clip: string, x: number, y: number, at: number): void;
