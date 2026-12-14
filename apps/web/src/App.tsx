@@ -3,6 +3,7 @@ import { TopBar } from "./shell/TopBar";
 import { PageHost } from "./shell/PageHost";
 import { installPageShortcuts } from "./shell/shortcuts";
 import { installEditShortcuts } from "./shell/edit-shortcuts";
+import { installKeymap } from "./shell/keymap";
 import { warmAllPages } from "./shell/preload";
 import { RecoveryBanner, ShapeBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
@@ -14,6 +15,7 @@ import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 
 export function App() {
+  useEffect(() => installKeymap(), []);
   useEffect(() => installPageShortcuts(), []);
   useEffect(() => installEditShortcuts(), []);
   useEffect(() => warmAllPages(), []);
