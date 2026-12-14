@@ -5,6 +5,7 @@ import { drawShape, hasShape } from "./shapes";
 import { drawParticles } from "./particles";
 import { drawVisual, hasVisual } from "./visualiser";
 import { letterCentres, placeOnPath } from "./title-path";
+import { makeCanvas } from "./canvas";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -41,9 +42,7 @@ export function renderTitle(style: TitleStyle, width: number, height: number): H
     cache.set(key, hit);
     return hit;
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = makeCanvas(width, height);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (ctx) drawTitle(ctx, style, width, height);
   cache.set(key, canvas);
@@ -58,9 +57,7 @@ export function renderSolid(color: string, width: number, height: number): HTMLC
   const key = `${width}x${height}|${color}`;
   let c = solids.get(key);
   if (!c) {
-    c = document.createElement("canvas");
-    c.width = width;
-    c.height = height;
+    c = makeCanvas(width, height);
     const ctx = c.getContext("2d");
     if (ctx) {
       ctx.fillStyle = color;
@@ -84,7 +81,7 @@ export function drawnImage(hit: Drawable, width: number, height: number): HTMLCa
   if (hit.picture) return pictureImage(hit.picture, width, height);
   // Adjustment layers have no picture; the compositor reads the layers below.
   if (hit.adjust) {
-    adjustPlaceholder ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+    adjustPlaceholder ??= makeCanvas(1, 1);
     return adjustPlaceholder;
   }
   return null;
@@ -109,9 +106,7 @@ const easeOut = (x: number) => 1 - (1 - x) ** 3;
  */
 function drawLetters(ctx: CanvasRenderingContext2D, style: TitleStyle, width: number, height: number): void {
   const { lettersAt, ...still } = style;
-  const full = document.createElement("canvas");
-  full.width = width;
-  full.height = height;
+  const full = makeCanvas(width, height);
   const fctx = full.getContext("2d");
   ctx.clearRect(0, 0, width, height);
   if (!fctx || !lettersAt) return;

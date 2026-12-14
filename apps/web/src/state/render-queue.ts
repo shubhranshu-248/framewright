@@ -150,18 +150,31 @@ export async function runQueue(): Promise<void> {
           ? await versionView(exportView(session, timeline ?? null), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
           : exportView(session, timeline ?? null);
         if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
-        const writable = job.handle ? await job.handle.createWritable() : undefined;
-        const result = await exportTimeline(view, exportSource, {
+        const common = {
           quality,
           format,
           size,
           fileName,
           ...(range ? { range } : {}),
           ...(loudness !== undefined ? { loudness } : {}),
-          ...(writable ? { writable: writable as unknown as WritableStream } : {}),
           signal: abort.signal,
-          onProgress: (progress, note) => patch(job.id, { state: "running", progress, note, started }),
-        });
+          onProgress: (progress: number, note: string) => patch(job.id, { state: "running", progress, note, started }),
+        };
+        const onPage = async () => {
+          const writable = job.handle ? await job.handle.createWritable() : undefined;
+          return exportTimeline(view, exportSource, { ...common, ...(writable ? { writable: writable as unknown as WritableStream } : {}) });
+        };
+        const { canExportInBackground, exportInBackground, BackgroundUnavailable } = await import("../export/background");
+        let result: ExportResult;
+        if (canExportInBackground(format)) {
+          try {
+            // Render in a worker so the editor stays smooth; the page takes over if the worker cannot start.
+            result = await exportInBackground(view, exportSource, { ...common, ...(job.handle ? { handle: job.handle } : {}) });
+          } catch (e) {
+            if (!(e instanceof BackgroundUnavailable)) throw e;
+            result = await onPage();
+          }
+        } else result = await onPage();
         const url = result.blob ? URL.createObjectURL(result.blob) : null;
         patch(job.id, { state: "done", result, ms: performance.now() - started, url });
       } catch (e) {
