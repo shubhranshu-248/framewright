@@ -12,11 +12,11 @@ const SLIDERS = [
   ["grain", "Grain", "Film grain that moves from frame to frame"],
 ] as const;
 
-/** Blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
+/** Denoise, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
 export function EffectsControls({ clip }: { clip: ClipView }) {
   const saved = clip.effects ?? NO_EFFECTS;
   const [draft, setDraft] = useState<ClipEffects>(saved);
-  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = (fx: ClipEffects) => {
     try {
       useProject.getState().session?.setClipEffects(clip.id, fx);
@@ -25,7 +25,7 @@ export function EffectsControls({ clip }: { clip: ClipView }) {
     }
   };
   const commit = () => {
-    if (SLIDERS.some(([f]) => (draft[f] ?? 0) !== (saved[f] ?? 0))) apply(draft);
+    if ((draft.denoise ?? 0) !== (saved.denoise ?? 0) || SLIDERS.some(([f]) => (draft[f] ?? 0) !== (saved[f] ?? 0))) apply(draft);
   };
   return (
     <div className="keyer">
@@ -54,6 +54,23 @@ export function EffectsControls({ clip }: { clip: ClipView }) {
           ))}
           <option value="none">Clear (neutral grade, no effects)</option>
         </select>
+        <span />
+      </label>
+      <label className="inspector__row" title="Smooths grainy low-light footage while keeping edges sharp. Runs before the other effects.">
+        <span>Denoise</span>
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          step={10}
+          aria-label="Denoise"
+          value={draft.denoise ?? 0}
+          onChange={(e) => setDraft({ ...draft, denoise: Number(e.target.value) })}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onDoubleClick={() => apply({ ...draft, denoise: 0 })}
+        />
+        <output className="timecode">{Math.round((draft.denoise ?? 0) / 10)}%</output>
         <span />
       </label>
       {SLIDERS.map(([field, label, hint]) => (

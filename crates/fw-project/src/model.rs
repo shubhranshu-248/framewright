@@ -545,6 +545,8 @@ pub struct ClipEffects {
     pub glow: u16,
     /// Film grain that changes every frame.
     pub grain: u16,
+    /// Smooths sensor noise while keeping edges (low-light phone footage).
+    pub denoise: u16,
 }
 
 impl ClipEffects {
@@ -555,6 +557,7 @@ impl ClipEffects {
             self.vignette,
             self.glow,
             self.grain,
+            self.denoise,
         ]
         .iter()
         .all(|v| *v <= 1000)

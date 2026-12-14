@@ -1227,6 +1227,7 @@ fn clip_effects_are_saved_split_and_undone() {
         vignette: 700,
         glow: 400,
         grain: 250,
+        denoise: 600,
     };
     assert_eq!(
         p.set_clip_effects(

@@ -577,7 +577,8 @@ export interface ProjectCore {
   setClipCutoutObject(clip: string, x: number, y: number, at: number): void;
   setClipFaceBlur(clip: string, amount: number): void;
   setClipReversed(clip: string, reversed: boolean): void;
-  setClipEffects(clip: string, blur: number, sharpen: number, vignette: number, glow: number, grain: number): void;
+  /** `[blur, sharpen, vignette, glow, grain, denoise]`. */
+  setClipEffects(clip: string, fx: Uint16Array): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
   importTimeline(json: string): string[];
   applyLookTo(clipsJson: string, lookJson: string, label: string): void;
@@ -811,6 +812,8 @@ export interface ClipEffects {
   glow: number;
   /** Film grain, different every frame. */
   grain: number;
+  /** Smooths sensor noise, keeping edges (left out when off). */
+  denoise?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

@@ -111,10 +111,10 @@ export function effectsUniform(fx: ClipEffects | undefined): Float32Array {
   return new Float32Array([(fx.blur / 1000) * 0.02, (fx.sharpen / 1000) * 2, fx.vignette / 1000, (fx.glow ?? 0) / 1000]);
 }
 
-/** Grain amount and a seed that changes every frame (from the media time). */
+/** Grain amount, a seed that changes every frame (from the media time), and denoise amount. */
 export function grainUniform(fx: ClipEffects | undefined, time: number | undefined): Float32Array {
   const amount = (fx?.grain ?? 0) / 1000;
-  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, 0, 0]);
+  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, 0]);
 }
 
 /**
@@ -356,11 +356,42 @@ fn key(c: vec3f) -> vec4f {
   return vec4f(clamp(o, vec3f(0), vec3f(1)), a);
 }
 
+// fx2.z = denoise amount. An edge-keeping (bilateral) average over 5x5 taps:
+// brightness only mixes with neighbours of similar brightness, while colour
+// noise, which is blotchier, is averaged with a looser limit.
+fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+fn denoise(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let px = (1.0 + p.fx2.z) / size;
+  let y0 = luma(c.rgb);
+  let sr = 0.02 + 0.1 * p.fx2.z;
+  var ys = 0.0;
+  var yw = 0.0;
+  var cs = vec3f(0);
+  var cw = 0.0;
+  for (var j = -2; j <= 2; j++) {
+    for (var i = -2; i <= 2; i++) {
+      let s = textureSampleLevel(fg, smp, su + vec2f(f32(i), f32(j)) * px, 0.0).rgb;
+      let y = luma(s);
+      let d2 = f32(i * i + j * j);
+      let ws = exp(-d2 / 4.5);
+      let dy = (y - y0) / sr;
+      let w = ws * exp(-0.5 * dy * dy);
+      ys += y * w;
+      yw += w;
+      let w2 = ws * exp(-0.125 * dy * dy);
+      cs += (s - vec3f(y)) * w2;
+      cw += w2;
+    }
+  }
+  return vec4f(clamp(vec3f(ys / yw) + cs / cw, vec3f(0), vec3f(1)), c.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su: vec2f) -> vec4f {
   var c = textureSampleLevel(fg, smp, su, 0.0);
   let size = vec2f(textureDimensions(fg));
+  if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
     var acc = c;
