@@ -1662,8 +1662,12 @@ struct ClipDto<'a> {
     fade_out: i64,
     dissolve: i64,
     dissolve_kind: &'a str,
-    grade: GradeDto,
-    transform: TransformDto,
+    // Defaults are left out (the view types read absent as neutral), which
+    // keeps the view JSON and its parse small on big timelines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    grade: Option<GradeDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transform: Option<TransformDto>,
     speed: u32,
     keep_pitch: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -1676,25 +1680,38 @@ struct ClipDto<'a> {
     cutout_at: &'a str,
     #[serde(skip_serializing_if = "is_zero_u16")]
     face_blur: u16,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     freeze: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     silent: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     reversed: bool,
     lut: &'a str,
     lut_mix: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
     key: Option<KeyerDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     luma_key: Option<LumaKeyDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     mask: Option<MaskDto>,
-    curves: CurvesDto,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    curves: Option<CurvesDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     qualifier: Option<QualifierDto>,
-    effects: EffectsDto,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effects: Option<EffectsDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     transform_keys: Vec<KeyDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     opacity_keys: Vec<LevelKeyDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     volume_keys: Vec<LevelKeyDto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pan_keys: Vec<LevelKeyDto>,
     /// Effect keys by effect name; effects with no keys are left out.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     effect_keys: std::collections::BTreeMap<&'static str, Vec<LevelKeyDto>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<TitleDto<'a>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     adjustment: bool,
@@ -2255,8 +2272,9 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 fade_out: c.fade_out.raw(),
                 dissolve: c.dissolve.raw(),
                 dissolve_kind: c.dissolve_kind.as_str(),
-                grade: c.grade.into(),
-                transform: c.transform.into(),
+                grade: (c.grade != fw_project::Grade::default()).then(|| c.grade.into()),
+                transform: (c.transform != fw_project::Transform::default())
+                    .then(|| c.transform.into()),
                 speed: c.speed,
                 keep_pitch: c.keep_pitch,
                 frame_blend: c.frame_blend,
@@ -2269,13 +2287,13 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 reversed: c.reversed,
                 lut: c.lut.as_str(),
                 lut_mix: c.lut_mix,
-                effects: EffectsDto {
+                effects: (c.effects != fw_project::ClipEffects::default()).then(|| EffectsDto {
                     blur: c.effects.blur,
                     sharpen: c.effects.sharpen,
                     vignette: c.effects.vignette,
                     glow: c.effects.glow,
                     grain: c.effects.grain,
-                },
+                }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
                     tolerance: k.tolerance,
@@ -2287,7 +2305,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     high: k.high,
                     softness: k.softness,
                 }),
-                curves: CurvesDto::from(&c.curves),
+                curves: (!c.curves.is_identity()).then(|| CurvesDto::from(&c.curves)),
                 qualifier: c.qualifier.map(|q| QualifierDto {
                     hue: q.hue,
                     hue_width: q.hue_width,
