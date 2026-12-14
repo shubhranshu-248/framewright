@@ -728,6 +728,12 @@ export class ProjectSession {
     this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
   }
 
+  /** Many titles' styles as one undo step named `label`. */
+  setTitles(list: readonly (readonly [string, TitleStyle])[], label: string): void {
+    if (!list.length) return;
+    this.edit(() => this.core.setTitles(JSON.stringify(list), label));
+  }
+
   /** Give every title on `clip`'s track this look, each keeping its text; one undo step. Returns how many changed. */
   restyleTitlesLike(clip: string, style: TitleStyle): number {
     return this.edit(() => this.core.restyleTitlesLike(clip, JSON.stringify(style)));
