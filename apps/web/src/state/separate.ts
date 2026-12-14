@@ -74,7 +74,8 @@ function runModel(clipId: string, keep: StemKeep, left: Float32Array, right: Flo
         request: { type: "run", device, keep, left, right },
         onMessage: (m) => {
           if (m.type === "loading") onStage(0.05 * (m.loaded / Math.max(1, m.total)), `Downloading the separation model (${Math.round((100 * m.loaded) / Math.max(1, m.total))}%)`);
-          if (m.type === "progress") onStage(0.05 + 0.85 * (m.done / m.total), "Separating");
+          if (m.type === "ready") onStage(0.05, "Separating");
+          if (m.type === "progress") onStage(0.05 + 0.85 * (m.done / m.total), `Separating (part ${Math.min(m.done + 1, m.total)} of ${m.total})`);
           if (m.type === "done") resolve([m.left, m.right]);
           if (m.type === "error") reject(new Error(m.message));
           return m.type === "done" || m.type === "error";

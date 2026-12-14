@@ -14,6 +14,7 @@ export interface StemsRequest {
 
 export type StemsMessage =
   | { type: "loading"; loaded: number; total: number }
+  | { type: "ready"; segments: number }
   | { type: "progress"; done: number; total: number }
   | { type: "done"; left: Float32Array; right: Float32Array }
   | { type: "error"; message: string };
