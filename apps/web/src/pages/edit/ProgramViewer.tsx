@@ -14,6 +14,7 @@ import { WipeOverlay } from "../../color/Gallery";
 import { PickOverlay } from "./PickOverlay";
 import { usePickObject } from "../../state/pick-object";
 import { LiveTimecode } from "../../player/live-time";
+import { MasterMeter } from "../../player/MasterMeter";
 import "../../styles/guides.css";
 import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
 
@@ -158,6 +159,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
           <button type="button" className="btn" title="Full screen (Ctrl+F); Esc to leave" onClick={() => toggleViewerFullscreen()}>
             ⛶
           </button>
+          {page !== "audio" ? <MasterMeter player={playerRef} active={active} /> : null}
         </div>
       </div>
     </div>
