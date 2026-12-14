@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
+import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type SlowFrames, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -427,17 +427,19 @@ export function Inspector() {
         {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
           <div className="inspector__row">
             <span>Slow motion</span>
-            <label className="inspector__check">
-              <input
-                type="checkbox"
-                checked={!!clip.frameBlend}
-                onChange={(e) => {
-                  const on = e.target.checked;
-                  tryEdit(() => session()?.setClipFrameBlend(clip.id, on));
-                }}
-              />
-              Blend frames (smoother; applied on export)
-            </label>
+            <select
+              aria-label="Slow motion frames"
+              title="How the frames between real ones are made on export. Smooth uses RIFE, which comes with the app."
+              value={clip.interpolate ? "ai" : clip.frameBlend ? "blend" : "repeat"}
+              onChange={(e) => {
+                const mode = e.target.value as SlowFrames;
+                tryEdit(() => session()?.setClipSlowFrames(clip.id, mode));
+              }}
+            >
+              <option value="repeat">Repeat frames</option>
+              <option value="blend">Blend frames</option>
+              <option value="ai">Smooth with AI (on export)</option>
+            </select>
           </div>
         ) : null}
       </InspectorGroup>

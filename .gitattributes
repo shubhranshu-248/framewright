@@ -33,3 +33,4 @@
 # Lock files — exact
 Cargo.lock text -diff
 pnpm-lock.yaml text -diff
+*.onnx binary

@@ -14,6 +14,9 @@ export function flicksToSeconds(f: Flicks): number {
 export type TrackKind = "video" | "audio";
 export type TrimEdge = "head" | "tail";
 export type BlendMode = "normal" | "screen" | "multiply" | "add";
+
+/** How slow motion fills in-between frames: repeat, mix two, or AI. */
+export type SlowFrames = "repeat" | "blend" | "ai";
 export const BLEND_MODES: readonly BlendMode[] = ["normal", "screen", "multiply", "add"];
 /** Full opacity in thousandths. */
 export const OPACITY_FULL = 1000;
@@ -355,6 +358,8 @@ export interface ClipView {
   frameBlend?: boolean;
   /** Sharpen with the AI upscaler on export (only when smaller than the frame). */
   upscale?: boolean;
+  /** Slow motion: make in-between frames with AI on export. */
+  interpolate?: boolean;
   /** Background removal keeping "people", the main "subject" or a picked "object"; absent when off. */
   cutout?: Cutout;
   /** Where the "object" was picked: "x,y,flicks" (thousandths of the frame, media time). */
@@ -567,6 +572,7 @@ export interface ProjectCore {
   setClipKeepPitch(clip: string, keep: boolean): void;
   setClipFrameBlend(clip: string, on: boolean): void;
   setClipUpscale(clip: string, on: boolean): void;
+  setClipSlowFrames(clip: string, mode: SlowFrames): void;
   setClipCutout(clip: string, kind: string): void;
   setClipCutoutObject(clip: string, x: number, y: number, at: number): void;
   setClipFaceBlur(clip: string, amount: number): void;

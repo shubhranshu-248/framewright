@@ -257,3 +257,17 @@ export const FACE_MODEL = {
   licence: "MIT",
   bytes: 232_589,
 } as const;
+
+/**
+ * Smooth slow motion on export (ADR-018): RIFE 4.6 frame interpolation, MIT
+ * (Practical-RIFE weights, vs-rife network code), converted once to ONNX with
+ * half-precision weights. It ships with the app (public/models), so there is
+ * nothing to download or delete. Width and height must be multiples of 32.
+ */
+export const INTERPOLATE_MODEL = {
+  name: "RIFE 4.6",
+  file: "models/rife-4.6.onnx",
+  licence: "MIT",
+  bytes: 10_709_342,
+  multiple: 32,
+} as const;

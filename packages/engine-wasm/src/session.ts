@@ -11,6 +11,7 @@ import type {
   DissolveKind,
   LevelKey,
   BlendMode,
+  SlowFrames,
   ClipView,
   Cutout,
   Flicks,
@@ -551,6 +552,11 @@ export class ProjectSession {
   /** Smoother slow motion: mix the two nearest frames. */
   setClipFrameBlend(clip: string, on: boolean): void {
     this.edit(() => this.core.setClipFrameBlend(clip, on));
+  }
+
+  /** How slow motion fills its in-between frames (one undo step). */
+  setClipSlowFrames(clip: string, mode: SlowFrames): void {
+    this.edit(() => this.core.setClipSlowFrames(clip, mode));
   }
 
   /** On export, sharpen a clip smaller than the frame with the AI upscaler. */
