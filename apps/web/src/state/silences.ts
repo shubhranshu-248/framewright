@@ -104,15 +104,30 @@ export async function monoOf(fingerprint: string, from: number, to: number): Pro
   return { mono, rate };
 }
 
+/** How much faster pauses play with "Speed up pauses" (thousandths). */
+export const PAUSE_SPEED = 4000;
+
 /** Cut the pauses out of the selected clip and close the gaps (one undo step). */
-export async function removePausesFromSelected(o: PauseOptions = {}): Promise<number> {
+export function removePausesFromSelected(o: PauseOptions = {}): Promise<number> {
+  return fixPausesInSelected("cut", o);
+}
+
+/**
+ * Play the selected clip's pauses PAUSE_SPEED faster instead of cutting
+ * them: the pace picks up but no moment (or gesture) is lost. One undo step.
+ */
+export function speedUpPausesInSelected(o: PauseOptions = {}): Promise<number> {
+  return fixPausesInSelected("speed", o);
+}
+
+async function fixPausesInSelected(mode: "cut" | "speed", o: PauseOptions): Promise<number> {
   const session = useProject.getState().session;
   if (!session || useSilences.getState().busy) return 0;
   const view = session.view();
   const c = selectedSoundClip(view);
   const media = c && view.media.find((m) => m.id === c.media);
   if (!c || !media) {
-    useProject.setState({ notice: "Select a clip with speech to remove its pauses" });
+    useProject.setState({ notice: `Select a clip with speech to ${mode === "cut" ? "remove" : "speed up"} its pauses` });
     return 0;
   }
   const speed = (c.speed ?? 1000) / 1000;
@@ -137,14 +152,24 @@ export async function removePausesFromSelected(o: PauseOptions = {}): Promise<nu
     const start = flicksToSeconds(c.start);
     const ranges = pauses.map(([a, b]) => [secondsToFlicks(start + a / speed), secondsToFlicks(start + b / speed)] as const);
     if (!ranges.length) {
-      useProject.setState({ notice: "No pauses long enough to remove" });
+      useProject.setState({ notice: `No pauses long enough to ${mode === "cut" ? "remove" : "speed up"}` });
       return 0;
     }
+    const n = `${ranges.length} pause${ranges.length === 1 ? "" : "s"}`;
+    if (mode === "speed") {
+      if ((c.speed ?? 1000) * PAUSE_SPEED > 10_000 * 1000) {
+        useProject.setState({ notice: "This clip is already too fast to speed up its pauses" });
+        return 0;
+      }
+      const saved = flicksToSeconds(session.speedUpRanges(c.id, ranges, PAUSE_SPEED, "Speed up pauses"));
+      useProject.setState({ notice: `Sped up ${n} ${PAUSE_SPEED / 1000}× (${saved.toFixed(1)} s shorter)` });
+      return ranges.length;
+    }
     const removed = flicksToSeconds(session.cutRanges(c.id, ranges));
-    useProject.setState({ notice: `Removed ${ranges.length} pause${ranges.length === 1 ? "" : "s"} (${removed.toFixed(1)} s)` });
+    useProject.setState({ notice: `Removed ${n} (${removed.toFixed(1)} s)` });
     return ranges.length;
   } catch (err) {
-    useProject.setState({ notice: `Could not remove pauses: ${err instanceof Error ? err.message : String(err)}` });
+    useProject.setState({ notice: `Could not ${mode === "cut" ? "remove" : "speed up"} pauses: ${err instanceof Error ? err.message : String(err)}` });
     return 0;
   } finally {
     useSilences.setState({ busy: false });
