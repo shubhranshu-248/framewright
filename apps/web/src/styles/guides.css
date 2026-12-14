@@ -1,0 +1,7 @@
+/* Viewer guides: kind picker, phone-app covers and the covered-titles note */
+.viewer__guide-kind { height: 28px; padding: 0 6px; border: 1px solid var(--fw-border); border-radius: 6px; background: var(--fw-surface-2, transparent); color: var(--fw-text); font: inherit; font-size: 12px; }
+.viewer__guides line { stroke: rgba(255, 255, 255, 0.6); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
+.viewer__cover rect { fill: rgba(240, 166, 58, 0.18); stroke: rgba(240, 166, 58, 0.55); stroke-dasharray: 3 3; }
+.viewer__cover text { fill: rgba(255, 255, 255, 0.85); stroke: none; font-family: var(--fw-font-sans, sans-serif); font-size: 11px; }
+.viewer__phone-note { display: flex; gap: 8px; align-items: center; inset: auto auto 48px 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); padding: 4px 6px 4px 10px; border-radius: 6px; background: rgba(22, 24, 27, 0.9); pointer-events: auto; }
+.viewer__phone-note .btn { padding: 2px 8px; font-size: 12px; white-space: nowrap; }

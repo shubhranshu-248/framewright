@@ -651,6 +651,7 @@ export interface ProjectCore {
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
   setTitle(clip: string, styleJson: string): void;
+  setTitles(listJson: string, label: string): void;
   restyleTitlesLike(clip: string, styleJson: string): number;
   insertAdjustment(track: string, start: number, duration: number): string;
   setMaskPath(clip: string, flat: Float64Array): void;

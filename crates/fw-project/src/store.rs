@@ -25,6 +25,7 @@ mod remix;
 #[cfg(test)]
 mod rollback_tests;
 mod timelines;
+mod titles;
 mod transforms;
 pub use magnetic::magnetic_slot;
 
