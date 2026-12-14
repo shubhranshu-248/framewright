@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { flicksToSeconds, IDENTITY_TRANSFORM, secondsToFlicks, type Transform } from "@framewright/engine-wasm";
+import { flicksToSeconds, IDENTITY_TRANSFORM, secondsToFlicks, type ClipMask, type Transform } from "@framewright/engine-wasm";
 import { timelineEnd } from "../player/resolve";
 import { useProject } from "./project";
 
@@ -19,10 +19,12 @@ interface ScreenRecord {
   mode: RecordMode;
   /** Record the microphone too. */
   mic: boolean;
+  /** The camera in the corner as a round bubble (else its whole rectangle). */
+  round: boolean;
   elapsed: number;
 }
 
-export const useScreenRecord = create<ScreenRecord>(() => ({ state: "idle", mode: "screen-camera", mic: true, elapsed: 0 }));
+export const useScreenRecord = create<ScreenRecord>(() => ({ state: "idle", mode: "screen-camera", mic: true, round: true, elapsed: 0 }));
 
 /** The best format this browser records: MP4 where it can (it opens anywhere), else WebM. */
 export function pickMime(supported: (type: string) => boolean): { mime: string; ext: "mp4" | "webm" } | null {
@@ -42,6 +44,22 @@ export function cornerTransform(frameW: number, frameH: number, camW: number, ca
   const h = fittedH * scale;
   // x moves right and y moves up, in thousandths of the frame.
   return { ...IDENTITY_TRANSFORM, scale: Math.round(scale * 1000), x: Math.round((0.5 - margin - w / 2) * 1000), y: Math.round(-(0.5 - margin * (frameW / frameH) - h / 2) * 1000) };
+}
+
+/** A circle as tall as the camera picture, centred on it (`camW` x `camH` picture). */
+export function bubbleMask(camW: number, camH: number): ClipMask {
+  const side = Math.min(camW, camH);
+  return { shape: "ellipse", x: 500, y: 500, width: Math.round((side / camW) * 1000), height: Math.round((side / camH) * 1000), feather: 6, invert: false };
+}
+
+/** The round camera in the lower right: a circle `size` of the frame's width across, `margin` from the edges. */
+export function bubbleTransform(frameW: number, frameH: number, camW: number, camH: number, size = 0.22, margin = 0.03): Transform {
+  const fit = Math.min(frameW / camW, frameH / camH);
+  // The circle is as wide as the picture's shorter side; as a share of the frame's width:
+  const across = (Math.min(camW, camH) * fit) / frameW;
+  const scale = size / across;
+  const down = (size * frameW) / frameH;
+  return { ...IDENTITY_TRANSFORM, scale: Math.round(scale * 1000), x: Math.round((0.5 - margin - size / 2) * 1000), y: Math.round(-(0.5 - margin * (frameW / frameH) - down / 2) * 1000) };
 }
 
 /** A recording written to private storage chunk by chunk (in memory where that storage is missing). */
@@ -194,7 +212,10 @@ export async function stopScreenRecord(): Promise<string[]> {
       const size = t.parts[i]?.size;
       if (i > 0 && size) {
         const v = session.view();
-        session.setClipTransform(clip, cornerTransform(v.width, v.height, size[0], size[1]));
+        if (useScreenRecord.getState().round) {
+          session.setClipTransform(clip, bubbleTransform(v.width, v.height, size[0], size[1]));
+          session.setClipMask(clip, bubbleMask(size[0], size[1]));
+        } else session.setClipTransform(clip, cornerTransform(v.width, v.height, size[0], size[1]));
       }
     });
     const secs = flicksToSeconds(session.view().media.find((x) => x.id === out.added[0])!.duration);
