@@ -163,6 +163,9 @@ pub struct ClipView {
     /// On export, sharpen a picture smaller than the frame with an AI
     /// upscaler instead of stretching it.
     pub upscale: bool,
+    /// Slow motion makes the in-between frames with an AI frame
+    /// interpolator on export (falls back to frame blending).
+    pub interpolate: bool,
     /// Background removal: "" (off), "people", "subject" or "object" (which model
     /// finds what to keep). The mattes are worked out on the device and
     /// cached; the project only records the choice.

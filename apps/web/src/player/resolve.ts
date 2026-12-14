@@ -102,6 +102,8 @@ export interface LayerHit extends VideoHit {
   frameBlend?: boolean;
   /** Sharpen with the AI upscaler on export. */
   upscale?: boolean;
+  /** Slow motion: AI in-between frames on export. */
+  interpolate?: boolean;
   /** Background removal: the matte pack to take the frame's alpha from. */
   cutout?: string;
   /** Face blur: the found faces' file name and the strength 1..100. */
@@ -321,6 +323,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     ...reversal(view, c),
     ...(c.frameBlend && !c.freeze ? { frameBlend: true } : {}),
     ...(c.upscale ? { upscale: true } : {}),
+    ...(c.interpolate && !c.freeze ? { interpolate: true } : {}),
     ...cutoutOf(view, c),
     opacity,
     blend: c.blend ?? "normal",

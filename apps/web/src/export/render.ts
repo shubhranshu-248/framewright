@@ -33,6 +33,7 @@ import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "../player/
 import { copyCanvas, reverseFrames } from "../player/reverse";
 import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
+import { inBetween } from "../ai/interpolate";
 import { needsUpscale } from "../ai/upscale-tiles";
 import { upscaleInto } from "../ai/upscale";
 import { prepareSpectra } from "../player/spectrum";
@@ -126,6 +127,8 @@ interface Walker {
   done: boolean;
   /** Scratch canvas for frame blending, made on first use. */
   mix?: HTMLCanvasElement | OffscreenCanvas;
+  /** The AI in-between frame, reused. */
+  ai?: HTMLCanvasElement | OffscreenCanvas;
   /** Decoded at the file's own size, to go through the upscaler. */
   upscale?: boolean;
   /** The upscaled frame, reused. */
@@ -532,8 +535,17 @@ async function walkTo(hit: LayerHit, w: Walker): Promise<WrappedCanvas | null> {
       w.next = null;
       continue;
     }
-    if (hit.frameBlend && !hit.reversed && w.current && w.next) {
+    if ((hit.frameBlend || hit.interpolate) && !hit.reversed && w.current && w.next) {
       const f = blendWeight(w.current.timestamp, w.next.timestamp, hit.sourceSecs, hit.speed);
+      if (f > 0.01 && hit.interpolate) {
+        const { width, height } = w.current.canvas;
+        const key = `${hit.clipId}|${w.current.timestamp}|${w.next.timestamp}`;
+        const mid = await inBetween(key, w.current.canvas, w.next.canvas, width, height, f, w.ai);
+        if (mid) {
+          w.ai = mid;
+          return { ...w.current, canvas: mid as HTMLCanvasElement };
+        }
+      }
       if (f > 0.01) return mixFrames(w, w.current, w.next, f);
     }
     return w.current;

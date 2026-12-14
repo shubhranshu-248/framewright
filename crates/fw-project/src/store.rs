@@ -74,6 +74,8 @@ pub enum ProjectError {
         "a rating is 0 to 5 stars; up to 20 tags of up to 40 characters (no commas); notes up to 2000 characters"
     )]
     InvalidMediaMeta,
+    #[error("slow motion frames must be repeat, blend or ai, got {0}")]
+    InvalidSlowFrames(String),
     #[error("a smart bin needs a name (up to 60 characters) and a search (up to 300)")]
     InvalidBin,
     #[error("no smart bin with id {0}")]
@@ -1891,6 +1893,9 @@ impl Project {
         if c.upscale {
             m.insert("upscale", true).map_err(corrupt)?;
         }
+        if c.interpolate {
+            m.insert("interpolate", true).map_err(corrupt)?;
+        }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
@@ -2204,6 +2209,23 @@ impl Project {
             .insert("frame_blend", on)
             .map_err(corrupt)?;
         self.commit(if on { "Frame blending" } else { "Whole frames" });
+        Ok(())
+    }
+
+    /// How slow motion fills the frames between source frames, as one step:
+    /// "repeat" (whole frames), "blend" (mix the nearest two) or "ai"
+    /// (in-between frames from the frame interpolator).
+    pub fn set_clip_slow_frames(&mut self, clip: &str, mode: &str) -> Result<()> {
+        let label = match mode {
+            "repeat" => "Whole frames",
+            "blend" => "Frame blending",
+            "ai" => "Smooth slow motion",
+            _ => return Err(ProjectError::InvalidSlowFrames(mode.to_string())),
+        };
+        let m = self.clip_map(clip)?;
+        m.insert("frame_blend", mode == "blend").map_err(corrupt)?;
+        m.insert("interpolate", mode == "ai").map_err(corrupt)?;
+        self.commit(label);
         Ok(())
     }
 
@@ -3062,6 +3084,9 @@ impl Project {
         }
         if c.upscale {
             m.insert("upscale", true).map_err(corrupt)?;
+        }
+        if c.interpolate {
+            m.insert("interpolate", true).map_err(corrupt)?;
         }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
@@ -4273,6 +4298,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
         frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
         upscale: matches!(c.get("upscale"), Some(LoroValue::Bool(true))),
+        interpolate: matches!(c.get("interpolate"), Some(LoroValue::Bool(true))),
         cutout: match get_str(c, "cutout") {
             k if CUTOUT_KINDS.contains(&k.as_str()) => k,
             _ => String::new(),
