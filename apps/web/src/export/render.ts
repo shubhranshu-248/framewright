@@ -373,8 +373,7 @@ async function exportFlac(view: ProjectView, source: ExportSource, opts: ExportO
   const { open, opened } = opener(view, source);
   try {
     opts.onProgress?.(0, "Mixing sound");
-    const mixed = await mixAudio(view, clips, to, open, check);
-    const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
+    const part = await mixAudio(view, clips, from, to, open, check);
     const loudness = opts.loudness !== undefined ? normalise(part, opts.loudness) : null;
     check();
     opts.onProgress?.(0.5, "Encoding FLAC");
@@ -590,8 +589,7 @@ async function soundFor(
   check: () => void,
   target: number | undefined,
 ): Promise<Premixed> {
-  const mixed = await mixAudio(view, clips, to, open, check);
-  const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
+  const part = await mixAudio(view, clips, from, to, open, check);
   const loudness = target !== undefined ? normalise(part, target) : null;
   return { channels: Array.from({ length: part.numberOfChannels }, (_, c) => part.getChannelData(c)), sampleRate: part.sampleRate, loudness };
 }
@@ -649,16 +647,6 @@ function normalise(buf: AudioBuffer, target: number): NonNullable<ExportResult["
   return { measured: plan.measured, result: plan.result, limitedByPeak: plan.limitedByPeak };
 }
 
-/** Part of a mixed buffer, from `from` to `to` seconds. */
-function sliceAudio(buf: AudioBuffer, from: number, to: number): AudioBuffer {
-  const rate = buf.sampleRate;
-  const a = Math.min(buf.length, Math.round(from * rate));
-  const b = Math.min(buf.length, Math.max(a + 1, Math.round(to * rate)));
-  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: b - a, sampleRate: rate });
-  for (let ch = 0; ch < buf.numberOfChannels; ch++) out.copyToChannel(buf.getChannelData(ch).subarray(a, b), ch);
-  return out;
-}
-
 /** The whole timeline's sound mixed as the export would (for measuring loudness). */
 export async function renderMix(view: ProjectView, source: ExportSource, signal?: AbortSignal): Promise<AudioBuffer | null> {
   const clips = audioClipsFrom(view, 0);
@@ -666,7 +654,7 @@ export async function renderMix(view: ProjectView, source: ExportSource, signal?
   const end = Math.max(...clips.map((c) => c.startSecs + c.durationSecs));
   const { open, opened } = opener(view, source);
   try {
-    return await mixAudio(view, clips, end, open, () => {
+    return await mixAudio(view, clips, 0, end, open, () => {
       if (signal?.aborted) throw new ExportCancelledError("cancelled");
     });
   } finally {
@@ -678,12 +666,19 @@ export async function renderMix(view: ProjectView, source: ExportSource, signal?
 async function mixAudio(
   view: ProjectView,
   clips: ReturnType<typeof audioClipsFrom>,
+  from: number,
   end: number,
   open: (mediaId: string) => Promise<Opened | null>,
   check: () => void,
 ): Promise<AudioBuffer> {
   const rate = view.sampleRate;
-  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * rate)), rate);
+  // Only the exported range is rendered, plus a second before it so
+  // compressors, gates and reverbs are settled when the range starts, as
+  // they would be in a whole-timeline render. Timeline t is context t - base.
+  const lead = Math.min(from, PREROLL_SECS);
+  const base = from - lead;
+  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil((end - base) * rate)), rate);
+  const ctxAt = (t: number) => t - base;
   const fxs = clips.flatMap((c) => [c.trackFx, c.clipFx, c.outBus?.fx, c.sendBus?.fx]);
   if (fxs.some((f) => f?.clean || f?.deEss)) await loadClean(ctx);
   const buses = trackBuses(ctx, ctx.destination, clips);
@@ -691,22 +686,25 @@ async function mixAudio(
     const o = await open(clip.mediaId);
     if (!o?.audio) continue;
     const gain = ctx.createGain();
-    clipOut(ctx, gain, clip, buses.get(clip.trackId) ?? ctx.destination, { ctxAt: (t) => t, from: 0 });
-    automateClipGain(gain.gain, clip, (t) => t, 0);
+    clipOut(ctx, gain, clip, buses.get(clip.trackId) ?? ctx.destination, { ctxAt, from: base });
+    automateClipGain(gain.gain, clip, ctxAt, base);
     const srcEnd = clip.sourceInSecs + clip.durationSecs * clip.speed;
+    // A clip already playing when the range starts is decoded from there.
+    const begin = Math.max(clip.startSecs, base);
+    const srcFrom = clip.sourceInSecs + (begin - clip.startSecs) * clip.speed;
     if (clip.keepPitch) {
-      for await (const { buffer, at } of keepPitch(clipBuffers(o.audio, clip, clip.sourceInSecs, srcEnd), clip.sourceInSecs, srcEnd, clip.speed)) {
+      for await (const { buffer, at } of keepPitch(clipBuffers(o.audio, clip, srcFrom, srcEnd), srcFrom, srcEnd, clip.speed)) {
         check();
         const node = ctx.createBufferSource();
         node.buffer = buffer;
         node.connect(gain);
-        node.start(clip.startSecs + at);
+        node.start(ctxAt(begin + at));
       }
       continue;
     }
-    for await (const block of clipBuffers(o.audio, clip, clip.sourceInSecs, srcEnd)) {
+    for await (const block of clipBuffers(o.audio, clip, srcFrom, srcEnd)) {
       check();
-      const slot = slotFor(clip, block.timestamp, block.duration, 0, 0, 0);
+      const slot = slotFor(clip, block.timestamp, block.duration, base, 0, 0);
       if (!slot) continue;
       const node = ctx.createBufferSource();
       node.buffer = block.buffer;
@@ -715,5 +713,17 @@ async function mixAudio(
       node.start(slot.when, slot.offset, slot.duration);
     }
   }
-  return ctx.startRendering();
+  const mixed = await ctx.startRendering();
+  return lead > 0 ? dropLead(mixed, Math.round(lead * rate)) : mixed;
+}
+
+/** Seconds of sound rendered before a range so effects have settled. */
+const PREROLL_SECS = 1;
+
+/** `buf` without its first `n` samples. */
+function dropLead(buf: AudioBuffer, n: number): AudioBuffer {
+  const len = Math.max(1, buf.length - n);
+  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: len, sampleRate: buf.sampleRate });
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) out.copyToChannel(buf.getChannelData(ch).subarray(n, n + len), ch);
+  return out;
 }
