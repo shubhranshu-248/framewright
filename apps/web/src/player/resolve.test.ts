@@ -167,3 +167,26 @@ describe("transitionMove", () => {
     expect(transitionMove("black", 0.5)).toBeNull();
   });
 });
+
+describe("motion blur", () => {
+  const still = { x: 0, y: 0, scale: 1000, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 };
+  const moving = (motionBlur?: number): ProjectView => {
+    const a = view.tracks[0]!.clips[0]!;
+    const keys = [
+      { at: 2 * S, transform: still },
+      { at: 4 * S, transform: { ...still, x: 600 } },
+    ];
+    return { ...view, tracks: [{ ...view.tracks[0]!, clips: [{ ...a, transformKeys: keys, ...(motionBlur ? { motionBlur } : {}) }] }] };
+  };
+  it("spans half a frame either side at a 180 degree shutter", () => {
+    const m = videoLayersAt(moving(500), 1)[0]!.motion!;
+    expect(m.now.x).toBeCloseTo(300);
+    // Keyframed placement is whole thousandths.
+    expect(Math.abs(m.from.x - (300 - 300 / 120))).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.to.x - (300 + 300 / 120))).toBeLessThanOrEqual(1);
+  });
+  it("is off unless set, and when the picture holds still", () => {
+    expect(videoLayersAt(moving(), 1)[0]!.motion).toBeUndefined();
+    expect(videoLayersAt(moving(500), 3)[0]!.motion).toBeUndefined();
+  });
+});

@@ -1,4 +1,4 @@
-import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform } from "@framewright/engine-wasm";
+import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform, IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { spectrumAt } from "./spectrum";
@@ -82,6 +82,8 @@ export interface LayerHit extends VideoHit {
   adjust?: boolean;
   grade: Grade | undefined;
   transform: Transform | undefined;
+  /** Motion blur: where the picture is when the shutter opens and closes. */
+  motion?: MotionSpan | undefined;
   /** A LUT after the grade: its id and how much of it (0..1). */
   lut?: { id: string; mix: number } | undefined;
   /** Chroma key, when set. */
@@ -296,11 +298,49 @@ function reversal(view: ProjectView, c: ClipView): { reversed?: boolean; mediaSe
   return { reversed: true, mediaSecs: m ? flicksToSeconds(m.duration) : 0 };
 }
 
-function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
-  let sourceSecs = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
+/** Where a moving picture is when the shutter opens, at the frame, and when it closes. */
+export interface MotionSpan {
+  from: Transform;
+  now: Transform;
+  to: Transform;
+}
+
+function sourceSecsAt(view: ProjectView, c: ClipView, startSecs: number, t: number): number {
+  const s = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = mediaOf(view, c.media);
-  if (media) sourceSecs = Math.min(sourceSecs, Math.max(0, flicksToSeconds(media.duration) - 1e-3));
-  let transform = c.transformKeys?.length ? transformAt(c.transformKeys, c.freeze ? keySecs(c, t) : sourceSecs) : c.transform;
+  return media ? Math.min(s, Math.max(0, flicksToSeconds(media.duration) - 1e-3)) : s;
+}
+
+function keyedTransform(view: ProjectView, c: ClipView, startSecs: number, t: number): Transform | undefined {
+  return c.transformKeys?.length ? transformAt(c.transformKeys, c.freeze ? keySecs(c, t) : sourceSecsAt(view, c, startSecs, t)) : c.transform;
+}
+
+/** Where the picture is at `t`: keyframes, then a title's own animation. */
+function placedAt(view: ProjectView, c: ClipView, startSecs: number, t: number): Transform | undefined {
+  const transform = keyedTransform(view, c, startSecs, t);
+  const title = c.title;
+  if (!title?.animation || title.animation === "none") return transform;
+  const len = flicksToSeconds(c.duration);
+  return animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len).transform;
+}
+
+/**
+ * Where the picture is when the shutter opens and closes around `t`, for
+ * motion blur; undefined when the clip has none or does not move.
+ */
+export function motionSpan(view: ProjectView, c: ClipView, startSecs: number, t: number): MotionSpan | undefined {
+  if (!c.motionBlur || c.adjustment) return undefined;
+  if (!c.transformKeys?.length && (!c.title?.animation || c.title.animation === "none")) return undefined;
+  const half = ((c.motionBlur / 1000) * view.fpsDen) / view.fpsNum / 2;
+  const from = placedAt(view, c, startSecs, t - half) ?? IDENTITY_TRANSFORM;
+  const to = placedAt(view, c, startSecs, t + half) ?? IDENTITY_TRANSFORM;
+  const same = (Object.keys(from) as (keyof Transform)[]).every((k) => from[k] === to[k]);
+  return same ? undefined : { from, now: placedAt(view, c, startSecs, t) ?? IDENTITY_TRANSFORM, to };
+}
+
+function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
+  const sourceSecs = sourceSecsAt(view, c, startSecs, t);
+  let transform = keyedTransform(view, c, startSecs, t);
   let title = c.title ?? null;
   if (title && hasTokens(title.text)) title = { ...title, text: fillTokens(title.text, view, startSecs, endSecs, t) };
   if (title && title.animation && title.animation !== "none") {
@@ -339,6 +379,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     picture: pictureOf(view, c),
     ...(c.adjustment ? { adjust: true, transform: undefined } : {}),
     effects: effectsAt(c, t),
+    ...(c.motionBlur ? { motion: motionSpan(view, c, startSecs, t) } : {}),
   };
 }
 

@@ -2,6 +2,7 @@ import { isStill } from "./still-images";
 import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, LumaKey, Transform } from "@framewright/engine-wasm";
 import { bakeLook } from "../color/curves";
 import { lutFor } from "./luts";
+import type { MotionSpan } from "./resolve";
 
 /**
  * Program viewer compositor (P3-03). Each layer is uploaded once per frame
@@ -44,6 +45,8 @@ export interface Layer {
   adjust?: boolean | undefined;
   /** Media time of the frame, seconds: moves the grain from frame to frame. */
   time?: number | undefined;
+  /** Motion blur: where the picture is when the shutter opens and closes. */
+  motion?: MotionSpan | undefined;
 }
 
 /**
@@ -52,11 +55,11 @@ export interface Layer {
  * and invert.
  */
 /**
- * One layer's whole uniform block (272 bytes) in the layout the blend shader
+ * One layer's whole uniform block (LAYER_BYTES) in the layout the blend shader
  * reads, so each layer takes a single GPU write.
  */
-export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time">, lutMix: number, lutWidth: number): ArrayBuffer {
-  const buf = new ArrayBuffer(272);
+export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion">, lutMix: number, lutWidth: number): ArrayBuffer {
+  const buf = new ArrayBuffer(LAYER_BYTES);
   const f = new Float32Array(buf);
   const u = new Uint32Array(buf);
   f[0] = layer.opacity;
@@ -71,7 +74,29 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f.set(lumaKeyUniform(layer.lumaKey), 176 / 4);
   f.set(grainUniform(layer.effects, layer.time), 192 / 4);
   f.set(wheelUniform(layer.grade), 208 / 4);
+  const motion = layer.adjust ? undefined : motionUniform(layer.motion);
+  if (motion) {
+    u[3] = 1;
+    f.set(motion, 272 / 4);
+  }
   return buf;
+}
+
+export const LAYER_BYTES = 304;
+
+/**
+ * Motion blur as the shader takes it: for the shutter opening, then closing,
+ * the change from the frame's own placement in x, y (frame fractions), scale
+ * (as a ratio) and rotation (radians). Undefined when nothing moves.
+ */
+export function motionUniform(m: MotionSpan | undefined): Float32Array | undefined {
+  if (!m) return undefined;
+  const now = transformUniform(m.now);
+  const delta = (t: Transform) => {
+    const u = transformUniform(t);
+    return [u[0]! - now[0]!, u[1]! - now[1]!, now[2]! > 0 ? u[2]! / now[2]! : 1, u[3]! - now[3]!];
+  };
+  return new Float32Array([...delta(m.from), ...delta(m.to)]);
 }
 
 export function maskUniform(m: ClipMask | undefined): Float32Array {
@@ -302,7 +327,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -458,23 +483,47 @@ fn mask(su: vec2f) -> f32 {
 
 // t0 = x, y (frame fractions, y up), scale, rotation (radians, anticlockwise);
 // t1 = crop left, right, top, bottom. Keep in step with sourceUv() in this file.
-fn src_uv(uv: vec2f) -> vec2f {
+fn src_uv(uv: vec2f) -> vec2f { return src_uv_at(uv, p.t0); }
+fn src_uv_at(uv: vec2f, t0: vec4f) -> vec2f {
   let size = vec2f(textureDimensions(fg));
-  let q = (uv - vec2f(0.5) - vec2f(p.t0.x, -p.t0.y)) * size;
-  let c = cos(p.t0.w);
-  let s = sin(p.t0.w);
-  return vec2f(c * q.x - s * q.y, s * q.x + c * q.y) / p.t0.z / size + vec2f(0.5);
+  let q = (uv - vec2f(0.5) - vec2f(t0.x, -t0.y)) * size;
+  let c = cos(t0.w);
+  let s = sin(t0.w);
+  return vec2f(c * q.x - s * q.y, s * q.x + c * q.y) / t0.z / size + vec2f(0.5);
+}
+
+// The picture (effects, crop and mask applied) at output uv, placed by t0.
+fn layer_at(uv: vec2f, t0: vec4f) -> vec4f {
+  let su = src_uv_at(uv, t0);
+  let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
+  var c = fetch(su);
+  // _a bit 0: an adjustment layer reading the (linear) picture below.
+  if ((p._a & 1u) != 0u) { c = vec4f(to_srgb(c.rgb), c.a); }
+  c.a = select(0.0, c.a, inside) * mask(su);
+  return c;
+}
+
+// _b = 1: motion blur. mb0 / mb1 = change in x, y, scale (ratio) and
+// rotation when the shutter opens / closes; the picture is averaged along
+// that path (premultiplied, so edges fade rather than darken).
+const MOTION_TAPS = 16;
+fn moving_layer(uv: vec2f) -> vec4f {
+  var acc = vec4f(0);
+  for (var i = 0; i < MOTION_TAPS; i++) {
+    let s = (f32(i) + 0.5) / f32(MOTION_TAPS);
+    let d = mix(p.mb0, p.mb1, s);
+    let c = layer_at(uv, vec4f(p.t0.xy + d.xy, p.t0.z * d.z, p.t0.w + d.w));
+    acc += vec4f(c.rgb * c.a, c.a);
+  }
+  acc = acc / f32(MOTION_TAPS);
+  return vec4f(select(vec3f(0), acc.rgb / acc.a, acc.a > 1e-6), acc.a);
 }
 
 @fragment fn blend(v: V) -> @location(0) vec4f {
   let b4 = textureSample(bg, smp, v.uv);
   let b = b4.rgb;
-  let su = src_uv(v.uv);
-  let inside = su.x >= p.t1.x && su.x <= 1.0 - p.t1.y && su.y >= p.t1.z && su.y <= 1.0 - p.t1.w;
-  var f4 = fetch(su);
-  // _a bit 0: an adjustment layer reading the (linear) picture below.
-  if ((p._a & 1u) != 0u) { f4 = vec4f(to_srgb(f4.rgb), f4.a); }
-  f4.a = select(0.0, f4.a, inside) * mask(su);
+  var f4: vec4f;
+  if (p._b == 1u) { f4 = moving_layer(v.uv); } else { f4 = layer_at(v.uv, p.t0); }
   if (p.k0.w > 0.0) {
     let k = key(f4.rgb);
     f4 = vec4f(k.rgb, f4.a * k.a);
@@ -839,7 +888,7 @@ class GpuCompositor implements Compositor {
 
   private param(i: number): GPUBuffer {
     while (this.params.length <= i) {
-      this.params.push(this.device.createBuffer({ size: 272, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+      this.params.push(this.device.createBuffer({ size: LAYER_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     }
     return this.params[i]!;
   }

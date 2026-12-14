@@ -699,6 +699,12 @@ impl WasmProject {
         self.inner.set_clip_slow_frames(clip, mode).map_err(err)
     }
 
+    /// Motion blur shutter in thousandths of a frame (0 = off).
+    #[wasm_bindgen(js_name = setClipMotionBlur)]
+    pub fn set_clip_motion_blur(&mut self, clip: &str, shutter: u16) -> Result<(), JsError> {
+        self.inner.set_clip_motion_blur(clip, shutter).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipUpscale)]
     pub fn set_clip_upscale(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
         self.inner.set_clip_upscale(clip, on).map_err(err)
@@ -1657,6 +1663,8 @@ struct ClipDto<'a> {
     upscale: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     interpolate: bool,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    motion_blur: u16,
     #[serde(skip_serializing_if = "str::is_empty")]
     cutout: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
@@ -2279,6 +2287,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 keep_pitch: c.keep_pitch,
                 frame_blend: c.frame_blend,
                 upscale: c.upscale,
+                motion_blur: c.motion_blur,
                 interpolate: c.interpolate,
                 cutout: c.cutout.as_str(),
                 cutout_at: c.cutout_at.as_str(),
