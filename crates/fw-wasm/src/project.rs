@@ -783,6 +783,41 @@ impl WasmProject {
         Ok(self.inner.cut_ranges(clip, &pairs).map_err(err)?.raw() as f64)
     }
 
+    /// Replace a clip by pieces of its media back to back (fit music to a
+    /// length). `pieces` is flat [sourceIn, duration, ...] in flicks. One undo
+    /// step; returns the pieces' ids in order.
+    #[wasm_bindgen(js_name = remixClip)]
+    pub fn remix_clip(
+        &mut self,
+        clip: &str,
+        pieces: &[f64],
+        join_fade: f64,
+        end_fade: f64,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        if pieces.len() % 2 != 0 {
+            return Err(JsError::new("pieces must come in in-point, length pairs"));
+        }
+        let list = pieces
+            .chunks(2)
+            .map(|p| {
+                Ok((
+                    flicks(p[0], "piece in-point")?,
+                    flicks(p[1], "piece length")?,
+                ))
+            })
+            .collect::<Result<Vec<_>, JsError>>()?;
+        self.inner
+            .remix_clip(
+                clip,
+                &list,
+                flicks(join_fade, "join fade")?,
+                flicks(end_fade, "end fade")?,
+                label,
+            )
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = speedRamp)]
     pub fn speed_ramp(&mut self, clip: &str, speeds: &[u32]) -> Result<Vec<String>, JsError> {
         self.inner.speed_ramp(clip, speeds).map_err(err)

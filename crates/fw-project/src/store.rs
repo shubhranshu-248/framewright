@@ -21,6 +21,7 @@ mod grades;
 mod light;
 mod magnetic;
 mod range_edit;
+mod remix;
 #[cfg(test)]
 mod rollback_tests;
 mod timelines;

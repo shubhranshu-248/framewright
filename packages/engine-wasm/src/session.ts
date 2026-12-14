@@ -780,6 +780,11 @@ export class ProjectSession {
     return this.edit(() => this.core.cutRanges(clip, Float64Array.from(ranges.flat())));
   }
 
+  /** Replace a clip by pieces of its media (in-point, length in flicks) back to back, joined with short fades; one undo step. */
+  remixClip(clip: string, pieces: readonly (readonly [Flicks, Flicks])[], joinFade: Flicks, endFade: Flicks, label: string): string[] {
+    return this.edit(() => this.core.remixClip(clip, Float64Array.from(pieces.flat()), joinFade, endFade, label));
+  }
+
   speedRamp(clip: string, speeds: readonly number[]): string[] {
     return this.edit(() => this.core.speedRamp(clip, Uint32Array.from(speeds)));
   }
