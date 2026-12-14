@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
+import { KeySettings } from "./KeySettings";
+import "../styles/keys.css";
 
 /** Every keyboard shortcut, in one place, so the help can never drift from what exists. */
 export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
@@ -106,6 +108,7 @@ export function ShortcutsHelp() {
           ×
         </button>
       </div>
+      <KeySettings />
       <div className="help__groups">
         {SHORTCUTS.map((g) => (
           <section key={g.group}>
