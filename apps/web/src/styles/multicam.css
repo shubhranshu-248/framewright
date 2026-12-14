@@ -13,3 +13,7 @@
 .multicam__head-pos { position: absolute; top: 0; bottom: 0; width: 1px; background: #f4676c; }
 .multicam__foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .multicam__foot .muted { margin-right: auto; }
+.multicam__foot { flex-wrap: wrap; }
+.multicam__foot .btn { white-space: nowrap; }
+.multicam__foot .muted { white-space: nowrap; }
+.multicam__wide { height: 28px; min-width: 0; max-width: 12em; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }

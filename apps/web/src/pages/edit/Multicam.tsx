@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FLICKS_PER_SECOND } from "@framewright/engine-wasm";
 import { player, usePlayback } from "../../player/playback-store";
 import { playbackSource } from "../../state/media-files";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { ANGLES_MAX, angleAt, anglesOf, programClips, spanOf, useMulticam, withCut, type Angle } from "../../state/multicam";
+import { angleLevels, speakerCuts } from "../../state/multicam-auto";
 import "../../styles/multicam.css";
 import { useUiTime } from "../../player/live-time";
 
@@ -70,6 +71,7 @@ class AnglePreview {
 
 export function MulticamPanel() {
   const { open, angles: ids, cuts } = useMulticam();
+  const [wideAngle, setWideAngle] = useState("");
   const view = useProjectView();
   const t = useUiTime();
   const playing = usePlayback((s) => s.playing);
@@ -154,6 +156,21 @@ export function MulticamPanel() {
       useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
     }
   };
+  const follow = async () => {
+    const wide = wideAngle === "" ? undefined : Number(wideAngle);
+    useProject.setState({ notice: "Listening to each angle…" });
+    try {
+      const { monoOf } = await import("../../state/silences");
+      const media = new Map(view.media.map((m) => [m.id, m]));
+      const levels = await angleLevels(angles, s, e, (id) => media.get(id), monoOf);
+      if (!levels.some((l) => l.some((v) => v > -100))) throw new Error("none of the angles has its own sound");
+      const found = speakerCuts(levels, s, { wide });
+      useMulticam.setState({ cuts: found });
+      useProject.setState({ notice: `Followed the speaker: ${found.length} shot${found.length === 1 ? "" : "s"}. Check them, then Make the cut.` });
+    } catch (err) {
+      useProject.setState({ notice: `Could not follow the speaker: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  };
   const cols = angles.length <= 4 ? 2 : 3;
   return (
     <div className="multicam" role="dialog" aria-label="Multicam">
@@ -201,6 +218,17 @@ export function MulticamPanel() {
         <span className="muted">
           {cuts.length} cut{cuts.length === 1 ? "" : "s"}
         </span>
+        <select className="multicam__wide" aria-label="Wide shot" title="Angle to show when nobody is clearly talking" value={wideAngle} onChange={(ev) => setWideAngle(ev.target.value)}>
+          <option value="">No wide shot</option>
+          {angles.map((a, i) => (
+            <option key={a.clip.id} value={i}>
+              Wide: {i + 1} · {a.name}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn" title="Cut to whichever angle's microphone is clearly loudest (each camera or person needs their own sound)" onClick={() => void follow()}>
+          Follow the speaker
+        </button>
         <button type="button" className="btn" disabled={!cuts.length} onClick={() => useMulticam.setState({ cuts: [] })}>
           Clear
         </button>
