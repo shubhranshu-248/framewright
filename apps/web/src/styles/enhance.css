@@ -1,4 +1,5 @@
 .inspector__row--wrap { flex-wrap: wrap; }
 .enhance__error { flex: 1 1 100%; margin: 2px 0 0; font-size: var(--fw-size-xs); color: var(--fw-error); }
 .enhance__strength { min-width: 5.5em; flex-shrink: 0; }
+.enhance__progress { font-size: var(--fw-size-xs); color: var(--fw-text-muted); font-variant-numeric: tabular-nums; }
 .tts__text { width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; font: inherit; margin: 4px 0 6px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); padding: 4px 6px; }

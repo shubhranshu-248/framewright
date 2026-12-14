@@ -273,6 +273,24 @@ export const INTERPOLATE_MODEL = {
 } as const;
 
 /**
+ * Voice and music separation (ADR-019): HT-Demucs (Meta's hybrid transformer
+ * Demucs, MIT weights), exported to one ONNX graph with the STFT inside and
+ * weights stored at half precision. Stereo 44.1 kHz in segments of 7.8 s;
+ * stems out in the order drums, bass, other, vocals. Downloaded on first
+ * use, deletable in Storage.
+ */
+export const STEMS_MODEL = {
+  name: "HT-Demucs",
+  repo: "StemSplitio/htdemucs-onnx",
+  dir: "htdemucs-onnx",
+  url: "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx",
+  licence: "MIT",
+  bytes: 166_000_000,
+  rate: 44100,
+  segment: 343_980,
+} as const;
+
+/**
  * AI voice-over from typed text (ADR-020): Kokoro 82M v1.0 (Apache-2.0),
  * 8-bit, 24 kHz, with misaki-js (Apache-2.0, no eSpeak) turning English text
  * into Kokoro's phonemes. Model, voices and pronunciation data download on
