@@ -1,3 +1,5 @@
+import { makeCanvas } from "./canvas";
+
 /**
  * Still pictures drawn straight onto the compositor, like titles, so a
  * logo's transparent areas let the tracks below show through and photos
@@ -65,9 +67,7 @@ export function pictureImage(fp: string, width: number, height: number): HTMLCan
   const key = `${fp}|${width}x${height}`;
   let c = canvases.get(key);
   if (!c) {
-    c = document.createElement("canvas");
-    c.width = width;
-    c.height = height;
+    c = makeCanvas(width, height);
     const ctx = c.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bmp, ...containRect(bmp.width, bmp.height, width, height));

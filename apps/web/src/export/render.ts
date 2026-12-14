@@ -3,7 +3,8 @@ import { facesExact } from "../player/faces";
 import {
   ALL_FORMATS,
   AudioBufferSink,
-  AudioBufferSource,
+  AudioSample,
+  AudioSampleSource,
   BlobSource,
   BufferTarget,
   CanvasSink,
@@ -38,6 +39,7 @@ import { formatInfo, type ExportFormat } from "./formats";
 import { GifWriter, gifPlan } from "./gif";
 import { WebpAnimWriter, webpPlan } from "./webp";
 import { encodeFlac } from "./flac";
+import { makeCanvas } from "../player/canvas";
 import { ZipWriter, frameName } from "./zip";
 
 /**
@@ -63,6 +65,12 @@ export interface ExportOptions {
   loudness?: number;
   /** Name for files inside the output (PNG sequence frames); the project's name when left out. */
   fileName?: string;
+  /**
+   * The sound already mixed (on the page, where the audio engine lives) for an
+   * export running in a worker; null when the range has no sound. Mixed here
+   * when left out.
+   */
+  premixed?: Premixed | null;
   /** 0..1 */
   onProgress?: (fraction: number, note: string) => void;
   signal?: AbortSignal;
@@ -83,6 +91,13 @@ export interface ExportResult {
   silent: boolean;
   /** What loudness normalisation did, when it was asked for and there was sound. */
   loudness: { measured: number; result: number; limitedByPeak: boolean } | null;
+}
+
+/** A finished mix, planar, ready to encode. */
+export interface Premixed {
+  channels: Float32Array[];
+  sampleRate: number;
+  loudness: ExportResult["loudness"];
 }
 
 export type ExportSource = (fingerprint: string) => Promise<{ blob: Blob; proxy: boolean } | null>;
@@ -227,9 +242,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
 
   const { open, opened } = opener(view, source);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = makeCanvas(width, height);
   const compositor: Compositor | null = codec ? await createCompositor(canvas) : null;
   const buffer = opts.writable ? null : new BufferTarget();
   const output = new Output({
@@ -260,7 +273,7 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
     }
   }
   const audio = audioCodec
-    ? new AudioBufferSource(audioCodec === "pcm-s24" ? { codec: audioCodec } : { codec: audioCodec, bitrate: audioCodec === "opus" ? 160_000 : 192_000 })
+    ? new AudioSampleSource(audioCodec === "pcm-s24" ? { codec: audioCodec } : { codec: audioCodec, bitrate: audioCodec === "opus" ? 160_000 : 192_000 })
     : null;
   if (audio) output.addAudioTrack(audio);
 
@@ -271,11 +284,15 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
 
     // Sound first: it is quick, and a failure there should not waste a long video encode.
     if (audio) {
-      opts.onProgress?.(0, "Mixing sound");
-      const mixed = await mixAudio(view, clips, to, open, check);
-      const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
-      if (opts.loudness !== undefined) loudness = normalise(part, opts.loudness);
-      await audio.add(part);
+      let mix = opts.premixed;
+      if (mix === undefined) {
+        opts.onProgress?.(0, "Mixing sound");
+        mix = await soundFor(view, clips, from, to, open, check, opts.loudness);
+      }
+      if (mix) {
+        loudness = mix.loudness;
+        await addPlanar(audio, mix.channels, mix.sampleRate, check);
+      }
       audio.close();
     }
 
@@ -513,7 +530,7 @@ async function frameFor(
 function mixFrames(w: Walker, a: WrappedCanvas, b: WrappedCanvas, f: number): WrappedCanvas {
   const { width, height } = a.canvas;
   if (!w.mix || w.mix.width !== width || w.mix.height !== height) {
-    w.mix = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+    w.mix = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : makeCanvas(width, height);
   }
   const ctx = w.mix.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) return a;
@@ -527,6 +544,66 @@ function mixFrames(w: Walker, a: WrappedCanvas, b: WrappedCanvas, f: number): Wr
 }
 
 /** Scale a buffer in place to the target loudness, keeping peaks under -1 dBFS. */
+/** Mix the sound of `from`..`to` and bring it to the loudness target, if any. */
+async function soundFor(
+  view: ProjectView,
+  clips: ReturnType<typeof audioClipsFrom>,
+  from: number,
+  to: number,
+  open: (mediaId: string) => Promise<Opened | null>,
+  check: () => void,
+  target: number | undefined,
+): Promise<Premixed> {
+  const mixed = await mixAudio(view, clips, to, open, check);
+  const part = from > 0 ? sliceAudio(mixed, from, to) : mixed;
+  const loudness = target !== undefined ? normalise(part, target) : null;
+  return { channels: Array.from({ length: part.numberOfChannels }, (_, c) => part.getChannelData(c)), sampleRate: part.sampleRate, loudness };
+}
+
+/**
+ * Mix the sound for an export that will run in a worker (the audio engine
+ * only exists on the page). Null when the format carries no sound or the
+ * range is silent.
+ */
+export async function premixSound(view: ProjectView, source: ExportSource, opts: Pick<ExportOptions, "format" | "range" | "loudness" | "signal">): Promise<Premixed | null> {
+  const fmt = formatInfo(opts.format ?? "mp4-h264");
+  if (fmt.audio.length === 0) return null;
+  const fps = view.fpsNum / view.fpsDen;
+  const end = timelineEnd(view);
+  const { first, count } = frameSpan(end, fps, opts.range);
+  if (count === 0) return null;
+  const from = first / fps;
+  const to = Math.min(end, (first + count) / fps);
+  const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
+  if (clips.length === 0) return null;
+  const { open, opened } = opener(view, source);
+  const check = () => {
+    if (opts.signal?.aborted) throw new ExportCancelledError("export cancelled");
+  };
+  try {
+    return await soundFor(view, clips, from, to, open, check, opts.loudness);
+  } finally {
+    for (const p of opened.values()) void p.then((o) => o?.input.dispose());
+  }
+}
+
+/** Encode planar sound a second at a time. */
+export async function addPlanar(audio: { add(s: AudioSample): Promise<void> }, channels: readonly Float32Array[], rate: number, check: () => void = () => {}): Promise<void> {
+  const n = channels[0]?.length ?? 0;
+  for (let at = 0; at < n; at += rate) {
+    check();
+    const len = Math.min(rate, n - at);
+    const data = new Float32Array(len * channels.length);
+    channels.forEach((ch, c) => data.set(ch.subarray(at, at + len), c * len));
+    const sample = new AudioSample({ data, format: "f32-planar", numberOfChannels: channels.length, sampleRate: rate, timestamp: at / rate });
+    try {
+      await audio.add(sample);
+    } finally {
+      sample.close();
+    }
+  }
+}
+
 function normalise(buf: AudioBuffer, target: number): NonNullable<ExportResult["loudness"]> {
   const channels = Array.from({ length: buf.numberOfChannels }, (_, ch) => buf.getChannelData(ch));
   const plan = planLoudness(channels, buf.sampleRate, target);

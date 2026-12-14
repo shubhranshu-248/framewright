@@ -192,3 +192,17 @@ export async function prepareSpectra(view: ProjectView): Promise<void> {
   const prints = new Set(heardClips(view).map(({ m }) => m.fingerprint));
   await Promise.all([...prints].map((p) => analysisOf(p)));
 }
+
+/** The analyses an export of `view` needs, worked out here, to hand to the export worker. */
+export async function spectraFor(view: ProjectView): Promise<Record<string, Analysis | null>> {
+  if (!usesVisualiser(view)) return {};
+  await prepareSpectra(view);
+  const out: Record<string, Analysis | null> = {};
+  for (const { m } of heardClips(view)) out[m.fingerprint] = cache.get(m.fingerprint) ?? null;
+  return out;
+}
+
+/** Fill the cache with analyses made elsewhere (in the export worker, which cannot decode them). */
+export function seedSpectra(entries: Record<string, Analysis | null>): void {
+  for (const [fp, a] of Object.entries(entries)) cache.set(fp, a);
+}
