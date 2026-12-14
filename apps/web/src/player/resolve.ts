@@ -369,7 +369,7 @@ function cutoutOf(view: ProjectView, c: ClipView): { cutout?: string; faces?: { 
   const m = mediaOf(view, c.media);
   if (!m || !m.hasVideo || m.still) return {};
   return {
-    ...(c.cutout ? { cutout: packName(m.fingerprint, c.cutout) } : {}),
+    ...(c.cutout ? { cutout: packName(m.fingerprint, c.cutout, c.cutoutAt) } : {}),
     ...(c.faceBlur ? { faces: { name: facesName(m.fingerprint), amount: c.faceBlur } } : {}),
   };
 }

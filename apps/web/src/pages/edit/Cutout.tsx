@@ -3,6 +3,7 @@ import { listCachedModels } from "@framewright/ai";
 import type { ClipView, Cutout, ProjectView } from "@framewright/engine-wasm";
 import { MATTE_MODELS, formatBytes, matteModel, detectHardware, matteDeviceFor, type AsrDevice } from "../../ai/models";
 import { analyseClip, cancelAnalysis, clipReady, ensureMattes, useMattes } from "../../state/mattes";
+import { startPicking, stopPicking, usePickObject } from "../../state/pick-object";
 import "../../styles/cutout.css";
 
 /**
@@ -17,6 +18,8 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
   const [cached, setCached] = useState<Set<string>>(new Set());
   const [device, setDevice] = useState<AsrDevice | null>(null);
   const kind = clip.cutout ?? null;
+  const picking = usePickObject((s) => s.clip === clip.id);
+  const needsPick = kind === "object" && !clip.cutoutAt;
 
   useEffect(() => {
     let live = true;
@@ -40,8 +43,10 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
         <select value={kind ?? ""} disabled={!!job && job.stage !== "error"} onChange={(e) => {
             const next = (e.target.value || null) as Cutout | null;
             onEdit(next);
+            if (next === "object") startPicking(clip.id);
+            else if (picking) stopPicking();
             // With the model already here there is nothing to ask: start at once.
-            if (next && cached.has(matteModel(next).dir)) setTimeout(() => void ensureMattes(clip.id), 0);
+            if (next && next !== "object" && cached.has(matteModel(next).dir)) setTimeout(() => void ensureMattes(clip.id), 0);
           }}
         >
           <option value="">Keep the background</option>
@@ -69,18 +74,37 @@ export function CutoutRow({ view, clip, onEdit }: { view: ProjectView; clip: Cli
             <>
               <progress max={job.total} value={job.done} />
               <span>
-                Finding the {kind === "people" ? "people" : "subject"}: frame {job.done} of {job.total}
+                {kind === "object" ? "Following the object" : `Finding the ${kind === "people" ? "people" : "subject"}`}: frame {job.done} of {job.total}
               </span>
               <button type="button" className="btn btn--small" onClick={() => cancelAnalysis(clip.id)}>
                 Cancel
               </button>
             </>
+          ) : needsPick || picking ? (
+            <span className="cutout__ok">
+              {picking ? "Click the thing to keep in the Program viewer." : "Pick the thing to keep in the Program viewer."}{" "}
+              {!picking && (
+                <button type="button" className="btn btn-accent btn--small" onClick={() => startPicking(clip.id)}>
+                  Pick in viewer
+                </button>
+              )}
+              {!cached.has(model.dir) && size !== undefined && (
+                <span className="muted">
+                  {" "}First use downloads {model.repo.split("/")[1]} ({formatBytes(size)}, licence {model.licence}).
+                </span>
+              )}
+            </span>
           ) : ready ? (
             <span className="cutout__ok">
               Background removed. Put a picture, colour or another clip on the track below.{" "}
               <button type="button" className="btn btn--small" onClick={() => void analyseClip(clip.id)}>
                 Redo
               </button>
+              {kind === "object" && (
+                <button type="button" className="btn btn--small" onClick={() => startPicking(clip.id)}>
+                  Pick again
+                </button>
+              )}
             </span>
           ) : ready === false ? (
             <>

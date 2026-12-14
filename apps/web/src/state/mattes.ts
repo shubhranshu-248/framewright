@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { MatteIndex, MatteMessage, MatteRequest } from "../ai/matte-protocol";
 import { forget, known, packOf } from "../player/mattes";
 import { detectHardware, matteDeviceFor, matteModel } from "../ai/models";
-import { packName } from "../ai/matte-pack";
+import { cutoutPoint, packName } from "../ai/matte-pack";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
 import { SerialWorker } from "../ai/serial-worker";
@@ -56,7 +56,7 @@ export async function clipReady(view: ProjectView, c: ClipView): Promise<boolean
   const m = view.media.find((x) => x.id === c.media);
   if (!m || !c.cutout) return false;
   const [from, to] = clipSpan(c, flicksToSeconds(m.duration));
-  const got = await packOf(packName(m.fingerprint, c.cutout));
+  const got = await packOf(packName(m.fingerprint, c.cutout, c.cutoutAt));
   return covers(got?.index ?? null, from, to);
 }
 
@@ -89,11 +89,25 @@ export async function analyseClip(clipId: string): Promise<boolean> {
   }
   const [from, to] = clipSpan(c, flicksToSeconds(m.duration));
   // Grow an existing pack rather than lose what it covers.
-  const pack = packName(m.fingerprint, kind);
+  const pack = packName(m.fingerprint, kind, c.cutoutAt);
+  const picked = cutoutPoint(c.cutoutAt);
+  if (kind === "object" && !picked) {
+    setJob(clipId, { stage: "error", message: "Click the object to keep in the viewer first" });
+    return false;
+  }
   const old = (await packOf(pack))?.index;
   const span: [number, number] = old && old.kind === kind ? [Math.min(from, old.from), Math.max(to, old.from + (old.count - 1) / old.fps)] : [from, to];
   setJob(clipId, { stage: "loading", loaded: 0, total: matteModel(kind).files[device]!.bytes });
-  const request: MatteRequest = { type: "run", kind, device, file: src.blob, from: span[0], to: span[1], pack };
+  const request: MatteRequest = {
+    type: "run",
+    kind,
+    device,
+    file: src.blob,
+    from: span[0],
+    to: span[1],
+    pack,
+    ...(picked ? { point: { ...picked, frameAspect: view!.width / view!.height } } : {}),
+  };
   return worker.run(clipId, {
     request,
     onError: (message) => setJob(clipId, { stage: "error", message: message || "background removal stopped" }),
