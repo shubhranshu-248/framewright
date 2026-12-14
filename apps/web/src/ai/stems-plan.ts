@@ -43,3 +43,24 @@ export function addWeighted(acc: Float32Array, weight: Float32Array, part: Float
 export function normaliseBy(acc: Float32Array, weight: Float32Array): void {
   for (let i = 0; i < acc.length; i++) acc[i] = acc[i]! / Math.max(weight[i]!, 1e-8);
 }
+
+/**
+ * The window-sum HT-Demucs divides its iSTFT output by: the overlap-add of
+ * a squared periodic Hann window (n_fft 4096, hop 1024, 340 frames), centre
+ * padding of 2048 trimmed from each end. The exported model builds it in
+ * float64, which onnxruntime-web cannot run, so it is computed here and
+ * patched in as a constant (see ai/onnx-patch.ts). It depends only on the
+ * fixed segment length, never on the audio.
+ */
+export const ISTFT = { nFft: 4096, hop: 1024, frames: 340, tensor: "/real_istft/Cast_output_0" } as const;
+
+export function istftWindowSum(nFft = ISTFT.nFft, hop = ISTFT.hop, frames = ISTFT.frames): Float32Array {
+  const full = new Float64Array(nFft + hop * (frames - 1));
+  const w2 = new Float64Array(nFft);
+  for (let n = 0; n < nFft; n++) w2[n] = (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / nFft)) ** 2;
+  for (let t = 0; t < frames; t++) for (let n = 0; n < nFft; n++) full[t * hop + n] = full[t * hop + n]! + w2[n]!;
+  const pad = nFft / 2;
+  const out = new Float32Array(full.length - 2 * pad);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(full[i + pad]!, 1e-11);
+  return out;
+}
