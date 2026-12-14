@@ -652,12 +652,14 @@ export interface ProjectCore {
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
   setTitle(clip: string, styleJson: string): void;
+  setTitles(listJson: string, label: string): void;
   restyleTitlesLike(clip: string, styleJson: string): number;
   insertAdjustment(track: string, start: number, duration: number): string;
   setMaskPath(clip: string, flat: Float64Array): void;
   speedRamp(clip: string, speeds: Uint32Array): string[];
   splitClipAt(clip: string, times: Float64Array): string[];
   cutRanges(clip: string, ranges: Float64Array): number;
+  speedUpRanges(clip: string, ranges: Float64Array, times: number, label: string): number;
   remixClip(clip: string, pieces: Float64Array, joinFade: number, endFade: number, label: string): string[];
   importSubtitles(name: string, cuesJson: string, styleJson: string): string;
   importCaptions(name: string, cuesJson: string, styleJson: string): string;

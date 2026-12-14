@@ -34,19 +34,7 @@ export function currentLoop(): readonly [number, number] | null {
   return loopRange(useProject.getState().session?.view() ?? null, useSelection.getState().clips);
 }
 
-/** Safe-area guides over the program viewer; remembered on this device. */
-export const useGuides = create<{ on: boolean; toggle: () => void }>((set, get) => ({
-  on: typeof localStorage !== "undefined" && localStorage.getItem("fw.guides") === "1",
-  toggle: () => {
-    const on = !get().on;
-    try {
-      localStorage.setItem("fw.guides", on ? "1" : "0");
-    } catch {
-      // Private mode: the switch still works for this session.
-    }
-    set({ on });
-  },
-}));
+export { useGuides } from "./guides";
 
 /** Full screen for the program viewer on the page showing (Ctrl+F); Esc leaves. */
 export function toggleViewerFullscreen(): void {

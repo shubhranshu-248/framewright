@@ -495,6 +495,18 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Many titles' styles as one undo step: JSON `[[clipId, style], ...]`.
+    #[wasm_bindgen(js_name = setTitles)]
+    pub fn set_titles(&mut self, list: &str, label: &str) -> Result<(), JsError> {
+        let list: Vec<(String, serde_json::Value)> = serde_json::from_str(list)
+            .map_err(|e| JsError::new(&format!("bad title values: {e}")))?;
+        let list = list
+            .into_iter()
+            .map(|(c, s)| Ok((c, parse_title(&s.to_string())?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        self.inner.set_titles(&list, label).map_err(err)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
@@ -800,6 +812,31 @@ impl WasmProject {
             .map(|p| Ok((flicks(p[0], "range start")?, flicks(p[1], "range end")?)))
             .collect::<Result<Vec<_>, JsError>>()?;
         Ok(self.inner.cut_ranges(clip, &pairs).map_err(err)?.raw() as f64)
+    }
+
+    /// Play timeline ranges of a clip `times` thousandths faster and pull
+    /// later clips left, one undo step named `label`. `ranges` is flat
+    /// [start, end, ...] in timeline flicks; returns the flicks saved.
+    #[wasm_bindgen(js_name = speedUpRanges)]
+    pub fn speed_up_ranges(
+        &mut self,
+        clip: &str,
+        ranges: &[f64],
+        times: u32,
+        label: &str,
+    ) -> Result<f64, JsError> {
+        if ranges.len() % 2 != 0 {
+            return Err(JsError::new("ranges must come in start, end pairs"));
+        }
+        let pairs = ranges
+            .chunks(2)
+            .map(|p| Ok((flicks(p[0], "range start")?, flicks(p[1], "range end")?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        Ok(self
+            .inner
+            .speed_up_ranges(clip, &pairs, times, label)
+            .map_err(err)?
+            .raw() as f64)
     }
 
     /// Replace a clip by pieces of its media back to back (fit music to a

@@ -14,6 +14,8 @@ import { WipeOverlay } from "../../color/Gallery";
 import { PickOverlay } from "./PickOverlay";
 import { usePickObject } from "../../state/pick-object";
 import { LiveTimecode } from "../../player/live-time";
+import "../../styles/guides.css";
+import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -76,6 +78,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   const picking = usePickObject((s) => s.clip !== null);
   const loop = useLoop((s) => s.on);
   const guides = useGuides((s) => s.on);
+  const guideKind = useGuides((s) => s.kind);
   // The stills gallery's wipe shows only on the Color page.
   const wiping = useGallery((s) => s.wipe !== null) && page === "color";
   // Where the canvas is drawn inside the viewer, for the guides on top of it.
@@ -107,7 +110,8 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
         {wiping && box ? <WipeOverlay box={box} /> : null}
         {picking && page === "edit" ? <PickOverlay canvas={canvas} /> : null}
-        {guides && box ? <SafeGuides box={box} /> : null}
+        {guides && box ? <Guides box={box} kind={guideKind} /> : null}
+        {guides && guideKind === "phone" && page === "edit" ? <PhoneCheck /> : null}
         {offline ? <p className="viewer__note">Media offline: import the file again to play this clip.</p> : null}
         <div className="transport">
           <button
@@ -132,11 +136,25 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
             type="button"
             className="btn"
             aria-pressed={guides}
-            title="Safe areas: action safe (93%) and title safe (90%), with the centre"
+            title={`Guides: ${GUIDE_KINDS.find((g) => g.kind === guideKind)?.title ?? ""}`}
             onClick={() => useGuides.getState().toggle()}
           >
             ⊡
           </button>
+          {guides ? (
+            <select
+              className="viewer__guide-kind"
+              aria-label="Which guides"
+              value={guideKind}
+              onChange={(e) => useGuides.getState().setKind(e.target.value as GuideKind)}
+            >
+              {GUIDE_KINDS.map((g) => (
+                <option key={g.kind} value={g.kind} title={g.title}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <button type="button" className="btn" title="Full screen (Ctrl+F); Esc to leave" onClick={() => toggleViewerFullscreen()}>
             ⛶
           </button>
@@ -146,20 +164,62 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   );
 }
 
-/** Action-safe (93%) and title-safe (90%) frames and a centre cross over the picture. */
-function SafeGuides({ box }: { box: { left: number; top: number; width: number; height: number } }) {
-  const inset = (f: number) => ({ x: (box.width * (1 - f)) / 2, y: (box.height * (1 - f)) / 2, w: box.width * f, h: box.height * f });
-  const action = inset(0.93);
-  const title = inset(0.9);
-  const cx = box.width / 2;
-  const cy = box.height / 2;
-  const arm = Math.min(box.width, box.height) * 0.03;
+/** The chosen guides over the picture: safe frames, a thirds grid, or what phone apps cover. */
+function Guides({ box, kind }: { box: { left: number; top: number; width: number; height: number }; kind: GuideKind }) {
+  const W = box.width;
+  const H = box.height;
+  const arm = Math.min(W, H) * 0.03;
   return (
-    <svg className="viewer__guides" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden="true">
-      <rect x={action.x} y={action.y} width={action.w} height={action.h} />
-      <rect x={title.x} y={title.y} width={title.w} height={title.h} strokeDasharray="4 3" />
-      <path d={`M${cx - arm} ${cy}H${cx + arm}M${cx} ${cy - arm}V${cy + arm}`} />
+    <svg className={`viewer__guides viewer__guides--${kind}`} style={{ left: box.left, top: box.top, width: W, height: H }} aria-hidden="true">
+      {guideShapes(kind).map((g, i) => {
+        if (g.type === "frame") return <rect key={i} x={g.x * W} y={g.y * H} width={g.w * W} height={g.h * H} strokeDasharray={g.dashed ? "4 3" : undefined} />;
+        if (g.type === "line") return <line key={i} x1={g.x1 * W} y1={g.y1 * H} x2={g.x2 * W} y2={g.y2 * H} />;
+        if (g.type === "cross") return <path key={i} d={`M${g.x * W - arm} ${g.y * H}H${g.x * W + arm}M${g.x * W} ${g.y * H - arm}V${g.y * H + arm}`} />;
+        return (
+          <g key={i} className="viewer__cover">
+            <rect x={g.x * W} y={g.y * H} width={g.w * W} height={g.h * H} />
+            {g.label && g.h * H > 18 && g.w * W > 18 ? (
+              <text
+                x={(g.x + g.w / 2) * W}
+                y={(g.y + g.h / 2) * H}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                // A narrow side strip reads top to bottom.
+                transform={g.w * W < 80 ? `rotate(90 ${(g.x + g.w / 2) * W} ${(g.y + g.h / 2) * H})` : undefined}
+              >
+                {g.label}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
     </svg>
+  );
+}
+
+/** With the phone guides on: say which titles the apps would cover, and move them clear in one step. */
+function PhoneCheck() {
+  const view = useProjectView();
+  if (!view) return null;
+  const hits = titlesUnderPhoneUi(view);
+  if (!hits.length) return null;
+  const fixes = hits.flatMap((h) => (h.fix ? [[h.clip, h.fix] as const] : []));
+  const n = hits.length;
+  return (
+    <p className="viewer__note viewer__phone-note" role="status">
+      {n === 1 ? "1 title is" : `${n} titles are`} under the app buttons.
+      {fixes.length ? (
+        <button
+          type="button"
+          className="btn btn--small"
+          onClick={() => useProject.getState().session?.setTitles(fixes, fixes.length === 1 ? "Move title clear" : "Move titles clear")}
+        >
+          Move {fixes.length === 1 ? "it" : fixes.length === n ? "them" : `${fixes.length}`} clear
+        </button>
+      ) : (
+        " Make the text smaller to fit."
+      )}
+    </p>
   );
 }
 

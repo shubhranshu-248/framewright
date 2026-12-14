@@ -738,6 +738,12 @@ export class ProjectSession {
     this.edit(() => this.core.setTitle(clip, JSON.stringify(style)));
   }
 
+  /** Many titles' styles as one undo step named `label`. */
+  setTitles(list: readonly (readonly [string, TitleStyle])[], label: string): void {
+    if (!list.length) return;
+    this.edit(() => this.core.setTitles(JSON.stringify(list), label));
+  }
+
   /** Give every title on `clip`'s track this look, each keeping its text; one undo step. Returns how many changed. */
   restyleTitlesLike(clip: string, style: TitleStyle): number {
     return this.edit(() => this.core.restyleTitlesLike(clip, JSON.stringify(style)));
@@ -788,6 +794,11 @@ export class ProjectSession {
   /** Cut timeline ranges (flicks) out of a clip and close the gaps, one undo step; returns flicks removed. */
   cutRanges(clip: string, ranges: readonly (readonly [Flicks, Flicks])[]): Flicks {
     return this.edit(() => this.core.cutRanges(clip, Float64Array.from(ranges.flat())));
+  }
+
+  /** Play timeline ranges (flicks) of a clip `times` thousandths faster, closing up after them; one undo step. Returns flicks saved. */
+  speedUpRanges(clip: string, ranges: readonly (readonly [Flicks, Flicks])[], times: number, label: string): Flicks {
+    return this.edit(() => this.core.speedUpRanges(clip, Float64Array.from(ranges.flat()), times, label));
   }
 
   /** Replace a clip by pieces of its media (in-point, length in flicks) back to back, joined with short fades; one undo step. */
