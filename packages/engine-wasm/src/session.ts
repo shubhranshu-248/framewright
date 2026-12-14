@@ -671,6 +671,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipGrades(JSON.stringify(grades), label));
   }
 
+  /** Several clips' transform keyframes (media flicks) in one undo step (all or nothing). */
+  setManyTransformKeys(list: readonly (readonly [string, readonly TransformKey[]])[], label: string): void {
+    this.edit(() => this.core.setManyTransformKeys(JSON.stringify(list), label));
+  }
+
   /** Many clips' transforms in one undo step (all or nothing). */
   setClipTransforms(list: readonly (readonly [string, Transform])[], label: string): void {
     this.edit(() => this.core.setClipTransforms(JSON.stringify(list), label));

@@ -865,6 +865,33 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Several clips' transform keyframes in one undo step: JSON
+    /// `[[clipId, [{at, transform, ease?}]], ...]`, `at` in media flicks.
+    #[wasm_bindgen(js_name = setManyTransformKeys)]
+    pub fn set_many_transform_keys(&mut self, list: &str, label: &str) -> Result<(), JsError> {
+        let parsed: Vec<(String, Vec<KeyDto>)> = serde_json::from_str(list)
+            .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
+        let list = parsed
+            .into_iter()
+            .map(|(clip, keys)| {
+                let keys = keys
+                    .into_iter()
+                    .map(|k| {
+                        Ok(fw_project::TransformKey {
+                            at: Flicks(k.at),
+                            transform: k.transform.into(),
+                            ease: parse_ease(&k.ease)?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, JsError>>()?;
+                Ok((clip, keys))
+            })
+            .collect::<Result<Vec<_>, JsError>>()?;
+        self.inner
+            .set_many_transform_keys(&list, label)
+            .map_err(err)
+    }
+
     /// Add or replace an opacity (thousandths) or volume (millibels)
     /// keyframe at media time `at` (flicks). `level` is "opacity" or "volume".
     /// Replace several clips' opacity or volume keys in one undo step.
