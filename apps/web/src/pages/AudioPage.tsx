@@ -13,9 +13,9 @@ import { EQ_BANDS, dbToGain, type StereoPeak, type TrackFx } from "../player/aud
 import { useProject, useProjectView } from "../state/project";
 import { useView } from "../state/view";
 
-/** Meter scale, dBFS. */
-const METER_MIN = -60;
-const METER_MAX = 6;
+import { METER_MIN, meterFraction } from "../player/levels";
+
+export { meterFraction };
 
 /** Tracks that can make sound: audio tracks, and video tracks holding clips with sound. */
 export function soundTracks(view: ProjectView | null): TrackView[] {
@@ -25,12 +25,6 @@ export function soundTracks(view: ProjectView | null): TrackView[] {
   const audio = view.tracks.filter((t) => t.kind === "audio");
   const video = view.tracks.filter((t) => t.kind === "video" && t.clips.some((c) => withAudio.has(c.media) && !c.silent && !c.freeze));
   return [...audio, ...video];
-}
-
-/** Where a level sits on the meter, 0 (bottom) to 1 (top). */
-export function meterFraction(db: number): number {
-  if (!Number.isFinite(db) || db <= METER_MIN) return 0;
-  return Math.min(1, (db - METER_MIN) / (METER_MAX - METER_MIN));
 }
 
 export function formatDb(db: number): string {
