@@ -1,3 +1,4 @@
+import { markStill } from "./still-images";
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { pictureImage } from "./pictures";
 import { LETTER_SECS, letters } from "./title-anim";
@@ -45,7 +46,7 @@ export function renderTitle(style: TitleStyle, width: number, height: number): H
   const canvas = makeCanvas(width, height);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (ctx) drawTitle(ctx, style, width, height);
-  cache.set(key, canvas);
+  cache.set(key, markStill(canvas));
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   return canvas;
 }
@@ -64,7 +65,7 @@ export function renderSolid(color: string, width: number, height: number): HTMLC
       ctx.fillRect(0, 0, width, height);
     }
     if (solids.size > 8) solids.clear();
-    solids.set(key, c);
+    solids.set(key, markStill(c));
   }
   return c;
 }
