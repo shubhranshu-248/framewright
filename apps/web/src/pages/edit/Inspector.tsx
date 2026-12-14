@@ -5,6 +5,7 @@ import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
+import { TextBehindRow } from "./TextBehind";
 import { PAUSE_SPEED, removePausesFromSelected, speedUpPausesInSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
@@ -181,6 +182,7 @@ export function Inspector() {
         </label>
       ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
+      {title && view ? <TextBehindRow view={view} clipId={clip.id} /> : null}
       <InspectorGroup id="picture" title="Picture">
         {isVideo ? (
           <>

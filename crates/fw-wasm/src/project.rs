@@ -507,6 +507,32 @@ impl WasmProject {
         self.inner.set_titles(&list, label).map_err(err)
     }
 
+    /// Text behind the subject: copy the part of video clip `clip` between
+    /// `from` and `to` (flicks) onto a new top track, silent, with its
+    /// background removed (`cutout` "people" or "subject"). One undo step;
+    /// returns [track, clip].
+    #[wasm_bindgen(js_name = cutoutCopyAbove)]
+    pub fn cutout_copy_above(
+        &mut self,
+        clip: &str,
+        from: f64,
+        to: f64,
+        cutout: &str,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let (t, c) = self
+            .inner
+            .cutout_copy_above(
+                clip,
+                flicks(from, "from")?,
+                flicks(to, "to")?,
+                cutout,
+                label,
+            )
+            .map_err(err)?;
+        Ok(vec![t, c])
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
