@@ -1228,6 +1228,7 @@ fn clip_effects_are_saved_split_and_undone() {
         glow: 400,
         grain: 250,
         denoise: 600,
+        smooth_skin: 450,
     };
     assert_eq!(
         p.set_clip_effects(

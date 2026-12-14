@@ -818,6 +818,8 @@ export interface ClipEffects {
   grain: number;
   /** Smooths sensor noise, keeping edges (left out when off). */
   denoise?: number;
+  /** Softens skin-coloured areas only (left out when off). */
+  smoothSkin?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

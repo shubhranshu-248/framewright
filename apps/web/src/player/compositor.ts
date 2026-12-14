@@ -136,10 +136,24 @@ export function effectsUniform(fx: ClipEffects | undefined): Float32Array {
   return new Float32Array([(fx.blur / 1000) * 0.02, (fx.sharpen / 1000) * 2, fx.vignette / 1000, (fx.glow ?? 0) / 1000]);
 }
 
-/** Grain amount, a seed that changes every frame (from the media time), and denoise amount. */
+/** Grain amount, a seed that changes every frame (from the media time), denoise and skin smoothing amounts. */
+/** How skin-like a colour (display RGB, 0..1) is, 0..1. Keep in step with skin() in the shader. */
+export function skinWeight([r, g, b]: readonly [number, number, number]): number {
+  const ss = (e0: number, e1: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const cb = (b - y) / 1.8556;
+  const cr = (r - y) / 1.5748;
+  const inHue = ss(0, 0.03, cr) * ss(0, 0.02, -cb) * (1 - ss(0.08, 0.16, -cb));
+  const inSat = ss(0.015, 0.04, cr) * (1 - ss(0.16, 0.24, cr));
+  return inHue * inSat * ss(0.08, 0.2, y);
+}
+
 export function grainUniform(fx: ClipEffects | undefined, time: number | undefined): Float32Array {
   const amount = (fx?.grain ?? 0) / 1000;
-  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, 0]);
+  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, (fx?.smoothSkin ?? 0) / 1000]);
 }
 
 /**
@@ -411,12 +425,43 @@ fn denoise(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(clamp(vec3f(ys / yw) + cs / cw, vec3f(0), vec3f(1)), c.a);
 }
 
+// fx2.w = skin smoothing. How skin-like a colour is: hue between red and
+// yellow, some saturation, not too dark. Keep in step with skinWeight().
+fn skin(c: vec3f) -> f32 {
+  let y = luma(c);
+  let cb = (c.b - y) / 1.8556;
+  let cr = (c.r - y) / 1.5748;
+  let inHue = smoothstep(0.0, 0.03, cr) * smoothstep(0.0, 0.02, -cb) * (1.0 - smoothstep(0.08, 0.16, -cb));
+  let inSat = smoothstep(0.015, 0.04, cr) * (1.0 - smoothstep(0.16, 0.24, cr));
+  return inHue * inSat * smoothstep(0.08, 0.2, y);
+}
+// A wide edge-keeping average, mixed in only where the picture is skin, so
+// pores and blemishes soften while eyes, lips, hair and outlines stay sharp.
+fn smooth_skin(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let k = skin(c.rgb);
+  if (k <= 0.0) { return c; }
+  let r = vec2f(0.006, 0.006 * size.x / size.y);
+  var acc = c.rgb;
+  var wsum = 1.0;
+  for (var i = 1; i < 24; i++) {
+    let fi = f32(i);
+    let a = fi * 2.39996;
+    let s = textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 24.0) * r, 0.0).rgb;
+    let d = (luma(s) - luma(c.rgb)) / 0.06;
+    let w = exp(-0.5 * d * d) * skin(s);
+    acc += s * w;
+    wsum += w;
+  }
+  return vec4f(mix(c.rgb, acc / wsum, k * p.fx2.w), c.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su: vec2f) -> vec4f {
   var c = textureSampleLevel(fg, smp, su, 0.0);
   let size = vec2f(textureDimensions(fg));
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
+  if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
     var acc = c;

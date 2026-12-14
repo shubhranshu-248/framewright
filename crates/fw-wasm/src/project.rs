@@ -612,7 +612,7 @@ impl WasmProject {
         self.inner.set_clip_mask(clip, mask).map_err(err)
     }
 
-    /// A clip's effects as `[blur, sharpen, vignette, glow, grain, denoise]`,
+    /// A clip's effects as `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]`,
     /// each in thousandths (0 = off).
     #[wasm_bindgen(js_name = setClipEffects)]
     pub fn set_clip_effects(&mut self, clip: &str, fx: &[u16]) -> Result<(), JsError> {
@@ -662,6 +662,7 @@ impl WasmProject {
                 glow: d.effects.glow,
                 grain: d.effects.grain,
                 denoise: d.effects.denoise,
+                smooth_skin: d.effects.smooth_skin,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -1786,12 +1787,14 @@ struct EffectsDto {
     grain: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     denoise: u16,
+    #[serde(rename = "smoothSkin", skip_serializing_if = "is_zero_u16")]
+    smooth_skin: u16,
 }
 
-/// `[blur, sharpen, vignette, glow, grain, denoise]` (denoise may be left off).
+/// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=6).contains(&fx.len()) {
-        return Err(JsError::new("effects need five or six amounts"));
+    if !(5..=7).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to seven amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -1800,6 +1803,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         glow: fx[3],
         grain: fx[4],
         denoise: fx.get(5).copied().unwrap_or(0),
+        smooth_skin: fx.get(6).copied().unwrap_or(0),
     })
 }
 
@@ -2314,6 +2318,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     glow: c.effects.glow,
                     grain: c.effects.grain,
                     denoise: c.effects.denoise,
+                    smooth_skin: c.effects.smooth_skin,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
