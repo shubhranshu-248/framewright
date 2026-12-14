@@ -547,6 +547,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipFrameBlend(clip, on));
   }
 
+  /** On export, sharpen a clip smaller than the frame with the AI upscaler. */
+  setClipUpscale(clip: string, on: boolean): void {
+    this.edit(() => this.core.setClipUpscale(clip, on));
+  }
+
   setClipReversed(clip: string, reversed: boolean): void {
     this.edit(() => this.core.setClipReversed(clip, reversed));
   }

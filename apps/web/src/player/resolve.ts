@@ -100,6 +100,8 @@ export interface LayerHit extends VideoHit {
   effects?: ClipEffects | undefined;
   /** Export mixes the two nearest source frames (smoother slow motion). */
   frameBlend?: boolean;
+  /** Sharpen with the AI upscaler on export. */
+  upscale?: boolean;
   /** Background removal: the matte pack to take the frame's alpha from. */
   cutout?: string;
   /** Face blur: the found faces' file name and the strength 1..100. */
@@ -318,6 +320,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     speed: speedOf(c),
     ...reversal(view, c),
     ...(c.frameBlend && !c.freeze ? { frameBlend: true } : {}),
+    ...(c.upscale ? { upscale: true } : {}),
     ...cutoutOf(view, c),
     opacity,
     blend: c.blend ?? "normal",

@@ -1895,6 +1895,9 @@ impl Project {
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
+        if c.upscale {
+            m.insert("upscale", true).map_err(corrupt)?;
+        }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
         }
@@ -2187,6 +2190,18 @@ impl Project {
             .insert("frame_blend", on)
             .map_err(corrupt)?;
         self.commit(if on { "Frame blending" } else { "Whole frames" });
+        Ok(())
+    }
+
+    pub fn set_clip_upscale(&mut self, clip: &str, on: bool) -> Result<()> {
+        self.clip_map(clip)?
+            .insert("upscale", on)
+            .map_err(corrupt)?;
+        self.commit(if on {
+            "Upscale with AI"
+        } else {
+            "Stop upscaling"
+        });
         Ok(())
     }
 
@@ -3030,6 +3045,9 @@ impl Project {
         }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
+        }
+        if c.upscale {
+            m.insert("upscale", true).map_err(corrupt)?;
         }
         if !c.cutout.is_empty() {
             m.insert("cutout", c.cutout.as_str()).map_err(corrupt)?;
@@ -4226,6 +4244,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         },
         keep_pitch: !matches!(c.get("keep_pitch"), Some(LoroValue::Bool(false))),
         frame_blend: matches!(c.get("frame_blend"), Some(LoroValue::Bool(true))),
+        upscale: matches!(c.get("upscale"), Some(LoroValue::Bool(true))),
         cutout: match get_str(c, "cutout") {
             k if CUTOUT_KINDS.contains(&k.as_str()) => k,
             _ => String::new(),

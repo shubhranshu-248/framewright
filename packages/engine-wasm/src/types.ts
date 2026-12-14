@@ -353,6 +353,8 @@ export interface ClipView {
   keepPitch?: boolean;
   /** Slow motion mixes the two nearest frames; absent when off. */
   frameBlend?: boolean;
+  /** Sharpen with the AI upscaler on export (only when smaller than the frame). */
+  upscale?: boolean;
   /** Background removal keeping "people" or the main "subject"; absent when off. */
   cutout?: Cutout;
   /** Faces blurred, 1..100; absent when off. */
@@ -562,6 +564,7 @@ export interface ProjectCore {
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;
   setClipFrameBlend(clip: string, on: boolean): void;
+  setClipUpscale(clip: string, on: boolean): void;
   setClipCutout(clip: string, kind: string): void;
   setClipFaceBlur(clip: string, amount: number): void;
   setClipReversed(clip: string, reversed: boolean): void;
