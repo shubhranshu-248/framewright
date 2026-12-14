@@ -4,11 +4,12 @@
  * Runtime over the clip's sound in overlapping 7.8 s segments, keeping
  * either the vocals stem or the sum of the other three.
  */
+import { replaceWithConstant } from "./onnx-patch";
 import * as ort from "onnxruntime-web/webgpu";
 import { STEMS_MODEL, type AsrDevice } from "./models";
 import { modelBytes, ortEngineUrls } from "./ort-runtime";
 import { writeManifest } from "./opfs-cache";
-import { addWeighted, fadeWindow, normaliseBy, segmentOf, segmentStarts } from "./stems-plan";
+import { ISTFT, addWeighted, fadeWindow, istftWindowSum, normaliseBy, segmentOf, segmentStarts } from "./stems-plan";
 import type { StemsMessage, StemsRequest } from "./stems-protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -24,7 +25,11 @@ async function load(device: AsrDevice): Promise<ort.InferenceSession> {
   ort.env.wasm.wasmPaths = await ortEngineUrls(ort.env.versions.web!);
   const bytes = await modelBytes(STEMS_MODEL.url, (loaded, total) => post({ type: "loading", loaded, total }));
   const providers = device === "webgpu" ? [{ name: "webgpu", preferredLayout: "NCHW" }, "wasm"] : ["wasm"];
-  const s = await ort.InferenceSession.create(bytes, { executionProviders: providers as never });
+  // The model's iSTFT normaliser is built in float64, which onnxruntime-web
+  // has no kernel for; it is a fixed constant, so swap it in (ADR-019).
+  const sum = istftWindowSum();
+  const { model } = replaceWithConstant(bytes, ISTFT.tensor, [sum.length], sum, { ifPresent: true });
+  const s = await ort.InferenceSession.create(model, { executionProviders: providers as never });
   await writeManifest(STEMS_MODEL.dir, `Voice and music separation: ${STEMS_MODEL.name}`, STEMS_MODEL.licence).catch(() => 0);
   session = { device, s };
   return s;

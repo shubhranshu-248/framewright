@@ -24,3 +24,17 @@ describe("separation segments", () => {
     expect(Array.from(w).map((v) => Math.round(v * 100) / 100)).toEqual([0.33, 0.67, 1, 1, 1, 1, 0.67, 0.33]);
   });
 });
+
+describe("iSTFT window-sum", () => {
+  it("matches the values the exported model computes", async () => {
+    const { istftWindowSum } = await import("./stems-plan");
+    const w = istftWindowSum();
+    expect(w.length).toBe(347136);
+    expect(w[0]).toBeCloseTo(1.25, 6);
+    expect(w[1]).toBeCloseTo(1.2507664, 6);
+    expect(w[2]).toBeCloseTo(1.2515316, 6);
+    expect(w[w.length >> 1]).toBeCloseTo(1.5, 6);
+    expect(w[w.length - 1]).toBeCloseTo(1.2507664, 6);
+    expect(w[w.length - 2]).toBeCloseTo(1.2515316, 6);
+  });
+});
