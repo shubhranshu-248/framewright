@@ -370,6 +370,8 @@ export interface ClipView {
   cutoutAt?: string;
   /** Faces blurred, 1..100; absent when off. */
   faceBlur?: number;
+  /** How faces are hidden when faceBlur is on: blurred when left out, "pixelate" or "bar". */
+  faceStyle?: "pixelate" | "bar";
   /** A held frame: the picture at sourceIn for the whole clip, silent. Older views may omit it. */
   freeze?: boolean;
   /** The clip's own sound is off (detached to an audio track). Older views may omit it. */
@@ -585,6 +587,7 @@ export interface ProjectCore {
   setClipCutout(clip: string, kind: string): void;
   setClipCutoutObject(clip: string, x: number, y: number, at: number): void;
   setClipFaceBlur(clip: string, amount: number): void;
+  setClipFaceStyle(clip: string, style: string): void;
   setClipReversed(clip: string, reversed: boolean): void;
   /** `[blur, sharpen, vignette, glow, grain, denoise]`. */
   setClipEffects(clip: string, fx: Uint16Array): void;

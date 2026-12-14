@@ -722,6 +722,12 @@ impl WasmProject {
         self.inner.set_clip_face_blur(clip, amount).map_err(err)
     }
 
+    /// How faces are hidden: "blur", "pixelate" or "bar". One undo step.
+    #[wasm_bindgen(js_name = setClipFaceStyle)]
+    pub fn set_clip_face_style(&mut self, clip: &str, style: &str) -> Result<(), JsError> {
+        self.inner.set_clip_face_style(clip, style).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setClipFrameBlend)]
     pub fn set_clip_frame_blend(&mut self, clip: &str, on: bool) -> Result<(), JsError> {
         self.inner.set_clip_frame_blend(clip, on).map_err(err)
@@ -1799,6 +1805,8 @@ struct ClipDto<'a> {
     cutout_at: &'a str,
     #[serde(skip_serializing_if = "is_zero_u16")]
     face_blur: u16,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    face_style: &'a str,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     freeze: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -2424,6 +2432,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 cutout: c.cutout.as_str(),
                 cutout_at: c.cutout_at.as_str(),
                 face_blur: c.face_blur,
+                face_style: c.face_style.as_str(),
                 freeze: c.freeze,
                 silent: c.silent,
                 reversed: c.reversed,
