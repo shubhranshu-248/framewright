@@ -3,7 +3,7 @@ import { cutoutExact, cutoutNow } from "./mattes";
 import { facesExact, facesNow } from "./faces";
 import { onPictureLoaded } from "./pictures";
 import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
-import { AudioEngine, audioClipsFrom, type MixBusSpec, type TrackFx } from "./audio";
+import { AudioEngine, audioClipsFrom, audioSignature, type MixBusSpec, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { frameSecs, timelineEnd, videoLayersAt, type LayerHit } from "./resolve";
 import { copyCanvas, reverseFrames } from "./reverse";
@@ -212,6 +212,7 @@ export class Player {
     this.startT = this.t;
     this.startWall = performance.now();
     const clips = audioClipsFrom(view, this.t);
+    this.audioSig = audioSignature(view);
     this.audioClock = clips.length > 0;
     if (this.audioClock) {
       void this.audio.start(clips, this.t, async (id) => (await this.source(id))?.audio ?? null);
@@ -329,9 +330,23 @@ export class Player {
     }));
   }
 
-  /** Redraw after the project changed (edit, undo). */
+  /** What the running sound schedule was built from (see audioSignature). */
+  private audioSig = "";
+
+  /**
+   * Redraw after the project changed (edit, undo). While playing, pictures
+   * follow on the next frame by themselves; the sound is scheduled ahead,
+   * so an edit that changes what is heard restarts it from the playhead.
+   */
   refresh(): void {
-    if (!this.playing) void this.drawStill();
+    if (!this.playing) {
+      void this.drawStill();
+      return;
+    }
+    const view = this.getView();
+    if (!view || audioSignature(view) === this.audioSig) return;
+    this.pause();
+    this.play();
   }
 
   private disposed = false;

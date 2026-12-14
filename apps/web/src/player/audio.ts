@@ -81,6 +81,15 @@ export function clipBuffers(sink: Pick<AudioBufferSink, "buffers">, clip: Pick<A
 }
 
 /** Clips that sound from `t0` on: audio tracks, plus the sound of video clips. */
+/**
+ * What the sound schedule depends on, minus what the mixer changes live
+ * (track faders, pan, EQ): when this changes during playback the schedule
+ * is out of date and has to be built again.
+ */
+export function audioSignature(view: ProjectView): string {
+  return JSON.stringify(audioClipsFrom(view, 0).map(({ trackGain: _g, trackPan: _p, trackFx: _f, ...rest }) => rest));
+}
+
 export function audioClipsFrom(full: ProjectView, t0: number): AudioClip[] {
   const view = flattenView(full);
   const hasAudio = new Map(view.media.map((m) => [m.id, m.hasAudio]));
