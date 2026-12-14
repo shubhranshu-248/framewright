@@ -24,6 +24,7 @@ mod range_edit;
 #[cfg(test)]
 mod rollback_tests;
 mod timelines;
+mod transforms;
 pub use magnetic::magnetic_slot;
 
 /// Version of the document layout. Older files are migrated on open; newer
