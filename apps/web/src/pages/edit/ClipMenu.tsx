@@ -8,6 +8,7 @@ import { LABEL_COLOURS } from "../../timeline/labels";
 import { copySelected, duplicateSelected, pasteAtPlayhead } from "../../state/clipboard";
 import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "../../state/compound";
 import { detachSelectedAudio, splitAtPlayhead } from "../../shell/edit-shortcuts";
+import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import "../../styles/clip-menu.css";
 
 /**
@@ -41,7 +42,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - 360);
+  const top = Math.min(y, window.innerHeight - (state.canArrange ? 460 : 360));
   return (
     <div
       ref={ref}
@@ -74,6 +75,14 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       ) : (
         <Item text={`Make compound clip${many ? ` of${many}` : ""}`} keys="Alt+G" disabled={!state.canCompound} onClick={run(makeCompoundFromSelection)} />
       )}
+      {state.canArrange ? (
+        <>
+          <hr />
+          {LAYOUTS.map((l) => (
+            <Item key={l.kind} text={`${l.label}${many ? ` (${state.count})` : ""}`} onClick={run(() => void arrangeSelected(l.kind))} />
+          ))}
+        </>
+      ) : null}
       <hr />
       <div className="clip-menu__colours" role="group" aria-label="Clip colour">
         <button type="button" className="clip-menu__swatch clip-menu__swatch--none" aria-label="No colour" title="No colour" onClick={() => label("")} />
@@ -88,11 +97,11 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   );
 }
 
-function Item({ text, keys, disabled, danger, onClick }: { text: string; keys: string; disabled?: boolean; danger?: boolean; onClick: () => void }) {
+function Item({ text, keys, disabled, danger, onClick }: { text: string; keys?: string; disabled?: boolean; danger?: boolean; onClick: () => void }) {
   return (
     <button type="button" role="menuitem" className={danger ? "menu__danger" : undefined} disabled={disabled} onClick={onClick}>
       <span>{text}</span>
-      <kbd>{keys}</kbd>
+      {keys ? <kbd>{keys}</kbd> : null}
     </button>
   );
 }

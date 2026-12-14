@@ -574,6 +574,7 @@ export interface ProjectCore {
   setClipGrades(gradesJson: string, label: string): void;
   setClipTransform(clip: string, transform: string): void;
   setClipTransforms(listJson: string, label: string): void;
+  arrangeClips(listJson: string, start: number, label: string): string[];
   setManyTransformKeys(listJson: string, label: string): void;
   setClipSpeed(clip: string, speed: number): void;
   setClipKeepPitch(clip: string, keep: boolean): void;

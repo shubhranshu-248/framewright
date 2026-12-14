@@ -476,6 +476,25 @@ impl WasmProject {
         self.inner.set_clip_transforms(&list, label).map_err(err)
     }
 
+    /// Lay clips out on screen together from `start` (flicks): JSON
+    /// `[[clipId, transform], ...]`, the first staying on its track and the
+    /// rest each on a new video track. One undo step; returns the new tracks.
+    #[wasm_bindgen(js_name = arrangeClips)]
+    pub fn arrange_clips(
+        &mut self,
+        list: &str,
+        start: f64,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let list: Vec<(String, TransformDto)> = serde_json::from_str(list)
+            .map_err(|e| JsError::new(&format!("bad transform values: {e}")))?;
+        let list: Vec<(String, fw_project::Transform)> =
+            list.into_iter().map(|(c, t)| (c, t.into())).collect();
+        self.inner
+            .arrange_clips(&list, flicks(start, "start")?, label)
+            .map_err(err)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {

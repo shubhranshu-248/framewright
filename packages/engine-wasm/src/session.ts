@@ -410,6 +410,11 @@ export class ProjectSession {
   }
 
   /** Speed in thousandths (1000 = normal). The clip's length changes and later clips move. */
+  /** Lay clips out on screen together from `start`: the first stays on its track, the rest go on new video tracks. One undo step; returns the new tracks. */
+  arrangeClips(list: readonly (readonly [string, Transform])[], start: Flicks, label: string): string[] {
+    return this.edit(() => this.core.arrangeClips(JSON.stringify(list), start, label));
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));
