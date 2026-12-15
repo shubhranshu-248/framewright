@@ -422,6 +422,11 @@ export class ProjectSession {
     return { track: track!, clip: copy! };
   }
 
+  /** Speed a clip so it lasts `length` from its start, nothing else moving; one undo step. Returns the new speed (thousandths). */
+  fitToFill(clip: string, length: Flicks): number {
+    return this.edit(() => this.core.fitToFill(clip, length));
+  }
+
   /** Blur part of a video clip: a silent copy on a new top track, cut to `mask` and blurred (1..1000); one undo step. Returns the new track and clip. */
   blurCopyAbove(clip: string, from: Flicks, to: Flicks, mask: Omit<ClipMask, "invert">, blur: number, label: string): { track: string; clip: string } {
     const [track, copy] = this.edit(() =>

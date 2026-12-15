@@ -19,6 +19,7 @@ mod arrange;
 mod attributes;
 mod behind;
 mod compound;
+mod fit_fill;
 mod frame;
 mod grades;
 mod light;

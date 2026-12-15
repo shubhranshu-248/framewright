@@ -3,6 +3,7 @@ import { hasOwnSound } from "../player/sound";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { sequenceOfClip } from "../player/compound";
 import { layoutClips } from "../state/layouts";
+import { fillLength } from "../state/fit-fill";
 
 /** What the clip right-click menu offers for `clipId` with `selected` picked and the playhead at `t` seconds. */
 export interface ClipMenuState {
@@ -18,6 +19,8 @@ export interface ClipMenuState {
   canCompound: boolean;
   /** 2 to 9 picture clips on unlocked video tracks, which a layout (side by side, grid) can show together. */
   canArrange: boolean;
+  /** One clip with a gap after it on its track, which it can be sped to fill. */
+  canFill: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -38,5 +41,6 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     compound: found.length === 1 && !!sequenceOfClip(view, self.clip),
     canCompound: found.every((f) => !f.locked),
     canArrange: layoutClips(view, [...ids]) !== null,
+    canFill: found.length === 1 && !self.locked && fillLength(view, clipId) !== null,
   };
 }
