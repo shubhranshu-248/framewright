@@ -533,6 +533,15 @@ impl WasmProject {
         Ok(vec![t, c])
     }
 
+    /// Fit to fill: speed a clip so it lasts `length` flicks from its start,
+    /// nothing else moving. One undo step; returns the new speed.
+    #[wasm_bindgen(js_name = fitToFill)]
+    pub fn fit_to_fill(&mut self, clip: &str, length: f64) -> Result<u32, JsError> {
+        self.inner
+            .fit_to_fill(clip, flicks(length, "length")?)
+            .map_err(err)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {

@@ -421,6 +421,11 @@ export class ProjectSession {
     return { track: track!, clip: copy! };
   }
 
+  /** Speed a clip so it lasts `length` from its start, nothing else moving; one undo step. Returns the new speed (thousandths). */
+  fitToFill(clip: string, length: Flicks): number {
+    return this.edit(() => this.core.fitToFill(clip, length));
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));
