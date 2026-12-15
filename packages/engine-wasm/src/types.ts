@@ -577,6 +577,7 @@ export interface ProjectCore {
   setClipTransform(clip: string, transform: string): void;
   setClipTransforms(listJson: string, label: string): void;
   fitToFill(clip: string, length: number): number;
+  blurCopyAbove(clip: string, from: number, to: number, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, blur: number, label: string): string[];
   cutoutCopyAbove(clip: string, from: number, to: number, cutout: string, label: string): string[];
   arrangeClips(listJson: string, start: number, label: string): string[];
   setManyTransformKeys(listJson: string, label: string): void;
