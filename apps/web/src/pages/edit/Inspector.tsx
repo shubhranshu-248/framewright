@@ -544,6 +544,7 @@ export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleS
   { label: "Lower third", hint: "Name strip at the bottom left", style: { size: 60, weight: 600, align: "left", x: 80, y: 840, backdrop: true, outline: 0 } },
   { label: "Subtitle", hint: "Readable captions at the bottom", style: { size: 52, weight: 500, align: "center", x: 500, y: 900, backdrop: false, outline: 4 } },
   { label: "Top", hint: "Centred near the top", style: { align: "center", x: 500, y: 150 } },
+  { label: "Credits", hint: "Rolls up the screen over the clip, for the end (one name per line)", style: { size: 54, weight: 500, align: "center", x: 500, y: 500, backdrop: false, outline: 0, animation: "roll" } },
 ];
 
 /** The title just added: its text box takes the focus with the text selected, ready to type over. */
@@ -710,6 +711,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="letters">Letter by letter (rise and fade)</option>
           <option value="words">Word by word</option>
           <option value="karaoke">Karaoke (spoken word lit up)</option>
+          <option value="roll">Roll up (credits)</option>
         </select>
         <span />
       </label>

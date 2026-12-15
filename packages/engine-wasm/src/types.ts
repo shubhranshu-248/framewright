@@ -135,7 +135,7 @@ export interface SubtitleCue {
   words?: [number, number][];
 }
 
-export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters";
+export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters" | "roll";
 
 /**
  * Primary colour correction, each value in thousandths (applied in linear

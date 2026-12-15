@@ -57,6 +57,22 @@ export function wordAt(times: readonly number[], t: number): number {
 }
 
 /**
+ * Rolling credits: where the text's centre is (thousandths of the frame
+ * height, from the top) `t` seconds into a clip of `len`. It enters with its
+ * first line just below the frame and leaves with its last line just above,
+ * at an even speed, however many lines there are; the text is placed, not
+ * moved after drawing, so a list taller than the frame is never cut off.
+ */
+export function rollY(style: Pick<TitleStyle, "text" | "size">, t: number, len: number): number {
+  const lines = style.text.split("\n").length;
+  const h = (lines * style.size * 1.2) / 1080;
+  const start = 1 + h / 2;
+  const end = -h / 2;
+  const p = len > 0 ? Math.min(1, Math.max(0, t / len)) : 1;
+  return Math.round((start + (end - start) * p) * 1000);
+}
+
+/**
  * How an animated title looks `tIn` seconds after it starts and `tOut`
  * seconds before it ends (clip length `len`): an opacity factor, a transform
  * to use, and the text (shorter while typing on).
@@ -70,6 +86,7 @@ export function animateTitle(
 ): { opacity: number; transform: Transform | undefined; style: TitleStyle } {
   const anim = style.animation ?? "none";
   if (anim === "none") return { opacity: 1, transform, style };
+  if (anim === "roll") return { opacity: 1, transform, style: { ...style, y: rollY(style, tIn, len) } };
   const d = Math.max(1e-3, Math.min(ANIM_SECS, len / 3));
   const fin = Math.min(1, Math.max(0, tIn / d));
   const fout = Math.min(1, Math.max(0, tOut / d));
