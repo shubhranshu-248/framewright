@@ -6,6 +6,8 @@ import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { TextBehindRow } from "./TextBehind";
+import { blurPart, canBlurPart } from "../../state/blur-part";
+import { MaskControls } from "../../color/MaskControls";
 import { PAUSE_SPEED, removePausesFromSelected, speedUpPausesInSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
@@ -237,6 +239,11 @@ export function Inspector() {
             <button type="button" className="btn" title="Hold the picture at the playhead for 2 seconds (Shift+F)" onClick={() => void import("../../shell/edit-shortcuts").then((m) => m.freezeAtPlayhead())}>
               Freeze frame at playhead
             </button>
+          </div>
+        ) : null}
+        {isVideo && clip.mask ? (
+          <div className="inspector__mask">
+            <MaskControls clip={clip} />
           </div>
         ) : null}
       </InspectorGroup>
@@ -521,6 +528,14 @@ export function Inspector() {
           </div>
         ) : null}
         {isVideo && media?.still && !clip.title ? <SlowZoomButton /> : null}
+        {view && canBlurPart(view, clip) && !clip.mask ? (
+          <div className="inspector__row">
+            <span>Privacy</span>
+            <button type="button" className="btn" title="Blur a box of the picture (a number plate, a screen) on a copy above this clip; move it and make it follow its subject (one undo step)" onClick={() => blurPart(clip.id)}>
+              Blur a part…
+            </button>
+          </div>
+        ) : null}
         {hasSound && !clip.freeze && !clip.silent ? <PauseButton /> : null}
         {isVideo && hasSound && media?.hasVideo && !media.still && !clip.freeze ? <JumpZoomButton /> : null}
         {hasSound && !clip.freeze && !clip.silent && !clip.reversed ? <CaptionButton /> : null}

@@ -421,6 +421,14 @@ export class ProjectSession {
     return { track: track!, clip: copy! };
   }
 
+  /** Blur part of a video clip: a silent copy on a new top track, cut to `mask` and blurred (1..1000); one undo step. Returns the new track and clip. */
+  blurCopyAbove(clip: string, from: Flicks, to: Flicks, mask: Omit<ClipMask, "invert">, blur: number, label: string): { track: string; clip: string } {
+    const [track, copy] = this.edit(() =>
+      this.core.blurCopyAbove(clip, from, to, mask.shape === "ellipse", mask.x, mask.y, mask.width, mask.height, mask.feather, Math.round(blur), label),
+    );
+    return { track: track!, clip: copy! };
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));

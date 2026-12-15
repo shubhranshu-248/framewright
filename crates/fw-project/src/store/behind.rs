@@ -1,10 +1,11 @@
-//! Text behind the subject: a silent copy of the picture under a title,
-//! with its background removed, on a new top track, so the person stands
-//! in front of the words.
+//! Silent copies of part of a clip on a new top track: text behind the
+//! subject (the copy has its background removed, so the person stands in
+//! front of the words) and blurring part of the picture (the copy is cut
+//! to a mask and blurred).
 
 use super::{
-    CUTOUT_KINDS, Flicks, LoroMap, LoroMovableList, LoroValue, Project, ProjectError, Result,
-    TrackKind, corrupt,
+    CUTOUT_KINDS, ClipMask, Flicks, LoroMap, LoroMovableList, LoroValue, Project, ProjectError,
+    Result, TrackKind, corrupt, write_mask,
 };
 
 impl Project {
@@ -23,6 +24,52 @@ impl Project {
         if cutout.is_empty() || cutout == "object" || !CUTOUT_KINDS.contains(&cutout) {
             return Err(ProjectError::InvalidCutout);
         }
+        let (from, to) = self.picture_part(clip, from, to)?;
+        let (tid, id, m) = self.copy_part_above(clip, from, to, "In front of text")?;
+        m.insert("cutout", cutout).map_err(corrupt)?;
+        m.delete("cutout_at").map_err(corrupt)?;
+        self.commit(label);
+        Ok((tid, id))
+    }
+
+    /// Hide part of the picture: copy video clip `clip` between `from` and
+    /// `to` onto a new top track, silent, cut to `mask` and blurred
+    /// (`blur` in thousandths). One undo step named `label`;
+    /// returns the new track and clip ids.
+    pub fn blur_copy_above(
+        &mut self,
+        clip: &str,
+        from: Flicks,
+        to: Flicks,
+        mask: ClipMask,
+        blur: u16,
+        label: &str,
+    ) -> Result<(String, String)> {
+        if !mask.is_valid() || mask.invert {
+            return Err(ProjectError::InvalidMask);
+        }
+        if !(1..=1000).contains(&blur) {
+            return Err(ProjectError::InvalidEffect);
+        }
+        let (from, to) = self.picture_part(clip, from, to)?;
+        let (tid, id, m) = self.copy_part_above(clip, from, to, "Blurred part")?;
+        for k in [
+            "cutout",
+            "cutout_at",
+            "mask_path",
+            "face_blur",
+            "face_style",
+        ] {
+            m.delete(k).map_err(corrupt)?;
+        }
+        write_mask(&m, Some(mask))?;
+        m.insert("fx_blur", i64::from(blur)).map_err(corrupt)?;
+        self.commit(label);
+        Ok((tid, id))
+    }
+
+    /// The part of a video clip with a moving picture between `from` and `to`, clamped to it.
+    fn picture_part(&self, clip: &str, from: Flicks, to: Flicks) -> Result<(Flicks, Flicks)> {
         let view = self.view();
         let (track, c) = view
             .clip(clip)
@@ -40,6 +87,20 @@ impl Project {
         if from >= to {
             return Err(ProjectError::SplitOutside);
         }
+        Ok((from, to))
+    }
+
+    /// A silent copy of `clip` from `from` to `to` on a new top video track
+    /// named `track_name`, uncommitted. Keeps the picture's look (grade,
+    /// transform, effects, speed); drops sound, fades and transitions.
+    fn copy_part_above(
+        &mut self,
+        clip: &str,
+        from: Flicks,
+        to: Flicks,
+        track_name: &str,
+    ) -> Result<(String, String, LoroMap)> {
+        let c = self.clip_one(clip)?.1;
         let LoroValue::Map(fields) = self.clip_map_any(clip)?.get_deep_value() else {
             return Err(ProjectError::UnknownClip(clip.to_string()));
         };
@@ -53,7 +114,7 @@ impl Project {
             .map_err(corrupt)?;
         t.insert("kind", TrackKind::Video.as_str())
             .map_err(corrupt)?;
-        t.insert("name", "In front of text").map_err(corrupt)?;
+        t.insert("name", track_name).map_err(corrupt)?;
         let id = self.new_id("c");
         let m = self
             .doc
@@ -61,7 +122,7 @@ impl Project {
             .insert_container(&id, LoroMap::new())
             .map_err(corrupt)?;
         // Everything the picture has (grade, transform, effects) but not its
-        // sound, fades or transitions, which would show the text through.
+        // sound, fades or transitions, which would show what is under it.
         const SKIP: [&str; 9] = [
             "track",
             "start",
@@ -86,9 +147,6 @@ impl Project {
         m.insert("duration", (to - from).raw()).map_err(corrupt)?;
         m.insert("source_in", source_in.raw()).map_err(corrupt)?;
         m.insert("silent", true).map_err(corrupt)?;
-        m.insert("cutout", cutout).map_err(corrupt)?;
-        m.delete("cutout_at").map_err(corrupt)?;
-        self.commit(label);
-        Ok((tid, id))
+        Ok((tid, id, m))
     }
 }

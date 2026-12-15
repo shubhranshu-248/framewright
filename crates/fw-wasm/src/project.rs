@@ -533,6 +533,48 @@ impl WasmProject {
         Ok(vec![t, c])
     }
 
+    /// Blur part of the picture: a silent copy of video clip `clip` between
+    /// `from` and `to` (flicks) on a new top track, cut to the mask and
+    /// blurred (`blur` 1..1000). One undo step; returns [track, clip].
+    #[wasm_bindgen(js_name = blurCopyAbove)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn blur_copy_above(
+        &mut self,
+        clip: &str,
+        from: f64,
+        to: f64,
+        ellipse: bool,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        feather: u16,
+        blur: u16,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let mask = ClipMask {
+            ellipse,
+            x,
+            y,
+            width,
+            height,
+            feather,
+            invert: false,
+        };
+        let (t, c) = self
+            .inner
+            .blur_copy_above(
+                clip,
+                flicks(from, "from")?,
+                flicks(to, "to")?,
+                mask,
+                blur,
+                label,
+            )
+            .map_err(err)?;
+        Ok(vec![t, c])
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
