@@ -835,6 +835,8 @@ impl WasmProject {
                 grain: d.effects.grain,
                 denoise: d.effects.denoise,
                 smooth_skin: d.effects.smooth_skin,
+                rgb_split: d.effects.rgb_split,
+                shake: d.effects.shake,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2070,12 +2072,16 @@ struct EffectsDto {
     denoise: u16,
     #[serde(rename = "smoothSkin", skip_serializing_if = "is_zero_u16")]
     smooth_skin: u16,
+    #[serde(rename = "rgbSplit", skip_serializing_if = "is_zero_u16")]
+    rgb_split: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    shake: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=7).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to seven amounts"));
+    if !(5..=9).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to nine amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2085,6 +2091,8 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         grain: fx[4],
         denoise: fx.get(5).copied().unwrap_or(0),
         smooth_skin: fx.get(6).copied().unwrap_or(0),
+        rgb_split: fx.get(7).copied().unwrap_or(0),
+        shake: fx.get(8).copied().unwrap_or(0),
     })
 }
 
@@ -2611,6 +2619,8 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     grain: c.effects.grain,
                     denoise: c.effects.denoise,
                     smooth_skin: c.effects.smooth_skin,
+                    rgb_split: c.effects.rgb_split,
+                    shake: c.effects.shake,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,

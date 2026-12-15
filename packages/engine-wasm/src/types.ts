@@ -859,6 +859,10 @@ export interface ClipEffects {
   denoise?: number;
   /** Softens skin-coloured areas only (left out when off). */
   smoothSkin?: number;
+  /** Red and blue pulled apart from green, a lens or glitch look (left out when off). */
+  rgbSplit?: number;
+  /** Handheld camera shake (left out when off). */
+  shake?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

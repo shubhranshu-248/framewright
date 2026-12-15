@@ -10,6 +10,7 @@ import { curvesIdentity } from "../color/curves";
 import { facesName, packName } from "../ai/matte-pack";
 import type { FaceHide } from "./faces";
 import { flattenView } from "./compound";
+import { shaken } from "./shake";
 import { mediaOf } from "./media-index";
 
 export interface VideoHit {
@@ -259,7 +260,7 @@ export function effectsAt(c: ClipView, t: number): ClipEffects | undefined {
       if (keys?.length) fx[l] = Math.round(levelAt(keys, at)!);
     }
   }
-  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin) ? fx : undefined;
+  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin || fx.rgbSplit) ? fx : undefined;
 }
 
 /** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */
@@ -376,6 +377,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   let transform = keyedTransform(view, c, startSecs, t);
   const follow = title0Follow(view, c, t);
   if (follow) transform = { ...(transform ?? IDENTITY_TRANSFORM), x: (transform ?? IDENTITY_TRANSFORM).x + follow.x, y: (transform ?? IDENTITY_TRANSFORM).y + follow.y };
+  if (c.effects?.shake && !c.adjustment) transform = shaken(transform ?? IDENTITY_TRANSFORM, c.effects.shake, t - startSecs);
   let title = c.title ?? null;
   if (title && hasTokens(title.text)) title = { ...title, text: fillTokens(title.text, view, startSecs, endSecs, t) };
   if (title && title.animation && title.animation !== "none") {
