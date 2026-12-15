@@ -739,6 +739,9 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="fade">Fade on and off</option>
           <option value="rise">Rise up</option>
           <option value="pop">Pop</option>
+          <option value="bounce">Bounce in</option>
+          <option value="slide">Slide in from the left</option>
+          <option value="wiggle">Wiggle (keeps moving)</option>
           <option value="type">Type on</option>
           <option value="letters">Letter by letter (rise and fade)</option>
           <option value="words">Word by word</option>
