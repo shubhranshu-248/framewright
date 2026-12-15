@@ -936,5 +936,5 @@ export function endOf(clips: readonly ClipView[]): Flicks {
 
 /** Effects in the order the engine takes them. */
 function effectAmounts(fx: ClipEffects): Uint16Array {
-  return Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow ?? 0, fx.grain ?? 0, fx.denoise ?? 0, fx.smoothSkin ?? 0]);
+  return Uint16Array.from([fx.blur, fx.sharpen, fx.vignette, fx.glow ?? 0, fx.grain ?? 0, fx.denoise ?? 0, fx.smoothSkin ?? 0, fx.rgbSplit ?? 0, fx.shake ?? 0]);
 }
