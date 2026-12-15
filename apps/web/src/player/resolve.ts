@@ -1,4 +1,4 @@
-import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform, IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
+import { EFFECT_LEVELS, NO_EFFECTS, flicksToSeconds, type BlendMode, type ChromaKey, type ClipCurves, type ClipEffects, type ClipQualifier, type LumaKey, type ClipFrame, type ClipMask, type ClipView, type Grade, type ProjectView, type TitleStyle, type Transform, IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
 
 import { keySecs, levelAt, transformAt } from "./keyframes";
 import { spectrumAt } from "./spectrum";
@@ -91,6 +91,8 @@ export interface LayerHit extends VideoHit {
   key?: ChromaKey | undefined;
   /** Shape mask, when set. */
   mask?: ClipMask | undefined;
+  /** Rounded corners, border and drop shadow, when set. */
+  frame?: ClipFrame | undefined;
   /** Tone curves, when any is bent. */
   curves?: ClipCurves | undefined;
   /** HSL qualifier, when set. */
@@ -375,6 +377,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     key: c.key,
     lumaKey: c.lumaKey ?? undefined,
     mask: trackedMask(c.mask, c.maskPath, c.freeze ? keySecs(c, t) : sourceSecs),
+    frame: c.frame && !c.title ? c.frame : undefined,
     curves: c.curves && !curvesIdentity(c.curves) ? c.curves : undefined,
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),

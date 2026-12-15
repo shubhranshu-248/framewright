@@ -8,6 +8,7 @@ import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { TextBehindRow } from "./TextBehind";
 import { blurPart, canBlurPart } from "../../state/blur-part";
 import { MaskControls } from "../../color/MaskControls";
+import { FrameStyle } from "./FrameStyle";
 import { PAUSE_SPEED, removePausesFromSelected, speedUpPausesInSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
@@ -214,6 +215,7 @@ export function Inspector() {
               </select>
             </label>
             {clip.adjustment ? null : <TransformEditor key={clip.id} clip={clip} onEdit={tryEdit} />}
+            {clip.adjustment || title ? null : <FrameStyle clip={clip} />}
             {clip.adjustment ? null : (
               <label className="inspector__row" title="Smears the picture along its path while it moves (keyframes or a title animation), like a real camera shutter">
                 <span>Motion blur</span>

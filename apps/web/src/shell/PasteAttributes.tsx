@@ -7,7 +7,7 @@ import { useSelection } from "../state/selection";
 import "../styles/paste-attributes.css";
 
 export const ATTRIBUTE_LABELS: Record<ClipAttribute, { name: string; hint: string }> = {
-  motion: { name: "Motion", hint: "Position, scale, rotation, crop and their keyframes" },
+  motion: { name: "Motion", hint: "Position, scale, rotation, crop, frame (corners, border, shadow) and their keyframes" },
   opacity: { name: "Opacity", hint: "Opacity, blend mode and opacity keyframes" },
   color: { name: "Colour", hint: "Grade, curves, qualifier and LUT" },
   effects: { name: "Effects", hint: "Denoise, smooth skin, blur, sharpen, vignette, glow, grain and their keyframes" },

@@ -1,5 +1,5 @@
 import { isStill } from "./still-images";
-import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Grade, LumaKey, Transform } from "@framewright/engine-wasm";
+import type { BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipFrame, ClipMask, ClipQualifier, Grade, LumaKey, Transform } from "@framewright/engine-wasm";
 import { bakeLook } from "../color/curves";
 import { lutFor } from "./luts";
 import type { MotionSpan } from "./resolve";
@@ -31,6 +31,8 @@ export interface Layer {
   effects?: ClipEffects | undefined;
   /** Shape mask over the picture (GPU path only). */
   mask?: ClipMask | undefined;
+  /** Rounded corners, border and drop shadow (GPU path only). */
+  frame?: ClipFrame | undefined;
   /** Tone curves, baked with the LUT into one 3D LUT (GPU path only). */
   curves?: ClipCurves | undefined;
   /** HSL qualifier, baked into the same LUT (GPU path only). */
@@ -58,7 +60,7 @@ export interface Layer {
  * One layer's whole uniform block (LAYER_BYTES) in the layout the blend shader
  * reads, so each layer takes a single GPU write.
  */
-export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion">, lutMix: number, lutWidth: number): ArrayBuffer {
+export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion" | "frame">, lutMix: number, lutWidth: number): ArrayBuffer {
   const buf = new ArrayBuffer(LAYER_BYTES);
   const f = new Float32Array(buf);
   const u = new Uint32Array(buf);
@@ -79,10 +81,25 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
     u[3] = 1;
     f.set(motion, 272 / 4);
   }
+  if (!layer.adjust) f.set(frameUniform(layer.frame), 304 / 4);
   return buf;
 }
 
-export const LAYER_BYTES = 304;
+export const LAYER_BYTES = 336;
+
+/**
+ * A frame as the shader takes it: corner roundness, border width (both
+ * fractions of the shorter picture side's half and whole), shadow 0..1, on;
+ * then the border colour (display RGB 0..1).
+ */
+export function frameUniform(fr: ClipFrame | undefined): Float32Array {
+  const out = new Float32Array(8);
+  if (!fr || (fr.radius <= 0 && fr.border <= 0 && fr.shadow <= 0)) return out;
+  const hex = /^#?([0-9a-f]{6})$/i.exec(fr.borderColor)?.[1] ?? "ffffff";
+  const n = parseInt(hex, 16);
+  out.set([fr.radius / 1000, fr.border / 1000, fr.shadow / 1000, 1, ((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 0]);
+  return out;
+}
 
 /**
  * Motion blur as the shader takes it: for the shutter opening, then closing,
@@ -341,7 +358,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -568,6 +585,47 @@ fn moving_layer(uv: vec2f) -> vec4f {
   return vec4f(select(vec3f(0), acc.rgb / acc.a, acc.a > 1e-6), acc.a);
 }
 
+// fr0 = corner roundness (fraction of half the shorter side), border width
+// (fraction of the shorter side), shadow 0..1, on; fr1.rgb = border colour.
+// Signed distance (source pixels) from source pixel point q to the edge of
+// the cropped picture with rounded corners, and half the shorter side.
+fn frame_sd(q: vec2f, size: vec2f) -> vec2f {
+  let lo = vec2f(p.t1.x, p.t1.z) * size;
+  let hi = vec2f(1.0 - p.t1.y, 1.0 - p.t1.w) * size;
+  let half = max((hi - lo) * 0.5, vec2f(1.0));
+  let short = min(half.x, half.y);
+  let r = clamp(p.fr0.x, 0.0, 1.0) * short;
+  let d = abs(q - (lo + hi) * 0.5) - half + vec2f(r);
+  return vec2f(length(max(d, vec2f(0))) + min(max(d.x, d.y), 0.0) - r, short);
+}
+// Round the corners, draw the border and put a soft shadow under the
+// picture. c and a are the layer's (linear) colour and alpha at uv.
+fn framed(uv: vec2f, c0: vec3f, a0: f32) -> vec4f {
+  let size = vec2f(textureDimensions(fg));
+  let q = src_uv_at(uv, p.t0) * size;
+  let s = frame_sd(q, size);
+  let aa = max(fwidth(s.x), 1e-3);
+  let inside = clamp(0.5 - s.x / aa, 0.0, 1.0);
+  var c = c0;
+  var a = a0 * inside;
+  if (p.fr0.y > 0.0) {
+    let bw = p.fr0.y * 2.0 * s.y;
+    let t = clamp((s.x + bw) / aa + 0.5, 0.0, 1.0) * inside;
+    c = mix(c, to_linear(p.fr1.rgb), t);
+    a = max(a, t);
+  }
+  if (p.fr0.z > 0.0) {
+    // Below the picture and soft, sized to it so it scales with the clip.
+    let sh = frame_sd(q - vec2f(0.0, 0.08 * s.y), size);
+    let soft = 0.3 * s.y;
+    let sa = p.fr0.z * 0.85 * (1.0 - smoothstep(-0.5 * soft, soft, sh.x));
+    let oa = a + sa * (1.0 - a);
+    c = select(vec3f(0), c * a / oa, oa > 1e-6);
+    a = oa;
+  }
+  return vec4f(c, a);
+}
+
 @fragment fn blend(v: V) -> @location(0) vec4f {
   let b4 = textureSample(bg, smp, v.uv);
   let b = b4.rgb;
@@ -592,6 +650,11 @@ fn moving_layer(uv: vec2f) -> vec4f {
   let n = max(p.lut.y, 2.0);
   let looked = textureSampleLevel(lut3, smp, g * ((n - 1.0) / n) + vec3f(0.5 / n), 0.0).rgb;
   f = select(f, to_linear(mix(g, looked, p.lut.x)), p.lut.x > 0.0);
+  if (p.fr0.w > 0.0) {
+    let fr = framed(v.uv, f, f4.a);
+    f = fr.rgb;
+    f4.a = fr.a;
+  }
   var m: vec3f;
   switch p.mode {
     case 1u: { m = vec3f(1) - (vec3f(1) - b) * (vec3f(1) - f); }
