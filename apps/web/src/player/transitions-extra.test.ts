@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectView } from "@framewright/engine-wasm";
-import { blurred, smearOf, transitionMove, BLUR_PEAK } from "./resolve";
+import { blurred, smearOf, split, transitionMove, BLUR_PEAK } from "./resolve";
 
 const VIEW = { fpsNum: 30, fpsDen: 1 } as Pick<ProjectView, "fpsNum" | "fpsDen">;
 
@@ -89,5 +89,28 @@ describe("in the layer stack", async () => {
     const [, b] = videoLayersAt(withKind("spin"), 4.5);
     expect(b!.transform!.rotation).toBeLessThan(0);
     expect(b!.motion!.from.rotation).toBeLessThan(b!.motion!.to.rotation);
+  });
+});
+
+describe("zoom out and glitch", () => {
+  it("lands a zoom-out from three times the size, smeared", () => {
+    const start = transitionMove("zoom-out", 0)!;
+    expect(start.incoming.scale).toBe(3);
+    expect(start.smear).toBe(true);
+    expect(transitionMove("zoom-out", 1)!.incoming.scale).toBe(1);
+    expect(transitionMove("zoom", 0.5)!.smear).toBe(true);
+  });
+
+  it("jumps between the pictures with split colours, strongest in the middle", () => {
+    const shown = Array.from({ length: 40 }, (_, i) => transitionMove("glitch", i / 40)!.opacity);
+    // Old picture first, new one at the end, flickering between in the middle.
+    expect(shown.slice(0, 8).every((o) => o === 0)).toBe(true);
+    expect(shown.slice(28).every((o) => o === 1)).toBe(true);
+    const flips = shown.slice(8, 28).filter((o, i, a) => i > 0 && o !== a[i - 1]).length;
+    expect(flips).toBeGreaterThan(1);
+    expect(transitionMove("glitch", 0.5)!.split).toBe(1000);
+    expect(transitionMove("glitch", 0)!.split).toBe(0);
+    expect(split(undefined, 400).rgbSplit).toBe(400);
+    expect(split({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0, rgbSplit: 900 }, 400).rgbSplit).toBe(900);
   });
 });

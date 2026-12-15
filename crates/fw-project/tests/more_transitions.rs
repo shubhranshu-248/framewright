@@ -24,6 +24,8 @@ fn whip_spin_and_blur_transitions_are_kept() {
         "whip-down",
         "spin",
         "blur",
+        "zoom-out",
+        "glitch",
     ] {
         assert!(DISSOLVE_KINDS.contains(&kind), "{kind}");
         p.set_dissolve_kind(&a, kind).unwrap();
