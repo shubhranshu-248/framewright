@@ -20,6 +20,7 @@ mod attributes;
 mod behind;
 mod compound;
 mod fit_fill;
+mod follow;
 mod frame;
 mod grades;
 mod light;
@@ -141,6 +142,8 @@ pub enum ProjectError {
     TrackLocked(String),
     #[error("only a clip of a moving picture or sound can play backwards")]
     CannotReverse,
+    #[error("only a title can follow, and only a video clip with a mask")]
+    CannotFollow,
     #[error("titles and adjustment layers have no media to replace")]
     CannotReplace,
     #[error("too many beats ({0}); the most is 14400")]
@@ -3206,6 +3209,9 @@ impl Project {
         if c.blur_fill {
             m.insert("blur_fill", true).map_err(corrupt)?;
         }
+        if !c.follow.is_empty() {
+            m.insert("follow", c.follow.as_str()).map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -4428,6 +4434,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         },
         frame: ClipFrame::decode(&get_str(c, "frame")),
         blur_fill: get_bool(c, "blur_fill"),
+        follow: get_str(c, "follow"),
         face_style: match get_str(c, "face_style") {
             s if FACE_STYLES.contains(&s.as_str()) => s,
             _ => String::new(),

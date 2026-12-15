@@ -631,6 +631,13 @@ impl WasmProject {
         Ok(n as u32)
     }
 
+    /// Make title `clip` move with video clip `target`'s (tracked) mask, or
+    /// stop with an empty `target`. One undo step.
+    #[wasm_bindgen(js_name = setClipFollow)]
+    pub fn set_clip_follow(&mut self, clip: &str, target: &str) -> Result<(), JsError> {
+        self.inner.set_clip_follow(clip, target).map_err(err)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
@@ -1968,6 +1975,8 @@ struct ClipDto<'a> {
     frame: Option<FrameDto<'a>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     blur_fill: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    follow: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2628,6 +2637,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     luma: q.luma,
                 }),
                 blur_fill: c.blur_fill,
+                follow: c.follow.as_str(),
                 frame: c.frame.as_ref().map(|f| FrameDto {
                     radius: f.radius,
                     border: f.border,
