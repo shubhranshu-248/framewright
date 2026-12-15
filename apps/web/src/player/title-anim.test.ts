@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TitleStyle } from "@framewright/engine-wasm";
-import { animateTitle } from "./title-anim";
+import { animateTitle, rollY } from "./title-anim";
 
 const style: TitleStyle = { text: "Hello", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, animation: "fade" };
 
@@ -33,5 +33,24 @@ describe("title animation", () => {
     expect(t.text.startsWith(part)).toBe(true);
     expect(part.length).toBeGreaterThan(0);
     expect(animateTitle(t, undefined, 3, 2, 5).style.text).toBe("नमस्ते");
+  });
+});
+
+describe("rolling credits", () => {
+  const credits = { text: "Directed by\nAsha\n\nEdited by\nRavi", size: 54, color: "#ffffff", x: 500, y: 500, backdrop: false, animation: "roll" as const };
+
+  it("starts below the frame and ends above it", () => {
+    const h = (5 * 54 * 1.2) / 1080;
+    expect(rollY(credits, 0, 10)).toBe(Math.round((1 + h / 2) * 1000));
+    expect(rollY(credits, 10, 10)).toBe(Math.round((-h / 2) * 1000));
+    expect(rollY(credits, 5, 10)).toBe(500);
+  });
+
+  it("moves the text, not the picture, at an even speed", () => {
+    const a = animateTitle(credits, undefined, 2, 8, 10);
+    const b = animateTitle(credits, undefined, 4, 6, 10);
+    expect(a.opacity).toBe(1);
+    expect(a.transform).toBeUndefined();
+    expect(a.style.y - b.style.y).toBe(animateTitle(credits, undefined, 6, 4, 10).style.y - animateTitle(credits, undefined, 8, 2, 10).style.y);
   });
 });
