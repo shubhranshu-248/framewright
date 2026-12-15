@@ -335,7 +335,9 @@ pub struct TitleStyle {
 /// through a colour ("black", "white"), and moves named by the direction the
 /// new picture travels: wipes reveal it, slides bring it in over the old
 /// one, pushes shove the old one out; "zoom" grows it from the centre.
-pub const DISSOLVE_KINDS: [&str; 16] = [
+/// Whips are fast pushes smeared by motion blur, "spin" turns the new
+/// picture in, and "blur" dissolves through a blur.
+pub const DISSOLVE_KINDS: [&str; 22] = [
     "cross",
     "black",
     "white",
@@ -352,6 +354,12 @@ pub const DISSOLVE_KINDS: [&str; 16] = [
     "push-up",
     "push-down",
     "zoom",
+    "whip-left",
+    "whip-right",
+    "whip-up",
+    "whip-down",
+    "spin",
+    "blur",
 ];
 
 impl TitleStyle {

@@ -381,8 +381,10 @@ export function Inspector() {
                 <option value="black">Dip to black</option>
                 <option value="white">Dip to white</option>
                 <option value="zoom">Zoom in</option>
+                <option value="blur">Blur dissolve</option>
+                <option value="spin">Spin in</option>
               </optgroup>
-              {(["wipe", "slide", "push"] as const).map((style) => (
+              {(["wipe", "slide", "push", "whip"] as const).map((style) => (
                 <optgroup key={style} label={MOVE_NAME[style]}>
                   {(["left", "right", "up", "down"] as const).map((dir) => (
                     <option key={dir} value={`${style}-${dir}`}>
@@ -550,7 +552,7 @@ export function Inspector() {
 }
 
 /** Text commits on blur (one undo step per edit); the rest commit on change. */
-const MOVE_NAME = { wipe: "Wipe", slide: "Slide", push: "Push" } as const;
+const MOVE_NAME = { wipe: "Wipe", slide: "Slide", push: "Push", whip: "Whip pan" } as const;
 
 const WEIGHT_NAME: Record<number, string> = { 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra bold", 900: "Black" };
 

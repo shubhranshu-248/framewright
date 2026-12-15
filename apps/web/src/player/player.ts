@@ -490,7 +490,7 @@ export class Player {
     const layers: Layer[] = [];
     hits.forEach((h, i) => {
       const image = isDrawn(h) ? drawnImage(h, this.canvas.width, this.canvas.height) : (cut[i] ?? frames[i]?.canvas);
-      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, lut: h.lut, key: h.key, lumaKey: h.lumaKey, adjust: h.adjust, time: h.sourceSecs, effects: h.effects, mask: h.mask, frame: h.frame, blurFill: h.blurFill, curves: h.curves, qualifier: h.qualifier, highlight: h.highlight });
+      if (image) layers.push({ image, opacity: h.opacity, blend: h.blend, grade: h.grade, transform: h.transform, motion: h.motion, lut: h.lut, key: h.key, lumaKey: h.lumaKey, adjust: h.adjust, time: h.sourceSecs, effects: h.effects, mask: h.mask, frame: h.frame, blurFill: h.blurFill, curves: h.curves, qualifier: h.qualifier, highlight: h.highlight });
     });
     this.compose(layers);
     this.emit({ proxy: srcs.some((s) => s?.proxy), offline: srcs.some((s, i) => s === null && !isDrawn(hits[i]!)) });
