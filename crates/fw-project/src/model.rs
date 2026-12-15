@@ -359,7 +359,9 @@ impl TitleStyle {
     ];
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
-    pub const SHAPES: [&'static str; 6] = ["none", "rect", "ellipse", "line", "arrow", "progress"];
+    pub const SHAPES: [&'static str; 7] = [
+        "none", "rect", "ellipse", "line", "arrow", "progress", "bars",
+    ];
     pub const VISUALS: [&'static str; 5] = ["none", "bars", "mirror", "wave", "ring"];
     pub const PARTICLES: [&'static str; 6] =
         ["none", "snow", "confetti", "sparks", "bubbles", "dust"];
