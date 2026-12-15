@@ -7,12 +7,12 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroMovableList, LoroValue, UndoManager
 
 use crate::model::{
     BEATS_MAX, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, CLIP_LABELS, ChromaKey,
-    ClipCurves, ClipEffects, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS, EQ_RANGE_MB, Ease,
-    EffectKeys, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo,
-    MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, OPACITY_FULL,
-    PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN, SPEED_NORMAL,
-    SequenceView, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView,
-    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ClipCurves, ClipEffects, ClipFrame, ClipMask, ClipQualifier, ClipView, DISSOLVE_KINDS,
+    EQ_RANGE_MB, Ease, EffectKeys, Grade, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey,
+    LutInfo, MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus,
+    OPACITY_FULL, PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, SPEED_MAX, SPEED_MIN,
+    SPEED_NORMAL, SequenceView, SmartBin, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting,
+    TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 
 mod arrange;
@@ -20,6 +20,7 @@ mod attributes;
 mod behind;
 mod compound;
 mod fit_fill;
+mod frame;
 mod grades;
 mod light;
 mod magnetic;
@@ -160,6 +161,10 @@ pub enum ProjectError {
     InvalidCutout,
     #[error("face blur strength is 0 (off) to 100")]
     InvalidFaceBlur,
+    #[error(
+        "a frame has corners 0..1000, a border 0..100 in a #rrggbb colour and a shadow 0..1000"
+    )]
+    InvalidFrame,
     #[error("faces are hidden with \"blur\", \"pixelate\" or \"bar\"")]
     InvalidFaceStyle,
     #[error("no mix bus with id {0}")]
@@ -3195,6 +3200,9 @@ impl Project {
             m.insert("face_style", c.face_style.as_str())
                 .map_err(corrupt)?;
         }
+        if let Some(f) = &c.frame {
+            m.insert("frame", f.encode().as_str()).map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -4415,6 +4423,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             Some(LoroValue::I64(v)) => (*v).clamp(0, 100) as u16,
             _ => 0,
         },
+        frame: ClipFrame::decode(&get_str(c, "frame")),
         face_style: match get_str(c, "face_style") {
             s if FACE_STYLES.contains(&s.as_str()) => s,
             _ => String::new(),

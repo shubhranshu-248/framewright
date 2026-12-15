@@ -391,6 +391,8 @@ export interface ClipView {
   lumaKey?: LumaKey | null;
   /** Shape mask, when set. Older views may omit it. */
   mask?: ClipMask;
+  /** Rounded corners, border and drop shadow; absent when the picture is plain. */
+  frame?: ClipFrame;
   /** Tone curves; straight when never set. Older views may omit it. */
   curves?: ClipCurves;
   /** HSL qualifier with its correction, when set. Older views may omit it. */
@@ -576,6 +578,7 @@ export interface ProjectCore {
   setClipGrades(gradesJson: string, label: string): void;
   setClipTransform(clip: string, transform: string): void;
   setClipTransforms(listJson: string, label: string): void;
+  setClipFrames(clipsJson: string, radius: number, border: number, borderColor: string, shadow: number, label: string): number;
   fitToFill(clip: string, length: number): number;
   blurCopyAbove(clip: string, from: number, to: number, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, blur: number, label: string): string[];
   cutoutCopyAbove(clip: string, from: number, to: number, cutout: string, label: string): string[];
@@ -765,6 +768,21 @@ export const DEFAULT_QUALIFIER: Readonly<ClipQualifier> = Object.freeze({
 });
 
 export const STRAIGHT_CURVES: Readonly<ClipCurves> = Object.freeze({ master: [], red: [], green: [], blue: [], hueHue: [], hueSat: [], hueLum: [] });
+
+/**
+ * A picture's frame, as picture-in-picture and camera bubbles have. Sizes
+ * are thousandths of the shorter side of the (cropped) picture.
+ */
+export interface ClipFrame {
+  /** Corner roundness: 0 square, 1000 fully round (a square picture becomes a circle). */
+  radius: number;
+  /** Border width, 0 (none) to 100. */
+  border: number;
+  /** Border colour, "#rrggbb". */
+  borderColor: string;
+  /** Drop shadow strength, 0 (none) to 1000. */
+  shadow: number;
+}
 
 /**
  * A rectangle or ellipse over a clip's picture: centre and size in

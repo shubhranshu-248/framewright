@@ -5,8 +5,8 @@
 //! lost; non-integers and out-of-range values are rejected, never rounded.
 
 use fw_project::{
-    BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipMask, ClipQualifier, Flicks, MediaInfo,
-    Project, ProjectSettings, ProjectView, TrackKind, TrimEdge,
+    BlendMode, ChromaKey, ClipCurves, ClipEffects, ClipFrame, ClipMask, ClipQualifier, Flicks,
+    MediaInfo, Project, ProjectSettings, ProjectView, TrackKind, TrimEdge,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -582,6 +582,34 @@ impl WasmProject {
             )
             .map_err(err)?;
         Ok(vec![t, c])
+    }
+
+    /// Rounded corners, border and drop shadow for video clips `clipsJson`
+    /// (a JSON list of ids); a plain frame takes it off. One undo step;
+    /// returns how many clips changed.
+    #[wasm_bindgen(js_name = setClipFrames)]
+    pub fn set_clip_frames(
+        &mut self,
+        clips_json: &str,
+        radius: u16,
+        border: u16,
+        border_color: &str,
+        shadow: u16,
+        label: &str,
+    ) -> Result<u32, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips_json).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        let frame = ClipFrame {
+            radius,
+            border,
+            border_color: border_color.to_string(),
+            shadow,
+        };
+        let n = self
+            .inner
+            .set_clip_frames(&ids, &frame, label)
+            .map_err(err)?;
+        Ok(n as u32)
     }
 
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
@@ -1918,6 +1946,8 @@ struct ClipDto<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     mask: Option<MaskDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    frame: Option<FrameDto<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     qualifier: Option<QualifierDto>,
@@ -2121,6 +2151,15 @@ struct LumaKeyDto {
     low: u16,
     high: u16,
     softness: u16,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FrameDto<'a> {
+    radius: u16,
+    border: u16,
+    border_color: &'a str,
+    shadow: u16,
 }
 
 #[derive(Serialize)]
@@ -2566,6 +2605,12 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     hue_shift: q.hue_shift,
                     sat: q.sat,
                     luma: q.luma,
+                }),
+                frame: c.frame.as_ref().map(|f| FrameDto {
+                    radius: f.radius,
+                    border: f.border,
+                    border_color: f.border_color.as_str(),
+                    shadow: f.shadow,
                 }),
                 mask: c.mask.map(|k| MaskDto {
                     shape: if k.ellipse { "ellipse" } else { "rect" },

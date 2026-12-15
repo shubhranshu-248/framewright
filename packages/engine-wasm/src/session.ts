@@ -2,6 +2,7 @@ import type {
   ClipLabel,
   ClipAttribute,
   ChromaKey,
+  ClipFrame,
   ClipMask,
   ClipCurves,
   ClipQualifier,
@@ -432,6 +433,11 @@ export class ProjectSession {
       this.core.blurCopyAbove(clip, from, to, mask.shape === "ellipse", mask.x, mask.y, mask.width, mask.height, mask.feather, Math.round(blur), label),
     );
     return { track: track!, clip: copy! };
+  }
+
+  /** Rounded corners, border and drop shadow for video clips; a plain frame takes it off. One undo step; returns how many clips changed. */
+  setClipFrames(clips: readonly string[], frame: ClipFrame, label: string): number {
+    return this.edit(() => this.core.setClipFrames(JSON.stringify(clips), Math.round(frame.radius), Math.round(frame.border), frame.borderColor, Math.round(frame.shadow), label));
   }
 
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */

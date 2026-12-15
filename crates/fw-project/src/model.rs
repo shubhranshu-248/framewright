@@ -185,6 +185,9 @@ pub struct ClipView {
     /// How faces are hidden: "" (blurred), "pixelate" (large blocks) or
     /// "bar" (a solid black box).
     pub face_style: String,
+    /// Rounded corners, a border and a drop shadow around the picture;
+    /// `None` when never set.
+    pub frame: Option<ClipFrame>,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,
@@ -744,6 +747,74 @@ impl ClipQualifier {
 }
 
 /// A rectangle or ellipse over the clip's picture, in thousandths of the
+/// A picture's frame: rounded corners, a border and a drop shadow, as
+/// picture-in-picture and camera bubbles usually have. Sizes are
+/// thousandths of the shorter side of the (cropped) picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipFrame {
+    /// Corner roundness: 0 square, 1000 fully round (a square picture
+    /// becomes a circle).
+    pub radius: u16,
+    /// Border width, 0 (none) to `FRAME_BORDER_MAX`.
+    pub border: u16,
+    /// Border colour, "#rrggbb".
+    pub border_color: String,
+    /// Drop shadow strength, 0 (none) to 1000.
+    pub shadow: u16,
+}
+
+pub const FRAME_RADIUS_MAX: u16 = 1000;
+pub const FRAME_BORDER_MAX: u16 = 100;
+pub const FRAME_SHADOW_MAX: u16 = 1000;
+
+impl ClipFrame {
+    /// Nothing drawn: square, no border, no shadow.
+    pub fn is_plain(&self) -> bool {
+        self.radius == 0 && self.border == 0 && self.shadow == 0
+    }
+
+    /// "radius,border,shadow,rrggbb", as stored.
+    pub fn encode(&self) -> String {
+        format!(
+            "{},{},{},{}",
+            self.radius,
+            self.border,
+            self.shadow,
+            self.border_color.trim_start_matches('#')
+        )
+    }
+
+    /// Read a stored frame; `None` when it does not parse or is out of range.
+    pub fn decode(s: &str) -> Option<Self> {
+        let mut it = s.split(',');
+        let radius: u16 = it.next()?.parse().ok()?;
+        let border: u16 = it.next()?.parse().ok()?;
+        let shadow: u16 = it.next()?.parse().ok()?;
+        let hex = it.next()?;
+        if it.next().is_some() {
+            return None;
+        }
+        let f = Self {
+            radius,
+            border,
+            border_color: format!("#{}", hex.to_ascii_lowercase()),
+            shadow,
+        };
+        f.valid().then_some(f)
+    }
+
+    /// In range, with a "#rrggbb" colour.
+    pub fn valid(&self) -> bool {
+        let c = self.border_color.as_bytes();
+        self.radius <= FRAME_RADIUS_MAX
+            && self.border <= FRAME_BORDER_MAX
+            && self.shadow <= FRAME_SHADOW_MAX
+            && c.len() == 7
+            && c[0] == b'#'
+            && c[1..].iter().all(u8::is_ascii_hexdigit)
+    }
+}
+
 /// picture (so it moves, turns and scales with the clip). Inside shows,
 /// outside is see-through, unless inverted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
