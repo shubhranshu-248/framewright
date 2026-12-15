@@ -83,6 +83,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
     u[3] = 1;
     f.set(motion, 272 / 4);
   }
+  // fx3.x = RGB split, as a fraction of the picture width.
+  f[336 / 4] = ((layer.effects?.rgbSplit ?? 0) / 1000) * 0.015;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -90,7 +92,7 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   return buf;
 }
 
-export const LAYER_BYTES = 336;
+export const LAYER_BYTES = 352;
 
 /**
  * A frame as the shader takes it: corner roundness, border width (both
@@ -363,7 +365,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -486,6 +488,13 @@ fn smooth_skin(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
 fn fetch(su: vec2f) -> vec4f {
   var c = textureSampleLevel(fg, smp, su, 0.0);
   let size = vec2f(textureDimensions(fg));
+  // fx3.x = RGB split: red pulled one way, blue the other, more towards the edges.
+  if (p.fx3.x > 0.0) {
+    let d = vec2f(p.fx3.x * (0.4 + 1.2 * length(su - vec2f(0.5))), 0.0);
+    let r = textureSampleLevel(fg, smp, su + d, 0.0);
+    let b = textureSampleLevel(fg, smp, su - d, 0.0);
+    c = vec4f(r.r, c.g, b.b, max(c.a, max(r.a, b.a)));
+  }
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {

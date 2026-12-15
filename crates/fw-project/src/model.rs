@@ -565,6 +565,12 @@ pub struct ClipEffects {
     pub denoise: u16,
     /// Softens skin (skin-coloured areas only), keeping eyes, hair and edges.
     pub smooth_skin: u16,
+    /// Red and blue pulled apart from green (chromatic aberration), for a
+    /// glitchy or lens look; 1000 is 1.5% of the picture's width.
+    pub rgb_split: u16,
+    /// Handheld camera shake: the picture wobbles and turns slightly, a
+    /// little differently every frame; 1000 is strong.
+    pub shake: u16,
 }
 
 impl ClipEffects {
@@ -577,6 +583,8 @@ impl ClipEffects {
             self.grain,
             self.denoise,
             self.smooth_skin,
+            self.rgb_split,
+            self.shake,
         ]
         .iter()
         .all(|v| *v <= 1000)
