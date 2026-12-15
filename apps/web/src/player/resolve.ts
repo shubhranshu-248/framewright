@@ -160,6 +160,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
           if (move.smear) under.motion = smearOf(base, kind, f, dissolve, view, "outgoing") ?? under.motion;
         }
         if (kind === "blur") under.effects = blurred(under.effects, f);
+        if (move?.split) under.effects = split(under.effects, move.split);
         out.push(under);
       }
       if (dipping) {
@@ -185,6 +186,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
         if (move.smear) hit.motion = smearOf(base, kind, f, dissolve, view, "incoming") ?? hit.motion;
       }
       if (kind === "blur" && dissolve > 0 && f < 1) hit.effects = blurred(hit.effects, f);
+      if (move?.split) hit.effects = split(hit.effects, move.split);
       out.push(hit);
       break;
     }
@@ -210,6 +212,22 @@ const STILL: MoveStep = { x: 0, y: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cro
 
 /** The strongest blur a "blur" transition reaches, halfway through (effect units). */
 export const BLUR_PEAK = 1000;
+
+/** Effects with at least `amount` RGB split (a glitch). */
+export function split(fx: ClipEffects | undefined, amount: number): ClipEffects {
+  const base = fx ?? NO_EFFECTS;
+  return { ...base, rgbSplit: Math.max(base.rgbSplit ?? 0, Math.round(amount)) };
+}
+
+/** A steady pseudo-random number in [0, 1) for step `i` of a glitch. */
+function glitchRand(i: number, k: number): number {
+  let h = Math.imul(i + 7, 0x9e3779b1) ^ Math.imul(k + 3, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+/** How many times a glitch jumps between the pictures over the transition. */
+export const GLITCH_STEPS = 14;
 
 /** Effects with the blur of a "blur" transition at progress `f` added: none at the ends, most at the middle. */
 export function blurred(fx: ClipEffects | undefined, f: number): ClipEffects {
@@ -251,13 +269,31 @@ export function smearOf(
 export function transitionMove(
   kind: string,
   f: number,
-): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean } | null {
+): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number } | null {
   const [style, dir] = kind.split("-") as [string, string | undefined];
   let e = f * f * (3 - 2 * f); // ease in and out
   // A whip is all speed in the middle: ease twice, so the ends hold still.
   if (style === "whip") e = e * e * (3 - 2 * e);
   const rest = 1 - e;
-  if (style === "zoom") return { incoming: { ...STILL, scale: Math.max(0.01, e) }, opacity: Math.min(1, f * 3) };
+  if (kind === "zoom") return { incoming: { ...STILL, scale: Math.max(0.01, e) }, opacity: Math.min(1, f * 3), smear: true };
+  if (kind === "zoom-out") {
+    // The new picture lands from close up, shrinking to fit.
+    return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
+  }
+  if (kind === "glitch") {
+    // Jumps between the pictures in steps, jolting sideways with the colours
+    // split, strongest in the middle; the new picture holds from 70% on.
+    const step = Math.min(GLITCH_STEPS - 1, Math.floor(f * GLITCH_STEPS));
+    const peak = 1 - Math.abs(2 * f - 1);
+    const showNew = f >= 0.7 || (f > 0.2 && glitchRand(step, 0) < f);
+    const jolt = Math.round((glitchRand(step, 1) - 0.5) * 160 * peak);
+    return {
+      incoming: { ...STILL, x: jolt },
+      outgoing: { ...STILL, x: -jolt },
+      opacity: showNew ? 1 : 0,
+      split: 1000 * peak,
+    };
+  }
   if (style === "spin") {
     // One full turn in, growing from a third of the size.
     return { incoming: { ...STILL, scale: 0.3 + 0.7 * e, rotation: Math.round(-rest * 3600) }, opacity: Math.min(1, f * 3), smear: true };
