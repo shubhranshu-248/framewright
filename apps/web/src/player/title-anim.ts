@@ -72,6 +72,40 @@ export function rollY(style: Pick<TitleStyle, "text" | "size">, t: number, len: 
   return Math.round((start + (end - start) * p) * 1000);
 }
 
+/** How long a bounce takes to come to rest, seconds. */
+export const BOUNCE_SECS = 0.9;
+
+/**
+ * Height above its place (thousandths of the frame, y up) of a title
+ * dropping in, at progress `p` (0..1): falls from 400, then three bounces,
+ * each a third as high, landing at 0.
+ */
+export function bounceDrop(p: number): number {
+  if (p >= 1) return 0;
+  // Fall, then bounces of shrinking length (like a ball losing energy).
+  const parts = [0.4, 0.3, 0.18, 0.12];
+  const heights = [400, 130, 45, 15];
+  let start = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const len = parts[i]!;
+    if (p < start + len) {
+      const u = (p - start) / len;
+      // First part only falls (from the top of an arc); the rest rise and fall.
+      return i === 0 ? heights[0]! * (1 - u * u) : heights[i]! * 4 * u * (1 - u);
+    }
+    start += len;
+  }
+  return 0;
+}
+
+/** Turn (tenths of a degree) and size factor of a wiggling title `t` seconds in. */
+export function wiggleAt(t: number): { rotation: number; scale: number } {
+  return {
+    rotation: Math.round(40 * Math.sin(2 * Math.PI * 1.6 * t) + 15 * Math.sin(2 * Math.PI * 3.7 * t + 1)),
+    scale: 1 + 0.04 * Math.sin(2 * Math.PI * 1.1 * t + 0.5),
+  };
+}
+
 /**
  * How an animated title looks `tIn` seconds after it starts and `tOut`
  * seconds before it ends (clip length `len`): an opacity factor, a transform
@@ -96,6 +130,21 @@ export function animateTitle(
     // Comes up from a little below, leaves upwards.
     const y = Math.round(-60 * (1 - easeOut(fin)) + 60 * (1 - easeOut(fout)));
     return { opacity, transform: { ...base, y: base.y + y }, style };
+  }
+  if (anim === "bounce") {
+    // Drops in from above and bounces to rest over BOUNCE_SECS; fades out.
+    const y = Math.round(bounceDrop(Math.min(1, tIn / Math.min(BOUNCE_SECS, len / 2))));
+    return { opacity: easeOut(Math.min(1, tIn / 0.12)) * easeOut(fout), transform: { ...base, y: base.y + y }, style };
+  }
+  if (anim === "slide") {
+    // Comes in from the left edge, leaves to the right.
+    const x = Math.round(-700 * (1 - easeOut(fin)) + 700 * (1 - easeOut(fout)));
+    return { opacity, transform: { ...base, x: base.x + x }, style };
+  }
+  if (anim === "wiggle") {
+    // A playful wobble that never stops: a little turn and a breathing size.
+    const w = wiggleAt(tIn);
+    return { opacity, transform: { ...base, rotation: base.rotation + w.rotation, scale: Math.max(10, Math.round(base.scale * w.scale)) }, style };
   }
   if (anim === "pop") {
     const s = fin < 1 ? 0.6 + 0.4 * easeOutBack(fin) : 0.9 + 0.1 * easeOut(fout);

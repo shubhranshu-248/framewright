@@ -27,7 +27,7 @@ fn titles_take_word_by_word_animations() {
         );
     }
     let bad = TitleStyle {
-        animation: "bounce".into(),
+        animation: "boing".into(),
         ..TitleStyle::default()
     };
     assert_eq!(p.set_title(&c, &bad), Err(ProjectError::InvalidTitle));
