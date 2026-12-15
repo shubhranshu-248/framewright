@@ -415,6 +415,12 @@ export class ProjectSession {
     return this.edit(() => this.core.arrangeClips(JSON.stringify(list), start, label));
   }
 
+  /** Copy part of a video clip onto a new top track, silent, with its background removed; one undo step. Returns the new track and clip. */
+  cutoutCopyAbove(clip: string, from: Flicks, to: Flicks, cutout: "people" | "subject", label: string): { track: string; clip: string } {
+    const [track, copy] = this.edit(() => this.core.cutoutCopyAbove(clip, from, to, cutout, label));
+    return { track: track!, clip: copy! };
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));
