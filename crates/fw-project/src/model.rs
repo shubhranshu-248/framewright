@@ -292,6 +292,8 @@ pub struct TitleStyle {
     pub outline_color: String,
     /// Drop shadow strength under text without a backdrop, 0 (none) to 100.
     pub shadow: u16,
+    /// Neon glow around the text in its own colour, 0 (none) to 100.
+    pub glow: u16,
     /// A shape drawn behind the text, centred on the title's position:
     /// "none", "rect", "ellipse", "line", "arrow" (pointing right) or
     /// "progress" (a bar that fills over the clip, split at chapter markers).
@@ -403,6 +405,7 @@ impl Default for TitleStyle {
             color2: String::new(),
             outline_color: "#000000".into(),
             shadow: Self::SHADOW_DEFAULT,
+            glow: 0,
             shape: "none".into(),
             shape_w: 400,
             shape_h: 120,

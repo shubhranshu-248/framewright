@@ -2411,6 +2411,7 @@ fn parse_title(style: &str) -> Result<fw_project::TitleStyle, JsError> {
         color2: t.color2.into_owned(),
         outline_color: t.outline_color.into_owned(),
         shadow: t.shadow,
+        glow: t.glow,
         shape: t.shape.into_owned(),
         shape_w: t.shape_w,
         shape_h: t.shape_h,
@@ -2510,6 +2511,8 @@ struct TitleDto<'a> {
     outline_color: std::borrow::Cow<'a, str>,
     #[serde(default = "default_shadow")]
     shadow: u16,
+    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    glow: u16,
     #[serde(borrow, default = "default_shape")]
     shape: std::borrow::Cow<'a, str>,
     #[serde(default = "default_shape_w")]
@@ -2743,6 +2746,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     color2: t.color2.as_str().into(),
                     outline_color: t.outline_color.as_str().into(),
                     shadow: t.shadow,
+                    glow: t.glow,
                     shape: t.shape.as_str().into(),
                     shape_w: t.shape_w,
                     shape_h: t.shape_h,

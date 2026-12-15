@@ -31,7 +31,7 @@ import { TransformEditor } from "./TransformEditor";
 import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
-import { shadowOf, titleLook } from "../../player/title";
+import { glowOf, shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { VISUAL_NAMES } from "../../player/visualiser";
@@ -578,6 +578,7 @@ export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleS
   { label: "Subtitle", hint: "Readable captions at the bottom", style: { size: 52, weight: 500, align: "center", x: 500, y: 900, backdrop: false, outline: 4 } },
   { label: "Top", hint: "Centred near the top", style: { align: "center", x: 500, y: 150 } },
   { label: "Credits", hint: "Rolls up the screen over the clip, for the end (one name per line)", style: { size: 54, weight: 500, align: "center", x: 500, y: 500, backdrop: false, outline: 0, animation: "roll" } },
+  { label: "Neon", hint: "Glowing sign letters in hot pink", style: { size: 140, weight: 700, align: "center", x: 500, y: 500, backdrop: false, outline: 0, shadow: 0, color: "#ff4fd8", color2: "", glow: 80 } },
 ];
 
 /** The title just added: its text box takes the focus with the text selected, ready to type over. */
@@ -703,6 +704,13 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <span>Shadow</span>
           <input type="range" min={0} max={100} step={5} aria-label="Shadow" value={shadowOf(style)} onChange={(e) => commit({ shadow: Number(e.target.value) })} />
           <output className="timecode">{shadowOf(style)}%</output>
+        </label>
+      ) : null}
+      {style.text.trim() ? (
+        <label className="inspector__row">
+          <span>Neon glow</span>
+          <input type="range" min={0} max={100} step={5} aria-label="Neon glow" title="A glow around the letters in their own colour" value={Math.round(glowOf(style) * 100)} onChange={(e) => commit({ glow: Number(e.target.value) })} />
+          <output className="timecode">{Math.round(glowOf(style) * 100)}%</output>
         </label>
       ) : null}
       <ShapeControls style={style} commit={commit} />

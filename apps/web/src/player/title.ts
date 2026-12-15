@@ -97,6 +97,33 @@ export function shadowOf(style: TitleStyle): number {
   return style.shadow ?? 60;
 }
 
+/** Neon glow strength 0..1 of a title. */
+export function glowOf(style: TitleStyle): number {
+  return Math.min(100, Math.max(0, style.glow ?? 0)) / 100;
+}
+
+/**
+ * Neon glow: the text drawn with a wide, then a tight halo in its own
+ * colour, under the normal fill. `paint` draws the text once.
+ */
+export function glowPasses(ctx: CanvasRenderingContext2D, style: TitleStyle, px: number, paint: () => void): void {
+  const g = glowOf(style);
+  if (g <= 0) return;
+  ctx.save();
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.shadowColor = style.color;
+  ctx.fillStyle = style.color;
+  ctx.strokeStyle = style.color;
+  for (const [blur, alpha] of [[0.9, 0.55], [0.35, 0.85], [0.12, 1]] as const) {
+    ctx.shadowBlur = px * blur * g;
+    ctx.globalAlpha *= alpha;
+    paint();
+    ctx.globalAlpha /= alpha;
+  }
+  ctx.restore();
+}
+
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
 
 /**
@@ -210,6 +237,7 @@ function drawOnPath(ctx: CanvasRenderingContext2D, style: TitleStyle, width: num
       ctx.strokeText(g, 0, 0);
       ctx.shadowColor = "transparent";
     }
+    glowPasses(ctx, style, px, () => ctx.fillText(g, 0, 0));
     ctx.fillStyle = fill;
     ctx.fillText(g, 0, 0);
     ctx.restore();
@@ -266,6 +294,10 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     g.addColorStop(1, style.color2);
     fill = g;
   }
+  glowPasses(ctx, style, px, () => {
+    if (style.wordsShown === undefined) lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));
+    else eachWord(ctx, lines, cx, top, lineH, look.align, (word, x, y, i) => i < style.wordsShown! && ctx.fillText(word, x, y));
+  });
   ctx.fillStyle = fill;
   if (style.wordsShown === undefined && style.activeWord === undefined) {
     lines.forEach((l, i) => ctx.fillText(l, cx, top + i * lineH));

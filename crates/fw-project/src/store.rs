@@ -3922,6 +3922,7 @@ fn title_ok(style: &TitleStyle) -> bool {
         && (style.color2.is_empty() || is_hex(&style.color2))
         && is_hex(&style.outline_color)
         && style.shadow <= 100
+        && style.glow <= 100
         && TitleStyle::SHAPES.contains(&style.shape.as_str())
         && style.shape_w <= 1000
         && style.shape_h <= 1000
@@ -3969,6 +3970,11 @@ fn write_title(m: &LoroMap, t: &TitleStyle) -> Result<()> {
         .map_err(corrupt)?;
     m.insert("title_shadow", i64::from(t.shadow))
         .map_err(corrupt)?;
+    if t.glow > 0 {
+        m.insert("title_glow", i64::from(t.glow)).map_err(corrupt)?;
+    } else {
+        m.delete("title_glow").map_err(corrupt)?;
+    }
     m.insert("shape", t.shape.as_str()).map_err(corrupt)?;
     m.insert("shape_w", i64::from(t.shape_w)).map_err(corrupt)?;
     m.insert("shape_h", i64::from(t.shape_h)).map_err(corrupt)?;
@@ -4308,6 +4314,7 @@ fn read_title(c: &HashMap<String, LoroValue>) -> Option<TitleStyle> {
             _ => d.outline_color,
         },
         shadow: num("title_shadow", d.shadow, 100),
+        glow: num("title_glow", d.glow, 100),
         shape: match get_str(c, "shape") {
             p if TitleStyle::SHAPES.contains(&p.as_str()) => p,
             _ => d.shape,
