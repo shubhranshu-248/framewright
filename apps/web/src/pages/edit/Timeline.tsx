@@ -23,6 +23,7 @@ import { draw, readTheme, titleLabel, type Ghost, type Theme } from "../../timel
 import { useTimelineRange } from "../../state/timeline-range";
 import { clamp, slideRange, slipRange } from "../../timeline/slip";
 import { dragReadout } from "../../timeline/readout";
+import { fadeFromDrag, fadeReadout, knobUnder, type FadeEdge } from "../../timeline/fades";
 import {
   contentHeight,
   fits,
@@ -199,6 +200,8 @@ export function Timeline() {
   const playhead = useRef<HTMLDivElement>(null);
   const theme = useRef<Theme | null>(null);
   const drag = useRef<Drag | null>(null);
+  /** A fade knob being dragged (kept apart from clip drags). */
+  const fadeDrag = useRef<{ clip: ClipView; trackId: string; edge: FadeEdge; secs: number } | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const rangeIn = useTimelineRange((r) => r.in);
@@ -386,6 +389,13 @@ export function Timeline() {
       seek(secsAt(vp, x));
       return;
     }
+    const knob = knobUnder(view, vp, x, y, selected);
+    if (knob && hit.kind === "clip") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const fade = knob.edge === "in" ? knob.clip.fadeIn : knob.clip.fadeOut;
+      fadeDrag.current = { clip: knob.clip, trackId: hit.track.id, edge: knob.edge, secs: flicksToSeconds(fade ?? 0) };
+      return;
+    }
     if (hit.kind === "lane" || (hit.kind === "clip" && hit.track.locked)) {
       select(null);
       seek(secsAt(vp, x));
@@ -549,9 +559,21 @@ export function Timeline() {
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!view) return;
     const { x, y } = local(e);
+    const f = fadeDrag.current;
+    if (f) {
+      const s = span(f.clip);
+      const other = flicksToSeconds((f.edge === "in" ? f.clip.fadeOut : f.clip.fadeIn) ?? 0);
+      f.secs = fadeFromDrag(f.edge, s, other, secsAt(vp, x), fps, vp.pxPerSec);
+      setGhost({ clipId: f.clip.id, trackId: f.trackId, start: s.start, end: s.end, ok: true, fade: { edge: f.edge, secs: f.secs }, readout: { text: fadeReadout(f.edge, f.secs, fps), at: f.edge === "in" ? "start" : "end" } });
+      return;
+    }
     const d = drag.current;
     if (!d) {
       // Hover cursor.
+      if (knobUnder(view, vp, x, y, selected)) {
+        e.currentTarget.style.cursor = "pointer";
+        return;
+      }
       const hit = hitTest(view, vp, x, y);
       e.currentTarget.style.cursor =
         hit.kind === "ruler" ? "text" : hit.kind === "clip" ? (hit.part === "body" ? "grab" : "ew-resize") : "default";
@@ -572,6 +594,21 @@ export function Timeline() {
   }
 
   function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const f = fadeDrag.current;
+    if (f) {
+      fadeDrag.current = null;
+      setGhost(null);
+      const c = f.clip;
+      const fadeIn = f.edge === "in" ? secondsToFlicks(f.secs) : (c.fadeIn ?? 0);
+      const fadeOut = f.edge === "out" ? secondsToFlicks(f.secs) : (c.fadeOut ?? 0);
+      if (fadeIn === (c.fadeIn ?? 0) && fadeOut === (c.fadeOut ?? 0)) return;
+      try {
+        useProject.getState().session?.setClipFades(c.id, fadeIn, fadeOut);
+      } catch (err) {
+        useProject.setState({ notice: `Could not do that: ${err instanceof Error ? err.message : String(err)}` });
+      }
+      return;
+    }
     const d = drag.current;
     drag.current = null;
     setGhost(null);
@@ -943,6 +980,7 @@ export function Timeline() {
           onPointerUp={onUp}
           onPointerCancel={() => {
             drag.current = null;
+            fadeDrag.current = null;
             setGhost(null);
             setSnapAt(null);
           }}

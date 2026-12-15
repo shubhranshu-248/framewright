@@ -1,5 +1,6 @@
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { clipColour } from "./labels";
+import { knobX, KNOB_MIN_CLIP_PX, KNOB_PX } from "./fades";
 import { SHAPE_NAMES } from "../player/shapes";
 import { PARTICLE_NAMES } from "../player/particles";
 
@@ -70,6 +71,8 @@ export interface Ghost {
   slip?: number;
   /** While dragging: how far it moved and where it lands, shown by the edge that moves. */
   readout?: { text: string; at: "start" | "end" };
+  /** A fade knob being dragged: the clip stays put and shows the new fade. */
+  fade?: { edge: "in" | "out"; secs: number };
 }
 
 export interface Scene {
@@ -185,7 +188,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     ctx.fillRect(0, row.y, width, row.h);
     const colour = row.track.kind === "video" ? theme.video : theme.audio;
     row.track.clips.forEach((clip, i) => {
-      const moving = scene.ghost?.clipId === clip.id;
+      const fading = scene.ghost?.clipId === clip.id ? scene.ghost.fade : undefined;
+      const moving = scene.ghost?.clipId === clip.id && !fading;
       const prev = i > 0 ? row.track.clips[i - 1]! : null;
       const dissolves = row.track.kind === "video" && !!prev && prev.start + prev.duration === clip.start;
       const s = span(clip);
@@ -209,8 +213,9 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
         peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
-        fadeInPx: flicksToSeconds(clip.fadeIn ?? 0) * vp.pxPerSec,
-        fadeOutPx: flicksToSeconds(clip.fadeOut ?? 0) * vp.pxPerSec,
+        fadeInPx: (fading?.edge === "in" ? fading.secs : flicksToSeconds(clip.fadeIn ?? 0)) * vp.pxPerSec,
+        fadeOutPx: (fading?.edge === "out" ? fading.secs : flicksToSeconds(clip.fadeOut ?? 0)) * vp.pxPerSec,
+        knobs: clip.id === scene.selected && !row.track.locked,
         gainDb: (clip.volumeMb ?? 0) / 100,
         dissolvePx: dissolves ? flicksToSeconds(clip.dissolve ?? 0) * vp.pxPerSec : 0,
         accent: theme.accent,
@@ -225,11 +230,13 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     if (row) {
       const x0 = xOf(vp, g.start);
       const x1 = xOf(vp, g.end);
-      ctx.strokeStyle = g.ok ? theme.accent : theme.error;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(g.ok ? [] : [4, 3]);
-      ctx.strokeRect(x0 + 1, row.y + 2, Math.max(2, x1 - x0 - 2), ROW_H - 4);
-      ctx.setLineDash([]);
+      if (!g.fade) {
+        ctx.strokeStyle = g.ok ? theme.accent : theme.error;
+        ctx.lineWidth = 2;
+        ctx.setLineDash(g.ok ? [] : [4, 3]);
+        ctx.strokeRect(x0 + 1, row.y + 2, Math.max(2, x1 - x0 - 2), ROW_H - 4);
+        ctx.setLineDash([]);
+      }
       if (g.readout) {
         ctx.font = `600 11px ${theme.mono}`;
         const w = ctx.measureText(g.readout.text).width + 12;
@@ -344,6 +351,8 @@ interface ClipBox {
   accent: string;
   /** Has a colour label: a thicker colour bar along the top. */
   tagged?: boolean;
+  /** Show the fade knobs (the selected clip). */
+  knobs?: boolean;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
@@ -366,6 +375,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.lineWidth = b.selected ? 2 : 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   if (b.dissolvePx > 0) drawDissolve(ctx, theme, b, y, h);
+  if (b.knobs && b.x1 - b.x0 >= KNOB_MIN_CLIP_PX) drawKnobs(ctx, theme, b);
   if (w > 24) {
     ctx.save();
     ctx.beginPath();
@@ -480,6 +490,23 @@ function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
     ctx.fillRect(px, mid - bh / 2, 1, bh);
   }
   ctx.globalAlpha = prev;
+}
+
+/** The fade knobs: small squares on the top edge, at the end of each fade. */
+function drawKnobs(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1;
+  for (const [edge, px] of [["in", b.fadeInPx], ["out", b.fadeOutPx]] as const) {
+    const cx = knobX(edge, b.x0, b.x1, px);
+    const x = Math.round(cx - KNOB_PX / 2) + 0.5;
+    const y = b.y + 2.5;
+    ctx.fillStyle = px >= 1 ? theme.accent : "#E6E8EB";
+    ctx.fillRect(x, y, KNOB_PX, KNOB_PX);
+    ctx.strokeStyle = "#16181B";
+    ctx.strokeRect(x, y, KNOB_PX, KNOB_PX);
+  }
+  ctx.restore();
 }
 
 /** Shade the fade-in and fade-out as ramps, like most editors. */
