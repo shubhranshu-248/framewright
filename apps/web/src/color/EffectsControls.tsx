@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NO_EFFECTS, type ClipEffects, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
 import { LevelKeyButtons, commitLevel, useLevelKeys } from "../pages/edit/LevelKeys";
-import { FILM_LOOKS, NO_LOOK } from "./film-looks";
+import { FILM_LOOKS, NO_LOOK, duotoneLook } from "./film-looks";
 
 const SLIDERS = [
   ["blur", "Blur", "Soften the whole picture"],
@@ -64,6 +64,7 @@ export function EffectsControls({ clip }: { clip: ClipView }) {
         </select>
         <span />
       </label>
+      <DuotoneRow clipId={clip.id} />
       {PLAIN.map(([field, label, hint]) => (
         <label key={field} className="inspector__row" title={hint}>
           <span>{label}</span>
@@ -148,5 +149,34 @@ function EffectSlider({
       <output className="timecode">{Math.round(value / 10)}%</output>
       <LevelKeyButtons clip={clip} level={field} state={k} value={value} onEdit={tryEdit} />
     </label>
+  );
+}
+
+/** Duotone in any two colours: shadows in the first, highlights in the second, as one undo step. */
+function DuotoneRow({ clipId }: { clipId: string }) {
+  const [dark, setDark] = useState("#1b1f6b");
+  const [light, setLight] = useState("#ff7ac8");
+  return (
+    <div className="inspector__row" title="The picture in two colours: shadows in the first, highlights in the second">
+      <span>Duotone</span>
+      <span>
+        <input type="color" aria-label="Duotone shadows" value={dark} onChange={(e) => setDark(e.target.value)} />{" "}
+        <input type="color" aria-label="Duotone highlights" value={light} onChange={(e) => setLight(e.target.value)} />{" "}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            try {
+              useProject.getState().session?.applyLook(clipId, duotoneLook(dark, light), "Duotone");
+            } catch (err) {
+              useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
+            }
+          }}
+        >
+          Apply
+        </button>
+      </span>
+      <span />
+    </div>
   );
 }

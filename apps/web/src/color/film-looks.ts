@@ -16,6 +16,39 @@ export interface FilmLook {
 
 const flat: ClipCurves = { master: [], red: [], green: [], blue: [] };
 
+/** "#rrggbb" to 0..1000 per channel. */
+function channels(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map((v) => Math.round(v * 1000)) as [number, number, number];
+}
+
+/**
+ * Duotone: the picture in two colours, `dark` for its shadows and `light`
+ * for its highlights. The grade takes the colour out, a little contrast
+ * keeps it punchy, and each channel's curve runs from the dark colour to
+ * the light one, so every grey lands between the two.
+ */
+export function duotoneLook(dark: string, light: string): Omit<FilmLook, "id" | "label" | "hint"> {
+  const d = channels(dark);
+  const l = channels(light);
+  const ramp = (k: 0 | 1 | 2): [number, number][] => [
+    [0, d[k]],
+    [1000, l[k]],
+  ];
+  return {
+    grade: { ...NEUTRAL_GRADE, contrast: 1100, saturation: 0 },
+    curves: { ...flat, red: ramp(0), green: ramp(1), blue: ramp(2) },
+    effects: NO_EFFECTS,
+  };
+}
+
+/** Ready colour pairs for duotone (dark, light). */
+export const DUOTONES: readonly { id: string; label: string; dark: string; light: string }[] = [
+  { id: "duo-pink", label: "Duotone: blue and pink", dark: "#1b1f6b", light: "#ff7ac8" },
+  { id: "duo-teal", label: "Duotone: teal and orange", dark: "#0d3b47", light: "#ffb054" },
+  { id: "duo-violet", label: "Duotone: violet and lime", dark: "#2b0f4c", light: "#d4ff5a" },
+];
+
 export const FILM_LOOKS: readonly FilmLook[] = [
   {
     id: "warm",
@@ -65,6 +98,7 @@ export const FILM_LOOKS: readonly FilmLook[] = [
     curves: { ...flat, master: [[0, 35], [1000, 1000]] },
     effects: { ...NO_EFFECTS, glow: 650 },
   },
+  ...DUOTONES.map((d) => ({ id: d.id, label: d.label, hint: "The picture in two colours, for posters and thumbnails", ...duotoneLook(d.dark, d.light) })),
 ];
 
 /** The neutral look, to take a film look off again. */
