@@ -90,11 +90,11 @@ export function rowAt(view: ProjectView, y: number): Row | null {
 }
 
 /**
- * Times a moving edge sticks to: the start, the playhead, the beats, and
- * every clip edge except those of the clip being edited.
+ * Times a moving edge sticks to: the start, the playhead, the beats, the
+ * markers, and every clip edge except those of the clip being edited.
  */
 export function snapTargets(view: ProjectView, playhead: number, except: string): number[] {
-  const out = [0, playhead, ...(view.beats ?? []).map((b) => flicksToSeconds(b))];
+  const out = [0, playhead, ...(view.beats ?? []).map((b) => flicksToSeconds(b)), ...(view.markers ?? []).map((m) => flicksToSeconds(m.at))];
   for (const t of view.tracks) {
     for (const c of t.clips) {
       if (c.id === except) continue;
