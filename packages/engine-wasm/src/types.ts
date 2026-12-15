@@ -306,6 +306,7 @@ export const DISSOLVE_KINDS = [
   "blur",
   "zoom-out",
   "glitch",
+  "iris",
 ] as const;
 
 export type DissolveKind = (typeof DISSOLVE_KINDS)[number];

@@ -187,6 +187,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
       }
       if (kind === "blur" && dissolve > 0 && f < 1) hit.effects = blurred(hit.effects, f);
       if (move?.split) hit.effects = split(hit.effects, move.split);
+      if (move?.iris !== undefined) hit.mask = irisMask(move.iris, view.width, view.height);
       out.push(hit);
       break;
     }
@@ -224,6 +225,16 @@ function glitchRand(i: number, k: number): number {
   let h = Math.imul(i + 7, 0x9e3779b1) ^ Math.imul(k + 3, 0x85ebca77);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+/**
+ * The circle of a circle reveal at progress `p` (0..1), for a `w` x `h`
+ * frame: centred, growing from nothing until it covers the corners, with a
+ * soft edge. Sizes are fractions of the width and height, so it stays round.
+ */
+export function irisMask(p: number, w: number, h: number): ClipMask {
+  const r = Math.hypot(w / 2, h / 2) * 1.05 * p;
+  return { shape: "ellipse", x: 500, y: 500, width: Math.max(1, Math.round((2 * r * 1000) / w)), height: Math.max(1, Math.round((2 * r * 1000) / h)), feather: 15, invert: false };
 }
 
 /** How many times a glitch jumps between the pictures over the transition. */
@@ -269,7 +280,7 @@ export function smearOf(
 export function transitionMove(
   kind: string,
   f: number,
-): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number } | null {
+): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number; iris?: number } | null {
   const [style, dir] = kind.split("-") as [string, string | undefined];
   let e = f * f * (3 - 2 * f); // ease in and out
   // A whip is all speed in the middle: ease twice, so the ends hold still.
@@ -280,6 +291,7 @@ export function transitionMove(
     // The new picture lands from close up, shrinking to fit.
     return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
   }
+  if (kind === "iris") return { incoming: STILL, opacity: 1, iris: e };
   if (kind === "glitch") {
     // Jumps between the pictures in steps, jolting sideways with the colours
     // split, strongest in the middle; the new picture holds from 70% on.
