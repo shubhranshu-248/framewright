@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../styles/shapes.css";
 import "../../styles/compound.css";
 import { shapePreset } from "../../player/shapes";
-import { PARTICLE_NAMES } from "../../player/particles";
+import { PARTICLE_NAMES, defaultParticleCount } from "../../player/particles";
 import { VISUAL_NAMES, visualPreset } from "../../player/visualiser";
 import { create } from "zustand";
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TitleParticles, type TitleStyle, type TrackView } from "@framewright/engine-wasm";
@@ -64,7 +64,7 @@ const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "progress", label: "Progress bar (whole video, split at chapters)" },
   { kind: "bars", label: "Cinema bars (2.39:1, whole video)" },
 ];
-const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust"];
+const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks"];
 
 const VISUAL_MENU = Object.keys(VISUAL_NAMES) as (keyof typeof VISUAL_NAMES)[];
 
@@ -93,7 +93,7 @@ export function addParticlesAtPlayhead(kind: TitleParticles): void {
   const s = useProject.getState().session;
   if (!s) return;
   try {
-    const style: TitleStyle = { text: "", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, particles: kind, particleCount: kind === "dust" ? 60 : kind === "confetti" ? 160 : 140, particleColor: "" };
+    const style: TitleStyle = { text: "", size: 96, color: "#ffffff", x: 500, y: 500, backdrop: false, particles: kind, particleCount: defaultParticleCount(kind), particleColor: "" };
     const id = s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), "Add particles", useSelection.getState().track ?? undefined);
     useSelection.getState().select(id);
   } catch (e) {

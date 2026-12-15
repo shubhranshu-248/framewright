@@ -1,13 +1,25 @@
 import type { TitleParticles } from "@framewright/engine-wasm";
 
 /**
- * Particles (8.14): snow, confetti, sparks, bubbles and dust drifting over
+ * Particles (8.14): snow, confetti, sparks, bubbles, dust, rain and light
+ * leaks drifting over
  * the frame. Nothing is simulated: every particle's place is worked out
  * from its number and the time, so any frame draws the same way in the
  * viewer and in an export, scrubbing included.
  */
 
-export const PARTICLE_NAMES: Record<TitleParticles, string> = { none: "None", snow: "Snow", confetti: "Confetti", sparks: "Sparks", bubbles: "Bubbles", dust: "Dust" };
+export const PARTICLE_NAMES: Record<TitleParticles, string> = { none: "None", snow: "Snow", confetti: "Confetti", sparks: "Sparks", bubbles: "Bubbles", dust: "Dust", rain: "Rain", leaks: "Light leaks" };
+
+/** How many a new overlay of each kind starts with. */
+export function defaultParticleCount(kind: TitleParticles): number {
+  return kind === "dust" ? 60 : kind === "confetti" ? 160 : kind === "rain" ? 220 : kind === "leaks" ? 4 : 140;
+}
+
+/** Warm film colours for light leaks, when no colour is chosen. */
+const LEAKS = ["#ff7a2f", "#ffb347", "#ff4f6d", "#ffd27a"];
+
+/** Rain falls at this slant (pixels across per pixel down). */
+export const RAIN_SLANT = 0.18;
 
 /** A steady pseudo-random number in [0, 1) for particle `i`, property `k`. */
 export function rand(i: number, k: number): number {
@@ -86,6 +98,25 @@ export function particlesAt(kind: TitleParticles, count: number, color: string, 
         out.push({ x, y, size: (8 + 42 * r(2)) * u, alpha: (0.08 + 0.22 * r(6)) * (0.5 + 0.5 * twinkle), rot: 0, color: color || "#fff3dc" });
         break;
       }
+      case "rain": {
+        // Thin streaks falling fast at a slant; size is the streak's length.
+        const m = 80 * u;
+        const speed = (1300 + 900 * r(1)) * u;
+        const y = wrap(r(4) * (h + 2 * m) + speed * t, -m, h + m);
+        const x = wrap(r(0) * (w + h * RAIN_SLANT) + y * RAIN_SLANT, -m, w + m);
+        out.push({ x, y, size: (18 + 34 * r(2)) * u, alpha: 0.25 + 0.35 * r(6), rot: 0, color: color || "#cfe3ff" });
+        break;
+      }
+      case "leaks": {
+        // A few huge warm glows sliding slowly along the edges and breathing.
+        const edge = Math.floor(r(9) * 4);
+        const along = wrap(r(0) + t * (0.03 + 0.05 * r(1)) * (r(3) < 0.5 ? 1 : -1), 0, 1);
+        const x = edge === 0 ? -0.05 * w : edge === 1 ? 1.05 * w : along * w;
+        const y = edge === 2 ? -0.05 * h : edge === 3 ? 1.05 * h : along * h;
+        const breathe = 0.5 + 0.5 * Math.sin(t * (0.4 + 0.5 * r(7)) + r(8) * 6.283);
+        out.push({ x, y, size: (0.35 + 0.3 * r(2)) * Math.max(w, h), alpha: (0.25 + 0.35 * r(6)) * (0.35 + 0.65 * breathe), rot: 0, color: color || LEAKS[Math.floor(r(5) * LEAKS.length)]! });
+        break;
+      }
       default:
         return out;
     }
@@ -98,7 +129,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, kind: TitleParticle
   const ps = particlesAt(kind, count, color, t, w, h);
   ctx.save();
   ctx.shadowColor = "transparent";
-  if (kind === "sparks") ctx.globalCompositeOperation = "lighter";
+  if (kind === "sparks" || kind === "leaks") ctx.globalCompositeOperation = "lighter";
   for (const p of ps) {
     if (p.alpha <= 0.002) continue;
     ctx.globalAlpha = Math.min(1, p.alpha);
@@ -116,10 +147,18 @@ export function drawParticles(ctx: CanvasRenderingContext2D, kind: TitleParticle
       ctx.strokeStyle = p.color;
       ctx.lineWidth = Math.max(1, p.size * 0.12);
       ctx.stroke();
-    } else if (kind === "dust") {
+    } else if (kind === "rain") {
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.size * RAIN_SLANT, p.y - p.size);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1, (h / 1080) * 1.6);
+      ctx.lineCap = "round";
+      ctx.stroke();
+    } else if (kind === "dust" || kind === "leaks") {
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
       g.addColorStop(0, p.color);
-      g.addColorStop(1, "rgba(255,255,255,0)");
+      g.addColorStop(1, kind === "leaks" && /^#[0-9a-f]{6}$/i.test(p.color) ? `${p.color}00` : "rgba(255,255,255,0)");
       ctx.fillStyle = g;
       ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
     } else {
