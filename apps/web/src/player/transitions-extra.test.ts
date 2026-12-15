@@ -114,3 +114,18 @@ describe("zoom out and glitch", () => {
     expect(split({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0, rgbSplit: 900 }, 400).rgbSplit).toBe(900);
   });
 });
+
+describe("circle reveal", () => {
+  it("opens a round hole from nothing until it covers the corners", async () => {
+    const { irisMask } = await import("./resolve");
+    const mid = irisMask(0.5, 1920, 1080);
+    // Round on a 16:9 frame: the height fraction is 16/9 times the width fraction.
+    expect(mid.height / mid.width).toBeCloseTo(1920 / 1080, 1);
+    const full = irisMask(1, 1920, 1080);
+    const rx = (full.width / 1000) * 960;
+    const ry = (full.height / 1000) * 540;
+    expect(Math.hypot(960 / rx, 540 / ry)).toBeLessThan(1);
+    expect(irisMask(0, 1920, 1080).width).toBe(1);
+    expect(transitionMove("iris", 0.5)!.iris).toBeCloseTo(0.5);
+  });
+});
