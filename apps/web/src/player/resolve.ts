@@ -5,7 +5,7 @@ import { spectrumAt } from "./spectrum";
 import { fillTokens, hasTokens } from "./title-tokens";
 import { realSecs } from "./reverse";
 import { animateTitle } from "./title-anim";
-import { trackedMask } from "./mask-path";
+import { maskPathAt, trackedMask } from "./mask-path";
 import { curvesIdentity } from "../color/curves";
 import { facesName, packName } from "../ai/matte-pack";
 import type { FaceHide } from "./faces";
@@ -311,6 +311,34 @@ export interface MotionSpan {
   to: Transform;
 }
 
+/**
+ * How far a title that follows a tracked mask has moved at timeline time
+ * `t`, in Transform units (thousandths of the frame, y up): the mask's
+ * movement since the title (or the followed clip) began, scaled by the
+ * followed clip's size. Null when there is nothing to follow.
+ */
+function title0Follow(view: ProjectView, c: ClipView, t: number): { x: number; y: number } | null {
+  return c.title ? followOffset(view, c, t) : null;
+}
+
+export function followOffset(view: ProjectView, c: ClipView, t: number): { x: number; y: number } | null {
+  if (!c.follow) return null;
+  let target: ClipView | undefined;
+  for (const tr of view.tracks) {
+    target = tr.clips.find((o) => o.id === c.follow);
+    if (target) break;
+  }
+  const path = target?.maskPath;
+  if (!target || !target.mask || !path?.length) return null;
+  const start = flicksToSeconds(target.start);
+  const end = start + flicksToSeconds(target.duration);
+  const clampT = (x: number) => Math.min(end, Math.max(start, x));
+  const p0 = maskPathAt(path, sourceSecsAt(view, target, start, clampT(Math.max(flicksToSeconds(c.start), start))))!;
+  const p1 = maskPathAt(path, sourceSecsAt(view, target, start, clampT(t)))!;
+  const k = (target.transform?.scale ?? 1000) / 1000;
+  return { x: (p1.x - p0.x) * k, y: -(p1.y - p0.y) * k };
+}
+
 function sourceSecsAt(view: ProjectView, c: ClipView, startSecs: number, t: number): number {
   const s = flicksToSeconds(c.sourceIn) + (t - startSecs) * speedOf(c);
   const media = mediaOf(view, c.media);
@@ -347,6 +375,8 @@ export function motionSpan(view: ProjectView, c: ClipView, startSecs: number, t:
 function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
   const sourceSecs = sourceSecsAt(view, c, startSecs, t);
   let transform = keyedTransform(view, c, startSecs, t);
+  const follow = title0Follow(view, c, t);
+  if (follow) transform = { ...(transform ?? IDENTITY_TRANSFORM), x: (transform ?? IDENTITY_TRANSFORM).x + follow.x, y: (transform ?? IDENTITY_TRANSFORM).y + follow.y };
   if (c.effects?.shake && !c.adjustment) transform = shaken(transform ?? IDENTITY_TRANSFORM, c.effects.shake, t - startSecs);
   let title = c.title ?? null;
   if (title && hasTokens(title.text)) title = { ...title, text: fillTokens(title.text, view, startSecs, endSecs, t) };

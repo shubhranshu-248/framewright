@@ -445,6 +445,11 @@ export class ProjectSession {
     return this.edit(() => this.core.setClipsBlurFill(JSON.stringify(clips), on, label));
   }
 
+  /** Make a title move with a video clip's tracked mask, or stop with "". One undo step. */
+  setClipFollow(clip: string, target: string): void {
+    this.edit(() => this.core.setClipFollow(clip, target));
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));

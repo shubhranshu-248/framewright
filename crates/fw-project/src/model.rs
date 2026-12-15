@@ -191,6 +191,9 @@ pub struct ClipView {
     /// Fill the parts of the frame the picture does not cover with a
     /// blurred, enlarged copy of it (a wide clip in a tall video).
     pub blur_fill: bool,
+    /// A title that moves with the tracked mask of this video clip (its
+    /// id), or empty.
+    pub follow: String,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

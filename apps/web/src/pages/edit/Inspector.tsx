@@ -9,6 +9,7 @@ import { TextBehindRow } from "./TextBehind";
 import { blurPart, canBlurPart } from "../../state/blur-part";
 import { MaskControls } from "../../color/MaskControls";
 import { FrameStyle } from "./FrameStyle";
+import { followChoices, setFollow } from "../../state/follow";
 import { PAUSE_SPEED, removePausesFromSelected, speedUpPausesInSelected, useSilences } from "../../state/silences";
 import { zoomJumpCuts } from "../../state/jump-zoom";
 import { fitMusicToVideo, useMusicFit } from "../../state/music-fit";
@@ -186,6 +187,7 @@ export function Inspector() {
       ) : null}
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {title && view ? <TextBehindRow view={view} clipId={clip.id} /> : null}
+      {title && view ? <FollowRow view={view} clipId={clip.id} follow={clip.follow ?? ""} /> : null}
       <InspectorGroup id="picture" title="Picture">
         {isVideo ? (
           <>
@@ -1283,5 +1285,25 @@ function VisualControls({ style, commit }: { style: TitleStyle; commit: (patch: 
         </>
       ) : null}
     </>
+  );
+}
+
+/** Motion: make a title move with a masked (tracked) object in a video clip. */
+function FollowRow({ view, clipId, follow }: { view: ProjectView; clipId: string; follow: string }) {
+  const choices = followChoices(view, clipId);
+  if (!choices.length && !follow) return null;
+  return (
+    <label className="inspector__row" title="The title moves with the mask of a video clip. Put a mask over the object on that clip and track it, then pick it here.">
+      <span>Follow</span>
+      <select aria-label="Follow object" value={follow} onChange={(e) => setFollow(clipId, e.target.value)}>
+        <option value="">Stay put</option>
+        {follow && !choices.some((c) => c.id === follow) ? <option value={follow}>A clip no longer under the title</option> : null}
+        {choices.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
