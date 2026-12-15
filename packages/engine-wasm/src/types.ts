@@ -52,7 +52,7 @@ export type TitleVisual = "none" | "bars" | "mirror" | "wave" | "ring";
 export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
 
 /** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
-export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow" | "progress";
+export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow" | "progress" | "bars";
 /** The line a title's text sits on. */
 export type TitlePath = "none" | "arc" | "wave" | "circle";
 

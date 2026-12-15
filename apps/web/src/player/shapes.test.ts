@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TitleStyle } from "@framewright/engine-wasm";
-import { arrowPoints, shapeBox, shapePreset } from "./shapes";
+import { arrowPoints, barHeight, barsFor, shapeBox, shapePreset } from "./shapes";
 import { cleanLook, lookOf } from "../state/brand-kit";
 
 const style = (over: Partial<TitleStyle>): TitleStyle => ({ text: "", size: 108, color: "#ffffff", x: 500, y: 500, backdrop: false, ...over });
@@ -30,5 +30,16 @@ describe("shapes behind titles", () => {
     expect(back).toMatchObject({ shape: "rect", shapeW: 420, shapeFill: "#16181b", radius: 14, align: "left" });
     expect(cleanLook({ ...lookOf(lower), shape: "star", radius: 500 })).toMatchObject({ radius: 100 });
     expect(cleanLook({ ...lookOf(lower), shape: "star" })!.shape).toBeUndefined();
+  });
+});
+
+describe("cinema bars", () => {
+  it("leave the asked picture shape", () => {
+    // 16:9 to 2.39:1: about 12.8% of the height each.
+    expect(barsFor(2.39, 16 / 9)).toBe(128);
+    // A frame already wider than the ratio needs none.
+    expect(barsFor(1.85, 2.4)).toBe(0);
+    expect(barHeight({ ...shapePreset("bars", 16 / 9) }, 1080)).toBeCloseTo(138.24, 2);
+    expect(shapePreset("bars", 16 / 9).shapeFill).toBe("#000000");
   });
 });

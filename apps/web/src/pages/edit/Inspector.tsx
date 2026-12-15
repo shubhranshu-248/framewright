@@ -22,7 +22,7 @@ import { syncSelectedBySound, useSync } from "../../state/sync";
 import { openMulticam } from "./Multicam";
 import { markHighlightsOfSelected, useHighlights } from "../../state/highlights";
 import { MarkerList } from "./Markers";
-import { SHAPE_NAMES } from "../../player/shapes";
+import { SHAPE_NAMES, barsFor } from "../../player/shapes";
 import { PARTICLE_NAMES } from "../../player/particles";
 import { ReplaceMedia, replaceChoices } from "../media/ReplaceMedia";
 import { TransformEditor } from "./TransformEditor";
@@ -1092,6 +1092,44 @@ function BeatButtons() {
   );
 }
 
+const BAR_RATIOS: { ratio: number; label: string }[] = [
+  { ratio: 2.76, label: "2.76:1 (ultra wide)" },
+  { ratio: 2.39, label: "2.39:1 (cinema scope)" },
+  { ratio: 2, label: "2:1" },
+  { ratio: 1.85, label: "1.85:1 (cinema flat)" },
+];
+
+/** Cinema bars: the picture shape they leave and their colour. */
+function BarsControls({ style, commit }: { style: TitleStyle; commit: (patch: Partial<TitleStyle>) => void }) {
+  const view = useProjectView();
+  const aspect = view ? view.width / view.height : 16 / 9;
+  const current = BAR_RATIOS.find((r) => barsFor(r.ratio, aspect) === style.shapeH)?.ratio ?? 0;
+  return (
+    <>
+      <label className="inspector__row" title="The picture shape the bars leave between them">
+        <span>Picture</span>
+        <select aria-label="Picture shape" value={current} onChange={(e) => commit({ shapeH: barsFor(Number(e.target.value), aspect) })}>
+          {current === 0 ? <option value={0}>Custom</option> : null}
+          {BAR_RATIOS.map((r) => (
+            <option key={r.ratio} value={r.ratio} disabled={barsFor(r.ratio, aspect) === 0}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="inspector__row">
+        <span>Bar height</span>
+        <input type="range" min={0} max={400} step={2} aria-label="Bar height" value={style.shapeH ?? 0} onChange={(e) => commit({ shapeH: Number(e.target.value) })} />
+        <output className="timecode">{((style.shapeH ?? 0) / 10).toFixed(1)}%</output>
+      </label>
+      <label className="inspector__row">
+        <span>Colour</span>
+        <input type="color" aria-label="Bar colour" value={style.shapeFill || "#000000"} onChange={(e) => commit({ shapeFill: e.target.value })} />
+      </label>
+    </>
+  );
+}
+
 /** A title's shape: kind, size, fill, edge and corners. */
 function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: Partial<TitleStyle>) => void }) {
   const shape = style.shape ?? "none";
@@ -1108,7 +1146,8 @@ function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: P
           ))}
         </select>
       </label>
-      {shape !== "none" ? (
+      {shape === "bars" ? <BarsControls style={style} commit={commit} /> : null}
+      {shape !== "none" && shape !== "bars" ? (
         <>
           <label className="inspector__row">
             <span>Width</span>

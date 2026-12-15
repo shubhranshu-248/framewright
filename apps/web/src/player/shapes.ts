@@ -43,7 +43,7 @@ export function arrowPoints(b: ShapeBox): [number, number][] {
   ];
 }
 
-export const SHAPE_NAMES: Record<NonNullable<TitleStyle["shape"]>, string> = { none: "None", rect: "Box", ellipse: "Ellipse", line: "Line", arrow: "Arrow", progress: "Progress bar" };
+export const SHAPE_NAMES: Record<NonNullable<TitleStyle["shape"]>, string> = { none: "None", rect: "Box", ellipse: "Ellipse", line: "Line", arrow: "Arrow", progress: "Progress bar", bars: "Cinema bars" };
 
 export function hasShape(style: TitleStyle): boolean {
   return !!style.shape && style.shape !== "none";
@@ -59,6 +59,14 @@ export function drawShape(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
   ctx.shadowColor = "transparent";
   if (style.shape === "progress") {
     drawProgress(ctx, style, b, height);
+    ctx.restore();
+    return;
+  }
+  if (style.shape === "bars") {
+    const h = barHeight(style, height);
+    ctx.fillStyle = fill || "#000000";
+    ctx.fillRect(0, 0, width, h);
+    ctx.fillRect(0, height - h, width, h);
     ctx.restore();
     return;
   }
@@ -137,8 +145,18 @@ function drawProgress(ctx: CanvasRenderingContext2D, style: TitleStyle, b: Shape
   }
 }
 
+/** Cinema bars: each bar's height in pixels (shapeH is thousandths of the frame height, at most half). */
+export function barHeight(style: TitleStyle, height: number): number {
+  return (Math.min(500, Math.max(0, style.shapeH ?? 0)) / 1000) * height;
+}
+
+/** Bar height (thousandths of the frame height, per bar) that leaves a `ratio` wide picture in a frame `aspect` wide. */
+export function barsFor(ratio: number, aspect: number): number {
+  return Math.max(0, Math.round(((1 - aspect / ratio) / 2) * 1000));
+}
+
 /** Starting looks for the "+ Shape" menu; `aspect` is the frame's width over height. */
-export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" | "progress", aspect: number): TitleStyle {
+export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" | "progress" | "bars", aspect: number): TitleStyle {
   const base: TitleStyle = { text: "", size: 56, color: "#ffffff", x: 500, y: 500, backdrop: false, shadow: 0, shapeStroke: 0, shapeStrokeColor: "#f0a63a", radius: 0 };
   switch (kind) {
     case "lower":
@@ -153,5 +171,7 @@ export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" 
       return { ...base, shape: "arrow", shapeW: 240, shapeH: 140, shapeFill: "#f0a63a" };
     case "progress":
       return { ...base, shape: "progress", y: 985, shapeW: 1000, shapeH: 12, shapeFill: "#f0a63a", shapeStrokeColor: "#ffffff", radius: 0 };
+    case "bars":
+      return { ...base, shape: "bars", shapeW: 1000, shapeH: barsFor(2.39, aspect), shapeFill: "#000000" };
   }
 }
