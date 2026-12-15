@@ -80,6 +80,8 @@ export interface TitleStyle {
   outlineColor?: string;
   /** Drop shadow strength under text without a backdrop, 0..100; 60 when omitted. */
   shadow?: number;
+  /** Neon glow around the text in its own colour, 0..100; none when omitted. */
+  glow?: number;
   /** A shape behind the text, centred on the title's position; "none" when left out. */
   shape?: TitleShape;
   /** Shape size in thousandths of the frame's width and height. */
