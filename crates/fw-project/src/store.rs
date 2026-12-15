@@ -3203,6 +3203,9 @@ impl Project {
         if let Some(f) = &c.frame {
             m.insert("frame", f.encode().as_str()).map_err(corrupt)?;
         }
+        if c.blur_fill {
+            m.insert("blur_fill", true).map_err(corrupt)?;
+        }
         if c.freeze {
             m.insert("freeze", true).map_err(corrupt)?;
         }
@@ -4424,6 +4427,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             _ => 0,
         },
         frame: ClipFrame::decode(&get_str(c, "frame")),
+        blur_fill: get_bool(c, "blur_fill"),
         face_style: match get_str(c, "face_style") {
             s if FACE_STYLES.contains(&s.as_str()) => s,
             _ => String::new(),

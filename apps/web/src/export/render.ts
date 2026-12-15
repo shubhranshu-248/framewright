@@ -199,7 +199,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
   try {
     const layers: Layer[] = [];
     for (const hit of videoLayersAt(view, t)) {
-      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight };
+      const base = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, blurFill: hit.blurFill, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight };
       if (isDrawn(hit)) {
         const image = await drawnFor(hit, width, height);
         if (image) layers.push({ image, ...base });
@@ -207,7 +207,7 @@ export async function exportStill(view: ProjectView, source: ExportSource, t: nu
       }
       const o = await open(hit.mediaId);
       if (!o?.video?.track) continue;
-      const sink = new CanvasSink(o.video.track, { width, height, fit: "contain" });
+      const sink = new CanvasSink(o.video.track, { width, height, fit: "contain", alpha: true });
       const frame = await sink.getCanvas(frameSecs(hit));
       if (frame) layers.push({ image: await cutoutExact(await facesExact(frame.canvas, hit.faces, frame.timestamp, `exportf:${hit.clipId}`), hit.cutout, frame.timestamp, `export:${hit.clipId}`), ...base });
     }
@@ -321,11 +321,11 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
       for (const hit of hits) {
         if (isDrawn(hit)) {
           const image = await drawnFor(hit, width, height);
-          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+          if (image) layers.push({ image, opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, blurFill: hit.blurFill, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
           continue;
         }
         const frame = await frameFor(hit, walkers, open, width, height);
-        if (frame) layers.push({ image: await cutoutExact(await facesExact(frame.canvas, hit.faces, frame.timestamp, `exportf:${hit.clipId}`), hit.cutout, frame.timestamp, `export:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
+        if (frame) layers.push({ image: await cutoutExact(await facesExact(frame.canvas, hit.faces, frame.timestamp, `exportf:${hit.clipId}`), hit.cutout, frame.timestamp, `export:${hit.clipId}`), opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, blurFill: hit.blurFill, curves: hit.curves, qualifier: hit.qualifier, highlight: hit.highlight });
       }
       compositor.render(layers);
       await video.add(i / fps, 1 / fps);
@@ -445,7 +445,7 @@ async function exportAnimated(kind: "gif" | "webp" | "png", view: ProjectView, s
       }
       const layers: Layer[] = [];
       for (const hit of hits) {
-        const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, curves: hit.curves, qualifier: hit.qualifier };
+        const look = { opacity: hit.opacity, blend: hit.blend, grade: hit.grade, transform: hit.transform, motion: hit.motion, lut: hit.lut, key: hit.key, lumaKey: hit.lumaKey, adjust: hit.adjust, time: hit.sourceSecs, effects: hit.effects, mask: hit.mask, frame: hit.frame, blurFill: hit.blurFill, curves: hit.curves, qualifier: hit.qualifier };
         if (isDrawn(hit)) {
           const image = await drawnFor(hit, width, height);
           if (image) layers.push({ image, ...look });
@@ -508,7 +508,7 @@ async function frameFor(
     // Scale to the project frame, keeping the picture's shape; a clip set to
     // upscale (and smaller than the frame) decodes at its own size instead.
     const upscale = !!hit.upscale && needsUpscale(o.video.width, o.video.height, width, height);
-    const sink = upscale ? new CanvasSink(o.video.track, { poolSize: 3 }) : new CanvasSink(o.video.track, { width, height, fit: "contain", poolSize: 3 });
+    const sink = upscale ? new CanvasSink(o.video.track, { poolSize: 3 }) : new CanvasSink(o.video.track, { width, height, fit: "contain", alpha: true, poolSize: 3 });
     const it = hit.reversed
       ? (reverseFrames((a, b) => sink.canvases(a, b), hit.mediaSecs ?? 0, hit.sourceSecs, hit.mediaSecs ?? 0, copyCanvas) as AsyncGenerator<WrappedCanvas, void, unknown>)
       : sink.canvases(hit.sourceSecs);

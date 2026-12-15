@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectView } from "@framewright/engine-wasm";
 import { FRAME_PRESETS, frameTargets, presetOf } from "./frame-style";
-import { frameUniform } from "../player/compositor";
+import { frameUniform, layerUniform } from "../player/compositor";
 
 describe("frame style", () => {
   it("names the preset a frame matches", () => {
@@ -21,6 +21,14 @@ describe("frame style", () => {
     } as unknown as ProjectView;
     expect(frameTargets(view, "a", ["t", "adj", "snd", "b"])).toEqual(["a", "b"]);
     expect(frameTargets(view, "b", [])).toEqual(["b"]);
+  });
+
+  it("puts the blurred fill flag after the frame", () => {
+    const f = new Float32Array(layerUniform({ opacity: 1, blend: "normal", blurFill: true }, 0, 2));
+    expect(f[332 / 4]).toBe(1);
+    expect(f[304 / 4 + 3]).toBe(0);
+    const adj = new Float32Array(layerUniform({ opacity: 1, blend: "normal", adjust: true, blurFill: true }, 0, 2));
+    expect(adj[332 / 4]).toBe(0);
   });
 
   it("packs the shader values", () => {

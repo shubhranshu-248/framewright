@@ -440,6 +440,11 @@ export class ProjectSession {
     return this.edit(() => this.core.setClipFrames(JSON.stringify(clips), Math.round(frame.radius), Math.round(frame.border), frame.borderColor, Math.round(frame.shadow), label));
   }
 
+  /** Fill the frame around video clips with a blurred copy of their picture, or not. One undo step; returns how many clips changed. */
+  setClipsBlurFill(clips: readonly string[], on: boolean, label: string): number {
+    return this.edit(() => this.core.setClipsBlurFill(JSON.stringify(clips), on, label));
+  }
+
   /** Store a 3D LUT (values 0..65535, red fastest); returns its id. */
   addLut(name: string, size: number, data: Uint16Array): string {
     return this.edit(() => this.core.addLut(name, size, data));

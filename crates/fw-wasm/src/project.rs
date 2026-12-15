@@ -612,6 +612,25 @@ impl WasmProject {
         Ok(n as u32)
     }
 
+    /// Fill the frame around video clips `clipsJson` (a JSON list of ids)
+    /// with a blurred copy of their picture, or not. One undo step; returns
+    /// how many clips changed.
+    #[wasm_bindgen(js_name = setClipsBlurFill)]
+    pub fn set_clips_blur_fill(
+        &mut self,
+        clips_json: &str,
+        on: bool,
+        label: &str,
+    ) -> Result<u32, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips_json).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        let n = self
+            .inner
+            .set_clips_blur_fill(&ids, on, label)
+            .map_err(err)?;
+        Ok(n as u32)
+    }
+
     /// Store a 3D LUT: `size` points per side, values 0..65535, red fastest.
     #[wasm_bindgen(js_name = addLut)]
     pub fn add_lut(&mut self, name: &str, size: u16, data: &[u16]) -> Result<String, JsError> {
@@ -1947,6 +1966,8 @@ struct ClipDto<'a> {
     mask: Option<MaskDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     frame: Option<FrameDto<'a>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    blur_fill: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2606,6 +2627,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     sat: q.sat,
                     luma: q.luma,
                 }),
+                blur_fill: c.blur_fill,
                 frame: c.frame.as_ref().map(|f| FrameDto {
                     radius: f.radius,
                     border: f.border,

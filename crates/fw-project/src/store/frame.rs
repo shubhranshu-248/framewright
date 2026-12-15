@@ -47,4 +47,36 @@ impl Project {
         }
         Ok(maps.len())
     }
+
+    /// Fill the frame around video clips `clips` with a blurred, enlarged
+    /// copy of their picture (`on`), or leave it empty. Titles and
+    /// adjustment layers are skipped. One undo step named `label`; returns
+    /// how many clips changed.
+    pub fn set_clips_blur_fill(
+        &mut self,
+        clips: &[String],
+        on: bool,
+        label: &str,
+    ) -> Result<usize> {
+        let mut maps = Vec::new();
+        for id in clips {
+            let (track, c) = self.clip_one(id)?;
+            if c.generated() || c.blur_fill == on || self.track_kind(&track)?.0 != TrackKind::Video
+            {
+                continue;
+            }
+            maps.push(self.clip_map(id)?);
+        }
+        for m in &maps {
+            if on {
+                m.insert("blur_fill", true).map_err(corrupt)?;
+            } else {
+                m.delete("blur_fill").map_err(corrupt)?;
+            }
+        }
+        if !maps.is_empty() {
+            self.commit(label);
+        }
+        Ok(maps.len())
+    }
 }

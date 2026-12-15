@@ -47,3 +47,17 @@ export function applyFrame(clipId: string, frame: ClipFrame): void {
     useProject.setState({ notice: `Could not do that: ${e instanceof Error ? e.message : String(e)}` });
   }
 }
+
+/** Fill the frame around the selected video clips (or `clipId`) with a blurred copy of the picture, or not; one undo step. */
+export function setBlurFill(clipId: string, on: boolean): void {
+  const { session } = useProject.getState();
+  const view = session?.view();
+  if (!session || !view) return;
+  const ids = frameTargets(view, clipId, useSelection.getState().clips);
+  try {
+    const n = session.setClipsBlurFill(ids, on, on ? "Blurred background" : "No blurred background");
+    if (n > 1) useProject.setState({ notice: `${on ? "Filled the background of" : "Removed the blurred background from"} ${n} clips` });
+  } catch (e) {
+    useProject.setState({ notice: `Could not do that: ${e instanceof Error ? e.message : String(e)}` });
+  }
+}

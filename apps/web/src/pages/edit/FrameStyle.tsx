@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ClipFrame, ClipView } from "@framewright/engine-wasm";
-import { applyFrame, FRAME_PRESETS, PLAIN_FRAME, presetOf } from "../../state/frame-style";
+import { applyFrame, FRAME_PRESETS, PLAIN_FRAME, presetOf, setBlurFill } from "../../state/frame-style";
 
 /**
  * Frame for a video clip: rounded corners, a border and a drop shadow, as
@@ -35,6 +35,13 @@ export function FrameStyle({ clip }: { clip: ClipView }) {
   );
   return (
     <>
+      <div className="inspector__row" title="Fills the empty space around the picture (say a wide clip in a tall video) with a blurred, enlarged copy of it instead of black">
+        <span>Background</span>
+        <label className="inspector__check">
+          <input type="checkbox" checked={!!clip.blurFill} onChange={(e) => setBlurFill(clip.id, e.target.checked)} />
+          Blurred copy around the picture
+        </label>
+      </div>
       <label className="inspector__row" title="Rounded corners, a border and a drop shadow around the picture. Shrink the clip first (picture in picture) to see the shadow.">
         <span>Frame</span>
         <select

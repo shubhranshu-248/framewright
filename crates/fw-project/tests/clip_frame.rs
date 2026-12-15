@@ -121,3 +121,29 @@ fn audio_clips_are_skipped() {
         .unwrap();
     assert_eq!(p.set_clip_frames(&[c], &bubble(), "Frame").unwrap(), 0);
 }
+
+#[test]
+fn blurred_background_fill() {
+    let (mut p, _v, a, b) = setup();
+    assert_eq!(
+        p.set_clips_blur_fill(&[a.clone(), b.clone()], true, "Blur fill")
+            .unwrap(),
+        2
+    );
+    assert!(p.view().clip(&a).unwrap().1.blur_fill);
+    assert_eq!(
+        p.set_clips_blur_fill(std::slice::from_ref(&a), true, "Blur fill")
+            .unwrap(),
+        0
+    );
+    let right = p.split_clip(&a, Flicks::ONE_SECOND * 2).unwrap();
+    assert!(p.view().clip(&right).unwrap().1.blur_fill);
+    assert_eq!(
+        p.set_clips_blur_fill(std::slice::from_ref(&b), false, "No fill")
+            .unwrap(),
+        1
+    );
+    assert!(!p.view().clip(&b).unwrap().1.blur_fill);
+    p.undo().unwrap();
+    assert!(p.view().clip(&b).unwrap().1.blur_fill);
+}
