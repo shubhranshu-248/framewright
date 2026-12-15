@@ -33,6 +33,8 @@ export interface Layer {
   mask?: ClipMask | undefined;
   /** Rounded corners, border and drop shadow (GPU path only). */
   frame?: ClipFrame | undefined;
+  /** Fill the frame around the picture with a blurred copy of it (GPU path only). */
+  blurFill?: boolean | undefined;
   /** Tone curves, baked with the LUT into one 3D LUT (GPU path only). */
   curves?: ClipCurves | undefined;
   /** HSL qualifier, baked into the same LUT (GPU path only). */
@@ -60,7 +62,7 @@ export interface Layer {
  * One layer's whole uniform block (LAYER_BYTES) in the layout the blend shader
  * reads, so each layer takes a single GPU write.
  */
-export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion" | "frame">, lutMix: number, lutWidth: number): ArrayBuffer {
+export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion" | "frame" | "blurFill">, lutMix: number, lutWidth: number): ArrayBuffer {
   const buf = new ArrayBuffer(LAYER_BYTES);
   const f = new Float32Array(buf);
   const u = new Uint32Array(buf);
@@ -81,7 +83,10 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
     u[3] = 1;
     f.set(motion, 272 / 4);
   }
-  if (!layer.adjust) f.set(frameUniform(layer.frame), 304 / 4);
+  if (!layer.adjust) {
+    f.set(frameUniform(layer.frame), 304 / 4);
+    if (layer.blurFill) f[332 / 4] = 1;
+  }
   return buf;
 }
 
@@ -589,9 +594,33 @@ fn moving_layer(uv: vec2f) -> vec4f {
 // (fraction of the shorter side), shadow 0..1, on; fr1.rgb = border colour.
 // Signed distance (source pixels) from source pixel point q to the edge of
 // the cropped picture with rounded corners, and half the shorter side.
+// Where the picture is in its texture (uv): a frame of another shape is
+// fitted into the texture with see-through bars, so its edges are found by
+// a binary search on the alpha along the middle row and column. A picture
+// that is see-through in the middle (a logo, a cutout) counts as the whole
+// texture.
+fn edge_at(start: vec2f, end: vec2f) -> vec2f {
+  var lo = start;
+  var hi = end;
+  for (var i = 0; i < 10; i++) {
+    let mid = (lo + hi) * 0.5;
+    if (textureSampleLevel(fg, smp, mid, 0.0).a > 0.5) { hi = mid; } else { lo = mid; }
+  }
+  return hi;
+}
+fn pic_rect() -> vec4f {
+  let c = vec2f(0.5);
+  if (textureSampleLevel(fg, smp, c, 0.0).a <= 0.5) { return vec4f(0, 0, 1, 1); }
+  let l = edge_at(vec2f(0.0, 0.5), c).x;
+  let r = edge_at(vec2f(1.0, 0.5), c).x;
+  let t = edge_at(vec2f(0.5, 0.0), c).y;
+  let b = edge_at(vec2f(0.5, 1.0), c).y;
+  return vec4f(l, t, r, b);
+}
 fn frame_sd(q: vec2f, size: vec2f) -> vec2f {
-  let lo = vec2f(p.t1.x, p.t1.z) * size;
-  let hi = vec2f(1.0 - p.t1.y, 1.0 - p.t1.w) * size;
+  let pr = pic_rect();
+  let lo = max(vec2f(p.t1.x, p.t1.z), pr.xy) * size;
+  let hi = min(vec2f(1.0 - p.t1.y, 1.0 - p.t1.w), pr.zw) * size;
   let half = max((hi - lo) * 0.5, vec2f(1.0));
   let short = min(half.x, half.y);
   let r = clamp(p.fr0.x, 0.0, 1.0) * short;
@@ -626,6 +655,35 @@ fn framed(uv: vec2f, c0: vec3f, a0: f32) -> vec4f {
   return vec4f(c, a);
 }
 
+// fr1.w = 1: fill the frame around the picture with a blurred copy of it,
+// enlarged to cover the whole frame.
+fn blur_fill(uv: vec2f) -> vec3f {
+  let size = vec2f(textureDimensions(fg));
+  let out = vec2f(textureDimensions(bg));
+  let pr = pic_rect();
+  let ps = (pr.zw - pr.xy) * size;
+  let ao = out.x / out.y;
+  let asrc = ps.x / max(ps.y, 1.0);
+  var cu = uv;
+  if (asrc > ao) { cu.x = 0.5 + (uv.x - 0.5) * ao / asrc; } else { cu.y = 0.5 + (uv.y - 0.5) * asrc / ao; }
+  // A little closer still, so the soft edges of the blur stay out of view.
+  cu = vec2f(0.5) + (cu - vec2f(0.5)) * 0.9;
+  let su = pr.xy + cu * (pr.zw - pr.xy);
+  // A wide, soft blur: taps on a golden-angle spiral, weighted to the middle.
+  let r = vec2f(0.07, 0.07 * asrc) * (pr.zw - pr.xy);
+  var acc = vec3f(0);
+  var w = 0.0;
+  for (var i = 0; i < 64; i++) {
+    let fi = f32(i) + 0.5;
+    let a = fi * 2.39996;
+    let d = sqrt(fi / 64.0);
+    let k = exp(-2.0 * d * d);
+    acc += textureSampleLevel(fg, smp, clamp(su + vec2f(cos(a), sin(a)) * d * r, pr.xy, pr.zw), 0.0).rgb * k;
+    w += k;
+  }
+  return acc / w;
+}
+
 @fragment fn blend(v: V) -> @location(0) vec4f {
   let b4 = textureSample(bg, smp, v.uv);
   let b = b4.rgb;
@@ -654,6 +712,18 @@ fn framed(uv: vec2f, c0: vec3f, a0: f32) -> vec4f {
     let fr = framed(v.uv, f, f4.a);
     f = fr.rgb;
     f4.a = fr.a;
+  }
+  if (p.fr1.w > 0.0) {
+    // Only where the picture (with its rounded corners) is not: keyed and
+    // masked parts of the picture still show what is below.
+    let size = vec2f(textureDimensions(fg));
+    let sd = frame_sd(src_uv_at(v.uv, p.t0) * size, size).x;
+    let outside = clamp(0.5 + sd / max(fwidth(sd), 1e-3), 0.0, 1.0);
+    let fa = outside * (1.0 - f4.a);
+    let fill = grade(to_linear(blur_fill(v.uv))) * 0.8;
+    let oa = f4.a + fa;
+    f = select(fill, (f * f4.a + fill * fa) / oa, oa > 1e-6);
+    f4.a = oa;
   }
   var m: vec3f;
   switch p.mode {

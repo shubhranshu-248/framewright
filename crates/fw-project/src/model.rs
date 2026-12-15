@@ -188,6 +188,9 @@ pub struct ClipView {
     /// Rounded corners, a border and a drop shadow around the picture;
     /// `None` when never set.
     pub frame: Option<ClipFrame>,
+    /// Fill the parts of the frame the picture does not cover with a
+    /// blurred, enlarged copy of it (a wide clip in a tall video).
+    pub blur_fill: bool,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

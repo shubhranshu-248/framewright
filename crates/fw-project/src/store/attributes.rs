@@ -26,7 +26,7 @@ fn plain_fields(a: Attribute) -> Vec<&'static str> {
     match a {
         Attribute::Motion => {
             let mut v: Vec<&str> = Transform::FIELDS.iter().map(|f| f.0).collect();
-            v.extend(["mblur", "frame"]);
+            v.extend(["mblur", "frame", "blur_fill"]);
             v
         }
         Attribute::Opacity => vec!["opacity", "blend"],
