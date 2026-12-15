@@ -42,6 +42,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift+drag a clip's end", "Rate stretch: the same footage plays faster or slower to fill the new length"],
       ["Alt+drag a clip", "Slip: show another part of its media in the same place"],
       ["Alt+Shift+drag a clip", "Slide: move it between its neighbours, which trim to fit"],
+      ["Drag the small squares on top of a clip", "Fade it in or out (drag back to the edge to remove the fade)"],
       ["Alt+← / Alt+→", "Slip the selected clip one frame"],
       ["Alt+Shift+← / Alt+Shift+→", "Slide the selected clip one frame"],
       ["Shift or Ctrl+click", "Add a clip to the selection; drag any of them to move them together"],
