@@ -374,8 +374,9 @@ impl TitleStyle {
         "none", "rect", "ellipse", "line", "arrow", "progress", "bars",
     ];
     pub const VISUALS: [&'static str; 5] = ["none", "bars", "mirror", "wave", "ring"];
-    pub const PARTICLES: [&'static str; 6] =
-        ["none", "snow", "confetti", "sparks", "bubbles", "dust"];
+    pub const PARTICLES: [&'static str; 8] = [
+        "none", "snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks",
+    ];
     pub const PATHS: [&'static str; 4] = ["none", "arc", "wave", "circle"];
 }
 

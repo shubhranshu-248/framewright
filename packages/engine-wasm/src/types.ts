@@ -49,7 +49,7 @@ export interface SmartBinView {
 export type TitleVisual = "none" | "bars" | "mirror" | "wave" | "ring";
 
 /** Kinds of moving particles a title can carry. */
-export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust";
+export type TitleParticles = "none" | "snow" | "confetti" | "sparks" | "bubbles" | "dust" | "rain" | "leaks";
 
 /** A shape drawn behind a title's text; the arrow points right (turn it with the clip's rotation). */
 export type TitleShape = "none" | "rect" | "ellipse" | "line" | "arrow" | "progress" | "bars";
