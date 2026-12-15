@@ -435,6 +435,14 @@ export class ProjectSession {
     return { track: track!, clip: copy! };
   }
 
+  /** Spotlight part of a video clip: a darkened silent copy (`dim` thousandths of a stop, 1..4000) on a new top track with `mask` cut out of it; one undo step. Returns the new track and clip. */
+  spotlightCopyAbove(clip: string, from: Flicks, to: Flicks, mask: Omit<ClipMask, "invert">, dim: number, label: string): { track: string; clip: string } {
+    const [track, copy] = this.edit(() =>
+      this.core.spotlightCopyAbove(clip, from, to, mask.shape === "ellipse", mask.x, mask.y, mask.width, mask.height, mask.feather, Math.round(dim), label),
+    );
+    return { track: track!, clip: copy! };
+  }
+
   /** Rounded corners, border and drop shadow for video clips; a plain frame takes it off. One undo step; returns how many clips changed. */
   setClipFrames(clips: readonly string[], frame: ClipFrame, label: string): number {
     return this.edit(() => this.core.setClipFrames(JSON.stringify(clips), Math.round(frame.radius), Math.round(frame.border), frame.borderColor, Math.round(frame.shadow), label));

@@ -584,6 +584,48 @@ impl WasmProject {
         Ok(vec![t, c])
     }
 
+    /// Spotlight part of the picture: a darkened copy of the clip on a new
+    /// top track with an ellipse or box (`mask`) cut out of it. `dim` is in
+    /// thousandths of a stop. One undo step; returns [track id, clip id].
+    #[wasm_bindgen(js_name = spotlightCopyAbove)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn spotlight_copy_above(
+        &mut self,
+        clip: &str,
+        from: f64,
+        to: f64,
+        ellipse: bool,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        feather: u16,
+        dim: u16,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let mask = ClipMask {
+            ellipse,
+            x,
+            y,
+            width,
+            height,
+            feather,
+            invert: false,
+        };
+        let (t, c) = self
+            .inner
+            .spotlight_copy_above(
+                clip,
+                flicks(from, "from")?,
+                flicks(to, "to")?,
+                mask,
+                dim,
+                label,
+            )
+            .map_err(err)?;
+        Ok(vec![t, c])
+    }
+
     /// Rounded corners, border and drop shadow for video clips `clipsJson`
     /// (a JSON list of ids); a plain frame takes it off. One undo step;
     /// returns how many clips changed.

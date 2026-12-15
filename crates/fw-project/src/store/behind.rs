@@ -1,12 +1,16 @@
 //! Silent copies of part of a clip on a new top track: text behind the
 //! subject (the copy has its background removed, so the person stands in
 //! front of the words) and blurring part of the picture (the copy is cut
-//! to a mask and blurred).
+//! to a mask and blurred), and the spotlight (the copy is darkened with a
+//! hole cut where the light falls).
 
 use super::{
     CUTOUT_KINDS, ClipMask, Flicks, LoroMap, LoroMovableList, LoroValue, Project, ProjectError,
-    Result, TrackKind, corrupt, write_mask,
+    Result, TrackKind, corrupt, write_grade, write_mask,
 };
+
+/// The most a spotlight darkens the rest of the picture, in thousandths of a stop.
+pub const SPOTLIGHT_DIM_MAX: u16 = 4000;
 
 impl Project {
     /// Copy the part of video clip `clip` between timeline times `from` and
@@ -64,6 +68,53 @@ impl Project {
         }
         write_mask(&m, Some(mask))?;
         m.insert("fx_blur", i64::from(blur)).map_err(corrupt)?;
+        self.commit(label);
+        Ok((tid, id))
+    }
+
+    /// Spotlight part of the picture: copy video clip `clip` between `from`
+    /// and `to` onto a new top track, silent, darkened by `dim` thousandths
+    /// of a stop and a little greyer, with `mask` cut out of it so the
+    /// picture underneath shows at full brightness there. One undo step
+    /// named `label`; returns the new track and clip ids.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spotlight_copy_above(
+        &mut self,
+        clip: &str,
+        from: Flicks,
+        to: Flicks,
+        mask: ClipMask,
+        dim: u16,
+        label: &str,
+    ) -> Result<(String, String)> {
+        if !mask.is_valid() || mask.invert {
+            return Err(ProjectError::InvalidMask);
+        }
+        if !(1..=SPOTLIGHT_DIM_MAX).contains(&dim) {
+            return Err(ProjectError::InvalidGrade);
+        }
+        let (from, to) = self.picture_part(clip, from, to)?;
+        let mut grade = self.clip_one(clip)?.1.grade;
+        let (tid, id, m) = self.copy_part_above(clip, from, to, "Spotlight")?;
+        for k in [
+            "cutout",
+            "cutout_at",
+            "mask_path",
+            "face_blur",
+            "face_style",
+        ] {
+            m.delete(k).map_err(corrupt)?;
+        }
+        write_mask(
+            &m,
+            Some(ClipMask {
+                invert: true,
+                ..mask
+            }),
+        )?;
+        grade.exposure = (grade.exposure - i32::from(dim)).max(-4000);
+        grade.saturation = grade.saturation * 7 / 10;
+        write_grade(&m, &grade)?;
         self.commit(label);
         Ok((tid, id))
     }

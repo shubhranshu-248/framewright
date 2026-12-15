@@ -7,6 +7,7 @@ import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { TextBehindRow } from "./TextBehind";
 import { blurPart, canBlurPart } from "../../state/blur-part";
+import { canSpotlight, spotlight } from "../../state/spotlight";
 import { MaskControls } from "../../color/MaskControls";
 import { FrameStyle } from "./FrameStyle";
 import { followChoices, setFollow } from "../../state/follow";
@@ -539,6 +540,14 @@ export function Inspector() {
             <span>Privacy</span>
             <button type="button" className="btn" title="Blur a box of the picture (a number plate, a screen) on a copy above this clip; move it and make it follow its subject (one undo step)" onClick={() => blurPart(clip.id)}>
               Blur a part…
+            </button>
+          </div>
+        ) : null}
+        {view && canSpotlight(view, clip) && !clip.mask ? (
+          <div className="inspector__row">
+            <span>Spotlight</span>
+            <button type="button" className="btn" title="Darken everything but a soft oval, on a copy above this clip; move the oval and make it follow its subject (one undo step)" onClick={() => spotlight(clip.id)}>
+              Spotlight a part…
             </button>
           </div>
         ) : null}
