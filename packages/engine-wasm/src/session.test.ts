@@ -485,7 +485,7 @@ describe("ProjectSession over the real engine", () => {
     s.setTransitions([{ clip: b, length: S, kind: "black" }, { clip: c, length: S / 2, kind: "wipe-left" }]);
     const clips = s.view().tracks[0]!.clips;
     expect(clips.map((x) => [x.dissolve, x.dissolveKind ?? "cross"])).toEqual([[0, "cross"], [S, "black"], [S / 2, "wipe-left"]]);
-    expect(() => s.setTransitions([{ clip: b, length: S, kind: "spin" as never }])).toThrow(EditError);
+    expect(() => s.setTransitions([{ clip: b, length: S, kind: "twirl" as never }])).toThrow(EditError);
     expect(s.undo()).toBe("Transitions");
   });
 

@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { ProjectView } from "@framewright/engine-wasm";
+import { blurred, smearOf, transitionMove, BLUR_PEAK } from "./resolve";
+
+const VIEW = { fpsNum: 30, fpsDen: 1 } as Pick<ProjectView, "fpsNum" | "fpsDen">;
+
+describe("whip pan", () => {
+  it("holds still at the ends and rushes through the middle", () => {
+    const early = transitionMove("whip-left", 0.1)!;
+    const push = transitionMove("push-left", 0.1)!;
+    // Slower to leave than a push...
+    expect(Math.abs(early.outgoing!.x)).toBeLessThan(Math.abs(push.outgoing!.x));
+    // ...but meets it halfway.
+    expect(transitionMove("whip-left", 0.5)!.incoming.x).toBe(500);
+    expect(early.smear).toBe(true);
+    expect(push.smear).toBeUndefined();
+  });
+
+  it("smears both pictures along the move", () => {
+    const m = smearOf(undefined, "whip-left", 0.5, 1, VIEW, "incoming")!;
+    expect(m.from.x).toBeGreaterThan(m.now.x);
+    expect(m.to.x).toBeLessThan(m.now.x);
+    expect(m.from.y).toBe(0);
+    const out = smearOf(undefined, "whip-up", 0.5, 1, VIEW, "outgoing")!;
+    expect(out.to.y).toBeGreaterThan(out.from.y);
+  });
+
+  it("has no smear when the picture does not move", () => {
+    expect(smearOf(undefined, "whip-left", 1, 1, VIEW, "incoming")).toBeUndefined();
+  });
+});
+
+describe("spin", () => {
+  it("turns the new picture in a full circle while it grows", () => {
+    const start = transitionMove("spin", 0)!;
+    expect(start.incoming.rotation).toBe(-3600);
+    expect(start.incoming.scale).toBeCloseTo(0.3);
+    const end = transitionMove("spin", 1)!;
+    expect(end.incoming.rotation === 0).toBe(true);
+    expect(end.incoming.scale).toBe(1);
+  });
+});
+
+describe("blur dissolve", () => {
+  it("is sharp at the ends and blurriest halfway", () => {
+    expect(blurred(undefined, 0).blur).toBe(0);
+    expect(blurred(undefined, 0.5).blur).toBe(BLUR_PEAK);
+    expect(blurred(undefined, 1).blur).toBe(0);
+    expect(transitionMove("blur", 0.5)).toBeNull();
+  });
+
+  it("keeps a clip's own stronger blur and other effects", () => {
+    const fx = blurred({ blur: 1000, sharpen: 0, vignette: 300, glow: 0, grain: 0 }, 0.1);
+    expect(fx.blur).toBe(1000);
+    expect(fx.vignette).toBe(300);
+  });
+});
+
+describe("in the layer stack", async () => {
+  const { videoLayersAt } = await import("./resolve");
+  const S = 705_600_000;
+  const base = { opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+  const withKind = (kind: string) =>
+    ({
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: false }],
+      tracks: [{ id: "t", kind: "video", name: "V1", clips: [
+        { id: "a", media: "m", start: 0, sourceIn: 0, duration: 4 * S, ...base, dissolve: 0 },
+        { id: "b", media: "m", start: 4 * S, sourceIn: 0, duration: 4 * S, ...base, dissolve: 2 * S, dissolveKind: kind },
+      ] }],
+    }) as unknown as ProjectView;
+
+  it("gives both pictures of a whip motion blur", () => {
+    const [a, b] = videoLayersAt(withKind("whip-right"), 5);
+    expect(a!.motion).toBeDefined();
+    expect(b!.motion).toBeDefined();
+    expect(videoLayersAt(withKind("whip-right"), 6)[0]!.motion).toBeUndefined();
+  });
+
+  it("blurs both pictures of a blur dissolve, and fades the new one in", () => {
+    const [a, b] = videoLayersAt(withKind("blur"), 5);
+    expect(a!.effects!.blur).toBe(BLUR_PEAK);
+    expect(b!.effects!.blur).toBe(BLUR_PEAK);
+    expect(b!.opacity).toBeCloseTo(0.5);
+    expect(videoLayersAt(withKind("blur"), 6.5)[0]!.effects).toBeUndefined();
+  });
+
+  it("turns a spinning picture", () => {
+    const [, b] = videoLayersAt(withKind("spin"), 4.5);
+    expect(b!.transform!.rotation).toBeLessThan(0);
+    expect(b!.motion!.from.rotation).toBeLessThan(b!.motion!.to.rotation);
+  });
+});

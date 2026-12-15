@@ -153,7 +153,12 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
       if (prev && dissolve > 0 && t < start + dissolve && (!dipping || f < 0.5)) {
         const pStart = flicksToSeconds(prev.start);
         const under = hitFor(view, prev, pStart, start + dissolve, t, opacityAt(prev, t));
-        if (move?.outgoing) under.transform = moveTransform(under.transform, move.outgoing);
+        if (move?.outgoing) {
+          const base = under.transform;
+          under.transform = moveTransform(base, move.outgoing);
+          if (move.smear) under.motion = smearOf(base, kind, f, dissolve, view, "outgoing") ?? under.motion;
+        }
+        if (kind === "blur") under.effects = blurred(under.effects, f);
         out.push(under);
       }
       if (dipping) {
@@ -173,7 +178,12 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
         t,
         opacityAt(c, t) * ramp * fadeLevel(start, end - start, flicksToSeconds(c.fadeIn ?? 0), flicksToSeconds(c.fadeOut ?? 0), t),
       );
-      if (move) hit.transform = moveTransform(hit.transform, move.incoming);
+      if (move) {
+        const base = hit.transform;
+        hit.transform = moveTransform(base, move.incoming);
+        if (move.smear) hit.motion = smearOf(base, kind, f, dissolve, view, "incoming") ?? hit.motion;
+      }
+      if (kind === "blur" && dissolve > 0 && f < 1) hit.effects = blurred(hit.effects, f);
       out.push(hit);
       break;
     }
@@ -191,20 +201,66 @@ export interface MoveStep {
   cropBottom: number;
   /** Scale factor (1 = unchanged). */
   scale: number;
+  /** Extra turn, tenths of a degree. */
+  rotation?: number;
 }
 
 const STILL: MoveStep = { x: 0, y: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0, scale: 1 };
+
+/** The strongest blur a "blur" transition reaches, halfway through (effect units). */
+export const BLUR_PEAK = 1000;
+
+/** Effects with the blur of a "blur" transition at progress `f` added: none at the ends, most at the middle. */
+export function blurred(fx: ClipEffects | undefined, f: number): ClipEffects {
+  const amount = Math.round(Math.sin(Math.PI * Math.min(1, Math.max(0, f))) * BLUR_PEAK);
+  const base = fx ?? NO_EFFECTS;
+  return { ...base, blur: Math.max(base.blur, amount) };
+}
+
+/**
+ * Motion blur for one side of a whip or spin: where the picture is a frame before
+ * and after `f`, so the move smears along its path.
+ */
+export function smearOf(
+  base: Transform | undefined,
+  kind: string,
+  f: number,
+  dissolveSecs: number,
+  view: Pick<ProjectView, "fpsNum" | "fpsDen">,
+  side: "incoming" | "outgoing",
+): MotionSpan | undefined {
+  if (dissolveSecs <= 0) return undefined;
+  const df = view.fpsDen / view.fpsNum / dissolveSecs;
+  const at = (p: number) => {
+    const m = transitionMove(kind, Math.min(1, Math.max(0, p)));
+    const step = m?.[side];
+    return step ? moveTransform(base, step) : (base ?? IDENTITY_TRANSFORM);
+  };
+  const from = at(f - df);
+  const to = at(f + df);
+  if (from.x === to.x && from.y === to.y && from.rotation === to.rotation && from.scale === to.scale) return undefined;
+  return { from, now: at(f), to };
+}
 
 /**
  * How a moving transition places the incoming picture (and the outgoing one,
  * for pushes) at progress `f` (0..1). Null for blends and dips. Directions
  * name where the new picture travels: "slide-left" comes in from the right.
  */
-export function transitionMove(kind: string, f: number): { incoming: MoveStep; outgoing?: MoveStep; opacity: number } | null {
-  const e = f * f * (3 - 2 * f); // ease in and out
-  const rest = 1 - e;
+export function transitionMove(
+  kind: string,
+  f: number,
+): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean } | null {
   const [style, dir] = kind.split("-") as [string, string | undefined];
+  let e = f * f * (3 - 2 * f); // ease in and out
+  // A whip is all speed in the middle: ease twice, so the ends hold still.
+  if (style === "whip") e = e * e * (3 - 2 * e);
+  const rest = 1 - e;
   if (style === "zoom") return { incoming: { ...STILL, scale: Math.max(0.01, e) }, opacity: Math.min(1, f * 3) };
+  if (style === "spin") {
+    // One full turn in, growing from a third of the size.
+    return { incoming: { ...STILL, scale: 0.3 + 0.7 * e, rotation: Math.round(-rest * 3600) }, opacity: Math.min(1, f * 3), smear: true };
+  }
   // Unit vector of travel, in frame thousandths with y up.
   const v = dir === "left" ? [-1, 0] : dir === "right" ? [1, 0] : dir === "up" ? [0, 1] : dir === "down" ? [0, -1] : null;
   if (!v) return null;
@@ -223,10 +279,11 @@ export function transitionMove(kind: string, f: number): { incoming: MoveStep; o
       opacity: 1,
     };
   }
-  if (style !== "slide" && style !== "push") return null;
+  if (style !== "slide" && style !== "push" && style !== "whip") return null;
   const incoming = { ...STILL, x: Math.round(-vx * rest * 1000), y: Math.round(-vy * rest * 1000) };
   if (style === "slide") return { incoming, opacity: 1 };
-  return { incoming, outgoing: { ...STILL, x: Math.round(vx * e * 1000), y: Math.round(vy * e * 1000) }, opacity: 1 };
+  const outgoing = { ...STILL, x: Math.round(vx * e * 1000), y: Math.round(vy * e * 1000) };
+  return style === "whip" ? { incoming, outgoing, opacity: 1, smear: true } : { incoming, outgoing, opacity: 1 };
 }
 
 /** A clip transform with a move step applied on top. */
@@ -240,7 +297,7 @@ export function moveTransform(t: Transform | undefined, m: MoveStep): Transform 
     x: b.x + m.x,
     y: b.y + m.y,
     scale: Math.max(1, Math.round(b.scale * m.scale)),
-    rotation: b.rotation,
+    rotation: b.rotation + (m.rotation ?? 0),
     cropLeft: left,
     cropRight: right,
     cropTop: top,

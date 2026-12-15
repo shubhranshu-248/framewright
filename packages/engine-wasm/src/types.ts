@@ -298,6 +298,12 @@ export const DISSOLVE_KINDS = [
   "push-up",
   "push-down",
   "zoom",
+  "whip-left",
+  "whip-right",
+  "whip-up",
+  "whip-down",
+  "spin",
+  "blur",
 ] as const;
 
 export type DissolveKind = (typeof DISSOLVE_KINDS)[number];
