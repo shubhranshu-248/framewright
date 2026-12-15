@@ -44,6 +44,10 @@ describe("timeline layout", () => {
     // The closest of several edges wins.
     expect(snapShift([2.46, 7.99], targets, 100)).toBeCloseTo(0.01);
   });
+  it("snaps to markers too", () => {
+    const withMarker = { ...view, markers: [{ id: "m", at: 3.25 * 705_600_000, name: "Drop" }] };
+    expect(snapTargets(withMarker, 0, "c")).toContain(3.25);
+  });
   it("refuses overlaps and negative time, allows touching", () => {
     const v1 = view.tracks[0]!;
     expect(fits(v1, "b", 4, 7)).toBe(false);
