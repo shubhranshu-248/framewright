@@ -478,6 +478,18 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Clip colour");
   });
 
+  it("spotlights part of a clip on a darkened copy in one step", () => {
+    const { s, clip } = withClip();
+    const c = s.view().tracks[0]!.clips[0]!;
+    const out = s.spotlightCopyAbove(clip, c.start, c.start + c.duration, { shape: "ellipse", x: 500, y: 500, width: 300, height: 400, feather: 100 }, 1500, "Spotlight");
+    const copy = s.view().tracks.at(-1)!.clips[0]!;
+    expect(copy.id).toBe(out.clip);
+    expect(copy.mask).toMatchObject({ shape: "ellipse", invert: true, width: 300 });
+    expect(copy.grade?.exposure).toBe(-1500);
+    expect(() => s.spotlightCopyAbove(clip, c.start, c.start + c.duration, { shape: "ellipse", x: 500, y: 500, width: 300, height: 400, feather: 100 }, 0, "Spotlight")).toThrow(EditError);
+    expect(s.undo()).toBe("Spotlight");
+  });
+
   it("sets many transitions in one step", () => {
     const { s, media } = withClip();
     const b = s.appendToTimeline(media);
