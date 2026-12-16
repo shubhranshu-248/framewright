@@ -626,6 +626,10 @@ pub struct ClipEffects {
     pub sketch: u16,
     /// Ripple: the picture wobbles like heat haze or water (0..1000).
     pub ripple: u16,
+    /// Neon edges: glowing coloured outlines on black (0..1000).
+    pub neon_edges: u16,
+    /// Swirl: the middle of the picture twists round (0..1000).
+    pub swirl: u16,
 }
 
 impl ClipEffects {
@@ -652,6 +656,8 @@ impl ClipEffects {
             self.pixelate,
             self.sketch,
             self.ripple,
+            self.neon_edges,
+            self.swirl,
         ]
         .iter()
         .all(|v| *v <= 1000)

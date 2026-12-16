@@ -902,6 +902,8 @@ impl WasmProject {
                 pixelate: d.effects.pixelate,
                 sketch: d.effects.sketch,
                 ripple: d.effects.ripple,
+                neon_edges: d.effects.neon_edges,
+                swirl: d.effects.swirl,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2174,12 +2176,16 @@ struct EffectsDto {
     sketch: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     ripple: u16,
+    #[serde(rename = "neonEdges", skip_serializing_if = "is_zero_u16")]
+    neon_edges: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    swirl: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=21).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to twenty-one amounts"));
+    if !(5..=23).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to twenty-three amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2203,6 +2209,8 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         pixelate: fx.get(18).copied().unwrap_or(0),
         sketch: fx.get(19).copied().unwrap_or(0),
         ripple: fx.get(20).copied().unwrap_or(0),
+        neon_edges: fx.get(21).copied().unwrap_or(0),
+        swirl: fx.get(22).copied().unwrap_or(0),
     })
 }
 
@@ -2746,6 +2754,8 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     pixelate: c.effects.pixelate,
                     sketch: c.effects.sketch,
                     ripple: c.effects.ripple,
+                    neon_edges: c.effects.neon_edges,
+                    swirl: c.effects.swirl,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
