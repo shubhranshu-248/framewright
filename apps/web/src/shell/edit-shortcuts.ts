@@ -6,6 +6,7 @@ import { editPoints, nextEditPoint } from "../timeline/edit-points";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
+import { clipsFrom } from "../state/select-forward";
 import { FLICKS_PER_SECOND, secondsToFlicks } from "@framewright/engine-wasm";
 
 /**
@@ -270,6 +271,14 @@ export function installEditShortcuts(target: Window = window): () => void {
     if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("./PasteAttributes").then((m) => m.openPasteAttributes());
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyA" && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const back = e.altKey;
+      const ids = clipsFrom(useProject.getState().session!.view(), usePlayback.getState().t, back);
+      useSelection.getState().selectMany(ids);
+      useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"} ${back ? "before" : "from"} the playhead${ids.length ? (back ? "" : ": drag one to move them all") : ""}` });
       return;
     }
     // Ctrl+S saves now (rather than the browser saving the page); Ctrl+Shift+S keeps a version.
