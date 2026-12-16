@@ -108,6 +108,20 @@ export async function relink(expected: string, file: File, handle?: FileSystemFi
   return true;
 }
 
+/**
+ * File types the Import window shows. Extensions are listed for every kind:
+ * with bare "video/*" and friends, Windows file windows can filter out
+ * common files (such as .mkv or .m4a) or show nothing at all.
+ */
+export const PICKER_ACCEPT: Record<string, string[]> = {
+  "video/*": [".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mts", ".m2ts", ".3gp"],
+  "audio/*": [".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus", ".flac", ".weba"],
+  "image/*": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".svg"],
+  "text/plain": [".srt", ".vtt", ".edl"],
+  "application/json": [".otio"],
+  "application/xml": [".xml"],
+};
+
 type OpenPicker = (o: { multiple: boolean; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle[]>;
 
 /** Pick files with handles where the browser allows it; null means use <input type=file>. */
@@ -120,7 +134,7 @@ export async function pickFiles(multiple = true): Promise<{ file: File; handle: 
       types: [
         {
           description: "Media, subtitles and timelines",
-          accept: { "video/*": [], "audio/*": [], "image/*": [], "text/plain": [".srt", ".vtt", ".edl"], "application/json": [".otio"], "application/xml": [".xml"] },
+          accept: PICKER_ACCEPT,
         },
       ],
     });
