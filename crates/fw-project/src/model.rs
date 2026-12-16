@@ -1536,11 +1536,11 @@ pub const CLIP_LABELS: [&str; 8] = [
     "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink",
 ];
 
-/// Voice effects a clip's sound can take (pitch shifts and character filters).
 /// Picture rates a clip can be stepped to for a stop-motion look.
 pub const STOP_MOTION_RATES: [u8; 4] = [6, 8, 12, 15];
 
-pub const VOICES: [&str; 8] = [
+/// Voice effects a clip's sound can take (pitch shifts and character filters).
+pub const VOICES: [&str; 11] = [
     "deep",
     "high",
     "chipmunk",
@@ -1549,4 +1549,7 @@ pub const VOICES: [&str; 8] = [
     "radio",
     "megaphone",
     "underwater",
+    "monster",
+    "echo",
+    "cave",
 ];
