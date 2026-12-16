@@ -313,6 +313,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       window.dispatchEvent(new Event(IMPORT_EVENT));
       return;
     }
+    if (e.shiftKey && key === "c" && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/frame-still").then((m) => m.copyFrame());
+      return;
+    }
     if (!e.shiftKey && (key === "c" || key === "d") && useProject.getState().session) {
       // Leave copying selected page text alone.
       if (key === "c" && window.getSelection()?.toString()) return;
