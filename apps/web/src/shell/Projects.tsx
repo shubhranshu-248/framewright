@@ -11,6 +11,7 @@ import {
   newProject,
   openProject,
   openProjectFile,
+  saveProjectWithMedia,
   refreshProjects,
   saveAsTemplate,
   saveProjectCopy,
@@ -90,11 +91,14 @@ export function ProjectsDialog() {
         <button type="button" className="btn" disabled={busy} title="Download this project as a file; its media stays where it is" onClick={saveProjectCopy}>
           Save a copy
         </button>
+        <button type="button" className="btn" disabled={busy} title="Download this project and every media file it uses as one ZIP, to move it to another computer" onClick={() => run(saveProjectWithMedia, false)}>
+          Save with media (.zip)
+        </button>
         <input
           ref={file}
           type="file"
           hidden
-          accept={PROJECT_EXT}
+          accept={`${PROJECT_EXT},.zip`}
           aria-label="Project file"
           onChange={(e) => {
             const f = e.target.files?.[0];

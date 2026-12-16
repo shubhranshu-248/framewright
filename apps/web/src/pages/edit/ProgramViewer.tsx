@@ -21,6 +21,7 @@ import { LiveTimecode } from "../../player/live-time";
 import { MasterMeter } from "../../player/MasterMeter";
 import "../../styles/guides.css";
 import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
+import { useLinkedFiles } from "../../state/media-files";
 import { useStoryboard } from "../../state/storyboard";
 import { useSelection } from "../../state/selection";
 
@@ -79,10 +80,12 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
     };
   }, [active, cw, ch]);
 
-  // Redraw the still frame when the project changes (edits, undo).
+  // Redraw the still frame when the project changes (edits, undo), or when
+  // a missing file is linked (relink, or media unpacked from a ZIP).
+  const linked = useLinkedFiles((s) => s.linked);
   useEffect(() => {
     if (active) playerRef.current?.refresh();
-  }, [view, active]);
+  }, [view, active, linked]);
 
   const picking = usePickObject((s) => s.clip !== null);
   const loop = useLoop((s) => s.on);
