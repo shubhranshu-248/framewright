@@ -1,0 +1,25 @@
+.exposure {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.exposure__stripes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.exposure__summary {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(22, 24, 27, 0.75);
+  color: #e6e8eb;
+  font: 11px/1.4 var(--fw-font-mono, monospace);
+  white-space: nowrap;
+}
