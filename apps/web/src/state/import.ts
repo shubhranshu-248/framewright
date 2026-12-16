@@ -7,6 +7,11 @@ import { STILL_SECONDS, isImageFile, probeStill } from "./stills";
 import { SUBTITLE_STYLE, isSubtitleFile, parseSubtitles } from "./subtitles";
 import { isTimelineFile, parseTimeline, planImport } from "./timeline-import";
 
+/** A saved project (.framewright) or a project packed with its media (.zip). */
+export function isProjectFile(file: { name: string }): boolean {
+  return /\.(framewright|zip)$/i.test(file.name);
+}
+
 export interface ImportOutcome {
   added: string[];
   failed: { name: string; reason: string }[];
@@ -21,10 +26,21 @@ export async function importFiles(
   files: Iterable<File>,
   handles: readonly (FileSystemFileHandle | null)[] = [],
 ): Promise<ImportOutcome> {
-  const session = useProject.getState().session;
   const out: ImportOutcome = { added: [], failed: [] };
+  let all = [...files];
+  // A project file (or a project packed with its media) among them opens
+  // as a project; the other files then go into it.
+  const project = all.find(isProjectFile);
+  if (project) {
+    const { openProjectFile } = await import("./projects");
+    await openProjectFile(project);
+    const keep = all.map((f) => !isProjectFile(f));
+    handles = handles.filter((_, i) => keep[i]);
+    all = all.filter((_, i) => keep[i]);
+    if (all.length === 0) return out;
+  }
+  const session = useProject.getState().session;
   if (!session) return out;
-  const all = [...files];
   const subtitles = all.filter(isSubtitleFile);
   let lines = 0;
   for (const file of subtitles) {
