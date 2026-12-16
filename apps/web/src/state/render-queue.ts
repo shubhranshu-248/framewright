@@ -16,6 +16,8 @@ import type { ProjectView, TransformKey } from "@framewright/engine-wasm";
 
 export interface JobSettings {
   quality: ExportQuality;
+  /** Fit the file into this many bytes instead of `quality`. */
+  targetBytes?: number;
   format: ExportFormat;
   size: { width: number; height: number };
   fileName: string;
@@ -89,7 +91,8 @@ export function jobLabel(s: JobSettings, tc: (secs: number) => string): string {
   const fmt = formatInfo(s.format);
   const size = fmt.video ? `, ${s.size.width}×${s.size.height}` : "";
   const range = s.range ? `, ${tc(s.range.from)} to ${tc(s.range.to)}` : "";
-  return `${fmt.label}${size}${range}`;
+  const fit = s.targetBytes ? `, under ${Math.round(s.targetBytes / 1_000_000)} MB` : "";
+  return `${fmt.label}${size}${range}${fit}`;
 }
 
 /** The first job waiting its turn, unless one is running. */
@@ -145,13 +148,14 @@ export async function runQueue(): Promise<void> {
       patch(job.id, { state: "running", progress: 0, note: "Starting", started });
       try {
         const { exportTimeline } = await import("../export/render");
-        const { quality, format, size, range, loudness, fileName, version, timeline } = job.settings;
+        const { quality, targetBytes, format, size, range, loudness, fileName, version, timeline } = job.settings;
         const view = version
           ? await versionView(exportView(session, timeline ?? null), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
           : exportView(session, timeline ?? null);
         if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
         const common = {
           quality,
+          ...(targetBytes ? { targetBytes } : {}),
           format,
           size,
           fileName,

@@ -101,13 +101,13 @@ export async function exportInBackground(
       finish();
       reject(new BackgroundUnavailable(e.message || "the export worker stopped"));
     };
-    const { quality, format, size, range, loudness, fileName } = opts;
+    const { quality, targetBytes, format, size, range, loudness, fileName } = opts;
     const job: StartExport = {
       type: "start",
       view,
       ...inputs,
       premixed: premixed && { ...premixed, channels: premixed.channels.map((c) => c.slice()) },
-      opts: { quality, ...(format ? { format } : {}), ...(size ? { size } : {}), ...(range ? { range } : {}), ...(loudness !== undefined ? { loudness } : {}), ...(fileName ? { fileName } : {}) },
+      opts: { quality, ...(targetBytes ? { targetBytes } : {}), ...(format ? { format } : {}), ...(size ? { size } : {}), ...(range ? { range } : {}), ...(loudness !== undefined ? { loudness } : {}), ...(fileName ? { fileName } : {}) },
       ...(opts.handle ? { handle: opts.handle } : {}),
     };
     // Hand the mixed sound over rather than copying it again.
