@@ -6,10 +6,9 @@ import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
 import { ThumbnailPanel } from "./ThumbnailPanel";
 import { useProject } from "../state/project";
-import { currentTimeline, exportView, timelinesOf, useDeliverTimeline, useExportView } from "../state/timelines";
-import { exportSource } from "../state/media-files";
+import { canCopyPicture, copyFrame, saveFrame } from "../state/frame-still";
+import { timelinesOf, useDeliverTimeline, useExportView } from "../state/timelines";
 import { timecode, timelineEnd } from "../player/resolve";
-import { usePlayback } from "../player/playback-store";
 import { flicksToSeconds, secondsToFlicks } from "@framewright/engine-wasm";
 import { defaultTitleTrack, subtitleFile, titleTracks, type SubtitleFormat } from "../export/subtitles";
 import type { ExportQuality } from "../export/render";
@@ -30,28 +29,6 @@ const QUALITIES: { id: ExportQuality; label: string }[] = [
 
 
 /** Save the frame at the playhead, full size, as a PNG. */
-async function saveStill(fileName: string): Promise<void> {
-  const session = useProject.getState().session;
-  if (!session) return;
-  // The frame under the playhead of the timeline being edited.
-  const view = exportView(session, currentTimeline(session.view()));
-  const t = usePlayback.getState().t;
-  const name = `${fileName} ${timecode(t, view.fpsNum, view.fpsDen).replace(/:/g, "-")}.png`;
-  try {
-    const { exportStill } = await import("../export/render");
-    const blob = await exportStill(view, exportSource, t);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    useProject.setState({ notice: `Saved ${name}` });
-  } catch (e) {
-    useProject.setState({ notice: `Could not save the frame: ${e instanceof Error ? e.message : String(e)}` });
-  }
-}
-
 /** Save the titles of one track as a .srt or .vtt file, lined up with the export range. */
 function SubtitlesPanel({ name, from, to }: { name: string; from: number; to: number }) {
   const view = useExportView();
@@ -405,9 +382,14 @@ export default function DeliverPage() {
             <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
               Add to queue
             </button>
-            <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveStill(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
+            <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveFrame(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
               Save frame as PNG
             </button>
+            {canCopyPicture() ? (
+              <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void copyFrame()} title="Copy the frame at the playhead, full size, to paste anywhere (Ctrl+Shift+C)">
+                Copy frame
+              </button>
+            ) : null}
           </div>
         </form>
       </Panel>
