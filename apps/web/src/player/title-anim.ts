@@ -1,5 +1,6 @@
 import type { TitleStyle, Transform } from "@framewright/engine-wasm";
 import { IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
+import { titleFont } from "./title";
 
 /** Seconds a title takes to come on or go off (shorter on short titles). */
 export const ANIM_SECS = 0.5;
@@ -116,6 +117,40 @@ export function rollY(style: Pick<TitleStyle, "text" | "size">, t: number, len: 
   return Math.round((start + (end - start) * p) * 1000);
 }
 
+/** Between the lines of a news ticker, which crawls as one line. */
+export const TICKER_JOIN = "   •   ";
+
+let measurer: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null | undefined;
+/** Width in pixels of one line of title text at its size (a frame 1080 high), measured when a canvas is at hand. */
+export function tickerWidthPx(style: Pick<TitleStyle, "text" | "size">, font?: string): number {
+  const text = style.text.split("\n").join(TICKER_JOIN);
+  if (measurer === undefined) {
+    try {
+      measurer = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(8, 8).getContext("2d") : null;
+    } catch {
+      measurer = null;
+    }
+  }
+  if (measurer && font) {
+    measurer.font = font;
+    const w = measurer.measureText(text).width;
+    if (w > 0) return w;
+  }
+  // No canvas (tests): an average letter is a little over half the size wide.
+  return text.length * style.size * 0.56;
+}
+
+/**
+ * Left edge (thousandths of the frame width) of a ticker `tIn` seconds into a
+ * clip `len` long, in a frame `aspect` wide per unit of height: it enters at
+ * the right edge and has just left at the left edge when the clip ends.
+ */
+export function crawlX(widthPx: number, tIn: number, len: number, aspect: number): number {
+  const w = (widthPx / (1080 * aspect)) * 1000;
+  const p = len > 0 ? Math.min(1, Math.max(0, tIn / len)) : 1;
+  return Math.round(1000 + (-w - 1000) * p);
+}
+
 /** A highlighter starts this long after its title, then sweeps for MARKER_SECS. */
 export const MARKER_DELAY = 0.15;
 export const MARKER_SECS = 0.6;
@@ -165,10 +200,16 @@ export function animateTitle(
   tIn: number,
   tOut: number,
   len: number,
+  aspect = 16 / 9,
 ): { opacity: number; transform: Transform | undefined; style: TitleStyle } {
   const anim = style.animation ?? "none";
   if (anim === "none") return { opacity: 1, transform, style };
   if (anim === "roll") return { opacity: 1, transform, style: { ...style, y: rollY(style, tIn, len) } };
+  if (anim === "crawl") {
+    const text = style.text.split("\n").join(TICKER_JOIN);
+    const x = crawlX(tickerWidthPx(style, titleFont(style, 1080)), tIn, len, aspect);
+    return { opacity: 1, transform, style: { ...style, text, align: "left", x } };
+  }
   const d = Math.max(1e-3, Math.min(ANIM_SECS, len / 3));
   const fin = Math.min(1, Math.max(0, tIn / d));
   const fout = Math.min(1, Math.max(0, tOut / d));

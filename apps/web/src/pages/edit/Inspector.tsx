@@ -630,6 +630,7 @@ export const TITLE_PRESETS: { label: string; hint: string; style: Partial<TitleS
   { label: "Subtitle", hint: "Readable captions at the bottom", style: { size: 52, weight: 500, align: "center", x: 500, y: 900, backdrop: false, outline: 4 } },
   { label: "Top", hint: "Centred near the top", style: { align: "center", x: 500, y: 150 } },
   { label: "Credits", hint: "Rolls up the screen over the clip, for the end (one name per line)", style: { size: 54, weight: 500, align: "center", x: 500, y: 500, backdrop: false, outline: 0, animation: "roll" } },
+  { label: "Ticker", hint: "News-style text crawling along the bottom over the clip (lines run one after another)", style: { size: 48, weight: 600, align: "left", x: 0, y: 930, backdrop: true, outline: 0, animation: "crawl" } },
   { label: "Neon", hint: "Glowing sign letters in hot pink", style: { size: 140, weight: 700, align: "center", x: 500, y: 500, backdrop: false, outline: 0, shadow: 0, color: "#ff4fd8", color2: "", glow: 80 } },
 ];
 
@@ -829,6 +830,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="words">Word by word</option>
           <option value="karaoke">Karaoke (spoken word lit up)</option>
           <option value="roll">Roll up (credits)</option>
+          <option value="crawl">News ticker (crawls right to left)</option>
         </select>
         <span />
       </label>
