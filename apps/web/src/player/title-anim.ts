@@ -72,6 +72,10 @@ export function rollY(style: Pick<TitleStyle, "text" | "size">, t: number, len: 
   return Math.round((start + (end - start) * p) * 1000);
 }
 
+/** A highlighter starts this long after its title, then sweeps for MARKER_SECS. */
+export const MARKER_DELAY = 0.15;
+export const MARKER_SECS = 0.6;
+
 /** How long a bounce takes to come to rest, seconds. */
 export const BOUNCE_SECS = 0.9;
 
@@ -135,6 +139,12 @@ export function animateTitle(
     // Drops in from above and bounces to rest over BOUNCE_SECS; fades out.
     const y = Math.round(bounceDrop(Math.min(1, tIn / Math.min(BOUNCE_SECS, len / 2))));
     return { opacity: easeOut(Math.min(1, tIn / 0.12)) * easeOut(fout), transform: { ...base, y: base.y + y }, style };
+  }
+  if (anim === "marker") {
+    // The text fades in, then a highlighter sweeps behind it, line by line.
+    const sweep = Math.min(MARKER_SECS, len / 3);
+    const markerAt = Math.min(1, Math.max(0, (tIn - MARKER_DELAY) / Math.max(1e-3, sweep)));
+    return { opacity, transform, style: { ...style, markerAt } };
   }
   if (anim === "slide") {
     // Comes in from the left edge, leaves to the right.
