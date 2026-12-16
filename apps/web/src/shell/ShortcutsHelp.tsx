@@ -30,6 +30,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["D", "Add or remove a dissolve at the nearest cut"],
       ["F", "Match frame: open the clip's media in the source viewer at the same frame"],
       ["Shift+F", "Freeze the frame at the playhead for 2 seconds"],
+      ["Shift+E", "Switch the selected clips off or on (kept, but not played or exported)"],
       ["Ctrl+Shift+L", "Detach the selected clips' sound to an audio track"],
       ["Ctrl+/", "Loop the selected clips, or the whole timeline"],
       ["Ctrl+F", "Program viewer full screen (Esc to leave)"],

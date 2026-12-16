@@ -199,6 +199,8 @@ pub struct ClipView {
     pub stop_fps: u8,
     /// Mirrored: 1 left to right, 2 upside down, 3 both; 0 as shot.
     pub flip: u8,
+    /// Switched off: kept on the timeline but not seen, heard or exported.
+    pub disabled: bool,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

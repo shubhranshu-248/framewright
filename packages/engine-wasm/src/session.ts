@@ -450,6 +450,11 @@ export class ProjectSession {
 
   /** Fill the frame around video clips with a blurred copy of their picture, or not. One undo step; returns how many clips changed. */
   /** Mirror clips: `flip` 1 left to right, 2 upside down, 3 both, 0 as shot; returns how many changed. */
+  /** Switch clips off (kept, but not seen, heard or exported) or back on; returns how many changed. */
+  setClipsDisabled(clips: readonly string[], disabled: boolean): number {
+    return this.edit(() => this.core.setClipsDisabled(JSON.stringify(clips), disabled));
+  }
+
   setClipsFlip(clips: readonly string[], flip: number): number {
     return this.edit(() => this.core.setClipsFlip(JSON.stringify(clips), flip));
   }

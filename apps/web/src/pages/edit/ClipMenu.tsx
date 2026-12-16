@@ -10,6 +10,7 @@ import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "
 import { detachSelectedAudio, splitAtPlayhead } from "../../shell/edit-shortcuts";
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
+import { toggleClipsEnabled } from "../../state/clip-enable";
 import "../../styles/clip-menu.css";
 
 /**
@@ -68,6 +69,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}
+      <Item text={`${state.off ? "Switch on" : "Switch off"}${many}`} keys="Shift+E" onClick={run(() => toggleClipsEnabled(clip))} />
       <Item text="Detach audio" keys="Ctrl+Shift+L" disabled={!state.canDetach} onClick={run(detachSelectedAudio)} />
       {state.compound ? (
         <>
