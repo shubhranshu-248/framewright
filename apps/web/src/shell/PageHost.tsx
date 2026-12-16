@@ -1,6 +1,7 @@
 import { memo, Suspense, type ComponentType } from "react";
 import { PAGES, PAGE_COMPONENTS, type PageId } from "../pages/registry";
 import { useView } from "../state/view";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 /**
  * Every page that has been opened stays mounted. The active one is shown;
@@ -31,9 +32,11 @@ const PageSlot = memo(function PageSlot({ id, active }: { id: PageId; active: bo
       className={`page page--${id}`}
       hidden={!active}
     >
-      <Suspense fallback={null}>
-        <PageBody Page={Page} />
-      </Suspense>
+      <ErrorBoundary name={`The ${PAGES.find((p) => p.id === id)?.label ?? id} page`}>
+        <Suspense fallback={null}>
+          <PageBody Page={Page} />
+        </Suspense>
+      </ErrorBoundary>
     </section>
   );
 });

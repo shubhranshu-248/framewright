@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { TopBar } from "./shell/TopBar";
 import { PageHost } from "./shell/PageHost";
 import { installPageShortcuts } from "./shell/shortcuts";
@@ -31,22 +32,50 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
-      <RecoveryBanner />
-      <ShapeBanner />
+      <ErrorBoundary name="The recovery banner" compact>
+        <RecoveryBanner />
+      </ErrorBoundary>
+      <ErrorBoundary name="The shape banner" compact>
+        <ShapeBanner />
+      </ErrorBoundary>
       <PageHost />
       <StatusLine />
-      <ShortcutsHelp />
-      <CommandPalette />
-      <FindReplace />
-      <ColourSwatches />
-      <ProjectSettingsDialog />
-      <ProjectsDialog />
-      <LibraryDialog />
-      <PasteAttributesDialog />
-      <AutoCaptionsDialog />
-      <SlideshowDialog />
-      <DropAnywhere />
-      <StoryboardDialog />
+      <ErrorBoundary name="Keyboard shortcuts" compact>
+        <ShortcutsHelp />
+      </ErrorBoundary>
+      <ErrorBoundary name="The command palette" compact>
+        <CommandPalette />
+      </ErrorBoundary>
+      <ErrorBoundary name="Find and replace" compact>
+        <FindReplace />
+      </ErrorBoundary>
+      <ErrorBoundary name="Colour swatches" compact>
+        <ColourSwatches />
+      </ErrorBoundary>
+      <ErrorBoundary name="Project settings" compact>
+        <ProjectSettingsDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Projects" compact>
+        <ProjectsDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="The library" compact>
+        <LibraryDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Paste attributes" compact>
+        <PasteAttributesDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Auto captions" compact>
+        <AutoCaptionsDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Photo slideshow" compact>
+        <SlideshowDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Drop to import" compact>
+        <DropAnywhere />
+      </ErrorBoundary>
+      <ErrorBoundary name="The storyboard" compact>
+        <StoryboardDialog />
+      </ErrorBoundary>
     </div>
   );
 }
