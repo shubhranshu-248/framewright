@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { useProject } from "../state/project";
-import { addMusic, addSoundEffect, addSticker } from "../state/library/add";
+import { QR_SECONDS, addMusic, addQrCode, addSoundEffect, addSticker } from "../state/library/add";
+import { QR_MAX_CHARS, qrCardSvg } from "../state/library/qr";
 import { SOUND_EFFECTS, type SoundEffect } from "../state/library/sfx";
 import { MUSIC_STYLES, renderMusic, type MusicStyle } from "../state/library/music";
 import { timelineEnd } from "../player/resolve";
@@ -43,7 +44,7 @@ export function LibraryDialog() {
   const open = useLibrary((s) => s.open);
   const setOpen = useLibrary((s) => s.set);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<"sfx" | "music" | "stickers">("sfx");
+  const [tab, setTab] = useState<"sfx" | "music" | "stickers" | "qr">("sfx");
   const [musicLen, setMusicLen] = useState<number | "fit">("fit");
   const [takes, setTakes] = useState<Record<string, number>>({});
   const fitSecs = () => {
@@ -52,6 +53,17 @@ export function LibraryDialog() {
     return rest > 4 ? rest : 60;
   };
   const musicSecs = () => (musicLen === "fit" ? fitSecs() : musicLen);
+  const [qrText, setQrText] = useState("");
+  const [qrLabel, setQrLabel] = useState("Scan me");
+  const qrPreview = useMemo(() => {
+    const t = qrText.trim();
+    if (!t || t.length > QR_MAX_CHARS) return null;
+    try {
+      return svgUrl(qrCardSvg(t, qrLabel.trim()));
+    } catch {
+      return null;
+    }
+  }, [qrText, qrLabel]);
   const [color, setColor] = useState(STICKER_COLORS[0]!);
   const [place, setPlace] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -90,6 +102,9 @@ export function LibraryDialog() {
           </button>
           <button type="button" role="tab" aria-selected={tab === "stickers"} className="btn" onClick={() => setTab("stickers")}>
             Stickers
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "qr"} className="btn" onClick={() => setTab("qr")}>
+            QR code
           </button>
         </div>
         <label className="library__place">
@@ -152,6 +167,30 @@ export function LibraryDialog() {
             })}
           </ul>
         </>
+      ) : tab === "qr" ? (
+        <form
+          className="library__qr"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run("qr", () => addQrCode(qrText, qrLabel, place));
+          }}
+        >
+          <div className="library__qr-fields">
+            <label>
+              Link
+              <input type="url" inputMode="url" placeholder="https://youtube.com/@yourchannel" value={qrText} maxLength={QR_MAX_CHARS} onChange={(e) => setQrText(e.target.value)} />
+            </label>
+            <label>
+              Text under the code
+              <input type="text" placeholder="Scan me" value={qrLabel} maxLength={28} onChange={(e) => setQrLabel(e.target.value)} />
+            </label>
+            <p className="muted">Viewers point their phone camera at it. It goes in the bottom-right corner for {QR_SECONDS} seconds; drag it in the viewer to move it.</p>
+            <button type="submit" className="btn btn-accent" disabled={busy !== null || !qrPreview}>
+              {busy === "qr" ? "Adding…" : "Add QR code"}
+            </button>
+          </div>
+          <div className="library__qr-preview" aria-label="QR code preview">{qrPreview ? <img src={qrPreview} alt="QR code preview" width={180} height={180} /> : <span className="muted">Type a link to see the code</span>}</div>
+        </form>
       ) : (
         <>
           <div className="library__colors" role="radiogroup" aria-label="Sticker colour">

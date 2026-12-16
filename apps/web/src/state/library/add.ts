@@ -7,6 +7,7 @@ import { freeAudioTrack } from "../voiceover";
 import type { SoundEffect } from "./sfx";
 import { renderMusic, type MusicStyle } from "./music";
 import { stickerPng, type Sticker } from "./stickers";
+import { cornerPlacement, qrCardSvg } from "./qr";
 
 const RATE = 48_000;
 /** Stickers land at this size (thousandths of the frame-fitting size). */
@@ -132,5 +133,34 @@ export async function addMusic(style: MusicStyle, secs: number, variation: numbe
   const track = freeAudioTrack(view, at, len) ?? session.addNextTrack("audio");
   const clip = session.insertClip(track, media, secondsToFlicks(at), 0, m.duration);
   useProject.setState({ notice: `Added ${Math.round(len)} s of ${style.name} music at the playhead` });
+  return clip;
+}
+
+/** How long a QR code stays on screen when placed, seconds. */
+export const QR_SECONDS = 6;
+
+/**
+ * Add a QR code for `text` (a link) to the media pool; with `place`, also in
+ * the bottom-right corner at the playhead for six seconds.
+ */
+export async function addQrCode(text: string, label: string, place: boolean): Promise<string | null> {
+  const link = text.trim();
+  if (!link) throw new Error("Type the link the code should open");
+  const png = await stickerPng(qrCardSvg(link, label.trim()));
+  const short = link.replace(/^https?:\/\//, "").slice(0, 32).replace(/[\\/:*?"<>|]+/g, "-");
+  const media = await addFile("library", `QR ${short}`, "png", png, "image/png");
+  const session = useProject.getState().session!;
+  if (!place) {
+    useProject.setState({ notice: "Added the QR code to the media" });
+    return null;
+  }
+  const at = usePlayback.getState().t;
+  const view = session.view();
+  const track = freeVideoTrack(view, at, QR_SECONDS) ?? session.addNextTrack("video");
+  const clip = session.insertClip(track, media, secondsToFlicks(at), 0, secondsToFlicks(QR_SECONDS));
+  const placed = session.view().tracks.flatMap((t) => t.clips).find((c) => c.id === clip);
+  const base = placed?.transform ?? { x: 0, y: 0, scale: 1000, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 };
+  session.setClipTransform(clip, { ...base, ...cornerPlacement(view.width, view.height) });
+  useProject.setState({ notice: "Added the QR code in the corner at the playhead; drag it in the viewer to move it" });
   return clip;
 }

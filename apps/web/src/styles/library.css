@@ -17,6 +17,12 @@
 .library__sticker { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--fw-border); border-radius: 6px; color: var(--fw-text); font: inherit; font-size: var(--fw-size-xs); cursor: pointer; }
 .library__sticker:hover:not(:disabled) { border-color: var(--fw-accent); }
 .library__sticker img { pointer-events: none; }
+.library__qr { display: grid; grid-template-columns: 1fr auto; gap: var(--fw-space-3); align-items: start; }
+.library__qr-fields { display: flex; flex-direction: column; gap: var(--fw-space-2); }
+.library__qr-fields label { display: flex; flex-direction: column; gap: 4px; }
+.library__qr-fields input { height: 30px; padding: 0 8px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
+.library__qr-fields .btn { align-self: flex-start; }
+.library__qr-preview { width: 180px; height: 180px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--fw-border); border-radius: 8px; }
 .library__len { display: inline-flex; align-items: center; gap: var(--fw-space-2); margin-bottom: var(--fw-space-2); }
 .library__sfx li.library__music { grid-template-columns: auto 1fr auto auto; }
 .library__len select { height: 28px; background: var(--fw-surface); color: var(--fw-text); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); }
