@@ -1,0 +1,10 @@
+.markers .markers__row { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; }
+.markers__colour { width: 12px; height: 12px; padding: 0; border: 1px solid var(--fw-border); border-radius: 50%; background: var(--fw-accent); cursor: pointer; }
+.markers__done { display: inline-flex; align-items: center; }
+.markers__done input { width: auto; padding: 0; accent-color: var(--fw-success, #46a758); }
+.markers__row--done > input { text-decoration: line-through; color: var(--fw-text-muted); }
+.markers__has-note { color: var(--fw-accent); }
+.markers__note { grid-column: 1 / -1; min-height: 52px; padding: 4px 6px; border: 1px solid var(--fw-border); border-radius: 4px; background: var(--fw-surface); color: var(--fw-text); font: inherit; font-size: var(--fw-size-sm); resize: vertical; }
+.markers__note-text { grid-column: 2 / -1; margin: 0; white-space: pre-wrap; font-size: var(--fw-size-sm); color: var(--fw-text-muted); cursor: text; }
+.markers__notes { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fw-size-sm); }
+.markers__notes label { display: inline-flex; align-items: center; gap: 4px; }

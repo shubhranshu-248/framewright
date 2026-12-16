@@ -1,3 +1,4 @@
+import { LABEL_COLOURS } from "./labels";
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { clipColour } from "./labels";
 import { knobX, KNOB_MIN_CLIP_PX, KNOB_PX } from "./fades";
@@ -162,7 +163,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     const next = markers[i + 1];
     const room = (next ? xOf(vp, flicksToSeconds(next.at)) : width) - x - 10;
     if (x < -120 || x > width + 6) return;
-    ctx.fillStyle = theme.accent;
+    // A review note that is done is drawn hollow; colours come from the marker.
+    ctx.fillStyle = m.colour ? LABEL_COLOURS[m.colour].hex : theme.accent;
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.globalAlpha = m.done ? 0.5 : 1;
     ctx.beginPath();
     ctx.moveTo(x - 5, RULER_H - 10);
     ctx.lineTo(x + 5, RULER_H - 10);
@@ -176,9 +180,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
       ctx.beginPath();
       ctx.rect(x + 6, 0, room, RULER_H);
       ctx.clip();
-      ctx.fillText(m.name, x + 7, RULER_H - 12);
+      ctx.fillText(m.note ? `${m.name} ✎` : m.name, x + 7, RULER_H - 12);
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = theme.muted;
   });
 

@@ -362,6 +362,11 @@ export class ProjectSession {
     this.edit(() => this.core.setMarker(id, at, name));
   }
 
+  /** A marker's colour ("" for the default), note and done tick (one undo step). */
+  setMarkerNote(id: string, colour: string, note: string, done: boolean): void {
+    this.edit(() => this.core.setMarkerNote(id, colour, note, done));
+  }
+
   deleteMarker(id: string): void {
     this.edit(() => this.core.deleteMarker(id));
   }

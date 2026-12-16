@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S } from "@framewright/engine-wasm";
-import { chapterTime, neighbourMarker, youtubeChapters } from "./markers";
+import { chapterTime, neighbourMarker, reviewNotes, reviewNotesText, youtubeChapters } from "./markers";
 
 const mk = (at: number, name: string) => ({ id: name, at: at * S, name });
 
@@ -30,5 +30,16 @@ describe("markers", () => {
     expect(neighbourMarker(m, 5, -1)).toBe(1);
     expect(neighbourMarker(m, 9, 1)).toBeNull();
     expect(neighbourMarker(m, 0.5, -1)).toBeNull();
+  });
+  it("lists review notes as text", () => {
+    const S = 705_600_000;
+    const ms = [
+      { id: "a", at: 0, name: "Intro" },
+      { id: "b", at: 65 * S, name: "Logo", note: "Cut off at the top\nmove it down", colour: "red" as const },
+      { id: "c", at: 90 * S, name: "", note: "Music too loud", done: true },
+    ];
+    expect(reviewNotes(ms).map((m) => m.id)).toEqual(["b", "c"]);
+    expect(reviewNotes(ms, true).map((m) => m.id)).toEqual(["b"]);
+    expect(reviewNotesText(ms)).toBe("[01:05] Logo: Cut off at the top / move it down\n[01:30] Music too loud (done)");
   });
 });
