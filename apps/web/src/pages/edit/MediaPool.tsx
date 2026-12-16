@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
@@ -92,6 +93,16 @@ export function MediaPool() {
     }
   }
 
+  const importClick = useRef<() => void>(() => {});
+  importClick.current = () => {
+    if (view && !busy) void onImportClick();
+  };
+  useEffect(() => {
+    const open = () => importClick.current();
+    window.addEventListener(IMPORT_EVENT, open);
+    return () => window.removeEventListener(IMPORT_EVENT, open);
+  }, []);
+
   async function onImportClick() {
     // No await before this click: the window only opens inside the click.
     if (!canUsePicker()) {
@@ -143,7 +154,7 @@ export function MediaPool() {
       }}
     >
       <div className="pool__bar">
-        <button type="button" className="btn" disabled={!view || busy} onClick={() => void onImportClick()}>
+        <button type="button" className="btn" title="Import media (Ctrl+I). You can also paste a screenshot with Ctrl+V." disabled={!view || busy} onClick={() => void onImportClick()}>
           {busy ? "Importing…" : "Import"}
         </button>
         <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
@@ -228,7 +239,7 @@ export function MediaPool() {
         </div>
       ) : null}
       {!view || view.media.length === 0 ? (
-        <p className="pool__empty">Import clips or drop them here.</p>
+        <p className="pool__empty">Import clips, drop them here, or paste a screenshot (Ctrl+V).</p>
       ) : shown.length === 0 ? (
         <p className="pool__empty">Nothing {binKey !== "all" ? `in “${bin?.name}” ` : ""}matches{query.trim() ? ` “${query.trim()}”` : ""}.</p>
       ) : (

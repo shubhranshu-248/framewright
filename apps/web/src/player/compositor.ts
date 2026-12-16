@@ -114,6 +114,10 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[392 / 4] = (layer.effects?.neonEdges ?? 0) / 1000;
   // fx6.w = swirl: the turn at the middle, radians (0 = off). fx6 is now full.
   f[396 / 4] = swirlTurn(layer.effects?.swirl ?? 0);
+  // fx7.x = outline width, as a fraction of the picture height (0 = off).
+  f[400 / 4] = outlineWidth(layer.effects?.outline ?? 0);
+  // fx7.y = drop shadow strength (0..1).
+  f[404 / 4] = (layer.effects?.dropShadow ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -121,7 +125,7 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   return buf;
 }
 
-export const LAYER_BYTES = 400;
+export const LAYER_BYTES = 416;
 
 /**
  * A frame as the shader takes it: corner roundness, border width (both
@@ -242,6 +246,40 @@ export function rippleShift(amount: number, x: number, y: number, phase: number)
     amount * (0.006 * Math.sin(y * 26 + phase * 4) + 0.003 * Math.sin(y * 63 + phase * 7.3)),
     amount * 0.004 * Math.sin(x * 21 + phase * 3.1),
   ];
+}
+
+/** Outline width for `amount` (0..1000), as a fraction of picture height: 0 is off. */
+export function outlineWidth(amount: number): number {
+  if (amount <= 0) return 0;
+  return 0.002 + 0.028 * Math.min(1, amount / 1000);
+}
+
+/**
+ * A pixel with alpha `a` and colour `rgb` (straight, 0..1) after an outline
+ * whose nearby alpha peaks at `near`: white fills in where the picture is
+ * see-through but close to something solid. Keep in step with outline().
+ */
+export function outlined(rgb: readonly [number, number, number], a: number, near: number): { rgb: [number, number, number]; a: number } {
+  const stroke = Math.min(1, Math.max(0, (near - a) * 1.5));
+  const na = a + stroke * (1 - a);
+  if (na <= 1e-6) return { rgb: [rgb[0], rgb[1], rgb[2]], a: 0 };
+  const w = stroke * (1 - a);
+  return { rgb: [(rgb[0] * a + w) / na, (rgb[1] * a + w) / na, (rgb[2] * a + w) / na], a: na };
+}
+
+/** How far a drop shadow falls (down and right), as a fraction of picture height. */
+export const SHADOW_OFFSET = 0.025;
+
+/**
+ * A pixel with alpha `a` and colour `rgb` (straight) over a drop shadow of
+ * strength `k` whose softened alpha here is `near`: the shadow shows only
+ * where the picture is see-through. Keep in step with drop_shadow().
+ */
+export function shadowed(rgb: readonly [number, number, number], a: number, near: number, k: number): { rgb: [number, number, number]; a: number } {
+  const sa = near * 0.75 * k * (1 - a);
+  const na = a + sa;
+  if (na <= 1e-6) return { rgb: [rgb[0], rgb[1], rgb[2]], a: 0 };
+  return { rgb: [(rgb[0] * a) / na, (rgb[1] * a) / na, (rgb[2] * a) / na], a: na };
 }
 
 /** Swirl: the turn at the very middle, in radians, for `amount` (0..1000). */
@@ -575,7 +613,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f, fx5: vec4f, fx6: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f, fx5: vec4f, fx6: vec4f, fx7: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -857,6 +895,42 @@ fn ripple(su: vec2f) -> vec2f {
   return clamp(su + vec2f(dx, dy), vec2f(0), vec2f(1));
 }
 
+// fx7.x = outline: white fills see-through pixels that have something solid
+// within the outline width (16 taps on a ring, and a ring half as wide).
+// Keep in step with outlined().
+fn outline(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let r = vec2f(p.fx7.x * size.y / size.x, p.fx7.x);
+  var near = 0.0;
+  for (var i = 0; i < 16; i++) {
+    let a = f32(i) * 0.3926991;
+    let d = vec2f(cos(a), sin(a)) * r;
+    near = max(near, textureSampleLevel(fg, smp, su + d, 0.0).a);
+    near = max(near, textureSampleLevel(fg, smp, su + d * 0.5, 0.0).a);
+  }
+  let stroke = clamp((near - c.a) * 1.5, 0.0, 1.0);
+  let na = c.a + stroke * (1.0 - c.a);
+  if (na <= 1e-6) { return vec4f(c.rgb, 0.0); }
+  let w = stroke * (1.0 - c.a);
+  return vec4f((c.rgb * c.a + vec3f(w)) / na, na);
+}
+
+// fx7.y = drop shadow: the picture's alpha, softened and moved down and
+// right, as black under the see-through parts. Keep in step with shadowed().
+fn drop_shadow(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let o = vec2f(0.025 * size.y / size.x, 0.025);
+  let r = o * 0.6;
+  var near = 0.0;
+  for (var i = 0; i < 12; i++) {
+    let a = f32(i) * 0.5235988;
+    near += textureSampleLevel(fg, smp, su - o + vec2f(cos(a), sin(a)) * r, 0.0).a;
+  }
+  near = (near / 12.0 + textureSampleLevel(fg, smp, su - o, 0.0).a) * 0.5;
+  let sa = near * 0.75 * p.fx7.y * (1.0 - c.a);
+  let na = c.a + sa;
+  if (na <= 1e-6) { return vec4f(c.rgb, 0.0); }
+  return vec4f(c.rgb * c.a / na, na);
+}
+
 // fx6.w = swirl. Keep in step with swirlAt().
 fn swirl(su: vec2f, aspect: f32) -> vec2f {
   let d = vec2f((su.x - 0.5) * aspect, su.y - 0.5);
@@ -920,6 +994,8 @@ fn fetch(su0: vec2f) -> vec4f {
   if (p.fx5.y > 0.0) { c = cartoon(su, c, size); }
   if (p.fx5.w > 0.0) { c = sketch(su, c, size); }
   if (p.fx6.z > 0.0) { c = neon_edges(su, c, size); }
+  if (p.fx7.x > 0.0) { c = outline(su, c, size); }
+  if (p.fx7.y > 0.0) { c = drop_shadow(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);

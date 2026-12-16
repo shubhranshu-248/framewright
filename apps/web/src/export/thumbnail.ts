@@ -3,6 +3,8 @@
  * shape, with an optional "pop" and a bold headline.
  */
 
+import { EMOJI_FONTS } from "../player/emoji";
+
 export type ThumbShape = "youtube" | "vertical" | "square";
 
 export const THUMB_SIZES: Record<ThumbShape, { width: number; height: number; label: string }> = {
@@ -154,7 +156,7 @@ export function drawThumbnail(ctx: CanvasRenderingContext2D, frame: CanvasImageS
   if (!o.headline.trim()) return;
   const pad = Math.round(Math.min(W, H) * 0.06);
   const boxW = o.place === "left" ? W * 0.55 - pad : W - pad * 2;
-  const font = (size: number) => `800 ${size}px "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif`;
+  const font = (size: number) => `800 ${size}px "Space Grotesk", "Noto Sans Devanagari", system-ui, ${EMOJI_FONTS}, sans-serif`;
   const measure = (line: string, size: number) => {
     ctx.font = font(size);
     return ctx.measureText(line).width;
