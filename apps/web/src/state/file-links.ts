@@ -124,10 +124,29 @@ export const PICKER_ACCEPT: Record<string, string[]> = {
 
 type OpenPicker = (o: { multiple: boolean; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle[]>;
 
-/** Pick files with handles where the browser allows it; null means use <input type=file>. */
+let pickerFailed = false;
+
+/**
+ * Whether the handle file window can be tried. Once it has failed, Import
+ * goes straight to <input type=file> so the click itself opens a window
+ * (a failed picker can use up the click, so a fallback after it may not open).
+ */
+export function canUsePicker(): boolean {
+  return !pickerFailed && typeof (window as unknown as { showOpenFilePicker?: OpenPicker }).showOpenFilePicker === "function";
+}
+
+/** For tests. */
+export function resetPicker(): void {
+  pickerFailed = false;
+}
+
+/**
+ * Pick files with handles where the browser allows it. null means the
+ * picker is missing or failed: use <input type=file> instead.
+ */
 export async function pickFiles(multiple = true): Promise<{ file: File; handle: FileSystemFileHandle }[] | null> {
-  const picker = (window as unknown as { showOpenFilePicker?: OpenPicker }).showOpenFilePicker;
-  if (!picker) return null;
+  if (!canUsePicker()) return null;
+  const picker = (window as unknown as { showOpenFilePicker: OpenPicker }).showOpenFilePicker;
   try {
     const handles = await picker({
       multiple,
@@ -141,6 +160,8 @@ export async function pickFiles(multiple = true): Promise<{ file: File; handle: 
     return Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle })));
   } catch (e) {
     if ((e as Error).name === "AbortError") return [];
+    console.warn("File window failed, using the plain one from now on", e);
+    pickerFailed = true;
     return null;
   }
 }
