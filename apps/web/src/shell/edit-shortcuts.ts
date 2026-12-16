@@ -1,3 +1,4 @@
+import { IMPORT_EVENT, pastedFiles } from "../state/paste-import";
 import { useProject } from "../state/project";
 import { hasOwnSound } from "../player/sound";
 import { useMagnetic } from "../state/magnetic";
@@ -284,11 +285,26 @@ export function installEditShortcuts(target: Window = window): () => void {
       detachSelectedAudio();
       return;
     }
-    if (!e.shiftKey && (key === "c" || key === "v" || key === "d") && useProject.getState().session) {
+    if (!e.shiftKey && key === "v" && useProject.getState().session) {
+      // The paste event decides: files (a screenshot, files from Explorer)
+      // are imported, anything else pastes the copied clips. Should no paste
+      // event come, the clips are pasted anyway.
+      pasteWaiting = window.setTimeout(() => {
+        pasteWaiting = 0;
+        void import("../state/clipboard").then((m) => m.pasteAtPlayhead());
+      }, 120);
+      return;
+    }
+    if (!e.shiftKey && key === "i" && useProject.getState().session) {
+      e.preventDefault();
+      window.dispatchEvent(new Event(IMPORT_EVENT));
+      return;
+    }
+    if (!e.shiftKey && (key === "c" || key === "d") && useProject.getState().session) {
       // Leave copying selected page text alone.
       if (key === "c" && window.getSelection()?.toString()) return;
       e.preventDefault();
-      void import("../state/clipboard").then((m) => (key === "c" ? m.copySelected() : key === "v" ? m.pasteAtPlayhead() : m.duplicateSelected()));
+      void import("../state/clipboard").then((m) => (key === "c" ? m.copySelected() : m.duplicateSelected()));
       return;
     }
     const redo = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
@@ -300,8 +316,26 @@ export function installEditShortcuts(target: Window = window): () => void {
     const label = redo ? session.redo() : session.undo();
     useProject.setState({ notice: label ? `${redo ? "Redo" : "Undo"}: ${label}` : `Nothing to ${redo ? "redo" : "undo"}` });
   };
+  let pasteWaiting = 0;
+  const onPaste = (e: ClipboardEvent) => {
+    if (isTyping(e.target) || !useProject.getState().session) return;
+    window.clearTimeout(pasteWaiting);
+    pasteWaiting = 0;
+    const files = pastedFiles(e.clipboardData);
+    e.preventDefault();
+    if (files.length > 0) {
+      void import("../state/import").then((m) => m.importFiles(files));
+      return;
+    }
+    void import("../state/clipboard").then((m) => m.pasteAtPlayhead());
+  };
   target.addEventListener("keydown", onKey);
-  return () => target.removeEventListener("keydown", onKey);
+  target.addEventListener("paste", onPaste);
+  return () => {
+    target.removeEventListener("keydown", onKey);
+    target.removeEventListener("paste", onPaste);
+    window.clearTimeout(pasteWaiting);
+  };
 }
 
 /** Esc backs out of an open compound clip, but never closes a timeline of its own. */
