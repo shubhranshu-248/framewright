@@ -180,3 +180,25 @@ export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" 
       return { ...base, text: "Follow @yourname", size: 54, weight: 700, align: "center", y: 820, shape: "rect", shapeW: 420, shapeH: 100, shapeFill: "#16181b", shapeStroke: 4, shapeStrokeColor: "#f0a63a", radius: 100, animation: "bounce" };
   }
 }
+
+/** How long an end screen lasts (YouTube allows 5 to 20 seconds). */
+export const END_SCREEN_SECS = 20;
+
+/**
+ * An end screen: a thank-you heading, two framed spaces for videos to watch
+ * next (drop clips under them), and a subscribe button. Side by side on wide
+ * pictures, stacked on tall ones.
+ */
+export function endScreenStyles(aspect: number): TitleStyle[] {
+  const base: TitleStyle = { text: "", size: 56, color: "#ffffff", x: 500, y: 500, backdrop: false, shadow: 40, shapeStroke: 0, shapeStrokeColor: "#f0a63a", radius: 0 };
+  const wide = aspect >= 1;
+  const w = wide ? 380 : 800;
+  // A 16:9 frame: its height in thousandths of the picture height.
+  const h = Math.min(1000, Math.round(w * aspect * (9 / 16)));
+  const frame = (x: number, y: number): TitleStyle => ({ ...base, text: "Watch next", size: 44, weight: 600, x, y, shape: "rect", shapeW: w, shapeH: h, shapeFill: "", shapeStroke: 6, radius: 18, animation: "fade" });
+  return [
+    { ...base, text: "Thanks for watching!", size: wide ? 84 : 72, weight: 800, y: wide ? 150 : 130, animation: "rise" },
+    ...(wide ? [frame(290, 500), frame(710, 500)] : [frame(500, 370), frame(500, 640)]),
+    { ...shapePreset("subscribe", aspect), y: wide ? 840 : 880 },
+  ];
+}

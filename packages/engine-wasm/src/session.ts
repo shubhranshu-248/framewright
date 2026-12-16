@@ -778,6 +778,11 @@ export class ProjectSession {
     return this.edit(() => this.core.insertStyledTitle(track, at, duration, JSON.stringify(style), label));
   }
 
+  /** Several titles over the same time, each on its own video track (new ones on top when needed); one undo step. */
+  stackTitles(styles: readonly TitleStyle[], at: Flicks, duration: Flicks, label: string): string[] {
+    return this.edit(() => this.core.stackTitles(at, duration, JSON.stringify(styles), label));
+  }
+
   /** Replace a clip's tracked mask path (empty stops tracking). One undo step. */
   setMaskPath(clip: string, keys: readonly MaskKey[]): void {
     this.edit(() => this.core.setMaskPath(clip, Float64Array.from(keys.flatMap((k) => [k.at, k.x, k.y]))));

@@ -1560,6 +1560,33 @@ impl WasmProject {
     }
 
     /// Add a title clip on a video track; returns its id.
+    /// Add several titles (a JSON array of looks as setTitle) that all run
+    /// from `start` for `duration`, each on its own video track, as one undo
+    /// step named `label`; returns their ids.
+    #[wasm_bindgen(js_name = stackTitles)]
+    pub fn stack_titles(
+        &mut self,
+        start: f64,
+        duration: f64,
+        styles: &str,
+        label: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let raw: Vec<serde_json::Value> = serde_json::from_str(styles)
+            .map_err(|e| JsError::new(&format!("bad title list: {e}")))?;
+        let list = raw
+            .iter()
+            .map(|v| parse_title(&v.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.inner
+            .stack_titles(
+                flicks(start, "start")?,
+                flicks(duration, "duration")?,
+                &list,
+                label,
+            )
+            .map_err(err)
+    }
+
     /// Add a title with a whole look (JSON as setTitle), as one undo step
     /// named `label`; returns its id.
     #[wasm_bindgen(js_name = insertStyledTitle)]
