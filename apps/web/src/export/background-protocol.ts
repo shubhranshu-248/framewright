@@ -14,7 +14,7 @@ export interface StartExport {
   premixed: Premixed | null;
   /** Write straight into this file (the worker opens it); a Blob comes back when absent. */
   handle?: FileSystemFileHandle;
-  opts: Pick<ExportOptions, "quality" | "format" | "size" | "range" | "loudness" | "fileName">;
+  opts: Pick<ExportOptions, "quality" | "targetBytes" | "format" | "size" | "range" | "loudness" | "fileName">;
 }
 
 export type ToWorker = StartExport | { type: "cancel" };

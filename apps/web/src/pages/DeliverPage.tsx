@@ -20,6 +20,7 @@ import { cancelRunning, clearFinished, jobLabel, queueExport, removeJob, runQueu
 import { edlTracks, toEdl, toOtio } from "../export/interchange";
 import { toFcpXml } from "../export/fcpxml";
 import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
+import { MB, SIZE_TARGETS, audioBitrate, fitBitrate, longestFit } from "../export/fit-size";
 
 const QUALITIES: { id: ExportQuality; label: string }[] = [
   { id: "medium", label: "Good (small file)" },
@@ -166,6 +167,8 @@ export default function DeliverPage() {
   const view = useExportView();
   const { jobs } = useRenderQueue();
   const [quality, setQuality] = useState<ExportQuality>("high");
+  // Fit the file into a size (MB); null exports at the chosen quality.
+  const [fitMb, setFitMb] = useState<number | null>(null);
   const [fileName, setFileName] = useState("");
   const [format, setFormat] = useState<ExportFormat>("mp4-h264");
   const [sizeId, setSizeId] = useState<SizeId>("project");
@@ -204,6 +207,7 @@ export default function DeliverPage() {
     setFormat(p.format);
     setSizeId(p.size);
     setQuality(p.quality);
+    setFitMb(null);
     setLevel(p.loudness);
   }
   // Start on the platform preset that fits the project's frame; Custom is one click away.
@@ -217,10 +221,14 @@ export default function DeliverPage() {
   const [follow, setFollow] = useState(true);
   const shapes = view ? otherShapes(view) : [];
   const chosenVersions = fmt.video ? shapes.filter((v) => versions.includes(v.shape)) : [];
+  const bitrateVideo = fmt.video === "avc" || fmt.video === "hevc" || fmt.video === "av1" || fmt.video === "vp9";
+  const sizeFits = bitrateVideo && fitMb !== null;
+  const fitTooSmall = sizeFits && rangeTo > from && fitBitrate(fitMb * MB, rangeTo - from, audioBitrate("aac")) === null;
   async function addJob(start: boolean) {
     const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
     const settings: JobSettings = {
       quality,
+      ...(fitMb && sizeFits ? { targetBytes: fitMb * MB } : {}),
       format,
       size,
       fileName: fileName.trim() || defaultName,
@@ -299,7 +307,25 @@ export default function DeliverPage() {
               </select>
             </label>
           ) : null}
-          {fmt.video === "avc" || fmt.video === "hevc" || fmt.video === "av1" || fmt.video === "vp9" ? (
+          {bitrateVideo ? (
+            <label className="deliver__row" title="Squeeze the file under a size limit, such as Discord's 10 MB or an email's 25 MB. The picture gets softer the longer the video.">
+              <span>File size</span>
+              <select aria-label="File size" value={fitMb ?? ""} onChange={(e) => custom(setFitMb)(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Any size (by quality)</option>
+                {SIZE_TARGETS.map((t) => (
+                  <option key={t.mb} value={t.mb}>
+                    Under {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {fitTooSmall ? (
+            <p className="deliver__warn">
+              {rangeTo - from > 0 ? `${Math.round(rangeTo - from)} s` : "This"} is too long for {fitMb} MB: about {Math.floor(longestFit(fitMb! * MB, audioBitrate("aac")))} s fits. Export a shorter range or pick a bigger size.
+            </p>
+          ) : null}
+          {bitrateVideo && !sizeFits ? (
             <label className="deliver__row">
               <span>Quality</span>
               <select value={quality} onChange={(e) => custom(setQuality)(e.target.value as ExportQuality)}>
@@ -369,14 +395,14 @@ export default function DeliverPage() {
           {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
           <p className="deliver__summary">
             {view
-              ? `${fmt.label}${fmt.video ? `, ${size.width}×${size.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps` : ""}, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. ${fmt.note} Uses the hardware encoder when there is one; your media never leaves this device.`
+              ? `${fmt.label}${fmt.video ? `, ${size.width}×${size.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps` : ""}, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. ${sizeFits && !fitTooSmall ? `Fits under ${fitMb} MB. ` : ""}${fmt.note} Uses the hardware encoder when there is one; your media never leaves this device.`
               : "Loading the engine…"}
           </p>
           <div className="grade__actions">
-            <button type="submit" className="btn btn-accent" disabled={!view || end <= 0 || rangeTo <= from}>
+            <button type="submit" className="btn btn-accent" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall}>
               {end <= 0 ? "Add clips to export" : "Export"}
             </button>
-            <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
+            <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
               Add to queue
             </button>
             <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveStill(fileName.trim() || defaultName)} title="The frame at the playhead, full size">

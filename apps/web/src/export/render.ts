@@ -22,6 +22,7 @@ import {
   StreamTarget,
   canEncodeAudio,
   canEncodeVideo,
+  type Quality,
   type StreamTargetChunk,
   type WrappedCanvas,
 } from "mediabunny";
@@ -35,6 +36,7 @@ import { copyCanvas, reverseFrames } from "../player/reverse";
 import { drawnImage, isDrawn } from "../player/title";
 import { loadPicture } from "../player/pictures";
 import { inBetween } from "../ai/interpolate";
+import { MB, audioBitrate, fitBitrate } from "./fit-size";
 import { needsUpscale } from "../ai/upscale-tiles";
 import { upscaleInto } from "../ai/upscale";
 import { prepareSpectra } from "../player/spectrum";
@@ -58,6 +60,8 @@ export type ExportQuality = "medium" | "high" | "very-high";
 
 export interface ExportOptions {
   quality: ExportQuality;
+  /** Fit the file into this many bytes (constant bitrate); `quality` is used when absent. */
+  targetBytes?: number;
   /** Container and codecs; MP4 with H.264 when left out. */
   format?: ExportFormat;
   /** Frame size to write; the project's when left out. Both sides even. */
@@ -266,9 +270,17 @@ export async function exportTimeline(view: ProjectView, source: ExportSource, op
           : new Mp4OutputFormat({ fastStart: opts.writable ? false : "in-memory" }),
     target: buffer ?? new StreamTarget(opts.writable!, { chunked: true }),
   });
-  const video = codec ? new CanvasSource(canvas, { codec: codec as "avc", bitrate: QUALITY[opts.quality], keyFrameInterval: 2 }) : null;
-  if (video) output.addVideoTrack(video, { frameRate: fps });
   const clips = audioClipsFrom(view, from).filter((c) => c.startSecs < to);
+  let videoBitrate: number | Quality = QUALITY[opts.quality];
+  if (codec && opts.targetBytes) {
+    const fit = fitBitrate(opts.targetBytes, to - from, clips.length > 0 ? audioBitrate("aac") : 0);
+    if (fit === null) throw new Error(`${Math.round(opts.targetBytes / MB)} MB is too small for ${Math.round(to - from)} s of video; export a shorter range or pick a bigger size`);
+    videoBitrate = fit;
+  }
+  const video = codec
+    ? new CanvasSource(canvas, { codec: codec as "avc", bitrate: videoBitrate, keyFrameInterval: 2, ...(typeof videoBitrate === "number" ? { bitrateMode: "constant" as const } : {}) })
+    : null;
+  if (video) output.addVideoTrack(video, { frameRate: fps });
   if (!codec && clips.length === 0) throw new Error("there is no sound in this range");
   // AAC plays everywhere; Chromium builds without it get Opus, which MP4 also carries.
   let audioCodec: "aac" | "opus" | "pcm-s24" | "mp3" | null = null;

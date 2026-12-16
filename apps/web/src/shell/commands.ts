@@ -51,6 +51,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "magnetic", label: "Magnetic timeline on or off", keys: "N", words: "ripple snap gaps" },
   { id: "undo", label: "Undo", keys: "Ctrl+Z", words: "back revert" },
   { id: "redo", label: "Redo", keys: "Ctrl+Shift+Z", words: "again" },
+  { id: "import", label: "Import media", keys: "Ctrl+I", words: "add files open video photo music" },
+  { id: "scrub", label: "Audio scrubbing on or off", keys: "Shift+S", words: "hear sound drag playhead" },
   { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", words: "help keys list" },
 ];
 
