@@ -101,6 +101,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[364 / 4] = halftoneCell(layer.effects?.halftone ?? 0);
   // fx5.x = zoom blur: how far (as a fraction of the distance to the middle) the streaks reach.
   f[368 / 4] = zoomBlurReach(layer.effects?.zoomBlur ?? 0);
+  // fx5.y = cartoon amount (0..1).
+  f[372 / 4] = (layer.effects?.cartoon ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -191,6 +193,19 @@ export function glitchTearAt(amount: number, y: number, seed: number): number {
   const band = Math.floor(y * (6 + 18 * glitchHash(frame * 4 + 1)));
   if (glitchHash(frame * 131 + band * 7 + 2) > 0.35 * a + 0.1) return 0;
   return (glitchHash(frame * 131 + band * 7 + 3) - 0.5) * 0.2 * a;
+}
+
+/** Cartoon: how dark the ink line is for a luminance edge of strength `mag`. Keep in step with cartoon(). */
+export function cartoonInk(mag: number): number {
+  const t = Math.min(1, Math.max(0, (mag - 0.12) / (0.35 - 0.12)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Cartoon: a 0..1 channel snapped to one of CARTOON_LEVELS flat tones. */
+export const CARTOON_LEVELS = 5;
+export function cartoonTone(v: number): number {
+  const n = CARTOON_LEVELS - 1;
+  return Math.round(Math.min(1, Math.max(0, v)) * n) / n;
 }
 
 /** Zoom blur reach for `amount` (0..1000): the share of the way to the middle each pixel streaks. */
@@ -710,6 +725,27 @@ fn halftone(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(r, g, b, c.a);
 }
 
+// fx5.y = cartoon: flat colour tones with dark ink lines where the
+// brightness changes sharply (Sobel). Keep in step with cartoonInk() and
+// cartoonTone().
+fn cartoon(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let px = max(1.0, size.y / 720.0) / size;
+  let w = vec3f(0.2126, 0.7152, 0.0722);
+  let tl = dot(textureSampleLevel(fg, smp, su + vec2f(-px.x, -px.y), 0.0).rgb, w);
+  let tc = dot(textureSampleLevel(fg, smp, su + vec2f(0.0, -px.y), 0.0).rgb, w);
+  let tr = dot(textureSampleLevel(fg, smp, su + vec2f(px.x, -px.y), 0.0).rgb, w);
+  let ml = dot(textureSampleLevel(fg, smp, su + vec2f(-px.x, 0.0), 0.0).rgb, w);
+  let mr = dot(textureSampleLevel(fg, smp, su + vec2f(px.x, 0.0), 0.0).rgb, w);
+  let bl = dot(textureSampleLevel(fg, smp, su + vec2f(-px.x, px.y), 0.0).rgb, w);
+  let bc = dot(textureSampleLevel(fg, smp, su + vec2f(0.0, px.y), 0.0).rgb, w);
+  let br = dot(textureSampleLevel(fg, smp, su + vec2f(px.x, px.y), 0.0).rgb, w);
+  let gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+  let gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+  let ink = smoothstep(0.12, 0.35, length(vec2f(gx, gy)));
+  let flat = floor(clamp(c.rgb, vec3f(0), vec3f(1)) * 4.0 + 0.5) / 4.0;
+  return vec4f(mix(c.rgb, flat * (1.0 - ink), p.fx5.y), c.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su0: vec2f) -> vec4f {
@@ -744,6 +780,7 @@ fn fetch(su0: vec2f) -> vec4f {
     c = vec4f(floor(c.rgb * n + 0.5) / n, c.a);
   }
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
+  if (p.fx5.y > 0.0) { c = cartoon(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
