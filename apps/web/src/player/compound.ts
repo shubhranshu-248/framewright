@@ -28,10 +28,10 @@ const flat = new WeakMap<ProjectView, ProjectView>();
  * Cached per view object.
  */
 export function flattenView(view: ProjectView): ProjectView {
-  if (!view.sequences?.length) return view;
+  if (!view.sequences?.length && !view.tracks.some((t) => t.clips.some((c) => c.disabled))) return view;
   const hit = flat.get(view);
   if (hit) return hit;
-  const bySeqMedia = new Map(view.sequences.map((s) => [s.media, s]));
+  const bySeqMedia = new Map((view.sequences ?? []).map((s) => [s.media, s]));
   const seen = new Set<string>();
   const expand = (list: readonly TrackView[], depth: number, inherit: Inherit | null): TrackView[] => {
     const out: TrackView[] = [];
@@ -41,7 +41,8 @@ export function flattenView(view: ProjectView): ProjectView {
       const nested: TrackView[] = [];
       for (const c0 of t.clips) {
         const c = inherit ? deriveClip(c0, inherit, seen) : c0;
-        if (!c) continue;
+        // A switched-off clip (or compound clip) is neither seen nor heard.
+        if (!c || c.disabled) continue;
         const seq = bySeqMedia.get(c.media);
         if (!seq) kept.push(c);
         // Nested tracks land just above the compound clip's track.

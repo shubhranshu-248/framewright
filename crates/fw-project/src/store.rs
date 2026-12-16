@@ -21,6 +21,7 @@ mod behind;
 mod bleep;
 mod boomerang;
 mod compound;
+mod disable;
 mod fit_fill;
 mod flip;
 mod follow;
@@ -1927,6 +1928,9 @@ impl Project {
         if c.flip > 0 {
             m.insert("flip", i64::from(c.flip)).map_err(corrupt)?;
         }
+        if c.disabled {
+            m.insert("disabled", true).map_err(corrupt)?;
+        }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
@@ -3204,6 +3208,9 @@ impl Project {
         if c.flip > 0 {
             m.insert("flip", i64::from(c.flip)).map_err(corrupt)?;
         }
+        if c.disabled {
+            m.insert("disabled", true).map_err(corrupt)?;
+        }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
@@ -4474,6 +4481,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         frame: ClipFrame::decode(&get_str(c, "frame")),
         blur_fill: get_bool(c, "blur_fill"),
         follow: get_str(c, "follow"),
+        disabled: get_bool(c, "disabled"),
         flip: match u8::try_from(get_i64(c, "flip")) {
             Ok(n) if n <= 3 => n,
             _ => 0,

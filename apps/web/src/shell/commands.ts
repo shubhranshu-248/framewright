@@ -54,6 +54,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "import", label: "Import media", keys: "Ctrl+I", words: "add files open video photo music" },
   { id: "scrub", label: "Audio scrubbing on or off", keys: "Shift+S", words: "hear sound drag playhead" },
   { id: "find-replace", label: "Find and replace in titles and captions", keys: "Ctrl+H", words: "search text fix typo rename subtitle" },
+  { id: "enable", label: "Switch the selected clips off or on", keys: "Shift+E", words: "disable enable hide mute skip try" },
   { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", words: "help keys list" },
 ];
 

@@ -21,6 +21,8 @@ export interface ClipMenuState {
   canArrange: boolean;
   /** One clip with a gap after it on its track, which it can be sped to fill. */
   canFill: boolean;
+  /** Every one is switched off, so the menu offers to switch them back on. */
+  off: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -36,6 +38,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
   };
   return {
     count: found.length,
+    off: found.every((f) => !!f.clip.disabled),
     canSplit: found.some((f) => !f.locked && inside(f.clip)),
     canDetach: found.some((f) => f.kind === "video" && sound(f.clip)),
     compound: found.length === 1 && !!sequenceOfClip(view, self.clip),

@@ -236,6 +236,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/match-frame").then((m) => m.matchFrameAtPlayhead());
       return;
     }
+    if (key === "e" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/clip-enable").then((m) => m.toggleClipsEnabled());
+      return;
+    }
     if (key === "f" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       freezeAtPlayhead();
