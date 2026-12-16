@@ -151,6 +151,7 @@ export async function deleteProject(id: string): Promise<void> {
     return;
   }
   await removeDir(["projects", id]).catch(() => {});
+  await removeDir(["versions", id]).catch(() => {});
   writeList(
     PROJECTS_KEY,
     readList<ProjectEntry>(PROJECTS_KEY).filter((p) => p.id !== id),

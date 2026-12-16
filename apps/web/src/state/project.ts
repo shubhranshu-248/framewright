@@ -201,6 +201,17 @@ export function restoreSnapshot(index = 0): void {
 }
 
 /**
+ * Replace the open project's content with `bytes` (a saved version) in
+ * place: same project, same autosave folder, saved straight away. The
+ * bytes are checked first, so a damaged version leaves the project alone.
+ */
+export function replaceOpenProject(bytes: Uint8Array, notice: string): void {
+  if (!factory) throw new Error("the engine is not loaded");
+  const session = ProjectSession.open(factory, bytes);
+  attach(session, notice, true);
+}
+
+/**
  * Leave the crashed project as it is (its autosaves stay, and it stays in
  * Projects) and start a new, empty project beside it. Starting the empty
  * project in the same folder would push the crashed saves out within a

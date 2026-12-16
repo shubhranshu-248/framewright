@@ -1,0 +1,28 @@
+.versions .projects__item {
+  align-items: center;
+  gap: 6px;
+}
+
+.versions__name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+}
+
+.versions__name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versions__auto .versions__name > span:first-child {
+  font-style: italic;
+}
+
+.versions__confirm {
+  display: inline-flex;
+  gap: 4px;
+}
