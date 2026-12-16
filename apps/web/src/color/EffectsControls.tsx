@@ -27,13 +27,14 @@ const PLAIN = [
   ["halftone", "Halftone", "Turns the picture into printed dots, like a comic book or an old newspaper"],
   ["zoomBlur", "Zoom blur", "Streaks the picture out from the middle, like zooming in fast"],
   ["cartoon", "Cartoon", "Flattens the colours and draws dark ink lines around shapes, like a comic or cartoon"],
+  ["pixelate", "Pixelate", "Breaks the picture into big square blocks, like a mosaic"],
 ] as const;
 
 /** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, lens bulge, glitch, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
 export function EffectsControls({ clip }: { clip: ClipView }) {
   const saved = clip.effects ?? NO_EFFECTS;
   const [draft, setDraft] = useState<ClipEffects>(saved);
-  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift, saved.bulge, saved.glitch, saved.halftone, saved.zoomBlur, saved.cartoon]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift, saved.bulge, saved.glitch, saved.halftone, saved.zoomBlur, saved.cartoon, saved.pixelate]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = (fx: ClipEffects) => {
     try {
       useProject.getState().session?.setClipEffects(clip.id, fx);

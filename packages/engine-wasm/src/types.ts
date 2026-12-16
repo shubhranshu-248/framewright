@@ -312,6 +312,7 @@ export const DISSOLVE_KINDS = [
   "glitch",
   "iris",
   "flash",
+  "pixelate",
 ] as const;
 
 export type DissolveKind = (typeof DISSOLVE_KINDS)[number];
@@ -900,6 +901,8 @@ export interface ClipEffects {
   zoomBlur?: number;
   /** Cartoon (left out when off). */
   cartoon?: number;
+  /** Pixelate (left out when off). */
+  pixelate?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

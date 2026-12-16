@@ -28,6 +28,7 @@ fn whip_spin_and_blur_transitions_are_kept() {
         "glitch",
         "iris",
         "flash",
+        "pixelate",
     ] {
         assert!(DISSOLVE_KINDS.contains(&kind), "{kind}");
         p.set_dissolve_kind(&a, kind).unwrap();

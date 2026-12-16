@@ -103,6 +103,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[368 / 4] = zoomBlurReach(layer.effects?.zoomBlur ?? 0);
   // fx5.y = cartoon amount (0..1).
   f[372 / 4] = (layer.effects?.cartoon ?? 0) / 1000;
+  // fx5.z = pixelate block size, as a fraction of the picture height (0 = off).
+  f[376 / 4] = pixelBlock(layer.effects?.pixelate ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -206,6 +208,12 @@ export const CARTOON_LEVELS = 5;
 export function cartoonTone(v: number): number {
   const n = CARTOON_LEVELS - 1;
   return Math.round(Math.min(1, Math.max(0, v)) * n) / n;
+}
+
+/** Pixelate block for `amount` (0..1000), as a fraction of picture height: 0 is off. Keep in step with pixelate(). */
+export function pixelBlock(amount: number): number {
+  if (amount <= 0) return 0;
+  return 0.005 + 0.095 * Math.min(1, amount / 1000);
 }
 
 /** Zoom blur reach for `amount` (0..1000): the share of the way to the middle each pixel streaks. */
@@ -753,6 +761,11 @@ fn fetch(su0: vec2f) -> vec4f {
   var su = su0;
   if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
   if (p.fx4.y > 0.0) { su = bulge(su, size.x / size.y); }
+  // fx5.z = pixelate: every point samples the middle of its square block.
+  if (p.fx5.z > 0.0) {
+    let cell = vec2f(p.fx5.z * size.y);
+    su = clamp((floor(su * size / cell) + 0.5) * cell / size, vec2f(0), vec2f(1));
+  }
   // fx3.z = VHS: each line nudged sideways, more in a band that rolls down
   // the picture.
   if (p.fx3.z > 0.0) { su = vec2f(su.x + vhs_shift(su.y, p.fx2.y, size.y) * p.fx3.z, su.y); }
