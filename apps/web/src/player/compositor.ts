@@ -110,6 +110,10 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   // fx6.x = ripple amount (0..1), fx6.y = its phase: the media time, so waves move as it plays.
   f[384 / 4] = (layer.effects?.ripple ?? 0) / 1000;
   f[388 / 4] = (layer.time ?? 0) % 1000;
+  // fx6.z = neon edges amount (0..1).
+  f[392 / 4] = (layer.effects?.neonEdges ?? 0) / 1000;
+  // fx6.w = swirl: the turn at the middle, radians (0 = off). fx6 is now full.
+  f[396 / 4] = swirlTurn(layer.effects?.swirl ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -238,6 +242,33 @@ export function rippleShift(amount: number, x: number, y: number, phase: number)
     amount * (0.006 * Math.sin(y * 26 + phase * 4) + 0.003 * Math.sin(y * 63 + phase * 7.3)),
     amount * 0.004 * Math.sin(x * 21 + phase * 3.1),
   ];
+}
+
+/** Swirl: the turn at the very middle, in radians, for `amount` (0..1000). */
+export function swirlTurn(amount: number): number {
+  return Math.min(1, Math.max(0, amount / 1000)) * 2 * Math.PI;
+}
+
+/**
+ * Where swirl turn `turn` samples for picture point (x, y), on a picture
+ * `aspect` wide: points turn round the middle, the most at the centre and
+ * none from 0.45 of the height out. Keep in step with swirl() in the shader.
+ */
+export function swirlAt(turn: number, x: number, y: number, aspect: number): [number, number] {
+  const dx = (x - 0.5) * aspect;
+  const dy = y - 0.5;
+  const r = Math.hypot(dx, dy);
+  const k = Math.max(0, 1 - r / 0.45);
+  const a = turn * k * k;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [0.5 + (c * dx - s * dy) / aspect, 0.5 + s * dx + c * dy];
+}
+
+/** Neon edges: how brightly an edge of strength `edge` glows (0..1). Keep in step with neon_edges(). */
+export function neonGlow(edge: number): number {
+  const t = Math.min(1, Math.max(0, (edge - 0.08) / (0.45 - 0.08)));
+  return t * t * (3 - 2 * t);
 }
 
 /** Zoom blur reach for `amount` (0..1000): the share of the way to the middle each pixel streaks. */
@@ -802,6 +833,25 @@ fn ripple(su: vec2f) -> vec2f {
   return clamp(su + vec2f(dx, dy), vec2f(0), vec2f(1));
 }
 
+// fx6.w = swirl. Keep in step with swirlAt().
+fn swirl(su: vec2f, aspect: f32) -> vec2f {
+  let d = vec2f((su.x - 0.5) * aspect, su.y - 0.5);
+  let k = max(0.0, 1.0 - length(d) / 0.45);
+  let a = p.fx6.w * k * k;
+  let cs = cos(a);
+  let sn = sin(a);
+  return vec2f(0.5 + (cs * d.x - sn * d.y) / aspect, 0.5 + sn * d.x + cs * d.y);
+}
+
+// fx6.z = neon edges: outlines glow in the picture's own colour, pushed to
+// full strength, over a near-black picture. Keep in step with neonGlow().
+fn neon_edges(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let e = smoothstep(0.08, 0.45, luma_edge(su, size));
+  let hue = c.rgb / max(max(c.r, max(c.g, c.b)), 0.15);
+  let lit = clamp(hue * e * 1.4 + c.rgb * 0.06, vec3f(0), vec3f(1));
+  return vec4f(mix(c.rgb, lit, p.fx6.z), c.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su0: vec2f) -> vec4f {
@@ -810,6 +860,7 @@ fn fetch(su0: vec2f) -> vec4f {
   if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
   if (p.fx4.y > 0.0) { su = bulge(su, size.x / size.y); }
   if (p.fx6.x > 0.0) { su = ripple(su); }
+  if (p.fx6.w > 0.0) { su = swirl(su, size.x / size.y); }
   // fx5.z = pixelate: every point samples the middle of its square block.
   if (p.fx5.z > 0.0) {
     let cell = vec2f(p.fx5.z * size.y);
@@ -844,6 +895,7 @@ fn fetch(su0: vec2f) -> vec4f {
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
   if (p.fx5.y > 0.0) { c = cartoon(su, c, size); }
   if (p.fx5.w > 0.0) { c = sketch(su, c, size); }
+  if (p.fx6.z > 0.0) { c = neon_edges(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
