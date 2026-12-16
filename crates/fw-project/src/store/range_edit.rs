@@ -112,7 +112,37 @@ impl Project {
                 }
             }
         }
+        if close_gap {
+            self.close_up_markers(from, to)?;
+        }
         Ok(touched)
+    }
+
+    /// Markers follow an extract like the clips do: those after the
+    /// stretch move left by its length, those inside it land on its start,
+    /// so chapters stay on the moments they name.
+    fn close_up_markers(&mut self, from: Flicks, to: Flicks) -> Result<()> {
+        let len = to - from;
+        let markers = self.doc.get_map("markers");
+        for id in markers.keys() {
+            let Some(loro::ValueOrContainer::Container(loro::Container::Map(m))) = markers.get(&id)
+            else {
+                continue;
+            };
+            let at = match m.get("at") {
+                Some(loro::ValueOrContainer::Value(loro::LoroValue::I64(v))) => Flicks(v),
+                _ => continue,
+            };
+            let moved = if at >= to {
+                at - len
+            } else if at > from {
+                from
+            } else {
+                continue;
+            };
+            m.insert("at", moved.raw()).map_err(corrupt)?;
+        }
+        Ok(())
     }
 
     /// A caption with timed words crossing an extracted stretch: drop the
