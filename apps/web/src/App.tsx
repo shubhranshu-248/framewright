@@ -8,6 +8,7 @@ import { warmAllPages } from "./shell/preload";
 import { RecoveryBanner, ShapeBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { CommandPalette } from "./shell/CommandPalette";
+import { FindReplace } from "./shell/FindReplace";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
@@ -29,6 +30,7 @@ export function App() {
       <StatusLine />
       <ShortcutsHelp />
       <CommandPalette />
+      <FindReplace />
       <ProjectSettingsDialog />
       <ProjectsDialog />
       <LibraryDialog />

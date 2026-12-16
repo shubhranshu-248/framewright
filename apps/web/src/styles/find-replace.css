@@ -1,0 +1,23 @@
+.find {
+  position: fixed;
+  inset: 56px 16px auto auto;
+  margin: 0;
+  width: min(420px, 92vw);
+  padding: 10px 12px;
+  border: 1px solid var(--fw-border);
+  border-radius: 8px;
+  background: var(--fw-bg);
+  color: var(--fw-text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  z-index: 50;
+}
+.find__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+.find__close { border: 0; background: transparent; color: inherit; font-size: 18px; cursor: pointer; }
+.find__row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.find__row input:not([type="checkbox"]) { padding: 5px 8px; border: 1px solid var(--fw-border); border-radius: 4px; background: transparent; color: inherit; }
+.find__opts { display: flex; gap: 12px; }
+.find__opts .btn { margin-left: auto; }
+.find__count { margin: 4px 0; font-size: 12px; opacity: 0.8; }
+.find__list { max-height: 40vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.find__list button { display: block; width: 100%; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 12px; }
+.find__list button:hover { background: var(--fw-raised); }

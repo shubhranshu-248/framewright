@@ -13,6 +13,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["J / K / L", "Play backwards / stop / play; press again for 2×, 4×, 8×"],
       ["Ctrl+Z / Ctrl+Shift+Z", "Undo / redo"],
       ["Ctrl+K", "Search every command by name and run it"],
+      ["Ctrl+H", "Find and replace text in every title and caption"],
       ["?", "Show this list"],
     ],
   },
