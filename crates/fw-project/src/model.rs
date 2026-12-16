@@ -605,6 +605,8 @@ pub struct ClipEffects {
     pub kaleidoscope: u16,
     /// Tilt-shift: everything above and below a sharp middle band blurred, with livelier colour, so the scene looks like a miniature model.
     pub tilt_shift: u16,
+    /// Lens bulge: the middle of the picture swells towards the viewer like a fisheye or peephole, the edges stay put.
+    pub bulge: u16,
 }
 
 impl ClipEffects {
@@ -623,6 +625,7 @@ impl ClipEffects {
             self.vhs,
             self.kaleidoscope,
             self.tilt_shift,
+            self.bulge,
         ]
         .iter()
         .all(|v| *v <= 1000)

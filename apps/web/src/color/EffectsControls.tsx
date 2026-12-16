@@ -22,13 +22,14 @@ const PLAIN = [
   ["vhs", "VHS", "Scanlines, wobbling lines, smeared colour and tape noise, like an old home video"],
   ["kaleidoscope", "Kaleidoscope", "Mirrors the picture into wedges around the centre; turn it up for more wedges"],
   ["tiltShift", "Miniature (tilt-shift)", "Blurs the top and bottom and lifts the colour, so real places look like a tiny model"],
+  ["bulge", "Lens bulge", "Swells the middle of the picture like a fisheye or peephole lens"],
 ] as const;
 
-/** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
+/** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, lens bulge, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
 export function EffectsControls({ clip }: { clip: ClipView }) {
   const saved = clip.effects ?? NO_EFFECTS;
   const [draft, setDraft] = useState<ClipEffects>(saved);
-  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift, saved.bulge]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = (fx: ClipEffects) => {
     try {
       useProject.getState().session?.setClipEffects(clip.id, fx);
