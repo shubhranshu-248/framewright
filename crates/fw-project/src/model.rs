@@ -197,6 +197,8 @@ pub struct ClipView {
     /// Stop motion: the clip moves in steps of this many pictures a
     /// second (one of STOP_MOTION_RATES), or 0 for smooth.
     pub stop_fps: u8,
+    /// Mirrored: 1 left to right, 2 upside down, 3 both; 0 as shot.
+    pub flip: u8,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

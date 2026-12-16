@@ -1,0 +1,3 @@
+.inspector__flip { display: inline-flex; gap: 4px; }
+.inspector__flip button { padding: 2px 8px; border: 1px solid var(--fw-border); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.inspector__flip button[aria-pressed="true"] { border-color: var(--fw-accent); background: var(--fw-raised); }

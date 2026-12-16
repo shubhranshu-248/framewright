@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { VOICES } from "../../player/voice";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type SlowFrames, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
 import { setStopMotion, STOP_MOTION_RATES } from "../../state/stop-motion";
+import { FLIP_HORIZONTAL, FLIP_VERTICAL, toggleFlip } from "../../state/flip";
+import "../../styles/flip.css";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { BEAT_STEPS, beatCutClips, beatCutPlan } from "../../state/beat-cuts";
@@ -538,6 +540,29 @@ export function Inspector() {
                 </option>
               ))}
             </select>
+          </div>
+        ) : null}
+        {isVideo && !clip.title && !clip.adjustment ? (
+          <div className="inspector__row">
+            <span>Flip</span>
+            <span className="inspector__flip">
+              <button
+                type="button"
+                aria-pressed={((clip.flip ?? 0) & FLIP_HORIZONTAL) !== 0}
+                title="Mirror the picture left to right. Applies to every selected clip."
+                onClick={() => toggleFlip(clip.id, FLIP_HORIZONTAL)}
+              >
+                ↔ Mirror
+              </button>
+              <button
+                type="button"
+                aria-pressed={((clip.flip ?? 0) & FLIP_VERTICAL) !== 0}
+                title="Turn the picture upside down. Applies to every selected clip."
+                onClick={() => toggleFlip(clip.id, FLIP_VERTICAL)}
+              >
+                ↕ Upside down
+              </button>
+            </span>
           </div>
         ) : null}
         {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (
