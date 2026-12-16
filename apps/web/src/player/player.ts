@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type InputVideoTrack, type WrappedCanvas } from "mediabunny";
+import { beforeAfterLayers } from "../state/before-after";
 import { cutoutExact, cutoutNow } from "./mattes";
 import { facesExact, facesNow } from "./faces";
 import { onPictureLoaded } from "./pictures";
@@ -430,10 +431,19 @@ export class Player {
     return new CanvasSink(track, { width: this.canvas.width, height: this.canvas.height, fit: "contain", alpha: true, poolSize: QUEUE_MAX + 2 });
   }
 
+  private compareAt: number | null = null;
+
+  /** Show the picture as shot left of `at` (0..1 of the width), or null for the finished look only. Viewer only. */
+  setCompare(at: number | null): void {
+    if (this.compareAt === at) return;
+    this.compareAt = at;
+    if (!this.playing) void this.drawStill();
+  }
+
   private compose(layers: Layer[]): void {
     // The canvas is shared with any newer Player; a disposed one must not draw.
     if (this.disposed) return;
-    this.compositor?.render(layers);
+    this.compositor?.render(this.compareAt === null ? layers : beforeAfterLayers(layers, this.compareAt));
     // Scopes copy the frame now, in the same task, while a WebGPU canvas
     // still holds it.
     if (this.compositor) for (const tap of this.taps) tap(this.canvas);

@@ -11,6 +11,8 @@ import type { PageId } from "../registry";
 import { currentLoop, toggleViewerFullscreen, useGuides, useLoop } from "../../state/loop";
 import { useGallery } from "../../state/gallery";
 import { WipeOverlay } from "../../color/Gallery";
+import { BeforeAfterButton, BeforeAfterOverlay } from "../../color/BeforeAfter";
+import { useBeforeAfter } from "../../state/before-after";
 import { PickOverlay } from "./PickOverlay";
 import { usePickObject } from "../../state/pick-object";
 import { LiveTimecode } from "../../player/live-time";
@@ -31,6 +33,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   const active = useView((s) => s.page === page);
   const view = useProjectView();
   const playerRef = useRef<Player | null>(null);
+  const [player, setPlayer] = useState<Player | null>(null);
   const playing = usePlayback((s) => s.playing);
   const proxy = usePlayback((s) => s.proxy);
   const offline = usePlayback((s) => s.offline);
@@ -52,6 +55,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
     );
     p.setLoop(currentLoop);
     playerRef.current = p;
+    setPlayer(p);
     onPlayer?.(p);
     return () => {
       onPlayer?.(null);
@@ -82,17 +86,18 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   const guideKind = useGuides((s) => s.kind);
   // The stills gallery's wipe shows only on the Color page.
   const wiping = useGallery((s) => s.wipe !== null) && page === "color";
+  const comparing = useBeforeAfter((s) => s.at !== null) && page === "color";
   // Where the canvas is drawn inside the viewer, for the guides on top of it.
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   useEffect(() => {
     const el = canvas.current;
-    if (!el || !(guides || wiping)) return;
+    if (!el || !(guides || wiping || comparing)) return;
     const measure = () => setBox({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [guides, wiping, cw, ch]);
+  }, [guides, wiping, comparing, cw, ch]);
 
   return (
     <div className="panel">
@@ -100,6 +105,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
         <strong>Program</strong>
         <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
         {proxy ? <span className="pool__badge pool__badge--ready">Proxy</span> : null}
+        {page === "color" ? <BeforeAfterButton /> : null}
         {rate !== 0 && rate !== 1 ? (
           <span className="pool__badge" aria-label={`Shuttle ${rate < 0 ? "backwards " : ""}${Math.abs(rate)} times speed`}>
             {rate < 0 ? "◀ " : "▶ "}
@@ -110,6 +116,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
         {wiping && box ? <WipeOverlay box={box} /> : null}
+        {comparing && box ? <BeforeAfterOverlay box={box} player={active ? player : null} /> : null}
         {picking && page === "edit" ? <PickOverlay canvas={canvas} /> : null}
         {guides && box ? <Guides box={box} kind={guideKind} /> : null}
         {guides && guideKind === "phone" && page === "edit" ? <PhoneCheck /> : null}
