@@ -17,6 +17,8 @@ import { binsOf, matches, parseQuery, stars, useBinPick, usedMedia, type Bin } f
 import "../../styles/bins.css";
 import { isSequenceMedia } from "../../player/compound";
 import { MEDIA_DRAG_TYPE } from "../../timeline/drop";
+import { POOL_SORTS, sortMedia, usePoolView, type PoolSort } from "../../state/pool-view";
+import "../../styles/pool-view.css";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -54,7 +56,12 @@ export function MediaPool() {
   const used = useMemo(() => (view ? usedMedia(view) : new Set<string>()), [view]);
   const removable = useMemo(() => (view ? removableMedia(view).length : 0), [view]);
   const terms = useMemo(() => parseQuery(`${bin?.query ?? ""} ${query}`), [bin?.query, query]);
-  const shown = (view?.media ?? []).filter((m) => matches(m, terms, { used, linked }));
+  const sort = usePoolView((s) => s.sort);
+  const grid = usePoolView((s) => s.grid);
+  const shown = sortMedia(
+    (view?.media ?? []).filter((m) => matches(m, terms, { used, linked })),
+    sort,
+  );
 
   function saveBin() {
     const s = useProject.getState().session;
@@ -258,6 +265,16 @@ export function MediaPool() {
               Save bin
             </button>
           ) : null}
+          <select className="pool__sort" aria-label="Sort media" title="Order of the media" value={sort} onChange={(e) => usePoolView.getState().set({ sort: e.target.value as PoolSort })}>
+            {POOL_SORTS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn pool__view" aria-pressed={grid} title={grid ? "Show as a list" : "Show as a grid of pictures"} aria-label="Grid view" onClick={() => usePoolView.getState().set({ grid: !grid })}>
+            {grid ? "☰" : "▦"}
+          </button>
         </div>
       ) : null}
       {!view || view.media.length === 0 ? (
@@ -265,7 +282,7 @@ export function MediaPool() {
       ) : shown.length === 0 ? (
         <p className="pool__empty">Nothing {binKey !== "all" ? `in “${bin?.name}” ` : ""}matches{query.trim() ? ` “${query.trim()}”` : ""}.</p>
       ) : (
-        <ul className="pool__list" aria-label="Media">
+        <ul className={grid ? "pool__list pool__list--grid" : "pool__list"} aria-label="Media">
           {shown.map((m) => (
             <li key={m.id} className="pool__row">
               <button
@@ -294,7 +311,7 @@ export function MediaPool() {
                 }}
               >
                 <span className="pool__thumb" aria-hidden="true">
-                  {isSequenceMedia(m) ? <span className="pool__compound">▣</span> : thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
+                  {isSequenceMedia(m) ? <span className="pool__compound">▣</span> : thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : !m.hasVideo ? <span className="pool__audio">♪</span> : null}
                 </span>
                 <span className="pool__name">{m.name}</span>
                 {m.rating ? (

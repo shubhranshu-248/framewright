@@ -1,0 +1,72 @@
+.pool__filter .pool__sort {
+  height: 28px;
+  max-width: 140px;
+  padding: 0 4px;
+  border: 1px solid var(--fw-border);
+  border-radius: var(--fw-radius-control);
+  background: var(--fw-surface);
+  color: var(--fw-text);
+}
+
+.pool__filter .pool__view {
+  min-width: 30px;
+  padding: 0 6px;
+}
+
+.pool__list--grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.pool__list--grid .pool__item {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px;
+}
+
+.pool__list--grid .pool__thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.pool__list--grid .pool__name {
+  font-size: var(--fw-size-xs);
+}
+
+.pool__list--grid .timecode {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: var(--fw-size-2xs);
+}
+
+.pool__list--grid .pool__stars,
+.pool__list--grid .pool__badge {
+  align-self: flex-start;
+}
+
+.pool__list--grid .pool__compound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 22px;
+}
+
+.pool__audio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--fw-text-muted);
+}
+
+.pool__list--grid .pool__audio {
+  font-size: 22px;
+}
