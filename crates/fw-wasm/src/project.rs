@@ -1252,6 +1252,59 @@ impl WasmProject {
         self.inner.bleep(tone, &rs, &mutes).map_err(err)
     }
 
+    /// A slideshow as one undo step: JSON `slides` `[{media, duration,
+    /// keys: [{at, transform, ease?}], transition?: [length, kind]}]` back to
+    /// back on `track` from `start`, and `music` (JSON `{track, media,
+    /// duration, fadeOut}` or empty) underneath. Returns the new clip ids.
+    #[wasm_bindgen(js_name = makeSlideshow)]
+    pub fn make_slideshow(
+        &mut self,
+        track: &str,
+        start: f64,
+        slides: &str,
+        music: &str,
+    ) -> Result<Vec<String>, JsError> {
+        let parsed: Vec<SlideDto> = serde_json::from_str(slides)
+            .map_err(|e| JsError::new(&format!("bad slide list: {e}")))?;
+        let slides = parsed
+            .into_iter()
+            .map(|s| {
+                let keys = s
+                    .keys
+                    .into_iter()
+                    .map(|k| {
+                        Ok(fw_project::TransformKey {
+                            at: Flicks(k.at),
+                            transform: k.transform.into(),
+                            ease: parse_ease(&k.ease)?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, JsError>>()?;
+                Ok(fw_project::Slide {
+                    media: s.media,
+                    duration: Flicks(s.duration),
+                    keys,
+                    transition: s.transition.map(|(l, k)| (Flicks(l), k)),
+                })
+            })
+            .collect::<Result<Vec<_>, JsError>>()?;
+        let music = if music.is_empty() {
+            None
+        } else {
+            let m: SlideMusicDto = serde_json::from_str(music)
+                .map_err(|e| JsError::new(&format!("bad music: {e}")))?;
+            Some(fw_project::SlideMusic {
+                track: m.track,
+                media: m.media,
+                duration: Flicks(m.duration),
+                fade_out: Flicks(m.fade_out),
+            })
+        };
+        self.inner
+            .make_slideshow(track, flicks(start, "start")?, &slides, music.as_ref())
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setLevelKey)]
     pub fn set_level_key(
         &mut self,
@@ -2239,6 +2292,26 @@ struct KeyDto {
     transform: TransformDto,
     #[serde(default = "linear", skip_serializing_if = "is_linear")]
     ease: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SlideDto {
+    media: String,
+    duration: i64,
+    #[serde(default)]
+    keys: Vec<KeyDto>,
+    #[serde(default)]
+    transition: Option<(i64, String)>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SlideMusicDto {
+    track: String,
+    media: String,
+    duration: i64,
+    #[serde(default)]
+    fade_out: i64,
 }
 
 #[derive(Serialize, serde::Deserialize, Default)]

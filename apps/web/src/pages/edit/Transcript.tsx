@@ -2,7 +2,8 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addCaptionEmoji } from "../../state/caption-emoji";
 import { FAST_CPS, changeCaptionCase, fastCaptions, selectFastCaptions, shiftCaptions, type CaseMode } from "../../state/caption-tools";
 import { bleepWords, sameWords } from "../../state/bleep";
-import { useProjectView } from "../../state/project";
+import { useProject, useProjectView } from "../../state/project";
+import { findRetakes } from "../../state/retakes";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { TranslateCaptions } from "./TranslateCaptions";
@@ -35,6 +36,7 @@ export function Transcript() {
   const fillers = useMemo(() => new Set(all.flatMap((w, i) => (w.filler ? [i] : []))), [all]);
   const pauses = useMemo(() => pauseRanges(all), [all]);
   const fast = useMemo(() => (view && track ? fastCaptions(view, track.id).length : 0), [view, track]);
+  const retakes = useMemo(() => findRetakes(all), [all]);
   const needle = find.trim().toLowerCase();
 
   if (!track) {
@@ -101,6 +103,20 @@ export function Transcript() {
           onClick={() => cutStretches(pauses, "Remove pauses", `Shortened ${pauses.length} pause${pauses.length === 1 ? "" : "s"}`)}
         >
           Tighten pauses ({pauses.length})
+        </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={!retakes.size}
+          title="Pick the earlier takes of lines said twice or started again, keeping the last take of each. Check them, then press Delete to cut."
+          onClick={() => {
+            const first = Math.min(...retakes);
+            useTranscript.setState({ picked: new Set(retakes), anchor: first });
+            seekTo(all[first]!.start);
+            useProject.setState({ notice: `Picked ${retakes.size} word${retakes.size === 1 ? "" : "s"} of earlier takes. Check them, then press Delete to cut (Esc keeps them).` });
+          }}
+        >
+          Find retakes ({retakes.size})
         </button>
         <button type="button" className="btn btn--small" disabled={!picked.size} title="Cut the picked words from the video (Delete)" onClick={cutPicked}>
           Cut {picked.size ? `${picked.size} ` : ""}word{picked.size === 1 ? "" : "s"}

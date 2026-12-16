@@ -661,6 +661,7 @@ export interface ProjectCore {
   setLevelKey(clip: string, level: string, at: number, value: number): void;
   setLevelKeys(level: string, edits: string, label: string): void;
   bleep(tone: string, ranges: Float64Array, mutesJson: string): string[];
+  makeSlideshow(track: string, start: number, slidesJson: string, musicJson: string): string[];
   setTransformKeys(clip: string, keys: string, label: string): void;
   removeMedia(media: string): void;
   moveKey(clip: string, prop: string, from: number, to: number): void;
