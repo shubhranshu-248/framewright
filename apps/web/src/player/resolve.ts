@@ -512,7 +512,7 @@ function placedAt(view: ProjectView, c: ClipView, startSecs: number, t: number):
   const title = c.title;
   if (!title?.animation || title.animation === "none") return transform;
   const len = flicksToSeconds(c.duration);
-  return animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len).transform;
+  return animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len, view.width / view.height).transform;
 }
 
 /**
@@ -553,7 +553,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
   if (title && hasTokens(title.text)) title = { ...title, text: fillTokens(title.text, view, startSecs, endSecs, t) };
   if (title && title.animation && title.animation !== "none") {
     const len = flicksToSeconds(c.duration);
-    const a = animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len);
+    const a = animateTitle(title, transform, t - startSecs, flicksToSeconds(c.start) + len - t, len, view.width / view.height);
     opacity *= a.opacity;
     transform = a.transform;
     title = a.style;
