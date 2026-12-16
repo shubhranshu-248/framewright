@@ -47,6 +47,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Alt+Shift+← / Alt+Shift+→", "Slide the selected clip one frame"],
       ["Shift or Ctrl+click", "Add a clip to the selection; drag any of them to move them together"],
       ["Ctrl+A", "Select every clip"],
+      ["Shift+S", "Audio scrubbing on or off: hear the sound while dragging the playhead or stepping frames"],
       ["Ctrl+C / Ctrl+V", "Copy the selected clips / paste them at the playhead"],
       ["Ctrl+V (screenshot or files)", "Paste a copied screenshot or files from Explorer / Finder into the media pool"],
       ["Ctrl+I", "Import media"],
