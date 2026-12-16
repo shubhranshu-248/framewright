@@ -1,0 +1,21 @@
+.drop-anywhere {
+  position: fixed;
+  inset: 6px;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 28px;
+  border: 2px dashed var(--fw-accent);
+  border-radius: var(--fw-radius-panel);
+  background: color-mix(in srgb, var(--fw-accent) 6%, transparent);
+  pointer-events: none;
+}
+
+.drop-anywhere span {
+  padding: 6px 12px;
+  border-radius: var(--fw-radius-control);
+  background: var(--fw-raised);
+  color: var(--fw-text);
+  font-size: var(--fw-size-sm);
+}

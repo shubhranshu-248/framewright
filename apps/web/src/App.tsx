@@ -17,6 +17,7 @@ import "./state/spectrum-load";
 import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";
+import { DropAnywhere } from "./shell/DropAnywhere";
 import { StoryboardDialog } from "./shell/Storyboard";
 
 export function App() {
@@ -41,6 +42,7 @@ export function App() {
       <PasteAttributesDialog />
       <AutoCaptionsDialog />
       <SlideshowDialog />
+      <DropAnywhere />
       <StoryboardDialog />
     </div>
   );
