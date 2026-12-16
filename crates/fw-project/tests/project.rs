@@ -1236,6 +1236,7 @@ fn clip_effects_are_saved_split_and_undone() {
         kaleidoscope: 600,
         tilt_shift: 700,
         bulge: 300,
+        glitch: 400,
     };
     assert_eq!(
         p.set_clip_effects(

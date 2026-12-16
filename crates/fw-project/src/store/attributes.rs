@@ -10,7 +10,7 @@ use super::{
 use crate::model::{Attribute, SPEED_NORMAL};
 
 const KEY_FIELDS: [&str; 4] = ["key_color", "key_tol", "key_soft", "key_spill"];
-const EFFECT_FIELDS: [&str; 14] = [
+const EFFECT_FIELDS: [&str; 15] = [
     "fx_blur",
     "fx_sharp",
     "fx_vig",
@@ -25,6 +25,7 @@ const EFFECT_FIELDS: [&str; 14] = [
     "fx_kaleido",
     "fx_tilt",
     "fx_bulge",
+    "fx_glitch",
 ];
 
 /// Plain stored fields of a group (keyframe lists are handled apart, since

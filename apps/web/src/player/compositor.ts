@@ -95,6 +95,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[352 / 4] = (layer.effects?.tiltShift ?? 0) / 1000;
   // fx4.y = lens bulge amount (0..1).
   f[356 / 4] = (layer.effects?.bulge ?? 0) / 1000;
+  // fx4.z = glitch amount (0..1); it moves with the grain seed.
+  f[360 / 4] = (layer.effects?.glitch ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -163,6 +165,28 @@ export function bulgeAt(x: number, y: number, amount: number, aspect: number): [
   const q = Math.min(1, Math.hypot(dx, dy) / rmax);
   const f = 1 - 0.55 * (amount / 1000) * (1 - q * q);
   return [0.5 + (dx * f) / aspect, 0.5 + dy * f];
+}
+
+/** PCG hash of a whole number to 0..1. Keep in step with pcg01() in the shader. */
+export function glitchHash(x: number): number {
+  const st = (Math.imul(x >>> 0, 747796405) + 2891336453) >>> 0;
+  const w = Math.imul(((st >>> ((st >>> 28) + 4)) ^ st) >>> 0, 277803737) >>> 0;
+  return (((w >>> 22) ^ w) >>> 0) / 4294967295;
+}
+
+/**
+ * How far glitch `amount` (0..1000) shifts picture height `y` sideways
+ * (fraction of the width) on the frame with grain `seed`; 0 off the torn
+ * bands. Keep in step with glitch_tear() in the shader.
+ */
+export function glitchTearAt(amount: number, y: number, seed: number): number {
+  const a = amount / 1000;
+  if (a <= 0) return 0;
+  const frame = Math.floor(seed / 0.618 + 0.5);
+  if (glitchHash(frame * 4) > 0.25 + 0.6 * a) return 0;
+  const band = Math.floor(y * (6 + 18 * glitchHash(frame * 4 + 1)));
+  if (glitchHash(frame * 131 + band * 7 + 2) > 0.35 * a + 0.1) return 0;
+  return (glitchHash(frame * 131 + band * 7 + 3) - 0.5) * 0.2 * a;
 }
 
 /** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
@@ -236,7 +260,7 @@ export function skinWeight([r, g, b]: readonly [number, number, number]): number
 export function grainUniform(fx: ClipEffects | undefined, time: number | undefined): Float32Array {
   const amount = (fx?.grain ?? 0) / 1000;
   // The seed also moves the VHS look's rolling lines and tape noise.
-  return new Float32Array([amount, amount > 0 || (fx?.vhs ?? 0) > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, (fx?.smoothSkin ?? 0) / 1000]);
+  return new Float32Array([amount, amount > 0 || (fx?.vhs ?? 0) > 0 || (fx?.glitch ?? 0) > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, (fx?.smoothSkin ?? 0) / 1000]);
 }
 
 /**
@@ -587,6 +611,26 @@ fn bulge(su: vec2f, aspect: f32) -> vec2f {
   return vec2f(0.5 + d.x * f / aspect, 0.5 + d.y * f);
 }
 
+// A well-spread hash of a whole number to 0..1 (PCG), the same on every GPU.
+// Keep in step with glitchHash().
+fn pcg01(x: u32) -> f32 {
+  let st = x * 747796405u + 2891336453u;
+  let w = ((st >> ((st >> 28u) + 4u)) ^ st) * 277803737u;
+  return f32((w >> 22u) ^ w) / 4294967295.0;
+}
+
+// fx4.z = glitch: on some frames (more often with more amount) a few bands
+// of the picture jump sideways; the colours split where they do. Keep in
+// step with glitchTearAt().
+fn glitch_tear(y: f32, seed: f32) -> f32 {
+  let a = p.fx4.z;
+  let frame = u32(floor(seed / 0.618 + 0.5));
+  if (pcg01(frame * 4u) > 0.25 + 0.6 * a) { return 0.0; }
+  let band = u32(floor(y * mix(6.0, 24.0, pcg01(frame * 4u + 1u))));
+  if (pcg01(frame * 131u + band * 7u + 2u) > 0.35 * a + 0.1) { return 0.0; }
+  return (pcg01(frame * 131u + band * 7u + 3u) - 0.5) * 0.2 * a;
+}
+
 fn vhs_hash(x: f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
 
 // Sideways shift of one picture line (fraction of the width) at full strength.
@@ -626,7 +670,16 @@ fn fetch(su0: vec2f) -> vec4f {
   // fx3.z = VHS: each line nudged sideways, more in a band that rolls down
   // the picture.
   if (p.fx3.z > 0.0) { su = vec2f(su.x + vhs_shift(su.y, p.fx2.y, size.y) * p.fx3.z, su.y); }
+  var tear = 0.0;
+  if (p.fx4.z > 0.0) {
+    tear = glitch_tear(su.y, p.fx2.y);
+    su = vec2f(fract(su.x + tear), su.y);
+  }
   var c = textureSampleLevel(fg, smp, su, 0.0);
+  if (tear != 0.0) {
+    let d = vec2f(abs(tear) * 0.6 + 0.004 * p.fx4.z, 0.0);
+    c = vec4f(textureSampleLevel(fg, smp, su + d, 0.0).r, c.g, textureSampleLevel(fg, smp, su - d, 0.0).b, c.a);
+  }
   if (p.fx3.z > 0.0) { c = vhs(su, c, size); }
   // fx3.x = RGB split: red pulled one way, blue the other, more towards the edges.
   if (p.fx3.x > 0.0) {

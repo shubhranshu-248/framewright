@@ -895,6 +895,7 @@ impl WasmProject {
                 kaleidoscope: d.effects.kaleidoscope,
                 tilt_shift: d.effects.tilt_shift,
                 bulge: d.effects.bulge,
+                glitch: d.effects.glitch,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2146,12 +2147,14 @@ struct EffectsDto {
     tilt_shift: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     bulge: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    glitch: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=14).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to fourteen amounts"));
+    if !(5..=15).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to fifteen amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2168,6 +2171,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         kaleidoscope: fx.get(11).copied().unwrap_or(0),
         tilt_shift: fx.get(12).copied().unwrap_or(0),
         bulge: fx.get(13).copied().unwrap_or(0),
+        glitch: fx.get(14).copied().unwrap_or(0),
     })
 }
 
@@ -2704,6 +2708,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     kaleidoscope: c.effects.kaleidoscope,
                     tilt_shift: c.effects.tilt_shift,
                     bulge: c.effects.bulge,
+                    glitch: c.effects.glitch,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
