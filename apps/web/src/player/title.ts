@@ -7,6 +7,7 @@ import { drawParticles } from "./particles";
 import { drawVisual, hasVisual } from "./visualiser";
 import { letterCentres, placeOnPath } from "./title-path";
 import { makeCanvas } from "./canvas";
+import { EMOJI_FONTS } from "./emoji";
 
 /**
  * Titles are drawn with the 2D canvas text engine (proper shaping for every
@@ -23,9 +24,9 @@ export function titleLook(style: TitleStyle): Required<Pick<TitleStyle, "font" |
 }
 
 const FAMILY: Record<"sans" | "serif" | "mono", string> = {
-  sans: `"Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif`,
-  serif: `Georgia, "Times New Roman", "Noto Serif Devanagari", "Noto Sans Devanagari", serif`,
-  mono: `"JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace`,
+  sans: `"Space Grotesk", "Noto Sans Devanagari", system-ui, ${EMOJI_FONTS}, sans-serif`,
+  serif: `Georgia, "Times New Roman", "Noto Serif Devanagari", "Noto Sans Devanagari", ${EMOJI_FONTS}, serif`,
+  mono: `"JetBrains Mono", "Noto Sans Devanagari", ui-monospace, ${EMOJI_FONTS}, monospace`,
 };
 
 export function titleFont(style: TitleStyle, frameHeight: number): string {
