@@ -16,7 +16,7 @@ describe("brand kit", () => {
   });
 
   it("cleans looks from files, clamping values and dropping unknown ones", () => {
-    expect(cleanLook({ ...look, size: 9000, weight: 1234, font: "comic", animation: "spin", color: "#F0A63A" })).toEqual({
+    expect(cleanLook({ ...look, size: 9000, weight: 1234, font: "comic", animation: "teleport", color: "#F0A63A" })).toEqual({
       size: 400,
       color: "#f0a63a",
       x: 80,

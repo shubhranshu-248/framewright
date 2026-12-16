@@ -5,6 +5,21 @@ import { IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
 export const ANIM_SECS = 0.5;
 /** Seconds per letter when typing on. */
 export const TYPE_SECS_PER_LETTER = 0.05;
+/** Flicker on: how long the sign stutters before it stays lit. */
+export const FLICKER_SECS = 0.7;
+
+/**
+ * Whether a flickering title is lit `t` seconds in: off and on in uneven
+ * bursts, more on than off as it warms up, then steadily on.
+ */
+export function flickerOn(t: number): boolean {
+  if (t >= FLICKER_SECS) return true;
+  if (t < 0) return false;
+  const step = Math.floor(t * 30);
+  const h = scrambleHash(step, 977);
+  return h < 0.25 + 0.7 * (t / FLICKER_SECS);
+}
+
 /** Decode: seconds between one letter locking in and the next. */
 export const SCRAMBLE_SECS_PER_LETTER = 0.04;
 /** Decode: how long random letters show before the first one locks in. */
@@ -184,6 +199,19 @@ export function animateTitle(
     // A playful wobble that never stops: a little turn and a breathing size.
     const w = wiggleAt(tIn);
     return { opacity, transform: { ...base, rotation: base.rotation + w.rotation, scale: Math.max(10, Math.round(base.scale * w.scale)) }, style };
+  }
+  if (anim === "spin") {
+    // One full turn while growing in; fades out at the end.
+    const e = easeOut(fin);
+    return { opacity, transform: { ...base, rotation: base.rotation - Math.round(3600 * (1 - e)), scale: Math.max(10, Math.round(base.scale * (0.2 + 0.8 * e))) }, style };
+  }
+  if (anim === "zoom") {
+    // Starts large and settles to size; fades out at the end.
+    const s = 1 + 1.5 * (1 - easeOut(fin));
+    return { opacity, transform: { ...base, scale: Math.max(10, Math.round(base.scale * s)) }, style };
+  }
+  if (anim === "flicker") {
+    return { opacity: (flickerOn(tIn) ? 1 : 0.08) * easeOut(fout), transform, style };
   }
   if (anim === "pop") {
     const s = fin < 1 ? 0.6 + 0.4 * easeOutBack(fin) : 0.9 + 0.1 * easeOut(fout);
