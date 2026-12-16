@@ -7,6 +7,7 @@ import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
 import { clipsFrom } from "../state/select-forward";
+import { nudgeSelected } from "../state/nudge";
 import { FLICKS_PER_SECOND, secondsToFlicks } from "@framewright/engine-wasm";
 
 /**
@@ -279,6 +280,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       const ids = clipsFrom(useProject.getState().session!.view(), usePlayback.getState().t, back);
       useSelection.getState().selectMany(ids);
       useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"} ${back ? "before" : "from"} the playhead${ids.length ? (back ? "" : ": drag one to move them all") : ""}` });
+      return;
+    }
+    // Alt+, / Alt+. nudge the selected clips a frame left or right (Shift: ten frames).
+    const nudgeKey = e.code === "Comma" || e.key === "," ? -1 : e.code === "Period" || e.key === "." ? 1 : 0;
+    if (nudgeKey && e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      nudgeSelected(nudgeKey, e.shiftKey);
       return;
     }
     // Ctrl+S saves now (rather than the browser saving the page); Ctrl+Shift+S keeps a version.
