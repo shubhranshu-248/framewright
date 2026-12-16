@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "../pages/Panel";
 import type { Player } from "../player/player";
-import { computeScope, drawScope, type ScopeKind } from "./scope-math";
+import { computeScope, drawHistogram, drawScope, histogram, type ScopeKind } from "./scope-math";
 
 /** Size of the frame copy the scopes read: enough detail, cheap to count. */
 const SAMPLE_W = 256;
@@ -13,10 +13,11 @@ const KINDS: { kind: ScopeKind; label: string }[] = [
   { kind: "waveform", label: "Waveform" },
   { kind: "parade", label: "Parade" },
   { kind: "vectorscope", label: "Vectorscope" },
+  { kind: "histogram", label: "Histogram" },
 ];
 
 /**
- * Waveform, RGB parade or vectorscope of the program frame. Updates on every
+ * Waveform, RGB parade, vectorscope or histogram of the program frame. Updates on every
  * drawn frame (throttled while playing), from a small copy taken right after
  * the viewer draws.
  */
@@ -40,7 +41,10 @@ export function Scopes({ player }: { player: Player | null }) {
       c.height = h;
     }
     const ctx = c.getContext("2d");
-    if (ctx) drawScope(ctx, kindRef.current, computeScope(kindRef.current, frame.px, SAMPLE_W, SAMPLE_H));
+    if (!ctx) return;
+    const k = kindRef.current;
+    if (k === "histogram") drawHistogram(ctx, histogram(frame.px, SAMPLE_W, SAMPLE_H));
+    else drawScope(ctx, k, computeScope(k, frame.px, SAMPLE_W, SAMPLE_H));
   };
 
   useEffect(() => {
