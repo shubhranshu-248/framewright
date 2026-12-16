@@ -29,6 +29,7 @@ mod frame;
 mod grades;
 mod light;
 mod magnetic;
+mod media_cleanup;
 mod range_edit;
 mod remix;
 mod retime;

@@ -210,6 +210,12 @@ export class ProjectSession {
     this.edit(() => this.core.removeMedia(media));
   }
 
+  /** Remove several media no clip uses, as one undo step; returns how many went. */
+  removeMediaMany(media: readonly string[]): number {
+    if (!media.length) return 0;
+    return this.edit(() => this.core.removeMediaMany(JSON.stringify(media)));
+  }
+
   /** Rename media in the project; the file keeps its name. */
   renameMedia(media: string, name: string): void {
     this.edit(() => this.core.renameMedia(media, name));
