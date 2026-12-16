@@ -35,6 +35,8 @@ export interface Layer {
   frame?: ClipFrame | undefined;
   /** Fill the frame around the picture with a blurred copy of it (GPU path only). */
   blurFill?: boolean | undefined;
+  /** Mirror the picture: 1 left to right, 2 upside down, 3 both (GPU path only). */
+  flip?: number | undefined;
   /** Tone curves, baked with the LUT into one 3D LUT (GPU path only). */
   curves?: ClipCurves | undefined;
   /** HSL qualifier, baked into the same LUT (GPU path only). */
@@ -62,7 +64,7 @@ export interface Layer {
  * One layer's whole uniform block (LAYER_BYTES) in the layout the blend shader
  * reads, so each layer takes a single GPU write.
  */
-export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion" | "frame" | "blurFill">, lutMix: number, lutWidth: number): ArrayBuffer {
+export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" | "grade" | "transform" | "key" | "effects" | "mask" | "lumaKey" | "time" | "motion" | "frame" | "blurFill" | "flip">, lutMix: number, lutWidth: number): ArrayBuffer {
   const buf = new ArrayBuffer(LAYER_BYTES);
   const f = new Float32Array(buf);
   const u = new Uint32Array(buf);
@@ -118,6 +120,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[400 / 4] = outlineWidth(layer.effects?.outline ?? 0);
   // fx7.y = drop shadow strength (0..1).
   f[404 / 4] = (layer.effects?.dropShadow ?? 0) / 1000;
+  // fx7.z = flip: 1 left to right, 2 upside down, 3 both.
+  f[408 / 4] = (layer.flip ?? 0) & 3;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -955,6 +959,10 @@ fn neon_edges(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
 fn fetch(su0: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(fg));
   var su = su0;
+  // fx7.z = flip: bit 1 mirrors left to right, bit 2 upside down.
+  let flip = u32(p.fx7.z + 0.5);
+  if ((flip & 1u) != 0u) { su.x = 1.0 - su.x; }
+  if ((flip & 2u) != 0u) { su.y = 1.0 - su.y; }
   if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
   if (p.fx4.y > 0.0) { su = bulge(su, size.x / size.y); }
   if (p.fx6.x > 0.0) { su = ripple(su); }

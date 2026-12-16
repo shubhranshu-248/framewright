@@ -418,6 +418,8 @@ export interface ClipView {
   follow?: string;
   /** Stop motion: pictures a second the clip steps at (6, 8, 12 or 15), left out when smooth. */
   stopFps?: number;
+  /** Mirrored: 1 left to right, 2 upside down, 3 both; left out when as shot. */
+  flip?: number;
   /** Tone curves; straight when never set. Older views may omit it. */
   curves?: ClipCurves;
   /** HSL qualifier with its correction, when set. Older views may omit it. */
@@ -606,6 +608,7 @@ export interface ProjectCore {
   setClipFollow(clip: string, target: string): void;
   setClipsBlurFill(clipsJson: string, on: boolean, label: string): number;
   setClipsStopMotion(clipsJson: string, fps: number): number;
+  setClipsFlip(clipsJson: string, flip: number): number;
   setClipFrames(clipsJson: string, radius: number, border: number, borderColor: string, shadow: number, label: string): number;
   fitToFill(clip: string, length: number): number;
   blurCopyAbove(clip: string, from: number, to: number, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, blur: number, label: string): string[];
