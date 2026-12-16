@@ -277,6 +277,18 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     ctx.shadowBlur = px * 0.12 * (s / 0.6);
     ctx.shadowOffsetY = px * 0.04 * (s / 0.6);
   }
+  if (style.markerAt !== undefined && style.markerAt > 0) {
+    const widths = lines.map((l) => ctx.measureText(l).width);
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = MARKER_COLOR;
+    for (const r of markerRects(widths, style.markerAt, cx, top, lineH, px, look.align)) {
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, r.w, r.h, px * 0.08);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   if (look.outline > 0) {
     // Outline under the fill, so the letters keep their full shape.
     ctx.lineWidth = ((look.outline * height) / 1080) * 2;
@@ -311,6 +323,38 @@ export function drawTitle(ctx: CanvasRenderingContext2D, style: TitleStyle, widt
     });
   }
   ctx.shadowColor = "transparent";
+}
+
+/** Highlighter colour: brand amber, a little see-through. */
+export const MARKER_COLOR = "rgba(240,166,58,0.85)";
+
+/**
+ * Where the highlighter is drawn when it has swept `p` (0..1) of the text:
+ * lines are covered one after another, left to right, each a band over the
+ * lower part of the letters, a little wider than the line.
+ */
+export function markerRects(
+  widths: readonly number[],
+  p: number,
+  cx: number,
+  top: number,
+  lineH: number,
+  px: number,
+  align: CanvasTextAlign,
+): { x: number; y: number; w: number; h: number }[] {
+  const pad = px * 0.12;
+  const full = widths.map((w) => w + pad * 2);
+  const total = full.reduce((a, b) => a + b, 0);
+  let left = Math.min(1, Math.max(0, p)) * total;
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  widths.forEach((w, i) => {
+    if (left <= 0 || w <= 0) return;
+    const run = Math.min(full[i]!, left);
+    left -= full[i]!;
+    const start = (align === "left" ? cx : align === "right" ? cx - w : cx - w / 2) - pad;
+    out.push({ x: start, y: top + i * lineH - px * 0.2, w: run, h: px * 0.5 });
+  });
+  return out;
 }
 
 /** Brand amber for the spoken word of karaoke captions. */

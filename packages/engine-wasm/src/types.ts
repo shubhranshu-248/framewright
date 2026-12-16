@@ -109,6 +109,8 @@ export interface TitleStyle {
   /** Drawing only: how far through its clip a progress bar is (0..1), and its chapter marks as fractions of the bar. */
   progress?: number;
   progressTicks?: readonly number[];
+  /** Drawing only: how far a highlighter has swept behind the text (0..1). */
+  markerAt?: number;
   /** Drawing only: seconds into the clip, for moving particles. */
   particlesAt?: number;
   /** The line the text sits on; "none" (straight) when left out. */
@@ -137,7 +139,7 @@ export interface SubtitleCue {
   words?: [number, number][];
 }
 
-export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters" | "roll" | "bounce" | "wiggle" | "slide";
+export type TitleAnimation = "none" | "fade" | "rise" | "pop" | "type" | "words" | "karaoke" | "letters" | "roll" | "bounce" | "wiggle" | "slide" | "marker";
 
 /**
  * Primary colour correction, each value in thousandths (applied in linear

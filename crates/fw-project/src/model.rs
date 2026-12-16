@@ -372,9 +372,9 @@ pub const DISSOLVE_KINDS: [&str; 25] = [
 impl TitleStyle {
     pub const FONTS: [&'static str; 3] = ["sans", "serif", "mono"];
     pub const ALIGNS: [&'static str; 3] = ["left", "center", "right"];
-    pub const ANIMATIONS: [&'static str; 12] = [
+    pub const ANIMATIONS: [&'static str; 13] = [
         "none", "fade", "rise", "pop", "type", "words", "karaoke", "letters", "roll", "bounce",
-        "wiggle", "slide",
+        "wiggle", "slide", "marker",
     ];
     /// Shadow strength of titles made before it could be set.
     pub const SHADOW_DEFAULT: u16 = 60;
