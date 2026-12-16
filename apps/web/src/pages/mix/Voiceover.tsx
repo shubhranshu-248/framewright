@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { microphones, startVoiceover, stopVoiceover, useVoiceover } from "../../state/voiceover";
+import { Teleprompter } from "./Teleprompter";
 
 /** Record a voice-over against the picture (Audio page). */
 export function VoiceoverPanel() {
@@ -40,6 +41,7 @@ export function VoiceoverPanel() {
           {recording ? `${elapsed.toFixed(1)} s` : ""}
         </span>
       </div>
+      <Teleprompter recording={recording} elapsed={elapsed} />
       {recording ? (
         <div className="voiceover__meter" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={1} aria-valuenow={level}>
           <span style={{ width: `${Math.min(100, Math.round(level * 100))}%` }} />

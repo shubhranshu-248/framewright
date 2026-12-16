@@ -1,0 +1,6 @@
+.prompter { position: relative; height: 180px; margin: 6px 0 8px; overflow: hidden; border-radius: 6px; background: var(--fw-bg); border: 1px solid var(--fw-border); }
+.prompter__text { padding: 0 14px; font-size: 22px; line-height: 1.45; color: var(--fw-text); white-space: pre-wrap; transition: transform 100ms linear; }
+.prompter__line { position: absolute; left: 0; right: 0; top: 35%; height: 2px; background: var(--fw-accent); opacity: 0.6; z-index: 1; pointer-events: none; }
+.prompter__setup { margin: 4px 0 8px; }
+.prompter__setup summary { cursor: pointer; font-size: 12px; color: var(--fw-text-muted); }
+.prompter__setup textarea { width: 100%; box-sizing: border-box; margin: 6px 0; resize: vertical; font: inherit; background: rgba(255, 255, 255, 0.04); color: inherit; border: 1px solid var(--fw-border); border-radius: 4px; padding: 6px 8px; }
