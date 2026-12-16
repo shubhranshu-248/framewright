@@ -880,6 +880,7 @@ impl WasmProject {
                 rgb_split: d.effects.rgb_split,
                 shake: d.effects.shake,
                 posterize: d.effects.posterize,
+                vhs: d.effects.vhs,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2121,12 +2122,14 @@ struct EffectsDto {
     shake: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     posterize: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    vhs: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=10).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to ten amounts"));
+    if !(5..=11).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to eleven amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2139,6 +2142,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         rgb_split: fx.get(7).copied().unwrap_or(0),
         shake: fx.get(8).copied().unwrap_or(0),
         posterize: fx.get(9).copied().unwrap_or(0),
+        vhs: fx.get(10).copied().unwrap_or(0),
     })
 }
 
@@ -2671,6 +2675,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     rgb_split: c.effects.rgb_split,
                     shake: c.effects.shake,
                     posterize: c.effects.posterize,
+                    vhs: c.effects.vhs,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,

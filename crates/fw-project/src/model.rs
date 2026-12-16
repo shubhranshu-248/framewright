@@ -596,6 +596,8 @@ pub struct ClipEffects {
     /// Posterize: colours flattened into a few bold bands, for a poster or
     /// comic look; 1000 leaves three levels per channel.
     pub posterize: u16,
+    /// VHS tape look: scanlines, rolling line wobble, colour bleed and tape noise; 1000 is a worn tape.
+    pub vhs: u16,
 }
 
 impl ClipEffects {
@@ -611,6 +613,7 @@ impl ClipEffects {
             self.rgb_split,
             self.shake,
             self.posterize,
+            self.vhs,
         ]
         .iter()
         .all(|v| *v <= 1000)

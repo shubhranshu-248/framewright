@@ -880,6 +880,8 @@ export interface ClipEffects {
   shake?: number;
   /** Colours flattened into a few bold bands (left out when off). */
   posterize?: number;
+  /** VHS (left out when off). */
+  vhs?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

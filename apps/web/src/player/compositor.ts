@@ -87,6 +87,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[336 / 4] = ((layer.effects?.rgbSplit ?? 0) / 1000) * 0.015;
   // fx3.y = posterize: levels per channel (0 = off).
   f[340 / 4] = posterLevels(layer.effects?.posterize ?? 0);
+  // fx3.z = VHS look amount (0..1).
+  f[344 / 4] = (layer.effects?.vhs ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -185,7 +187,8 @@ export function skinWeight([r, g, b]: readonly [number, number, number]): number
 
 export function grainUniform(fx: ClipEffects | undefined, time: number | undefined): Float32Array {
   const amount = (fx?.grain ?? 0) / 1000;
-  return new Float32Array([amount, amount > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, (fx?.smoothSkin ?? 0) / 1000]);
+  // The seed also moves the VHS look's rolling lines and tape noise.
+  return new Float32Array([amount, amount > 0 || (fx?.vhs ?? 0) > 0 ? ((Math.round((time ?? 0) * 120) % 997) + 1) * 0.618 : 0, (fx?.denoise ?? 0) / 1000, (fx?.smoothSkin ?? 0) / 1000]);
 }
 
 /**
@@ -491,11 +494,45 @@ fn smooth_skin(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(mix(c.rgb, acc / wsum, k * p.fx2.w), c.a);
 }
 
+fn vhs_hash(x: f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
+
+// Sideways shift of one picture line (fraction of the width) at full strength.
+fn vhs_shift(y: f32, seed: f32, h: f32) -> f32 {
+  let line = floor(y * h * 0.5);
+  let band = fract(seed * 0.07);
+  let d = abs(y - band);
+  let tear = (1.0 - smoothstep(0.0, 0.06, d)) * 0.012;
+  return (vhs_hash(line + seed * 13.0) - 0.5) * 0.003 + tear * (vhs_hash(line * 0.37 + seed) - 0.3);
+}
+
+// The rest of the VHS look: colour smeared sideways and lifted off the
+// luma, softer detail, scanlines and a little tape noise.
+fn vhs(su: vec2f, c0: vec4f, size: vec2f) -> vec4f {
+  let a = p.fx3.z;
+  let d = vec2f(0.004 * a, 0.0);
+  let l = textureSampleLevel(fg, smp, su - d, 0.0);
+  let r = textureSampleLevel(fg, smp, su + d, 0.0);
+  let soft = (l.rgb + r.rgb + 2.0 * c0.rgb) * 0.25;
+  let y = dot(soft, vec3f(0.299, 0.587, 0.114));
+  let bleed = vec3f(r.r, c0.g, l.b);
+  var rgb = mix(c0.rgb, mix(vec3f(y), bleed, 1.15), a);
+  let row = floor(su.y * size.y);
+  rgb *= 1.0 - a * 0.18 * (1.0 - step(0.5, fract(row * 0.5)));
+  let n = vhs_hash(row * 7.13 + floor(su.x * size.x * 0.25) * 1.31 + p.fx2.y * 3.7) - 0.5;
+  rgb += vec3f(n * a * 0.06);
+  return vec4f(clamp(rgb, vec3f(0), vec3f(1)), c0.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
-fn fetch(su: vec2f) -> vec4f {
-  var c = textureSampleLevel(fg, smp, su, 0.0);
+fn fetch(su0: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(fg));
+  var su = su0;
+  // fx3.z = VHS: each line nudged sideways, more in a band that rolls down
+  // the picture.
+  if (p.fx3.z > 0.0) { su = vec2f(su.x + vhs_shift(su.y, p.fx2.y, size.y) * p.fx3.z, su.y); }
+  var c = textureSampleLevel(fg, smp, su, 0.0);
+  if (p.fx3.z > 0.0) { c = vhs(su, c, size); }
   // fx3.x = RGB split: red pulled one way, blue the other, more towards the edges.
   if (p.fx3.x > 0.0) {
     let d = vec2f(p.fx3.x * (0.4 + 1.2 * length(su - vec2f(0.5))), 0.0);
