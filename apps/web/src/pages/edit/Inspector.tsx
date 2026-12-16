@@ -476,6 +476,25 @@ export function Inspector() {
             </label>
           </div>
         ) : null}
+        {isVideo && !title && !clip.freeze && !clip.adjustment && media && !media.still ? (
+          <div className="inspector__row">
+            <span>Boomerang</span>
+            <select
+              aria-label="Boomerang"
+              title="Adds copies right after the clip that play backwards and forwards in turn, so the motion swings to and fro. Later clips move to make room."
+              value=""
+              onChange={(e) => {
+                const bounces = Number(e.target.value);
+                if (bounces) tryEdit(() => session()?.boomerang(clip.id, bounces));
+              }}
+            >
+              <option value="">Add…</option>
+              <option value="1">Back once</option>
+              <option value="2">Back and forth</option>
+              <option value="4">Back and forth twice</option>
+            </select>
+          </div>
+        ) : null}
         {hasSound && !clip.freeze && (clip.speed ?? 1000) !== 1000 ? (
           <div className="inspector__row">
             <span>Pitch</span>

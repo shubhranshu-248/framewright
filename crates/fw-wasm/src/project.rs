@@ -971,6 +971,13 @@ impl WasmProject {
         self.inner.set_clip_keep_pitch(clip, keep).map_err(err)
     }
 
+    /// Follow a video clip with `bounces` (1..4) copies that play backwards
+    /// and forwards in turn; later clips move later. Returns the copies' ids.
+    #[wasm_bindgen(js_name = boomerang)]
+    pub fn boomerang(&mut self, clip: &str, bounces: u8) -> Result<Vec<String>, JsError> {
+        self.inner.boomerang(clip, bounces).map_err(err)
+    }
+
     /// Play a clip backwards, or forwards again.
     #[wasm_bindgen(js_name = setClipReversed)]
     pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<(), JsError> {
