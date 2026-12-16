@@ -19,6 +19,8 @@ import { LiveTimecode } from "../../player/live-time";
 import { MasterMeter } from "../../player/MasterMeter";
 import "../../styles/guides.css";
 import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
+import { useStoryboard } from "../../state/storyboard";
+import { useSelection } from "../../state/selection";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -256,6 +258,14 @@ export function TimelineTimecode() {
         onClick={() => openAutoCaptions("timeline")}
       >
         Captions
+      </button>
+      <button
+        type="button"
+        className="tl__switch tl__magnet"
+        title="Storyboard: the clips as cards, to change their order by dragging"
+        onClick={() => useStoryboard.getState().set(true, useSelection.getState().track)}
+      >
+        Storyboard
       </button>
     </>
   );
