@@ -6,7 +6,15 @@ import { flicksToSeconds, type ClipView, type ProjectView, type TrackView } from
  * Times are seconds here; the engine's flicks are converted at the edges.
  */
 export const RULER_H = 24;
-export const ROW_H = 40;
+/** Track row height in CSS pixels; set from the Track size setting (see state/track-size.ts). */
+export let ROW_H = 40;
+/** Row heights to pick from: small fits many tracks, large shows pictures and waveforms better. */
+export const ROW_SIZES = { small: 28, medium: 40, large: 64, huge: 96 } as const;
+export type RowSize = keyof typeof ROW_SIZES;
+
+export function setRowHeight(h: number): void {
+  ROW_H = Math.max(20, Math.min(160, Math.round(h)));
+}
 export const ROW_GAP = 2;
 /** Grab zone for trimming, in CSS pixels inside each clip edge. */
 export const EDGE_PX = 6;
