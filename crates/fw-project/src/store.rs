@@ -18,6 +18,7 @@ use crate::model::{
 mod arrange;
 mod attributes;
 mod behind;
+mod boomerang;
 mod compound;
 mod fit_fill;
 mod follow;
@@ -143,6 +144,8 @@ pub enum ProjectError {
     TrackLocked(String),
     #[error("only a clip of a moving picture or sound can play backwards")]
     CannotReverse,
+    #[error("a boomerang needs a moving video clip and 1 to 4 bounces")]
+    CannotBoomerang,
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
     #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]
@@ -2353,6 +2356,14 @@ impl Project {
     /// and length and shows the same stretch of media; its keyframes stay on
     /// the same moments of the picture. One undo step.
     pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<()> {
+        if self.reverse_uncommitted(clip, reversed)? {
+            self.commit(if reversed { "Reverse" } else { "Play forwards" });
+        }
+        Ok(())
+    }
+
+    /// `set_clip_reversed` without the undo step; false when nothing changed.
+    pub(crate) fn reverse_uncommitted(&mut self, clip: &str, reversed: bool) -> Result<bool> {
         let view = self.view();
         let (_, c) = view
             .clip(clip)
@@ -2362,7 +2373,7 @@ impl Project {
             return Err(ProjectError::CannotReverse);
         };
         if c.reversed == reversed {
-            return Ok(());
+            return Ok(false);
         }
         // Times in the media mirror about its end: a moment `a` seconds in
         // is `duration - a` seconds into the media played backwards.
@@ -2416,8 +2427,7 @@ impl Project {
             m.insert(level.field(), encode_level_keys(&keys).as_str())
                 .map_err(corrupt)?;
         }
-        self.commit(if reversed { "Reverse" } else { "Play forwards" });
-        Ok(())
+        Ok(true)
     }
 
     /// Play a clip faster or slower (thousandths, 1000 = normal). The clip

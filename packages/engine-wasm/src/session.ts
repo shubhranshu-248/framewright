@@ -632,6 +632,11 @@ export class ProjectSession {
     this.edit(() => this.core.setClipUpscale(clip, on));
   }
 
+  /** Follow a video clip with 1..4 copies playing backwards and forwards in turn; returns their ids. */
+  boomerang(clip: string, bounces: number): string[] {
+    return this.edit(() => this.core.boomerang(clip, bounces));
+  }
+
   setClipReversed(clip: string, reversed: boolean): void {
     this.edit(() => this.core.setClipReversed(clip, reversed));
   }
