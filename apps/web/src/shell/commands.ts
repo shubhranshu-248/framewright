@@ -56,6 +56,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "find-replace", label: "Find and replace in titles and captions", keys: "Ctrl+H", words: "search text fix typo rename subtitle" },
   { id: "enable", label: "Switch the selected clips off or on", keys: "Shift+E", words: "disable enable hide mute skip try" },
   { id: "copy-frame", label: "Copy the frame at the playhead as a picture", keys: "Ctrl+Shift+C", words: "screenshot snapshot still image clipboard png" },
+  { id: "save", label: "Save now", keys: "Ctrl+S", words: "store write keep" },
+  { id: "save-version", label: "Save a version to go back to later", keys: "Ctrl+Shift+S", words: "snapshot history restore backup checkpoint revert" },
   { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", words: "help keys list" },
 ];
 

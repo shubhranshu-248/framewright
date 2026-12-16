@@ -1,5 +1,5 @@
 import { IMPORT_EVENT, pastedFiles } from "../state/paste-import";
-import { useProject } from "../state/project";
+import { saveNow, useProject } from "../state/project";
 import { hasOwnSound } from "../player/sound";
 import { useMagnetic } from "../state/magnetic";
 import { editPoints, nextEditPoint } from "../timeline/edit-points";
@@ -270,6 +270,13 @@ export function installEditShortcuts(target: Window = window): () => void {
     if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("./PasteAttributes").then((m) => m.openPasteAttributes());
+      return;
+    }
+    // Ctrl+S saves now (rather than the browser saving the page); Ctrl+Shift+S keeps a version.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS" && useProject.getState().session) {
+      e.preventDefault();
+      if (e.shiftKey) void import("../state/versions").then((m) => m.saveVersion());
+      else void saveNow().then(() => useProject.setState({ notice: "Saved. Framewright also saves every change on its own." }));
       return;
     }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;

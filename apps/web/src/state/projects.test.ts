@@ -105,7 +105,7 @@ describe("projects", () => {
     await openProject(FIRST_PROJECT);
     refreshProjects();
     await deleteProject(second);
-    expect(removed.at(-1)).toEqual(["projects", second]);
+    expect(removed.slice(-2)).toEqual([["projects", second], ["versions", second]]);
     expect(useProjects.getState().projects.map((p) => p.id)).toEqual([FIRST_PROJECT]);
   });
 });
