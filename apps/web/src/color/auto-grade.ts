@@ -34,12 +34,56 @@ export function toLinear(v: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/** Up to `max` pixels of RGBA bytes, as linear RGB (evenly spread). */
-export function samplesOf(rgba: Uint8ClampedArray, max = 4000): Rgb[] {
+/** Brightest a bar pixel can be (0..255 per channel). */
+const BAR_MAX = 24;
+
+/**
+ * The part of a `w` x `h` RGBA frame inside black bars that are part of the
+ * picture itself (a letterboxed or pillarboxed file): whole rows or columns
+ * at the edges whose pixels are all near black, up to 40% of each side.
+ * Returns [left, top, right, bottom), the whole frame when there are none.
+ */
+export function insideBars(rgba: Uint8ClampedArray, w: number, h: number): [number, number, number, number] {
+  const dark = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return rgba[i + 3]! < 128 || Math.max(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!) <= BAR_MAX;
+  };
+  const row = (y: number) => {
+    for (let x = 0; x < w; x++) if (!dark(x, y)) return false;
+    return true;
+  };
+  const col = (x: number, top: number, bottom: number) => {
+    for (let y = top; y < bottom; y++) if (!dark(x, y)) return false;
+    return true;
+  };
+  let top = 0;
+  let bottom = h;
+  while (top < h * 0.4 && row(top)) top++;
+  while (h - bottom < h * 0.4 && bottom > top + 1 && row(bottom - 1)) bottom--;
+  let left = 0;
+  let right = w;
+  while (left < w * 0.4 && col(left, top, bottom)) left++;
+  while (w - right < w * 0.4 && right > left + 1 && col(right - 1, top, bottom)) right--;
+  // A frame that is all dark (a fade to black) has no bars, only a dark picture.
+  if (top >= h * 0.4 || left >= w * 0.4) return [0, 0, w, h];
+  return [left, top, right, bottom];
+}
+
+/**
+ * Up to `max` pixels of RGBA bytes, as linear RGB (evenly spread). With the
+ * frame's width, black bars that are part of the picture are left out, so
+ * they don't read as shadows.
+ */
+export function samplesOf(rgba: Uint8ClampedArray, max = 4000, width?: number): Rgb[] {
   const n = rgba.length / 4;
-  const step = Math.max(1, Math.floor(n / max));
+  const w = width && width > 0 ? width : n;
+  const h = Math.floor(n / w);
+  const [x0, y0, x1, y1] = width ? insideBars(rgba, w, h) : [0, 0, n, 1];
+  const area = (x1 - x0) * (y1 - y0);
+  const step = Math.max(1, Math.floor(area / max));
   const out: Rgb[] = [];
-  for (let i = 0; i < n; i += step) {
+  for (let k = 0; k < area; k += step) {
+    const i = (y0 + Math.floor(k / (x1 - x0))) * w + x0 + (k % (x1 - x0));
     if (rgba[i * 4 + 3]! < 128) continue;
     out.push([toLinear(rgba[i * 4]!), toLinear(rgba[i * 4 + 1]!), toLinear(rgba[i * 4 + 2]!)]);
   }
