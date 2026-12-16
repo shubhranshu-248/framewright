@@ -489,7 +489,21 @@ export function motionSpan(view: ProjectView, c: ClipView, startSecs: number, t:
   return same ? undefined : { from, now: placedAt(view, c, startSecs, t) ?? IDENTITY_TRANSFORM, to };
 }
 
-function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, t: number, opacity: number): LayerHit {
+/**
+ * Timeline time `t` held back to the last step of a stop-motion clip
+ * (`stopFps` pictures a second from the clip's start), or `t` itself for a
+ * smooth clip.
+ */
+export function steppedAt(c: Pick<ClipView, "stopFps">, startSecs: number, t: number): number {
+  const fps = c.stopFps ?? 0;
+  if (fps <= 0) return t;
+  return startSecs + Math.floor((t - startSecs) * fps + 1e-6) / fps;
+}
+
+function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: number, now: number, opacity: number): LayerHit {
+  // Stop motion: the picture, its moves, effects and title animation all
+  // hold between steps.
+  const t = steppedAt(c, startSecs, now);
   const sourceSecs = sourceSecsAt(view, c, startSecs, t);
   let transform = keyedTransform(view, c, startSecs, t);
   const follow = title0Follow(view, c, t);
@@ -515,9 +529,9 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     clipEndSecs: endSecs,
     speed: speedOf(c),
     ...reversal(view, c),
-    ...(c.frameBlend && !c.freeze ? { frameBlend: true } : {}),
+    ...(c.frameBlend && !c.freeze && !c.stopFps ? { frameBlend: true } : {}),
     ...(c.upscale ? { upscale: true } : {}),
-    ...(c.interpolate && !c.freeze ? { interpolate: true } : {}),
+    ...(c.interpolate && !c.freeze && !c.stopFps ? { interpolate: true } : {}),
     ...cutoutOf(view, c),
     opacity,
     blend: c.blend ?? "normal",
