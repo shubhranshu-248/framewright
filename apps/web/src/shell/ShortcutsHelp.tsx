@@ -48,6 +48,8 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift or Ctrl+click", "Add a clip to the selection; drag any of them to move them together"],
       ["Ctrl+A", "Select every clip"],
       ["Ctrl+C / Ctrl+V", "Copy the selected clips / paste them at the playhead"],
+      ["Ctrl+V (screenshot or files)", "Paste a copied screenshot or files from Explorer / Finder into the media pool"],
+      ["Ctrl+I", "Import media"],
       ["N", "Magnetic timeline on or off: dragged clips insert and Delete closes the gap"],
       ["Ctrl+Alt+V", "Paste attributes: the copied clip's motion, colour, effects or audio onto the selected clips"],
       ["Ctrl+D", "Duplicate the selected clip right after itself"],
