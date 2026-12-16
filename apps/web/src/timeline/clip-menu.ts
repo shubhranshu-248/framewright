@@ -23,6 +23,11 @@ export interface ClipMenuState {
   canFill: boolean;
   /** Every one is switched off, so the menu offers to switch them back on. */
   off: boolean;
+  /** One video clip (not a photo, title or freeze frame) on an unlocked track: speed and direction can change. */
+  canRetime: boolean;
+  /** Its speed in thousandths (1000 = normal), and whether it plays backwards. */
+  speed: number;
+  reversed: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -45,5 +50,18 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     canCompound: found.every((f) => !f.locked),
     canArrange: layoutClips(view, [...ids]) !== null,
     canFill: found.length === 1 && !self.locked && fillLength(view, clipId) !== null,
+    canRetime: found.length === 1 && !self.locked && retimable(view, self.clip),
+    speed: self.clip.speed ?? 1000,
+    reversed: !!self.clip.reversed,
   };
 }
+
+/** A clip whose speed and direction can change: moving pictures from a file. */
+function retimable(view: ProjectView, c: ClipView): boolean {
+  if (c.title || c.freeze || c.adjustment) return false;
+  const m = view.media.find((x) => x.id === c.media);
+  return !!m && !m.still && !m.fingerprint.startsWith("seq:") && (m.hasVideo || m.hasAudio);
+}
+
+/** Speeds the clip menu offers, in thousandths. */
+export const MENU_SPEEDS: readonly number[] = [250, 500, 1000, 1500, 2000, 4000];

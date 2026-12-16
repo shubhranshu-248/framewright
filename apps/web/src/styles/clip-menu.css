@@ -6,3 +6,8 @@
 .clip-menu .clip-menu__swatch { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.35); }
 .clip-menu .clip-menu__swatch:hover, .clip-menu .clip-menu__swatch:focus-visible { outline: 2px solid var(--fw-text); outline-offset: 1px; background-clip: padding-box; }
 .clip-menu .clip-menu__swatch--none { background: transparent; border: 1px dashed var(--fw-text-muted); }
+.clip-menu__speeds { display: flex; align-items: center; gap: 2px; padding: 4px 8px; flex-wrap: wrap; }
+.clip-menu__speeds .muted { margin-right: 4px; font-size: var(--fw-size-xs); }
+.clip-menu__speed { min-width: 34px; height: 22px; padding: 0 4px; border: 1px solid var(--fw-border); border-radius: var(--fw-radius-control); background: transparent; color: var(--fw-text); font-family: var(--fw-font-mono); font-size: var(--fw-size-xs); cursor: pointer; }
+.clip-menu__speed:hover { border-color: var(--fw-accent); }
+.clip-menu__speed.is-on { background: var(--fw-accent); color: var(--fw-accent-on); border-color: var(--fw-accent); }
