@@ -42,6 +42,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "lift", label: "Lift between In and Out (leave a gap)", keys: ";", words: "remove range delete" },
   { id: "extract", label: "Extract between In and Out (close the gap)", keys: "'", words: "remove range ripple delete" },
   { id: "select-all", label: "Select every clip", keys: "Ctrl+A", words: "all" },
+  { id: "select-forward", label: "Select every clip from the playhead on", keys: "Ctrl+Shift+A", words: "forward rest after make room track select" },
+  { id: "select-backward", label: "Select every clip before the playhead", keys: "Ctrl+Shift+Alt+A", words: "backward before earlier" },
   { id: "copy", label: "Copy the selected clips", keys: "Ctrl+C" },
   { id: "paste", label: "Paste clips at the playhead", keys: "Ctrl+V" },
   { id: "paste-attrs", label: "Paste attributes onto the selected clips", keys: "Ctrl+Alt+V", words: "effects colour motion audio settings" },
