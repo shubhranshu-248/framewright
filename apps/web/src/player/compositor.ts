@@ -91,6 +91,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[344 / 4] = (layer.effects?.vhs ?? 0) / 1000;
   // fx3.w = kaleidoscope: number of wedges (0 = off).
   f[348 / 4] = kaleidoWedges(layer.effects?.kaleidoscope ?? 0);
+  // fx4.x = tilt-shift (miniature) amount (0..1).
+  f[352 / 4] = (layer.effects?.tiltShift ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -98,7 +100,7 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   return buf;
 }
 
-export const LAYER_BYTES = 352;
+export const LAYER_BYTES = 368;
 
 /**
  * A frame as the shader takes it: corner roundness, border width (both
@@ -139,6 +141,12 @@ export function kaleidoAt(x: number, y: number, wedges: number, aspect: number):
   a = a - w * Math.floor(a / w);
   a = Math.abs(a - w / 2) - Math.PI / 2;
   return [0.5 + (r * Math.cos(a)) / aspect, 0.5 + r * Math.sin(a)];
+}
+
+/** How far tilt-shift blurs at picture height `y` (0 top..1 bottom), as a fraction of the width, for `amount` 0..1000. Keep in step with tilt_shift() in the shader. */
+export function tiltBlurAt(amount: number, y: number): number {
+  const e = Math.min(1, Math.max(0, (Math.abs(y - 0.5) - 0.08) / 0.34));
+  return (amount / 1000) * 0.014 * e * e * (3 - 2 * e);
 }
 
 /** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
@@ -400,7 +408,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -531,6 +539,28 @@ fn kaleido(su: vec2f, aspect: f32) -> vec2f {
   return vec2f(0.5 + r * cos(a) / aspect, 0.5 + r * sin(a));
 }
 
+// fx4.x = tilt-shift: a sharp band across the middle, blur growing above
+// and below it, and livelier colour, like a photo of a model. Keep the blur
+// reach in step with tiltBlurAt().
+fn tilt_shift(su: vec2f, c0: vec4f, size: vec2f) -> vec4f {
+  let a = p.fx4.x;
+  let reach = a * 0.014 * smoothstep(0.08, 0.42, abs(su.y - 0.5));
+  var c = c0;
+  if (reach > 0.0) {
+    let r = vec2f(reach, reach * size.x / size.y);
+    var acc = c0;
+    for (var i = 1; i < 32; i++) {
+      let fi = f32(i);
+      let t = fi * 2.39996;
+      acc += textureSampleLevel(fg, smp, su + vec2f(cos(t), sin(t)) * sqrt(fi / 32.0) * r, 0.0);
+    }
+    c = acc / 32.0;
+  }
+  let y = dot(c.rgb, vec3f(0.2126, 0.7152, 0.0722));
+  let pop = mix(vec3f(y), c.rgb, 1.0 + 0.45 * a);
+  return vec4f(clamp((pop - 0.5) * (1.0 + 0.12 * a) + 0.5, vec3f(0), vec3f(1)), c.a);
+}
+
 fn vhs_hash(x: f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
 
 // Sideways shift of one picture line (fraction of the width) at full strength.
@@ -595,6 +625,7 @@ fn fetch(su0: vec2f) -> vec4f {
     }
     c = acc / 48.0;
   }
+  if (p.fx4.x > 0.0) { c = tilt_shift(su, c, size); }
   if (p.fx.y > 0.0) {
     let px = 1.0 / size;
     let n = textureSampleLevel(fg, smp, su + vec2f(px.x, 0), 0.0) + textureSampleLevel(fg, smp, su - vec2f(px.x, 0), 0.0)
