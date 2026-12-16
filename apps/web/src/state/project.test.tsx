@@ -93,6 +93,7 @@ describe("project startup, autosave and recovery", () => {
 });
 
 describe("edit page", () => {
+  // Renders the whole app; the Windows runner can take over 5 s now that it mounts many panels.
   it("lists media, adds it to the timeline on double-click, and undoes with Ctrl+Z", async () => {
     await startProject({ loadFactory, openDir: async () => new MemoryDir() });
     render(<App />);
@@ -110,7 +111,7 @@ describe("edit page", () => {
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(session().view().tracks[0]?.clips ?? []).toHaveLength(0);
     expect(screen.getByRole("status").textContent).toMatch(/^Undo/);
-  });
+  }, 20_000);
 
   it("shows the recovery banner with both choices", async () => {
     const dir = new MemoryDir();
