@@ -689,6 +689,7 @@ export interface ProjectCore {
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
+  stackTitles(start: number, duration: number, styles: string, label: string): string[];
   setTitle(clip: string, styleJson: string): void;
   setTitles(listJson: string, label: string): void;
   restyleTitlesLike(clip: string, styleJson: string): number;

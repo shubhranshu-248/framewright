@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../../styles/shapes.css";
 import "../../styles/compound.css";
-import { shapePreset } from "../../player/shapes";
+import { END_SCREEN_SECS, endScreenStyles, shapePreset } from "../../player/shapes";
 import { PARTICLE_NAMES, defaultParticleCount } from "../../player/particles";
 import { VISUAL_NAMES, visualPreset } from "../../player/visualiser";
 import { create } from "zustand";
@@ -117,6 +117,22 @@ export function addShapeAtPlayhead(kind: ShapeKind): void {
       ? s.addStyledTitle(style, 0, secondsToFlicks(end > 0 ? end : 5), kind === "bars" ? "Add cinema bars" : "Add progress bar")
       : s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), kind === "lower" ? "Add lower third" : kind === "subscribe" || kind === "follow" ? "Add call to action" : "Add shape", useSelection.getState().track ?? undefined);
     useSelection.getState().select(id);
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** An end screen over the last END_SCREEN_SECS of the video (or from the start of a short one), one undo step. */
+export function addEndScreen(): void {
+  const s = useProject.getState().session;
+  if (!s) return;
+  try {
+    const v = s.view();
+    const end = timelineEnd(v);
+    const start = Math.max(0, end - END_SCREEN_SECS);
+    const ids = s.stackTitles(endScreenStyles(v.width / v.height), secondsToFlicks(start), secondsToFlicks(END_SCREEN_SECS), "Add end screen");
+    useSelection.getState().select(ids[0]!);
+    useProject.setState({ notice: "End screen added: put your next videos under the two frames" });
   } catch (e) {
     useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
   }
@@ -811,6 +827,17 @@ export function Timeline() {
                   {m.label}
                 </button>
               ))}
+              <button
+                type="button"
+                role="menuitem"
+                title={`Thank-you heading, two frames for videos to watch next and a subscribe button, over the last ${END_SCREEN_SECS} s`}
+                onClick={(e) => {
+                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                  addEndScreen();
+                }}
+              >
+                End screen (last {END_SCREEN_SECS} s)
+              </button>
               <hr />
               {PARTICLE_MENU.map((k) => (
                 <button
