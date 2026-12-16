@@ -1,0 +1,40 @@
+.crash {
+  margin: 24px auto;
+  max-width: 560px;
+  padding: 20px 24px;
+  border: 1px solid var(--fw-border);
+  border-left: 3px solid var(--fw-error);
+  border-radius: 6px;
+  background: var(--fw-surface);
+  color: var(--fw-text);
+  box-shadow: var(--fw-elev-2);
+}
+.crash--compact {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  z-index: 1000;
+  margin: 0;
+  max-width: 420px;
+}
+.crash__title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.crash__text {
+  margin: 0 0 8px;
+  color: var(--fw-text-muted);
+  font-size: 13px;
+}
+.crash__error {
+  margin: 0 0 12px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--fw-error);
+  overflow-wrap: anywhere;
+}
+.crash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
