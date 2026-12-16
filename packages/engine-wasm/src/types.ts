@@ -313,6 +313,8 @@ export const DISSOLVE_KINDS = [
   "iris",
   "flash",
   "pixelate",
+  "door",
+  "box",
 ] as const;
 
 export type DissolveKind = (typeof DISSOLVE_KINDS)[number];

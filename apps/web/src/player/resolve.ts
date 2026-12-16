@@ -190,6 +190,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
       if (kind === "pixelate" && dissolve > 0 && f < 1 && f >= 0.5) hit.effects = pixelated(hit.effects, f);
       if (move?.split) hit.effects = split(hit.effects, move.split);
       if (move?.iris !== undefined) hit.mask = irisMask(move.iris, view.width, view.height);
+      if (move?.reveal) hit.mask = move.reveal;
       out.push(hit);
       if (move?.flash) out.push(solidHit(c.id, "#ffffff", move.flash, start, start + dissolve));
       break;
@@ -240,6 +241,16 @@ export function irisMask(p: number, w: number, h: number): ClipMask {
   return { shape: "ellipse", x: 500, y: 500, width: Math.max(1, Math.round((2 * r * 1000) / w)), height: Math.max(1, Math.round((2 * r * 1000) / h)), feather: 15, invert: false };
 }
 
+/**
+ * The window the new picture shows through for a "door" (a band that opens
+ * from the middle to both sides) or "box" (a rectangle that grows from the
+ * middle) transition at eased progress `p`.
+ */
+export function revealMask(kind: "door" | "box", p: number): ClipMask {
+  const size = Math.max(1, Math.round(1000 * Math.min(1, Math.max(0, p))));
+  return { shape: "rect", x: 500, y: 500, width: size, height: kind === "door" ? 1000 : size, feather: 4, invert: false };
+}
+
 /** How bright the white of a flash is at progress `f`: full at the cut, gone by the ends. */
 export function flashAt(f: number): number {
   const d = (f - 0.5) / (f < 0.5 ? 0.18 : 0.3);
@@ -250,7 +261,6 @@ export function flashAt(f: number): number {
 /** How many times a glitch jumps between the pictures over the transition. */
 export const GLITCH_STEPS = 14;
 
-/** Effects with the blur of a "blur" transition at progress `f` added: none at the ends, most at the middle. */
 /** Peak pixelate amount in the middle of a pixelate transition. */
 export const PIXEL_PEAK = 700;
 
@@ -261,6 +271,7 @@ export function pixelated(fx: ClipEffects | undefined, f: number): ClipEffects {
   return { ...base, pixelate: Math.max(base.pixelate ?? 0, amount) };
 }
 
+/** Effects with the blur of a "blur" transition at progress `f` added: none at the ends, most at the middle. */
 export function blurred(fx: ClipEffects | undefined, f: number): ClipEffects {
   const amount = Math.round(Math.sin(Math.PI * Math.min(1, Math.max(0, f))) * BLUR_PEAK);
   const base = fx ?? NO_EFFECTS;
@@ -300,7 +311,7 @@ export function smearOf(
 export function transitionMove(
   kind: string,
   f: number,
-): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number; iris?: number; flash?: number } | null {
+): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number; iris?: number; flash?: number; reveal?: ClipMask } | null {
   const [style, dir] = kind.split("-") as [string, string | undefined];
   let e = f * f * (3 - 2 * f); // ease in and out
   // A whip is all speed in the middle: ease twice, so the ends hold still.
@@ -312,6 +323,7 @@ export function transitionMove(
     return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
   }
   if (kind === "iris") return { incoming: STILL, opacity: 1, iris: e };
+  if (kind === "door" || kind === "box") return { incoming: STILL, opacity: 1, reveal: revealMask(kind, e) };
   if (kind === "pixelate") {
     // Blocks grow on the old picture, cut at the middle, shrink on the new one.
     return { incoming: STILL, opacity: f >= 0.5 ? 1 : 0 };

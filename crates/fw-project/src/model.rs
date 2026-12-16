@@ -344,8 +344,9 @@ pub struct TitleStyle {
 /// picture in, "blur" dissolves through a blur, "zoom-out" lands the new
 /// picture from close up, "glitch" jumps between the two pictures and
 /// "iris" opens a circle on the new picture; "flash" cuts under a burst of white; "pixelate" cuts
-/// under growing then shrinking blocks.
-pub const DISSOLVE_KINDS: [&str; 27] = [
+/// under growing then shrinking blocks; "door" opens a band from the middle
+/// and "box" grows a rectangle from the middle.
+pub const DISSOLVE_KINDS: [&str; 29] = [
     "cross",
     "black",
     "white",
@@ -373,6 +374,8 @@ pub const DISSOLVE_KINDS: [&str; 27] = [
     "iris",
     "flash",
     "pixelate",
+    "door",
+    "box",
 ];
 
 impl TitleStyle {
