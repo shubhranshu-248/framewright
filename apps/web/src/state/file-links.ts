@@ -108,25 +108,60 @@ export async function relink(expected: string, file: File, handle?: FileSystemFi
   return true;
 }
 
+/**
+ * File types the Import window shows. Extensions are listed for every kind:
+ * with bare "video/*" and friends, Windows file windows can filter out
+ * common files (such as .mkv or .m4a) or show nothing at all.
+ */
+export const PICKER_ACCEPT: Record<string, string[]> = {
+  "video/*": [".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mts", ".m2ts", ".3gp"],
+  "audio/*": [".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus", ".flac", ".weba"],
+  "image/*": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".svg"],
+  "text/plain": [".srt", ".vtt", ".edl"],
+  "application/json": [".otio"],
+  "application/xml": [".xml"],
+};
+
 type OpenPicker = (o: { multiple: boolean; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle[]>;
 
-/** Pick files with handles where the browser allows it; null means use <input type=file>. */
+let pickerFailed = false;
+
+/**
+ * Whether the handle file window can be tried. Once it has failed, Import
+ * goes straight to <input type=file> so the click itself opens a window
+ * (a failed picker can use up the click, so a fallback after it may not open).
+ */
+export function canUsePicker(): boolean {
+  return !pickerFailed && typeof (window as unknown as { showOpenFilePicker?: OpenPicker }).showOpenFilePicker === "function";
+}
+
+/** For tests. */
+export function resetPicker(): void {
+  pickerFailed = false;
+}
+
+/**
+ * Pick files with handles where the browser allows it. null means the
+ * picker is missing or failed: use <input type=file> instead.
+ */
 export async function pickFiles(multiple = true): Promise<{ file: File; handle: FileSystemFileHandle }[] | null> {
-  const picker = (window as unknown as { showOpenFilePicker?: OpenPicker }).showOpenFilePicker;
-  if (!picker) return null;
+  if (!canUsePicker()) return null;
+  const picker = (window as unknown as { showOpenFilePicker: OpenPicker }).showOpenFilePicker;
   try {
     const handles = await picker({
       multiple,
       types: [
         {
           description: "Media, subtitles and timelines",
-          accept: { "video/*": [], "audio/*": [], "image/*": [], "text/plain": [".srt", ".vtt", ".edl"], "application/json": [".otio"], "application/xml": [".xml"] },
+          accept: PICKER_ACCEPT,
         },
       ],
     });
     return Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle })));
   } catch (e) {
     if ((e as Error).name === "AbortError") return [];
+    console.warn("File window failed, using the plain one from now on", e);
+    pickerFailed = true;
     return null;
   }
 }

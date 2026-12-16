@@ -9,7 +9,7 @@ import { useSource } from "../../state/source";
 import { formatDuration } from "./time";
 import { type ProxyState, useMediaCache } from "../../state/media-cache";
 import { useLinkedFiles } from "../../state/media-files";
-import { droppedHandles, pickFiles, reconnectFiles, relink, useFileLinks } from "../../state/file-links";
+import { canUsePicker, droppedHandles, pickFiles, reconnectFiles, relink, useFileLinks } from "../../state/file-links";
 import { binsOf, matches, parseQuery, stars, useBinPick, usedMedia, type Bin } from "../../state/bins";
 import "../../styles/bins.css";
 import { isSequenceMedia } from "../../player/compound";
@@ -93,13 +93,25 @@ export function MediaPool() {
   }
 
   async function onImportClick() {
+    // No await before this click: the window only opens inside the click.
+    if (!canUsePicker()) {
+      input.current?.click();
+      return;
+    }
     // The file picker with handles lets files reopen after a restart.
     const picked = await pickFiles();
-    if (picked === null) input.current?.click();
-    else if (picked.length > 0) await onFiles(picked.map((p) => p.file), picked.map((p) => p.handle));
+    if (picked === null) {
+      input.current?.click();
+      useProject.setState({ notice: "If no file window opened, click Import again (or drag files here)" });
+    } else if (picked.length > 0) await onFiles(picked.map((p) => p.file), picked.map((p) => p.handle));
   }
 
   async function onRelink(fingerprint: string) {
+    if (!canUsePicker()) {
+      relinkTarget.current = fingerprint;
+      relinkInput.current?.click();
+      return;
+    }
     const picked = await pickFiles(false);
     if (picked === null) {
       relinkTarget.current = fingerprint;
