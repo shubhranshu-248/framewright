@@ -16,6 +16,7 @@ import { LibraryDialog } from "./shell/Library";
 import "./state/spectrum-load";
 import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
+import { SlideshowDialog } from "./shell/Slideshow";
 
 export function App() {
   useEffect(() => installKeymap(), []);
@@ -38,6 +39,7 @@ export function App() {
       <LibraryDialog />
       <PasteAttributesDialog />
       <AutoCaptionsDialog />
+      <SlideshowDialog />
     </div>
   );
 }

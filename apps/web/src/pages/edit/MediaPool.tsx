@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
+import { useSlideshow } from "../../state/slideshow";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
@@ -159,6 +160,15 @@ export function MediaPool() {
         </button>
         <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
           Sounds &amp; stickers
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!view || !view.media.some((m) => m.still)}
+          title={view?.media.some((m) => m.still) ? "Make a slideshow from your photos, with slow zoom, transitions and music" : "Import some photos to make a slideshow"}
+          onClick={() => useSlideshow.getState().set(true)}
+        >
+          Slideshow
         </button>
         <ScreenRecord disabled={!view || busy} />
         {waiting.length > 0 ? (

@@ -34,12 +34,14 @@ mod remix;
 mod retime;
 #[cfg(test)]
 mod rollback_tests;
+mod slideshow;
 mod speed_up;
 mod stop_motion;
 mod timelines;
 mod titles;
 mod transforms;
 pub use magnetic::magnetic_slot;
+pub use slideshow::{Slide, SlideMusic};
 
 /// Version of the document layout. Older files are migrated on open; newer
 /// ones are refused rather than silently downgraded (ADR-004).
@@ -194,6 +196,8 @@ pub enum ProjectError {
     LayoutSize,
     #[error("bleeps need 1 to 500 stretches, in order and not overlapping")]
     InvalidBleeps,
+    #[error("a slideshow needs 1 to 500 pictures, each on screen for a while")]
+    InvalidSlideshow,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]
@@ -1113,6 +1117,21 @@ impl Project {
         source_in: Flicks,
         duration: Flicks,
     ) -> Result<String> {
+        let (id, name) = self.put_clip(track, media, start, source_in, duration)?;
+        self.commit(&format!("Add {name}"));
+        Ok(id)
+    }
+
+    /// `insert_clip` without the undo step: returns the clip id and the
+    /// media's name, for edits that place several clips as one step.
+    fn put_clip(
+        &mut self,
+        track: &str,
+        media: &str,
+        start: Flicks,
+        source_in: Flicks,
+        duration: Flicks,
+    ) -> Result<(String, String)> {
         let (kind, locked) = self.track_kind(track)?;
         let info = self
             .media_one(media)
@@ -1148,8 +1167,7 @@ impl Project {
         if info.still {
             c.insert("freeze", true).map_err(corrupt)?;
         }
-        self.commit(&format!("Add {}", info.name));
-        Ok(id)
+        Ok((id, info.name.clone()))
     }
 
     /// Put a title clip with `text` at `start` on a video track.
