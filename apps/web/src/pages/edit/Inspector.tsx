@@ -794,6 +794,9 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
           <option value="wiggle">Wiggle (keeps moving)</option>
           <option value="marker">Highlighter (a marker sweeps behind)</option>
           <option value="scramble">Decode (letters scramble, then lock in)</option>
+          <option value="spin">Spin in</option>
+          <option value="zoom">Zoom in from big</option>
+          <option value="flicker">Flicker on (like a neon sign)</option>
           <option value="type">Type on</option>
           <option value="letters">Letter by letter (rise and fade)</option>
           <option value="words">Word by word</option>

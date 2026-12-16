@@ -27,7 +27,7 @@ const KEY = "fw.brandKit";
 
 const FONTS = new Set(["sans", "serif", "mono"]);
 const ALIGNS = new Set(["left", "center", "right"]);
-const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters", "roll", "bounce", "wiggle", "slide", "marker", "scramble"]);
+const ANIMS = new Set<TitleAnimation>(["none", "fade", "rise", "pop", "type", "words", "karaoke", "letters", "roll", "bounce", "wiggle", "slide", "marker", "scramble", "spin", "zoom", "flicker"]);
 const PARTICLES = new Set(["none", "snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks"]);
 const SHAPES = new Set(["none", "rect", "ellipse", "line", "arrow"]);
 const VISUALS = new Set(["none", "bars", "mirror", "wave", "ring"]);

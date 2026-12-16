@@ -465,7 +465,7 @@ fn titles_live_on_video_tracks_and_keep_their_style() {
             ..style.clone()
         },
         TitleStyle {
-            animation: "spin".into(),
+            animation: "teleport".into(),
             ..style.clone()
         },
     ] {
