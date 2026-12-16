@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { addCaptionEmoji } from "../../state/caption-emoji";
 import { useProjectView } from "../../state/project";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
@@ -100,6 +101,14 @@ export function Transcript() {
         </button>
         <button type="button" className="btn btn--small" disabled={!picked.size} title="Cut the picked words from the video (Delete)" onClick={cutPicked}>
           Cut {picked.size ? `${picked.size} ` : ""}word{picked.size === 1 ? "" : "s"}
+        </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          title="Put one fitting emoji in each caption, after a word like fire, money or love (one undo step)"
+          onClick={() => addCaptionEmoji(track.id)}
+        >
+          Add emojis
         </button>
         <button type="button" className="btn btn--small" aria-expanded={translating} title="Translate these captions onto a new track, on this device" onClick={() => setTranslating((v) => !v)}>
           Translate…
