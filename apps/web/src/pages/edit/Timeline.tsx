@@ -63,6 +63,8 @@ const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "arrow", label: "Arrow" },
   { kind: "progress", label: "Progress bar (whole video, split at chapters)" },
   { kind: "bars", label: "Cinema bars (2.39:1, whole video)" },
+  { kind: "subscribe", label: "Subscribe button" },
+  { kind: "follow", label: "Follow me" },
 ];
 const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks"];
 
@@ -113,7 +115,7 @@ export function addShapeAtPlayhead(kind: ShapeKind): void {
     const end = timelineEnd(v);
     const id = whole
       ? s.addStyledTitle(style, 0, secondsToFlicks(end > 0 ? end : 5), kind === "bars" ? "Add cinema bars" : "Add progress bar")
-      : s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), kind === "lower" ? "Add lower third" : "Add shape", useSelection.getState().track ?? undefined);
+      : s.addStyledTitle(style, secondsToFlicks(usePlayback.getState().t), secondsToFlicks(5), kind === "lower" ? "Add lower third" : kind === "subscribe" || kind === "follow" ? "Add call to action" : "Add shape", useSelection.getState().track ?? undefined);
     useSelection.getState().select(id);
   } catch (e) {
     useProject.setState({ notice: e instanceof Error ? e.message : String(e) });

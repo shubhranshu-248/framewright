@@ -156,7 +156,7 @@ export function barsFor(ratio: number, aspect: number): number {
 }
 
 /** Starting looks for the "+ Shape" menu; `aspect` is the frame's width over height. */
-export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" | "progress" | "bars", aspect: number): TitleStyle {
+export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" | "progress" | "bars" | "subscribe" | "follow", aspect: number): TitleStyle {
   const base: TitleStyle = { text: "", size: 56, color: "#ffffff", x: 500, y: 500, backdrop: false, shadow: 0, shapeStroke: 0, shapeStrokeColor: "#f0a63a", radius: 0 };
   switch (kind) {
     case "lower":
@@ -173,5 +173,10 @@ export function shapePreset(kind: "lower" | "box" | "circle" | "line" | "arrow" 
       return { ...base, shape: "progress", y: 985, shapeW: 1000, shapeH: 12, shapeFill: "#f0a63a", shapeStrokeColor: "#ffffff", radius: 0 };
     case "bars":
       return { ...base, shape: "bars", shapeW: 1000, shapeH: barsFor(2.39, aspect), shapeFill: "#000000" };
+    // Calls to action: a bold pill that pops in near the bottom.
+    case "subscribe":
+      return { ...base, text: "SUBSCRIBE", size: 64, weight: 800, align: "center", y: 820, shape: "rect", shapeW: 300, shapeH: 110, shapeFill: "#e5484d", radius: 100, animation: "pop" };
+    case "follow":
+      return { ...base, text: "Follow @yourname", size: 54, weight: 700, align: "center", y: 820, shape: "rect", shapeW: 420, shapeH: 100, shapeFill: "#16181b", shapeStroke: 4, shapeStrokeColor: "#f0a63a", radius: 100, animation: "bounce" };
   }
 }
