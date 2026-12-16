@@ -116,6 +116,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[396 / 4] = swirlTurn(layer.effects?.swirl ?? 0);
   // fx7.x = outline width, as a fraction of the picture height (0 = off).
   f[400 / 4] = outlineWidth(layer.effects?.outline ?? 0);
+  // fx7.y = drop shadow strength (0..1).
+  f[404 / 4] = (layer.effects?.dropShadow ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -263,6 +265,21 @@ export function outlined(rgb: readonly [number, number, number], a: number, near
   if (na <= 1e-6) return { rgb: [rgb[0], rgb[1], rgb[2]], a: 0 };
   const w = stroke * (1 - a);
   return { rgb: [(rgb[0] * a + w) / na, (rgb[1] * a + w) / na, (rgb[2] * a + w) / na], a: na };
+}
+
+/** How far a drop shadow falls (down and right), as a fraction of picture height. */
+export const SHADOW_OFFSET = 0.025;
+
+/**
+ * A pixel with alpha `a` and colour `rgb` (straight) over a drop shadow of
+ * strength `k` whose softened alpha here is `near`: the shadow shows only
+ * where the picture is see-through. Keep in step with drop_shadow().
+ */
+export function shadowed(rgb: readonly [number, number, number], a: number, near: number, k: number): { rgb: [number, number, number]; a: number } {
+  const sa = near * 0.75 * k * (1 - a);
+  const na = a + sa;
+  if (na <= 1e-6) return { rgb: [rgb[0], rgb[1], rgb[2]], a: 0 };
+  return { rgb: [(rgb[0] * a) / na, (rgb[1] * a) / na, (rgb[2] * a) / na], a: na };
 }
 
 /** Swirl: the turn at the very middle, in radians, for `amount` (0..1000). */
@@ -897,6 +914,23 @@ fn outline(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f((c.rgb * c.a + vec3f(w)) / na, na);
 }
 
+// fx7.y = drop shadow: the picture's alpha, softened and moved down and
+// right, as black under the see-through parts. Keep in step with shadowed().
+fn drop_shadow(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let o = vec2f(0.025 * size.y / size.x, 0.025);
+  let r = o * 0.6;
+  var near = 0.0;
+  for (var i = 0; i < 12; i++) {
+    let a = f32(i) * 0.5235988;
+    near += textureSampleLevel(fg, smp, su - o + vec2f(cos(a), sin(a)) * r, 0.0).a;
+  }
+  near = (near / 12.0 + textureSampleLevel(fg, smp, su - o, 0.0).a) * 0.5;
+  let sa = near * 0.75 * p.fx7.y * (1.0 - c.a);
+  let na = c.a + sa;
+  if (na <= 1e-6) { return vec4f(c.rgb, 0.0); }
+  return vec4f(c.rgb * c.a / na, na);
+}
+
 // fx6.w = swirl. Keep in step with swirlAt().
 fn swirl(su: vec2f, aspect: f32) -> vec2f {
   let d = vec2f((su.x - 0.5) * aspect, su.y - 0.5);
@@ -961,6 +995,7 @@ fn fetch(su0: vec2f) -> vec4f {
   if (p.fx5.w > 0.0) { c = sketch(su, c, size); }
   if (p.fx6.z > 0.0) { c = neon_edges(su, c, size); }
   if (p.fx7.x > 0.0) { c = outline(su, c, size); }
+  if (p.fx7.y > 0.0) { c = drop_shadow(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
