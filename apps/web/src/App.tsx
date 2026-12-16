@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { GoToTime } from "./shell/GoToTime";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { TopBar } from "./shell/TopBar";
 import { PageHost } from "./shell/PageHost";
@@ -45,6 +46,9 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary name="The command palette" compact>
         <CommandPalette />
+      </ErrorBoundary>
+      <ErrorBoundary name="Go to time" compact>
+        <GoToTime />
       </ErrorBoundary>
       <ErrorBoundary name="Find and replace" compact>
         <FindReplace />

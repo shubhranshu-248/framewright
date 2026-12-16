@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useGoToTime } from "../../state/go-to-time";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
 import "../../styles/magnetic.css";
@@ -252,7 +253,9 @@ export function TimelineTimecode() {
   const trackSize = useTrackSize((s) => s.size);
   return (
     <>
-      <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
+      <button type="button" className="tl__goto" title="Go to a time (Ctrl+G)" aria-label="Playhead time: go to a time" onClick={() => useGoToTime.getState().set(true)}>
+        <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
+      </button>
       <button
         type="button"
         className="tl__switch tl__magnet"
