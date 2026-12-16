@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GREEN_KEY, type ChromaKey, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
+import { ColourDropper } from "../pages/edit/ColourDropper";
 
 /** A blue screen with the same settings as the green default. */
 const BLUE_KEY: ChromaKey = { ...GREEN_KEY, color: 0x0047bb };
@@ -53,6 +54,7 @@ export function KeyControls({ clip }: { clip: ClipView }) {
             value={hexOf(draft?.color ?? GREEN_KEY.color)}
             onChange={(e) => apply({ ...(saved ?? GREEN_KEY), color: parseInt(e.target.value.slice(1), 16) })}
           />
+          <ColourDropper label="key colour" onPick={(hex) => apply({ ...(saved ?? GREEN_KEY), color: parseInt(hex.slice(1), 16) })} />
         </div>
       </div>
       {draft

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ClipFrame, ClipView } from "@framewright/engine-wasm";
 import { applyFrame, FRAME_PRESETS, PLAIN_FRAME, presetOf, setBlurFill } from "../../state/frame-style";
+import { ColourDropper } from "./ColourDropper";
 
 /**
  * Frame for a video clip: rounded corners, a border and a drop shadow, as
@@ -76,6 +77,7 @@ export function FrameStyle({ clip }: { clip: ClipView }) {
                 onChange={(e) => setF({ ...f, borderColor: e.target.value })}
                 onBlur={() => commit()}
               />
+              <ColourDropper label="border colour" onPick={(hex) => commit({ ...f, borderColor: hex })} />
             </label>
           ) : null}
           {slider("shadow", "Shadow", 1000, "A soft shadow under the picture", (v) => `${Math.round(v / 10)}%`)}

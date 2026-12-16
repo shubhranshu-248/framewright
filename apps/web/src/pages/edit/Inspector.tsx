@@ -48,6 +48,7 @@ import { FxPanel } from "../AudioPage";
 import { sequenceOfClip } from "../../player/compound";
 import { CompoundInspector } from "./CompoundInspector";
 import { InspectorGroup } from "./InspectorGroup";
+import { ColourDropper } from "./ColourDropper";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -675,7 +676,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
       </label>
       <div className="inspector__row">
         <span>Colour</span>
-        <input type="color" aria-label="Title colour" value={style.color} onChange={(e) => commit({ color: e.target.value })} />
+        <input type="color" aria-label="Title colour" value={style.color} onChange={(e) => commit({ color: e.target.value })} /> <ColourDropper label="title colour" onPick={(hex) => commit({ color: hex })} />
         <BrandColours colour={style.color} onPick={(color) => commit({ color })} />
       </div>
       <div className="inspector__row">
@@ -687,7 +688,11 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
             checked={!!style.color2}
             onChange={(e) => commit({ color2: e.target.checked ? (style.color2 || GRADIENT_DEFAULT) : "" })}
           />
-          {style.color2 ? <input type="color" aria-label="Gradient colour" title="The colour the letters fade to at the bottom" value={style.color2} onChange={(e) => commit({ color2: e.target.value })} /> : null}
+          {style.color2 ? (
+                <>
+                  <input type="color" aria-label="Gradient colour" title="The colour the letters fade to at the bottom" value={style.color2} onChange={(e) => commit({ color2: e.target.value })} /> <ColourDropper label="gradient colour" onPick={(hex) => commit({ color2: hex })} />
+                </>
+              ) : null}
         </span>
         <span />
       </div>
@@ -740,7 +745,7 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
       {look.outline > 0 ? (
         <div className="inspector__row">
           <span>Outline colour</span>
-          <input type="color" aria-label="Outline colour" value={style.outlineColor ?? "#000000"} onChange={(e) => commit({ outlineColor: e.target.value })} />
+          <input type="color" aria-label="Outline colour" value={style.outlineColor ?? "#000000"} onChange={(e) => commit({ outlineColor: e.target.value })} /> <ColourDropper label="outline colour" onPick={(hex) => commit({ outlineColor: hex })} />
           <span />
         </div>
       ) : null}
@@ -1241,7 +1246,7 @@ function BarsControls({ style, commit }: { style: TitleStyle; commit: (patch: Pa
       </label>
       <label className="inspector__row">
         <span>Colour</span>
-        <input type="color" aria-label="Bar colour" value={style.shapeFill || "#000000"} onChange={(e) => commit({ shapeFill: e.target.value })} />
+        <input type="color" aria-label="Bar colour" value={style.shapeFill || "#000000"} onChange={(e) => commit({ shapeFill: e.target.value })} /> <ColourDropper label="bar colour" onPick={(hex) => commit({ shapeFill: hex })} />
       </label>
     </>
   );
@@ -1283,7 +1288,11 @@ function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: P
               <span>Fill</span>
               <label className="title-fx">
                 <input type="checkbox" aria-label="Shape fill" checked={!!fill} onChange={(e) => commit({ shapeFill: e.target.checked ? "#f0a63a" : "" })} />
-                {fill ? <input type="color" aria-label="Shape fill colour" value={fill} onChange={(e) => commit({ shapeFill: e.target.value })} /> : null}
+                {fill ? (
+                <>
+                  <input type="color" aria-label="Shape fill colour" value={fill} onChange={(e) => commit({ shapeFill: e.target.value })} /> <ColourDropper label="shape fill colour" onPick={(hex) => commit({ shapeFill: hex })} />
+                </>
+              ) : null}
               </label>
               <span />
             </div>
@@ -1295,7 +1304,7 @@ function ShapeControls({ style, commit }: { style: TitleStyle; commit: (patch: P
           </label>
           <div className="inspector__row">
             <span>{shape === "line" ? "Colour" : "Edge colour"}</span>
-            <input type="color" aria-label="Shape edge colour" value={style.shapeStrokeColor ?? "#ffffff"} onChange={(e) => commit({ shapeStrokeColor: e.target.value })} />
+            <input type="color" aria-label="Shape edge colour" value={style.shapeStrokeColor ?? "#ffffff"} onChange={(e) => commit({ shapeStrokeColor: e.target.value })} /> <ColourDropper label="shape edge colour" onPick={(hex) => commit({ shapeStrokeColor: hex })} />
             <span />
           </div>
           {shape === "rect" ? (
@@ -1338,7 +1347,11 @@ function ParticleControls({ style, commit }: { style: TitleStyle; commit: (patch
             <span>Colour</span>
             <label className="title-fx" title="Off: the kind's own colours">
               <input type="checkbox" aria-label="One particle colour" checked={!!colour} onChange={(e) => commit({ particleColor: e.target.checked ? "#ffffff" : "" })} />
-              {colour ? <input type="color" aria-label="Particle colour" value={colour} onChange={(e) => commit({ particleColor: e.target.value })} /> : null}
+              {colour ? (
+                <>
+                  <input type="color" aria-label="Particle colour" value={colour} onChange={(e) => commit({ particleColor: e.target.value })} /> <ColourDropper label="particle colour" onPick={(hex) => commit({ particleColor: hex })} />
+                </>
+              ) : null}
             </label>
             <span />
           </div>
@@ -1393,7 +1406,11 @@ function VisualControls({ style, commit }: { style: TitleStyle; commit: (patch: 
             <span>Colour</span>
             <label className="title-fx" title="Off: the text colour">
               <input type="checkbox" aria-label="Own visualiser colour" checked={!!colour} onChange={(e) => commit({ visualColor: e.target.checked ? "#f0a63a" : "" })} />
-              {colour ? <input type="color" aria-label="Visualiser colour" value={colour} onChange={(e) => commit({ visualColor: e.target.value })} /> : null}
+              {colour ? (
+                <>
+                  <input type="color" aria-label="Visualiser colour" value={colour} onChange={(e) => commit({ visualColor: e.target.value })} /> <ColourDropper label="visualiser colour" onPick={(hex) => commit({ visualColor: hex })} />
+                </>
+              ) : null}
             </label>
             <span />
           </div>
