@@ -271,6 +271,7 @@ export function MediaPool() {
               <button
                 type="button"
                 className="pool__item"
+                data-media={m.id}
                 title={`Drag onto the timeline, or double-click or press Enter to add at the end; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
                 aria-pressed={sourceMedia === m.id}
                 onClick={() => {

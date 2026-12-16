@@ -10,6 +10,7 @@ import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "
 import { detachSelectedAudio, freezeAtPlayhead, splitAtPlayhead } from "../../shell/edit-shortcuts";
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
+import { revealRange, showInMedia } from "../../state/reveal";
 import { toggleClipsEnabled } from "../../state/clip-enable";
 import "../../styles/clip-menu.css";
 
@@ -77,6 +78,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
+      {revealRange(view, clip) ? <Item text="Show in Media" onClick={run(() => showInMedia(view, clip))} /> : null}
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}
       {state.canRetime ? (
