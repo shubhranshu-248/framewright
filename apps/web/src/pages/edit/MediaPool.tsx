@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
+import { removableMedia, removeUnusedMedia } from "../../state/media-cleanup";
 import { useSlideshow } from "../../state/slideshow";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
@@ -51,6 +52,7 @@ export function MediaPool() {
   const allBins: Bin[] = [...bins.builtIn, ...bins.tags, ...bins.smart];
   const bin = allBins.find((b) => b.key === binKey) ?? allBins[0];
   const used = useMemo(() => (view ? usedMedia(view) : new Set<string>()), [view]);
+  const removable = useMemo(() => (view ? removableMedia(view).length : 0), [view]);
   const terms = useMemo(() => parseQuery(`${bin?.query ?? ""} ${query}`), [bin?.query, query]);
   const shown = (view?.media ?? []).filter((m) => matches(m, terms, { used, linked }));
 
@@ -224,6 +226,16 @@ export function MediaPool() {
               </optgroup>
             ) : null}
           </select>
+          {bin?.key === "builtin:unused" && removable > 0 ? (
+            <button
+              type="button"
+              className="btn"
+              title="Take every file no clip uses out of the project, compound clips included. The files on disk stay; Ctrl+Z brings them back."
+              onClick={() => removeUnusedMedia()}
+            >
+              Remove {removable}
+            </button>
+          ) : null}
           {bin?.smart ? (
             <button type="button" className="btn pool__bin-delete" onClick={deleteBin} title={`Delete the smart bin “${bin.name}” (${bin.query}); the media stays`} aria-label="Delete smart bin">
               ×
