@@ -216,6 +216,14 @@ export async function newFromTemplate(id: string): Promise<void> {
   await openAs(newId("p"), bytes, `New project from "${t.name}"`);
 }
 
+/** Open a copy of the open project as a new project in the list. */
+export async function openCopy(notice: string): Promise<boolean> {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  await openAs(newId("p"), session.toBytes(), notice);
+  return useProject.getState().session !== session;
+}
+
 export async function deleteTemplate(id: string): Promise<void> {
   await (await templatesDir()).remove(`${id}.fwbin`);
   writeList(

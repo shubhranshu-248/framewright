@@ -35,4 +35,10 @@ describe("clipMenuState", () => {
     expect(clipMenuState(view, "n", ["n"], 0)!.compound).toBe(true);
     expect(clipMenuState(view, "nope", [], 0)).toBeNull();
   });
+  it("offers speed and direction on one video clip only", () => {
+    expect(clipMenuState(view, "a", [], 0)).toMatchObject({ canRetime: true, speed: 1000, reversed: false });
+    expect(clipMenuState(view, "a", ["a", "b"], 0)!.canRetime).toBe(false);
+    expect(clipMenuState(view, "l", [], 0)!.canRetime).toBe(false);
+    expect(clipMenuState(view, "n", [], 0)!.canRetime).toBe(false);
+  });
 });

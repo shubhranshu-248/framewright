@@ -4,7 +4,7 @@ import type { FaceTrack } from "../ai/faces-protocol";
 import { facesName } from "../ai/matte-pack";
 import { faceTrack } from "../player/faces";
 import { useProject } from "./project";
-import { playbackSource } from "./media-files";
+import { originalFile, playbackSource } from "./media-files";
 
 /**
  * Smart reframe (8.7): a wide shot in a vertical project (or a tall one in a
@@ -207,14 +207,16 @@ async function focusPoints(media: MediaView, from: number, to: number, axis: "x"
 
 /** Width / height of a piece of media's picture (16/9 when it cannot be read). */
 export async function mediaAspect(media: MediaView): Promise<number> {
-  const src = await playbackSource(media.fingerprint);
-  if (!src) throw new Error(`${media.name} is offline`);
-  if (media.still) {
-    const bmp = await createImageBitmap(src.blob);
+  // A photo plays as a short video made from it: read the picture itself.
+  const photo = media.still ? originalFile(media.fingerprint) : null;
+  if (photo) {
+    const bmp = await createImageBitmap(photo);
     const a = bmp.width / bmp.height;
     bmp.close();
     return a;
   }
+  const src = await playbackSource(media.fingerprint);
+  if (!src) throw new Error(`${media.name} is offline`);
   const { ALL_FORMATS, BlobSource, Input } = await import("mediabunny");
   const probe = new Input({ source: new BlobSource(src.blob), formats: ALL_FORMATS });
   try {

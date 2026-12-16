@@ -1,0 +1,20 @@
+.shape-copy__hint {
+  margin: 0 0 var(--fw-space-1);
+  font-size: var(--fw-size-sm);
+}
+
+.shape-copy__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shape-copy__row select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--fw-border);
+  border-radius: var(--fw-radius-control);
+  background: var(--fw-surface);
+  color: var(--fw-text);
+}

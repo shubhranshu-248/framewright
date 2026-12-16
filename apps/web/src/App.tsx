@@ -18,6 +18,7 @@ import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";
 import { DropAnywhere } from "./shell/DropAnywhere";
+import { StoryboardDialog } from "./shell/Storyboard";
 
 export function App() {
   useEffect(() => installKeymap(), []);
@@ -42,6 +43,7 @@ export function App() {
       <AutoCaptionsDialog />
       <SlideshowDialog />
       <DropAnywhere />
+      <StoryboardDialog />
     </div>
   );
 }
