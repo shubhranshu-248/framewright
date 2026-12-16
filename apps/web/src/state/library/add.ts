@@ -5,6 +5,7 @@ import { keepFile } from "../keep";
 import { encodeWav } from "../wav";
 import { freeAudioTrack } from "../voiceover";
 import type { SoundEffect } from "./sfx";
+import { renderMusic, type MusicStyle } from "./music";
 import { stickerPng, type Sticker } from "./stickers";
 
 const RATE = 48_000;
@@ -85,5 +86,51 @@ export async function addSticker(sticker: Sticker, color: { name: string; hex: s
   const placed = session.view().tracks.flatMap((t) => t.clips).find((c) => c.id === clip);
   session.setClipTransform(clip, { ...(placed?.transform ?? { x: 0, y: 0, scale: 1000, rotation: 0, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 }), scale: STICKER_SCALE });
   useProject.setState({ notice: `Added the ${sticker.name.toLowerCase()} sticker at the playhead` });
+  return clip;
+}
+
+/** Music made in a worker; on the page if workers are not available. */
+async function musicOffThread(style: MusicStyle, secs: number, variation: number): Promise<[Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]> {
+  try {
+    const worker = new Worker(new URL("./music.worker.ts", import.meta.url), { type: "module" });
+    try {
+      return await new Promise((resolve, reject) => {
+        worker.onmessage = (e: MessageEvent<{ l?: Float32Array<ArrayBuffer>; r?: Float32Array<ArrayBuffer>; error?: string }>) =>
+          e.data.l && e.data.r ? resolve([e.data.l, e.data.r]) : reject(new Error(e.data.error ?? "the music could not be made"));
+        worker.onerror = (e) => reject(new Error(e.message || "the music worker stopped"));
+        worker.postMessage({ style: style.id, secs, rate: RATE, variation });
+      });
+    } finally {
+      worker.terminate();
+    }
+  } catch {
+    await new Promise((r) => setTimeout(r, 30));
+    return renderMusic(style, secs, RATE, variation);
+  }
+}
+
+/** Longest music track the library makes, seconds. */
+export const MUSIC_MAX_SECS = 600;
+
+/**
+ * Make `secs` of music in `style` and add it to the media pool; with
+ * `place`, also onto a free audio track at the playhead.
+ */
+export async function addMusic(style: MusicStyle, secs: number, variation: number, place: boolean): Promise<string | null> {
+  const len = Math.max(4, Math.min(MUSIC_MAX_SECS, secs));
+  const wav = encodeWav(await musicOffThread(style, len, variation), RATE);
+  const take = variation > 0 ? ` take ${variation + 1}` : "";
+  const media = await addFile("library", `${style.name} music${take}`, "wav", wav, "audio/wav");
+  const session = useProject.getState().session!;
+  if (!place) {
+    useProject.setState({ notice: `Added ${style.name} music to the media` });
+    return null;
+  }
+  const view = session.view();
+  const m = view.media.find((x) => x.id === media)!;
+  const at = usePlayback.getState().t;
+  const track = freeAudioTrack(view, at, len) ?? session.addNextTrack("audio");
+  const clip = session.insertClip(track, media, secondsToFlicks(at), 0, m.duration);
+  useProject.setState({ notice: `Added ${Math.round(len)} s of ${style.name} music at the playhead` });
   return clip;
 }

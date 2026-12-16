@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { useProject } from "../state/project";
-import { addSoundEffect, addSticker } from "../state/library/add";
+import { addMusic, addSoundEffect, addSticker } from "../state/library/add";
 import { SOUND_EFFECTS, type SoundEffect } from "../state/library/sfx";
+import { MUSIC_STYLES, renderMusic, type MusicStyle } from "../state/library/music";
+import { timelineEnd } from "../player/resolve";
+import { usePlayback } from "../player/playback-store";
 import { STICKERS, STICKER_COLORS } from "../state/library/stickers";
 import "../styles/library.css";
 
@@ -14,7 +17,10 @@ export const useLibrary = create<{ open: boolean; set: (open: boolean) => void }
 let previewCtx: AudioContext | null = null;
 let previewing: AudioBufferSourceNode | null = null;
 
-function preview(fx: SoundEffect) {
+/** Seconds of music the ▶ button plays. */
+const MUSIC_PREVIEW_SECS = 12;
+
+function preview(fx: Pick<SoundEffect, "render">) {
   previewCtx ??= new AudioContext();
   const ctx = previewCtx;
   void ctx.resume();
@@ -37,7 +43,15 @@ export function LibraryDialog() {
   const open = useLibrary((s) => s.open);
   const setOpen = useLibrary((s) => s.set);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<"sfx" | "stickers">("sfx");
+  const [tab, setTab] = useState<"sfx" | "music" | "stickers">("sfx");
+  const [musicLen, setMusicLen] = useState<number | "fit">("fit");
+  const [takes, setTakes] = useState<Record<string, number>>({});
+  const fitSecs = () => {
+    const view = useProject.getState().session?.view();
+    const rest = view ? timelineEnd(view) - usePlayback.getState().t : 0;
+    return rest > 4 ? rest : 60;
+  };
+  const musicSecs = () => (musicLen === "fit" ? fitSecs() : musicLen);
   const [color, setColor] = useState(STICKER_COLORS[0]!);
   const [place, setPlace] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,7 +74,7 @@ export function LibraryDialog() {
   return (
     <dialog ref={dialog} className="help library" aria-labelledby="library-title" onClose={() => setOpen(false)}>
       <div className="help__head">
-        <h2 id="library-title">Sounds &amp; stickers</h2>
+        <h2 id="library-title">Sounds, music &amp; stickers</h2>
         <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
           ×
         </button>
@@ -70,6 +84,9 @@ export function LibraryDialog() {
         <div role="tablist" aria-label="Sounds and stickers" className="library__tabs">
           <button type="button" role="tab" aria-selected={tab === "sfx"} className="btn" onClick={() => setTab("sfx")}>
             Sound effects
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "music"} className="btn" onClick={() => setTab("music")}>
+            Music
           </button>
           <button type="button" role="tab" aria-selected={tab === "stickers"} className="btn" onClick={() => setTab("stickers")}>
             Stickers
@@ -98,6 +115,43 @@ export function LibraryDialog() {
             </li>
           ))}
         </ul>
+      ) : tab === "music" ? (
+        <>
+          <label className="library__len">
+            Length{" "}
+            <select aria-label="Music length" value={musicLen} onChange={(e) => setMusicLen(e.target.value === "fit" ? "fit" : Number(e.target.value))}>
+              <option value="fit">To the end of the timeline</option>
+              {[15, 30, 60, 120, 180, 300].map((s) => (
+                <option key={s} value={s}>
+                  {s < 60 ? `${s} seconds` : `${s / 60} minute${s === 60 ? "" : "s"}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ul className="library__sfx" aria-label="Music">
+            {MUSIC_STYLES.map((m: MusicStyle) => {
+              const take = takes[m.id] ?? 0;
+              return (
+                <li key={m.id} className="library__music">
+                  <button type="button" className="btn library__play" aria-label={`Play ${m.name}`} onClick={() => preview({ render: (rate) => renderMusic(m, MUSIC_PREVIEW_SECS, rate, take) })}>
+                    ▶
+                  </button>
+                  <span className="library__name">
+                    {m.name}
+                    {take > 0 ? ` (take ${take + 1})` : ""}
+                    <span className="muted">{m.hint}</span>
+                  </span>
+                  <button type="button" className="btn" title="Another version: the chords start elsewhere and the drum fills change" onClick={() => setTakes({ ...takes, [m.id]: (take + 1) % 4 })}>
+                    Another take
+                  </button>
+                  <button type="button" className="btn" disabled={busy !== null} onClick={() => run(m.id, () => addMusic(m, musicSecs(), take, place))}>
+                    {busy === m.id ? "Making…" : `Add ${m.name}`}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : (
         <>
           <div className="library__colors" role="radiogroup" aria-label="Sticker colour">
