@@ -891,6 +891,8 @@ export interface ClipEffects {
   tiltShift?: number;
   /** Lens bulge (left out when off). */
   bulge?: number;
+  /** Glitch (left out when off). */
+  glitch?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

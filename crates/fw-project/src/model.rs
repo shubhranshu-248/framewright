@@ -607,6 +607,8 @@ pub struct ClipEffects {
     pub tilt_shift: u16,
     /// Lens bulge: the middle of the picture swells towards the viewer like a fisheye or peephole, the edges stay put.
     pub bulge: u16,
+    /// Glitch: now and then bands of the picture jump sideways and the colours split, like a broken digital signal; more amount, more often and stronger.
+    pub glitch: u16,
 }
 
 impl ClipEffects {
@@ -626,6 +628,7 @@ impl ClipEffects {
             self.kaleidoscope,
             self.tilt_shift,
             self.bulge,
+            self.glitch,
         ]
         .iter()
         .all(|v| *v <= 1000)
