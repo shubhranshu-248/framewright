@@ -13,6 +13,8 @@ import { useGallery } from "../../state/gallery";
 import { WipeOverlay } from "../../color/Gallery";
 import { BeforeAfterButton, BeforeAfterOverlay } from "../../color/BeforeAfter";
 import { useBeforeAfter } from "../../state/before-after";
+import { ExposureButton, ExposureOverlay } from "../../color/Exposure";
+import { useExposure } from "../../state/exposure";
 import { PickOverlay } from "./PickOverlay";
 import { usePickObject } from "../../state/pick-object";
 import { LiveTimecode } from "../../player/live-time";
@@ -20,6 +22,8 @@ import { MasterMeter } from "../../player/MasterMeter";
 import "../../styles/guides.css";
 import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
 import { useLinkedFiles } from "../../state/media-files";
+import { useStoryboard } from "../../state/storyboard";
+import { useSelection } from "../../state/selection";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -90,17 +94,18 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   // The stills gallery's wipe shows only on the Color page.
   const wiping = useGallery((s) => s.wipe !== null) && page === "color";
   const comparing = useBeforeAfter((s) => s.at !== null) && page === "color";
+  const zebras = useExposure((s) => s.on) && page === "color";
   // Where the canvas is drawn inside the viewer, for the guides on top of it.
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   useEffect(() => {
     const el = canvas.current;
-    if (!el || !(guides || wiping || comparing)) return;
+    if (!el || !(guides || wiping || comparing || zebras)) return;
     const measure = () => setBox({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [guides, wiping, comparing, cw, ch]);
+  }, [guides, wiping, comparing, zebras, cw, ch]);
 
   return (
     <div className="panel">
@@ -109,6 +114,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
         <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
         {proxy ? <span className="pool__badge pool__badge--ready">Proxy</span> : null}
         {page === "color" ? <BeforeAfterButton /> : null}
+        {page === "color" ? <ExposureButton /> : null}
         {rate !== 0 && rate !== 1 ? (
           <span className="pool__badge" aria-label={`Shuttle ${rate < 0 ? "backwards " : ""}${Math.abs(rate)} times speed`}>
             {rate < 0 ? "◀ " : "▶ "}
@@ -119,6 +125,7 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
       <div className="panel__body viewer viewer--program">
         <canvas ref={canvas} width={cw} height={ch} className="viewer__canvas" aria-label="Program viewer" />
         {wiping && box ? <WipeOverlay box={box} /> : null}
+        {zebras && box ? <ExposureOverlay box={box} player={active ? player : null} /> : null}
         {comparing && box ? <BeforeAfterOverlay box={box} player={active ? player : null} /> : null}
         {picking && page === "edit" ? <PickOverlay canvas={canvas} /> : null}
         {guides && box ? <Guides box={box} kind={guideKind} /> : null}
@@ -259,6 +266,14 @@ export function TimelineTimecode() {
         onClick={() => openAutoCaptions("timeline")}
       >
         Captions
+      </button>
+      <button
+        type="button"
+        className="tl__switch tl__magnet"
+        title="Storyboard: the clips as cards, to change their order by dragging"
+        onClick={() => useStoryboard.getState().set(true, useSelection.getState().track)}
+      >
+        Storyboard
       </button>
     </>
   );
