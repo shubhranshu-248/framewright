@@ -17,3 +17,20 @@ describe("voice effects", () => {
     expect(playPlan(1, true, undefined)).toEqual({ rate: 1, stretch: 1 });
   });
 });
+
+describe("echo voices", () => {
+  it("adds monster, echo and cave", async () => {
+    const { VOICES } = await import("./voice");
+    const ids = VOICES.map((v) => v.id);
+    for (const id of ["monster", "echo", "cave"]) expect(ids).toContain(id);
+    expect(voiceRatio("monster")).toBeCloseTo(2 ** (-8 / 12));
+    expect(voiceRatio("echo")).toBe(1);
+  });
+  it("repeats fade away", async () => {
+    const { echoRepeat } = await import("./voice");
+    const e = { delay: 0.28, feedback: 0.42, wet: 0.55 };
+    expect(echoRepeat(e, 1)).toBeCloseTo(0.55);
+    expect(echoRepeat(e, 3)).toBeLessThan(echoRepeat(e, 2));
+    expect(echoRepeat(e, 6)).toBeLessThan(0.01);
+  });
+});

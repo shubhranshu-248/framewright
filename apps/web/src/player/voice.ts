@@ -20,6 +20,9 @@ export const VOICES: readonly VoicePreset[] = [
   { id: "radio", label: "Radio", hint: "Narrow and a little gritty", semitones: 0 },
   { id: "megaphone", label: "Megaphone", hint: "Loud, narrow and distorted", semitones: 0 },
   { id: "underwater", label: "Underwater", hint: "Muffled and dull", semitones: 0 },
+  { id: "monster", label: "Monster", hint: "Eight semitones lower and growling", semitones: -8 },
+  { id: "echo", label: "Echo", hint: "Each word repeats, fading away", semitones: 0 },
+  { id: "cave", label: "Cave", hint: "Dark, booming echoes", semitones: 0 },
 ];
 
 /** Playback-rate factor of a voice's pitch shift (1 = none). */
@@ -57,6 +60,38 @@ function band(ctx: BaseAudioContext, type: BiquadFilterType, hz: number, q = 0.7
   return f;
 }
 
+/** Echo times and levels of a voice, in seconds and 0..1. */
+export interface EchoPlan {
+  delay: number;
+  feedback: number;
+  wet: number;
+}
+
+/** How loud the nth repeat (1 = first) of an echo is, as a share of the dry sound. */
+export function echoRepeat(e: EchoPlan, n: number): number {
+  return e.wet * e.feedback ** (n - 1);
+}
+
+/** A dry path plus a delay that feeds back through a low-pass, both into `to`. */
+function echo(ctx: BaseAudioContext, to: AudioNode, delay: number, feedback: number, wet: number, tone: number): { input: AudioNode; nodes: AudioNode[] } {
+  const input = ctx.createGain();
+  const d = ctx.createDelay(1);
+  d.delayTime.value = delay;
+  const fb = ctx.createGain();
+  fb.gain.value = feedback;
+  const lp = band(ctx, "lowpass", tone);
+  const w = ctx.createGain();
+  w.gain.value = wet;
+  input.connect(to);
+  input.connect(d);
+  d.connect(lp);
+  lp.connect(fb);
+  fb.connect(d);
+  lp.connect(w);
+  w.connect(to);
+  return { input, nodes: [input, d, fb, lp, w] };
+}
+
 /**
  * The character filter of a voice, feeding `to`; null when the voice has
  * none (pitch-only voices or off). Returns its input and every node made.
@@ -86,6 +121,15 @@ export function voiceChain(ctx: BaseAudioContext, voice: string | undefined, to:
       peak.gain.value = 8;
       return chain([band(ctx, "highpass", 600), band(ctx, "lowpass", 3500), peak, ...shaper(6, 0.55)]);
     }
+    case "monster": {
+      const shelf = band(ctx, "lowshelf", 180);
+      shelf.gain.value = 6;
+      return chain([shelf, ...shaper(2, 0.8)]);
+    }
+    case "echo":
+      return echo(ctx, to, 0.28, 0.42, 0.55, 12000);
+    case "cave":
+      return echo(ctx, to, 0.16, 0.62, 0.6, 1800);
     case "underwater":
       return chain([band(ctx, "lowpass", 450, 3), band(ctx, "lowpass", 900)]);
     case "robot": {
