@@ -592,6 +592,9 @@ pub struct ClipEffects {
     /// Handheld camera shake: the picture wobbles and turns slightly, a
     /// little differently every frame; 1000 is strong.
     pub shake: u16,
+    /// Posterize: colours flattened into a few bold bands, for a poster or
+    /// comic look; 1000 leaves three levels per channel.
+    pub posterize: u16,
 }
 
 impl ClipEffects {
@@ -606,6 +609,7 @@ impl ClipEffects {
             self.smooth_skin,
             self.rgb_split,
             self.shake,
+            self.posterize,
         ]
         .iter()
         .all(|v| *v <= 1000)

@@ -875,6 +875,8 @@ export interface ClipEffects {
   rgbSplit?: number;
   /** Handheld camera shake (left out when off). */
   shake?: number;
+  /** Colours flattened into a few bold bands (left out when off). */
+  posterize?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

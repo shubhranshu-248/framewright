@@ -1231,6 +1231,7 @@ fn clip_effects_are_saved_split_and_undone() {
         smooth_skin: 450,
         rgb_split: 300,
         shake: 200,
+        posterize: 100,
     };
     assert_eq!(
         p.set_clip_effects(
