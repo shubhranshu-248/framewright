@@ -6,6 +6,7 @@ import { exportView } from "./timelines";
 import { exportSource } from "./media-files";
 import type { Shape } from "../export/presets";
 import type { ProjectView, TransformKey } from "@framewright/engine-wasm";
+import { useGettingStarted } from "./getting-started";
 
 /**
  * Render queue (8.11): exports wait their turn and run one after another,
@@ -181,6 +182,7 @@ export async function runQueue(): Promise<void> {
         } else result = await onPage();
         const url = result.blob ? URL.createObjectURL(result.blob) : null;
         patch(job.id, { state: "done", result, ms: performance.now() - started, url });
+        useGettingStarted.getState().markExported();
       } catch (e) {
         const err = e as Error;
         if (err.name === "ExportCancelledError") {

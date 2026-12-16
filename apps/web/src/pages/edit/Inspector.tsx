@@ -52,6 +52,7 @@ import { InspectorGroup } from "./InspectorGroup";
 import { ColourDropper } from "./ColourDropper";
 import { EmojiPicker } from "./EmojiPicker";
 import { insertEmoji } from "../../player/emoji";
+import { GettingStarted } from "./GettingStarted";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -101,6 +102,7 @@ export function Inspector() {
   if (!clip || !found)
     return (
       <>
+        <GettingStarted />
         <p className="pool__empty">Select a clip to see its settings.</p>
         <MarkerList />
         <LogoRow />
