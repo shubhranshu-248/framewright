@@ -894,6 +894,8 @@ export interface ClipEffects {
   bulge?: number;
   /** Glitch (left out when off). */
   glitch?: number;
+  /** Halftone (left out when off). */
+  halftone?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

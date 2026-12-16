@@ -97,6 +97,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[356 / 4] = (layer.effects?.bulge ?? 0) / 1000;
   // fx4.z = glitch amount (0..1); it moves with the grain seed.
   f[360 / 4] = (layer.effects?.glitch ?? 0) / 1000;
+  // fx4.w = halftone dot cell size, as a fraction of the picture height (0 = off).
+  f[364 / 4] = halftoneCell(layer.effects?.halftone ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -187,6 +189,22 @@ export function glitchTearAt(amount: number, y: number, seed: number): number {
   const band = Math.floor(y * (6 + 18 * glitchHash(frame * 4 + 1)));
   if (glitchHash(frame * 131 + band * 7 + 2) > 0.35 * a + 0.1) return 0;
   return (glitchHash(frame * 131 + band * 7 + 3) - 0.5) * 0.2 * a;
+}
+
+/** Halftone cell for `amount` (0..1000), as a fraction of picture height: 0 is off. */
+export function halftoneCell(amount: number): number {
+  if (amount <= 0) return 0;
+  return 0.004 + 0.018 * Math.min(1, amount / 1000);
+}
+
+/**
+ * How much of a halftone cell is inked at distance `d` (in cells) from its
+ * centre, for a channel at `level` (0..1, 1 = no ink). Keep in step with
+ * halftone_ink() in the shader (which smooths the edge over a pixel).
+ */
+export function halftoneInk(level: number, d: number): number {
+  const r = Math.sqrt(Math.max(0, 1 - level)) * 0.7071;
+  return d < r ? 1 : 0;
 }
 
 /** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
@@ -660,6 +678,31 @@ fn vhs(su: vec2f, c0: vec4f, size: vec2f) -> vec4f {
   return vec4f(clamp(rgb, vec3f(0), vec3f(1)), c0.a);
 }
 
+// fx4.w = halftone: each channel printed as dots on its own rotated grid,
+// bigger dots where there is more ink. Keep in step with halftoneInk().
+fn halftone_ink(su: vec2f, size: vec2f, angle: f32, ch: u32) -> f32 {
+  let cell = p.fx4.w * size.y;
+  let cs = cos(angle);
+  let sn = sin(angle);
+  let px = su * size;
+  let q = vec2f(cs * px.x + sn * px.y, -sn * px.x + cs * px.y) / cell;
+  let centre = (floor(q) + 0.5) * cell;
+  let back = vec2f(cs * centre.x - sn * centre.y, sn * centre.x + cs * centre.y) / size;
+  let s = textureSampleLevel(fg, smp, clamp(back, vec2f(0), vec2f(1)), 0.0);
+  let level = select(select(s.b, s.g, ch == 1u), s.r, ch == 0u);
+  let r = sqrt(max(0.0, 1.0 - level)) * 0.7071;
+  let d = length(fract(q) - 0.5);
+  let aa = 1.0 / cell;
+  return 1.0 - smoothstep(r - aa, r + aa, d);
+}
+
+fn halftone(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let r = 1.0 - halftone_ink(su, size, 0.2618, 0u);
+  let g = 1.0 - halftone_ink(su, size, 1.309, 1u);
+  let b = 1.0 - halftone_ink(su, size, 0.0, 2u);
+  return vec4f(r, g, b, c.a);
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su0: vec2f) -> vec4f {
@@ -726,6 +769,7 @@ fn fetch(su0: vec2f) -> vec4f {
     }
     c = vec4f(c.rgb + g / 32.0 * p.fx.w, c.a);
   }
+  if (p.fx4.w > 0.0) { c = halftone(su, c, size); }
   // fx2 = grain amount, seed: fine noise, strongest in the mid-tones.
   if (p.fx2.x > 0.0) {
     let px = floor(su * size);

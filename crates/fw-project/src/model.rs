@@ -609,6 +609,8 @@ pub struct ClipEffects {
     pub bulge: u16,
     /// Glitch: now and then bands of the picture jump sideways and the colours split, like a broken digital signal; more amount, more often and stronger.
     pub glitch: u16,
+    /// Halftone: comic-book dots, larger with more amount (0..1000).
+    pub halftone: u16,
 }
 
 impl ClipEffects {
@@ -629,6 +631,7 @@ impl ClipEffects {
             self.tilt_shift,
             self.bulge,
             self.glitch,
+            self.halftone,
         ]
         .iter()
         .all(|v| *v <= 1000)
