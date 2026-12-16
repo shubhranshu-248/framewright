@@ -5,6 +5,35 @@ import { IDENTITY_TRANSFORM } from "@framewright/engine-wasm";
 export const ANIM_SECS = 0.5;
 /** Seconds per letter when typing on. */
 export const TYPE_SECS_PER_LETTER = 0.05;
+/** Decode: seconds between one letter locking in and the next. */
+export const SCRAMBLE_SECS_PER_LETTER = 0.04;
+/** Decode: how long random letters show before the first one locks in. */
+export const SCRAMBLE_LEAD = 0.3;
+/** Decode: random letters change this many times a second. */
+const SCRAMBLE_RATE = 20;
+const SCRAMBLE_GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+=?";
+
+function scrambleHash(i: number, step: number): number {
+  let h = (Math.imul(i + 1, 374761393) + Math.imul(step + 1, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Decode text `tIn` seconds in, over a clip `len` long: letters before the
+ * lock point show as they are, the rest as random glyphs that keep changing.
+ * Spaces and line breaks stay put so lines keep their shape.
+ */
+export function scrambleText(text: string, tIn: number, len: number): string {
+  const all = letters(text);
+  const per = Math.min(SCRAMBLE_SECS_PER_LETTER, Math.max(0, len * 0.6 - SCRAMBLE_LEAD) / Math.max(1, all.length));
+  const locked = per <= 0 ? (tIn >= SCRAMBLE_LEAD ? all.length : 0) : Math.floor(Math.max(0, tIn - SCRAMBLE_LEAD) / per);
+  if (locked >= all.length) return text;
+  const step = Math.floor(Math.max(0, tIn) * SCRAMBLE_RATE);
+  return all
+    .map((ch, i) => (i < locked || /\s/.test(ch) ? ch : SCRAMBLE_GLYPHS[Math.floor(scrambleHash(i, step) * SCRAMBLE_GLYPHS.length)]!))
+    .join("");
+}
 
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
 /** Overshoots a little past 1 before settling, for "pop". */
@@ -173,6 +202,10 @@ export function animateTitle(
     const stagger = Math.min(0.06, (len * 0.5) / Math.max(1, n));
     const done = tIn >= (n - 1) * stagger + LETTER_SECS;
     return { opacity: easeOut(fout), transform, style: done ? style : { ...style, lettersAt: { t: tIn, stagger } } };
+  }
+  if (anim === "scramble") {
+    const text = scrambleText(style.text, tIn, len);
+    return { opacity: easeOut(Math.min(1, tIn / 0.1)) * easeOut(fout), transform, style: text === style.text ? style : { ...style, text } };
   }
   if (anim === "type") {
     const all = letters(style.text);
