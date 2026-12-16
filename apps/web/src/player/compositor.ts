@@ -107,6 +107,9 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[376 / 4] = pixelBlock(layer.effects?.pixelate ?? 0);
   // fx5.w = sketch amount (0..1). fx5 is now full: the next effect needs a larger block.
   f[380 / 4] = (layer.effects?.sketch ?? 0) / 1000;
+  // fx6.x = ripple amount (0..1), fx6.y = its phase: the media time, so waves move as it plays.
+  f[384 / 4] = (layer.effects?.ripple ?? 0) / 1000;
+  f[388 / 4] = (layer.time ?? 0) % 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -114,7 +117,7 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   return buf;
 }
 
-export const LAYER_BYTES = 384;
+export const LAYER_BYTES = 400;
 
 /**
  * A frame as the shader takes it: corner roundness, border width (both
@@ -223,6 +226,18 @@ export function cartoonTone(v: number): number {
 export function pixelBlock(amount: number): number {
   if (amount <= 0) return 0;
   return 0.005 + 0.095 * Math.min(1, amount / 1000);
+}
+
+/**
+ * How far ripple `amount` (0..1) moves the sample point at picture point
+ * (x, y) at time `phase` seconds, as fractions of the picture. Keep in step
+ * with ripple() in the shader.
+ */
+export function rippleShift(amount: number, x: number, y: number, phase: number): [number, number] {
+  return [
+    amount * (0.006 * Math.sin(y * 26 + phase * 4) + 0.003 * Math.sin(y * 63 + phase * 7.3)),
+    amount * 0.004 * Math.sin(x * 21 + phase * 3.1),
+  ];
 }
 
 /** Zoom blur reach for `amount` (0..1000): the share of the way to the middle each pixel streaks. */
@@ -505,7 +520,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f, fx5: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f, fx5: vec4f, fx6: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -777,6 +792,16 @@ fn sketch(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(mix(c.rgb, vec3f(v), p.fx5.w), c.a);
 }
 
+// fx6.x = ripple: the sample point drifts in slow waves (fx6.y = time).
+// Keep in step with rippleShift().
+fn ripple(su: vec2f) -> vec2f {
+  let a = p.fx6.x;
+  let ph = p.fx6.y;
+  let dx = a * (0.006 * sin(su.y * 26.0 + ph * 4.0) + 0.003 * sin(su.y * 63.0 + ph * 7.3));
+  let dy = a * 0.004 * sin(su.x * 21.0 + ph * 3.1);
+  return clamp(su + vec2f(dx, dy), vec2f(0), vec2f(1));
+}
+
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
 // golden-angle spiral so a single pass gives an even blur.
 fn fetch(su0: vec2f) -> vec4f {
@@ -784,6 +809,7 @@ fn fetch(su0: vec2f) -> vec4f {
   var su = su0;
   if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
   if (p.fx4.y > 0.0) { su = bulge(su, size.x / size.y); }
+  if (p.fx6.x > 0.0) { su = ripple(su); }
   // fx5.z = pixelate: every point samples the middle of its square block.
   if (p.fx5.z > 0.0) {
     let cell = vec2f(p.fx5.z * size.y);

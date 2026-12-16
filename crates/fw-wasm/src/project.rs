@@ -901,6 +901,7 @@ impl WasmProject {
                 cartoon: d.effects.cartoon,
                 pixelate: d.effects.pixelate,
                 sketch: d.effects.sketch,
+                ripple: d.effects.ripple,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2171,12 +2172,14 @@ struct EffectsDto {
     pixelate: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     sketch: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    ripple: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=20).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to twenty amounts"));
+    if !(5..=21).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to twenty-one amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2199,6 +2202,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         cartoon: fx.get(17).copied().unwrap_or(0),
         pixelate: fx.get(18).copied().unwrap_or(0),
         sketch: fx.get(19).copied().unwrap_or(0),
+        ripple: fx.get(20).copied().unwrap_or(0),
     })
 }
 
@@ -2741,6 +2745,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     cartoon: c.effects.cartoon,
                     pixelate: c.effects.pixelate,
                     sketch: c.effects.sketch,
+                    ripple: c.effects.ripple,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
