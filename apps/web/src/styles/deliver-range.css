@@ -1,0 +1,10 @@
+.deliver__range-quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+}
+.deliver__range-quick .btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
