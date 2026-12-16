@@ -7,6 +7,7 @@ import { installKeymap } from "./shell/keymap";
 import { warmAllPages } from "./shell/preload";
 import { RecoveryBanner, ShapeBanner, StatusLine } from "./shell/RecoveryBanner";
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
+import { CommandPalette } from "./shell/CommandPalette";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
@@ -27,6 +28,7 @@ export function App() {
       <PageHost />
       <StatusLine />
       <ShortcutsHelp />
+      <CommandPalette />
       <ProjectSettingsDialog />
       <ProjectsDialog />
       <LibraryDialog />
