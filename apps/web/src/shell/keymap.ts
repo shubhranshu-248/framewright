@@ -81,7 +81,7 @@ export function eventFor(combo: Combo): KeyboardEventInit {
   const mods = new Set(combo === "+" ? [] : parts.slice(0, -1));
   const back = Object.entries(KEY_NAMES).find(([, v]) => v === name)?.[0];
   const key = back ?? (name.length === 1 ? (mods.has("Shift") ? name.toUpperCase() : name.toLowerCase()) : name);
-  const code = /^[A-Z]$/.test(name) ? `Key${name}` : /^[0-9]$/.test(name) ? `Digit${name}` : back ?? name;
+  const code = name === "Space" ? "Space" : /^[A-Z]$/.test(name) ? `Key${name}` : /^[0-9]$/.test(name) ? `Digit${name}` : back ?? name;
   return { key, code, ctrlKey: mods.has("Ctrl"), shiftKey: mods.has("Shift"), altKey: mods.has("Alt"), bubbles: true, cancelable: true };
 }
 
@@ -129,6 +129,13 @@ export function mapped(combo: Combo, s: Pick<Saved, "layout" | "own"> = useKeyma
 }
 
 const replayed = new WeakSet<Event>();
+
+/** Press `combo` as Framewright's own key (no key layout remaps it), for the command palette. */
+export function pressKey(combo: Combo, target: EventTarget = document.body): void {
+  const e = new KeyboardEvent("keydown", eventFor(combo));
+  replayed.add(e);
+  target.dispatchEvent(e);
+}
 
 /** Replay mapped key presses as the keys they stand for, before any other handler sees them. */
 export function installKeymap(target: Window = window): () => void {

@@ -1,0 +1,83 @@
+import { create } from "zustand";
+import { PAGES, type PageId } from "../pages/registry";
+import type { Combo } from "./keymap";
+
+/**
+ * Everything the command palette (Ctrl+K) can run. Each command is one of
+ * Framewright's own keys (run by pressing it, so there is one
+ * implementation) or a page to open. `words` are other names people search
+ * for.
+ */
+export interface Command {
+  id: string;
+  label: string;
+  keys?: Combo;
+  page?: PageId;
+  words?: string;
+}
+
+export const COMMANDS: readonly Command[] = [
+  ...PAGES.map((p): Command => ({ id: `page-${p.id}`, label: `Go to ${p.label}`, page: p.id, keys: `Shift+${p.key}`, words: "page open switch" })),
+  { id: "play", label: "Play or pause", keys: "Space", words: "start stop preview" },
+  { id: "split", label: "Split at the playhead", keys: "S", words: "cut razor blade" },
+  { id: "title", label: "Add a title at the playhead", keys: "T", words: "text caption heading" },
+  { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
+  { id: "match", label: "Match frame", keys: "F", words: "source find original" },
+  { id: "freeze", label: "Freeze the frame at the playhead", keys: "Shift+F", words: "still hold pause image" },
+  { id: "detach", label: "Detach the selected clips' sound", keys: "Ctrl+Shift+L", words: "audio separate unlink" },
+  { id: "loop", label: "Loop the selection or the timeline", keys: "Ctrl+/", words: "repeat cycle" },
+  { id: "fullscreen", label: "Program viewer full screen", keys: "Ctrl+F", words: "maximise maximize big" },
+  { id: "marker", label: "Add a marker at the playhead", keys: "M", words: "bookmark chapter note" },
+  { id: "beats", label: "Mark the beats of the selected music", keys: "B", words: "rhythm tempo bpm sync" },
+  { id: "next-marker", label: "Go to the next marker", keys: "Shift+M", words: "jump" },
+  { id: "prev-marker", label: "Go to the previous marker", keys: "Ctrl+Shift+M", words: "jump back" },
+  { id: "next-edit", label: "Go to the next edit point", keys: "↓", words: "cut jump clip" },
+  { id: "prev-edit", label: "Go to the previous edit point", keys: "↑", words: "cut jump clip back" },
+  { id: "trim-start", label: "Ripple trim the clip's start to the playhead", keys: "Q", words: "cut head shorten" },
+  { id: "trim-end", label: "Ripple trim the clip's end to the playhead", keys: "W", words: "cut tail shorten" },
+  { id: "in", label: "Mark In at the playhead", keys: "I", words: "range start" },
+  { id: "out", label: "Mark Out at the playhead", keys: "O", words: "range end" },
+  { id: "clear-in", label: "Clear the In mark", keys: "Shift+I", words: "range remove" },
+  { id: "clear-out", label: "Clear the Out mark", keys: "Shift+O", words: "range remove" },
+  { id: "lift", label: "Lift between In and Out (leave a gap)", keys: ";", words: "remove range delete" },
+  { id: "extract", label: "Extract between In and Out (close the gap)", keys: "'", words: "remove range ripple delete" },
+  { id: "select-all", label: "Select every clip", keys: "Ctrl+A", words: "all" },
+  { id: "copy", label: "Copy the selected clips", keys: "Ctrl+C" },
+  { id: "paste", label: "Paste clips at the playhead", keys: "Ctrl+V" },
+  { id: "paste-attrs", label: "Paste attributes onto the selected clips", keys: "Ctrl+Alt+V", words: "effects colour motion audio settings" },
+  { id: "duplicate", label: "Duplicate the selected clip", keys: "Ctrl+D", words: "copy clone" },
+  { id: "compound", label: "Make a compound clip", keys: "Alt+G", words: "group nest nested" },
+  { id: "break-compound", label: "Break the compound clip apart", keys: "Shift+Alt+G", words: "ungroup unnest" },
+  { id: "magnetic", label: "Magnetic timeline on or off", keys: "N", words: "ripple snap gaps" },
+  { id: "undo", label: "Undo", keys: "Ctrl+Z", words: "back revert" },
+  { id: "redo", label: "Redo", keys: "Ctrl+Shift+Z", words: "again" },
+  { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", words: "help keys list" },
+];
+
+/** Commands matching `query` (every word somewhere in the label or its other names), best first. */
+export function searchCommands(query: string, list: readonly Command[] = COMMANDS): Command[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...list];
+  const scored: { cmd: Command; score: number; i: number }[] = [];
+  list.forEach((cmd, i) => {
+    const label = cmd.label.toLowerCase();
+    const all = `${label} ${(cmd.words ?? "").toLowerCase()} ${(cmd.keys ?? "").toLowerCase()}`;
+    if (!words.every((w) => all.includes(w))) return;
+    const labelWords = label.split(/[^a-z0-9']+/);
+    let score = 0;
+    for (const w of words) {
+      if (label.startsWith(w)) score += 4;
+      else if (labelWords.some((lw) => lw.startsWith(w))) score += 3;
+      else if (label.includes(w)) score += 2;
+      else score += 1;
+    }
+    scored.push({ cmd, score, i });
+  });
+  return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((s) => s.cmd);
+}
+
+/** Whether the command palette is open. */
+export const usePalette = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+  open: false,
+  set: (open) => set({ open }),
+}));

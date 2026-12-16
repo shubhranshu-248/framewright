@@ -8,6 +8,7 @@ import { useShortcutsHelp } from "./ShortcutsHelp";
 import { saveNow, useProjectView, useSaveState } from "../state/project";
 import { useProjectSettings } from "./ProjectSettings";
 import { useProjectsDialog } from "./Projects";
+import { usePalette } from "./commands";
 
 export function goToPage(page: PageId, startedAt?: number): void {
   const view = useView.getState();
@@ -85,6 +86,9 @@ export function TopBar() {
       </div>
 
       <div className="topbar__actions">
+        <button type="button" className="btn" title="Search every command (Ctrl+K)" aria-label="Commands" onClick={() => usePalette.getState().set(true)}>
+          ⌕ Ctrl+K
+        </button>
         <button type="button" className="btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => useShortcutsHelp.getState().set(true)}>
           ?
         </button>
