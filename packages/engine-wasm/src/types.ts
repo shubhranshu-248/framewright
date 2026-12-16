@@ -913,6 +913,8 @@ export interface ClipEffects {
   neonEdges?: number;
   /** Swirl (left out when off). */
   swirl?: number;
+  /** Outline (left out when off). */
+  outline?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

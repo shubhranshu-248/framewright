@@ -630,6 +630,8 @@ pub struct ClipEffects {
     pub neon_edges: u16,
     /// Swirl: the middle of the picture twists round (0..1000).
     pub swirl: u16,
+    /// Outline: a white border round the see-through edges of a sticker, cut-out or logo (0..1000).
+    pub outline: u16,
 }
 
 impl ClipEffects {
@@ -658,6 +660,7 @@ impl ClipEffects {
             self.ripple,
             self.neon_edges,
             self.swirl,
+            self.outline,
         ]
         .iter()
         .all(|v| *v <= 1000)
