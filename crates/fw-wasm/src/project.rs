@@ -905,6 +905,7 @@ impl WasmProject {
                 neon_edges: d.effects.neon_edges,
                 swirl: d.effects.swirl,
                 outline: d.effects.outline,
+                drop_shadow: d.effects.drop_shadow,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2183,12 +2184,14 @@ struct EffectsDto {
     swirl: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     outline: u16,
+    #[serde(rename = "dropShadow", skip_serializing_if = "is_zero_u16")]
+    drop_shadow: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=24).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to twenty-four amounts"));
+    if !(5..=25).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to twenty-five amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2215,6 +2218,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         neon_edges: fx.get(21).copied().unwrap_or(0),
         swirl: fx.get(22).copied().unwrap_or(0),
         outline: fx.get(23).copied().unwrap_or(0),
+        drop_shadow: fx.get(24).copied().unwrap_or(0),
     })
 }
 
@@ -2761,6 +2765,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     neon_edges: c.effects.neon_edges,
                     swirl: c.effects.swirl,
                     outline: c.effects.outline,
+                    drop_shadow: c.effects.drop_shadow,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,

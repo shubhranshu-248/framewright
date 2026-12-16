@@ -632,6 +632,8 @@ pub struct ClipEffects {
     pub swirl: u16,
     /// Outline: a white border round the see-through edges of a sticker, cut-out or logo (0..1000).
     pub outline: u16,
+    /// Drop shadow: a soft shadow down and to the right of see-through pictures (0..1000).
+    pub drop_shadow: u16,
 }
 
 impl ClipEffects {
@@ -661,6 +663,7 @@ impl ClipEffects {
             self.neon_edges,
             self.swirl,
             self.outline,
+            self.drop_shadow,
         ]
         .iter()
         .all(|v| *v <= 1000)

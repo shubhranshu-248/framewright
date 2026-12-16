@@ -4504,6 +4504,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             neon_edges: read_amount(c, "fx_neon_edges"),
             swirl: read_amount(c, "fx_swirl"),
             outline: read_amount(c, "fx_outline"),
+            drop_shadow: read_amount(c, "fx_drop_shadow"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4734,6 +4735,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_neon_edges", fx.neon_edges),
         ("fx_swirl", fx.swirl),
         ("fx_outline", fx.outline),
+        ("fx_drop_shadow", fx.drop_shadow),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;
