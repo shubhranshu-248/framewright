@@ -624,6 +624,8 @@ pub struct ClipEffects {
     pub pixelate: u16,
     /// Sketch: a pencil drawing on paper (0..1000).
     pub sketch: u16,
+    /// Ripple: the picture wobbles like heat haze or water (0..1000).
+    pub ripple: u16,
 }
 
 impl ClipEffects {
@@ -649,6 +651,7 @@ impl ClipEffects {
             self.cartoon,
             self.pixelate,
             self.sketch,
+            self.ripple,
         ]
         .iter()
         .all(|v| *v <= 1000)

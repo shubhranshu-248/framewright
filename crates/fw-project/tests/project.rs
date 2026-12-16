@@ -1242,6 +1242,7 @@ fn clip_effects_are_saved_split_and_undone() {
         cartoon: 500,
         pixelate: 250,
         sketch: 700,
+        ripple: 350,
     };
     assert_eq!(
         p.set_clip_effects(
