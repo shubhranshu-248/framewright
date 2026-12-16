@@ -99,6 +99,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[360 / 4] = (layer.effects?.glitch ?? 0) / 1000;
   // fx4.w = halftone dot cell size, as a fraction of the picture height (0 = off).
   f[364 / 4] = halftoneCell(layer.effects?.halftone ?? 0);
+  // fx5.x = zoom blur: how far (as a fraction of the distance to the middle) the streaks reach.
+  f[368 / 4] = zoomBlurReach(layer.effects?.zoomBlur ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -106,7 +108,7 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   return buf;
 }
 
-export const LAYER_BYTES = 368;
+export const LAYER_BYTES = 384;
 
 /**
  * A frame as the shader takes it: corner roundness, border width (both
@@ -189,6 +191,11 @@ export function glitchTearAt(amount: number, y: number, seed: number): number {
   const band = Math.floor(y * (6 + 18 * glitchHash(frame * 4 + 1)));
   if (glitchHash(frame * 131 + band * 7 + 2) > 0.35 * a + 0.1) return 0;
   return (glitchHash(frame * 131 + band * 7 + 3) - 0.5) * 0.2 * a;
+}
+
+/** Zoom blur reach for `amount` (0..1000): the share of the way to the middle each pixel streaks. */
+export function zoomBlurReach(amount: number): number {
+  return Math.min(1, Math.max(0, amount / 1000)) * 0.25;
 }
 
 /** Halftone cell for `amount` (0..1000), as a fraction of picture height: 0 is off. */
@@ -466,7 +473,7 @@ export function toHalf(v: number): number {
 const BLEND_ID: Record<BlendMode, number> = { normal: 0, screen: 1, multiply: 2, add: 3 };
 
 const SHADER = /* wgsl */ `
-struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f }
+struct Params { opacity: f32, mode: u32, _a: u32, _b: u32, g0: vec4f, g1: vec4f, t0: vec4f, t1: vec4f, lut: vec4f, k0: vec4f, k1: vec4f, fx: vec4f, m0: vec4f, m1: vec4f, lk: vec4f, fx2: vec4f, w0: vec4f, w1: vec4f, w2: vec4f, w3: vec4f, mb0: vec4f, mb1: vec4f, fr0: vec4f, fr1: vec4f, fx3: vec4f, fx4: vec4f, fx5: vec4f }
 @group(0) @binding(0) var bg: texture_2d<f32>;
 @group(0) @binding(1) var fg: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
@@ -747,6 +754,18 @@ fn fetch(su0: vec2f) -> vec4f {
       acc += textureSampleLevel(fg, smp, su + vec2f(cos(a), sin(a)) * sqrt(fi / 48.0) * r, 0.0);
     }
     c = acc / 48.0;
+  }
+  // fx5.x = zoom blur: samples along the line to the middle, averaged.
+  if (p.fx5.x > 0.0) {
+    // A per-pixel offset hides the steps between samples.
+    let pix = vec2u(su * size);
+    let j = pcg01(pix.x * 1973u + pix.y * 9277u);
+    var acc = c;
+    for (var i = 1; i < 32; i++) {
+      let k = 1.0 - p.fx5.x * (f32(i) - j) / 31.0;
+      acc += textureSampleLevel(fg, smp, vec2f(0.5) + (su - vec2f(0.5)) * k, 0.0);
+    }
+    c = acc / 32.0;
   }
   if (p.fx4.x > 0.0) { c = tilt_shift(su, c, size); }
   if (p.fx.y > 0.0) {
