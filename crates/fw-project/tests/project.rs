@@ -1247,6 +1247,7 @@ fn clip_effects_are_saved_split_and_undone() {
         swirl: 450,
         outline: 300,
         drop_shadow: 500,
+        lens_flare: 650,
     };
     assert_eq!(
         p.set_clip_effects(

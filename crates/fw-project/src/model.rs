@@ -637,6 +637,8 @@ pub struct ClipEffects {
     pub outline: u16,
     /// Drop shadow: a soft shadow down and to the right of see-through pictures (0..1000).
     pub drop_shadow: u16,
+    /// Lens flare: a warm light source with streak and ghosts (0..1000).
+    pub lens_flare: u16,
 }
 
 impl ClipEffects {
@@ -667,6 +669,7 @@ impl ClipEffects {
             self.swirl,
             self.outline,
             self.drop_shadow,
+            self.lens_flare,
         ]
         .iter()
         .all(|v| *v <= 1000)

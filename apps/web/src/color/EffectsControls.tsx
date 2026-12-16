@@ -34,13 +34,14 @@ const PLAIN = [
   ["swirl", "Swirl", "Twists the middle of the picture round, like water down a drain"],
   ["outline", "Outline", "Draws a white sticker-style border round see-through pictures: cut-outs, stickers and logos"],
   ["dropShadow", "Drop shadow", "Casts a soft shadow behind see-through pictures (cut-outs, stickers, logos) so they lift off the background"],
+  ["lensFlare", "Lens flare", "A sun-like light in the top corner with a soft streak and coloured ghosts across the picture"],
 ] as const;
 
 /** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, lens bulge, glitch, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
 export function EffectsControls({ clip }: { clip: ClipView }) {
   const saved = clip.effects ?? NO_EFFECTS;
   const [draft, setDraft] = useState<ClipEffects>(saved);
-  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift, saved.bulge, saved.glitch, saved.halftone, saved.zoomBlur, saved.cartoon, saved.pixelate, saved.sketch, saved.ripple, saved.neonEdges, saved.swirl, saved.outline, saved.dropShadow]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope, saved.tiltShift, saved.bulge, saved.glitch, saved.halftone, saved.zoomBlur, saved.cartoon, saved.pixelate, saved.sketch, saved.ripple, saved.neonEdges, saved.swirl, saved.outline, saved.dropShadow, saved.lensFlare]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = (fx: ClipEffects) => {
     try {
       useProject.getState().session?.setClipEffects(clip.id, fx);

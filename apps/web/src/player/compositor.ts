@@ -118,6 +118,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[400 / 4] = outlineWidth(layer.effects?.outline ?? 0);
   // fx7.y = drop shadow strength (0..1).
   f[404 / 4] = (layer.effects?.dropShadow ?? 0) / 1000;
+  // fx7.w = lens flare strength (0..1). fx7 is now full: the next lane needs LAYER_BYTES 432.
+  f[412 / 4] = (layer.effects?.lensFlare ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -269,6 +271,48 @@ export function outlined(rgb: readonly [number, number, number], a: number, near
 
 /** How far a drop shadow falls (down and right), as a fraction of picture height. */
 export const SHADOW_OFFSET = 0.025;
+
+/** Where the lens flare's light sits at media time `phase` (fractions of the picture): top left, drifting a little. */
+export function flareSource(phase: number): [number, number] {
+  return [0.22 + 0.04 * Math.sin(phase * 0.35), 0.18 + 0.02 * Math.cos(phase * 0.27)];
+}
+
+/**
+ * Light the lens flare adds at (u, v) of a picture `aspect` wide, strength
+ * `k` (0..1): a warm core and halo at the source, a thin sideways streak
+ * through it, and three tinted ghosts on the line through the middle.
+ * Keep in step with lens_flare().
+ */
+export function flareAt(u: number, v: number, aspect: number, k: number, phase: number): [number, number, number] {
+  const [lx, ly] = flareSource(phase);
+  const dx = (u - lx) * aspect;
+  const dy = v - ly;
+  const r2 = dx * dx + dy * dy;
+  const core = Math.exp(-r2 / 0.003) * 1.1 + Math.exp(-r2 / 0.04) * 0.3;
+  const streak = Math.exp(-Math.abs(dy) / 0.005) * Math.exp(-Math.abs(dx) / 0.45) * 0.45;
+  const out: [number, number, number] = [core + streak, (core + streak) * 0.82, (core + streak) * 0.58];
+  for (const [t, rad, tint] of GHOSTS) {
+    const gx = (u - (lx + (0.5 - lx) * t)) * aspect;
+    const gy = v - (ly + (0.5 - ly) * t);
+    const d = Math.sqrt(gx * gx + gy * gy);
+    const w = smooth(rad, rad * 0.55, d) * 0.16;
+    out[0] += tint[0] * w;
+    out[1] += tint[1] * w;
+    out[2] += tint[2] * w;
+  }
+  return [out[0] * k, out[1] * k, out[2] * k];
+}
+
+const GHOSTS: readonly [number, number, readonly [number, number, number]][] = [
+  [1.45, 0.045, [0.6, 1, 0.7]],
+  [1.9, 0.03, [1, 0.6, 0.9]],
+  [2.45, 0.085, [0.5, 0.75, 1]],
+];
+
+function smooth(e0: number, e1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * A pixel with alpha `a` and colour `rgb` (straight) over a drop shadow of
@@ -914,6 +958,27 @@ fn outline(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f((c.rgb * c.a + vec3f(w)) / na, na);
 }
 
+// fx7.w = lens flare: warm light at a drifting source in the top left, a
+// sideways streak and three tinted ghosts towards the far corner. Keep in
+// step with flareAt().
+fn lens_flare(su: vec2f, aspect: f32) -> vec3f {
+  let l = vec2f(0.22 + 0.04 * sin(p.fx6.y * 0.35), 0.18 + 0.02 * cos(p.fx6.y * 0.27));
+  let d = vec2f((su.x - l.x) * aspect, su.y - l.y);
+  let r2 = dot(d, d);
+  let core = exp(-r2 / 0.003) * 1.1 + exp(-r2 / 0.04) * 0.3;
+  let streak = exp(-abs(d.y) / 0.005) * exp(-abs(d.x) / 0.45) * 0.45;
+  var out = vec3f(1.0, 0.82, 0.58) * (core + streak);
+  let ts = array<f32, 3>(1.45, 1.9, 2.45);
+  let rs = array<f32, 3>(0.045, 0.03, 0.085);
+  let tints = array<vec3f, 3>(vec3f(0.6, 1.0, 0.7), vec3f(1.0, 0.6, 0.9), vec3f(0.5, 0.75, 1.0));
+  for (var i = 0; i < 3; i++) {
+    let g = l + (vec2f(0.5) - l) * ts[i];
+    let gd = length(vec2f((su.x - g.x) * aspect, su.y - g.y));
+    out += tints[i] * smoothstep(rs[i], rs[i] * 0.55, gd) * 0.16;
+  }
+  return out * p.fx7.w;
+}
+
 // fx7.y = drop shadow: the picture's alpha, softened and moved down and
 // right, as black under the see-through parts. Keep in step with shadowed().
 fn drop_shadow(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
@@ -1041,6 +1106,7 @@ fn fetch(su0: vec2f) -> vec4f {
     c = vec4f(c.rgb + g / 32.0 * p.fx.w, c.a);
   }
   if (p.fx4.w > 0.0) { c = halftone(su, c, size); }
+  if (p.fx7.w > 0.0) { c = vec4f(c.rgb + lens_flare(su0, size.x / size.y) * c.a, c.a); }
   // fx2 = grain amount, seed: fine noise, strongest in the mid-tones.
   if (p.fx2.x > 0.0) {
     let px = floor(su * size);
