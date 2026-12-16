@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COLOUR_LIST_ID } from "../state/recent-colours";
 import { GREEN_KEY, type ChromaKey, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
 import { ColourDropper } from "../pages/edit/ColourDropper";
@@ -48,7 +49,7 @@ export function KeyControls({ clip }: { clip: ClipView }) {
             Blue
           </button>
           <input
-            type="color"
+            type="color" list={COLOUR_LIST_ID}
             aria-label="Key colour"
             title="Pick the exact screen colour"
             value={hexOf(draft?.color ?? GREEN_KEY.color)}
