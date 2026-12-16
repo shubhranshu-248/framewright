@@ -48,6 +48,8 @@ import { FxPanel } from "../AudioPage";
 import { sequenceOfClip } from "../../player/compound";
 import { CompoundInspector } from "./CompoundInspector";
 import { InspectorGroup } from "./InspectorGroup";
+import { EmojiPicker } from "./EmojiPicker";
+import { insertEmoji } from "../../player/emoji";
 
 const BLEND_LABEL: Record<BlendMode, string> = { normal: "Normal", screen: "Screen", multiply: "Multiply", add: "Add" };
 
@@ -657,6 +659,18 @@ function TitleEditor({ clipId, style, onEdit }: { clipId: string; style: TitleSt
         <span>Text</span>
         <textarea ref={textBox} rows={2} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit({ text })} />
       </label>
+      <EmojiPicker
+        onPick={(emoji) => {
+          const box = textBox.current;
+          const next = insertEmoji(text, emoji, box?.selectionStart ?? text.length, box?.selectionEnd ?? text.length);
+          setText(next.text);
+          commit({ text: next.text });
+          requestAnimationFrame(() => {
+            box?.focus();
+            box?.setSelectionRange(next.caret, next.caret);
+          });
+        }}
+      />
       <p className="inspector__hint" title={TITLE_TOKENS.map((t) => `${t.token}: ${t.hint}`).join("\n")}>
         Live text: {TITLE_TOKENS.map((t) => t.token).join(" ")}
       </p>
