@@ -96,6 +96,15 @@ impl WasmProject {
         self.inner.remove_media(media).map_err(err)
     }
 
+    /// Remove several unused media (JSON list of ids) as one undo step.
+    /// Returns how many went.
+    #[wasm_bindgen(js_name = removeMediaMany)]
+    pub fn remove_media_many(&mut self, media: &str) -> Result<usize, JsError> {
+        let ids: Vec<String> = serde_json::from_str(media)
+            .map_err(|e| JsError::new(&format!("bad media list: {e}")))?;
+        self.inner.remove_media_many(&ids).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = renameMedia)]
     pub fn rename_media(&mut self, media: &str, name: &str) -> Result<(), JsError> {
         self.inner.rename_media(media, name).map_err(err)

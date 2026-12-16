@@ -664,6 +664,7 @@ export interface ProjectCore {
   makeSlideshow(track: string, start: number, slidesJson: string, musicJson: string): string[];
   setTransformKeys(clip: string, keys: string, label: string): void;
   removeMedia(media: string): void;
+  removeMediaMany(mediaJson: string): number;
   moveKey(clip: string, prop: string, from: number, to: number): void;
   renameMedia(media: string, name: string): void;
   deleteLevelKey(clip: string, level: string, at?: number): void;
