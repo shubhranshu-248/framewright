@@ -20,13 +20,14 @@ const PLAIN = [
   ["shake", "Camera shake", "A handheld wobble that never repeats; the picture zooms in a little so the edges stay hidden"],
   ["posterize", "Posterize", "Flattens colours into a few bold bands, for a poster or comic look"],
   ["vhs", "VHS", "Scanlines, wobbling lines, smeared colour and tape noise, like an old home video"],
+  ["kaleidoscope", "Kaleidoscope", "Mirrors the picture into wedges around the centre; turn it up for more wedges"],
 ] as const;
 
-/** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
+/** Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, blur, sharpen, vignette, glow, grain and film looks for the clip under the playhead. */
 export function EffectsControls({ clip }: { clip: ClipView }) {
   const saved = clip.effects ?? NO_EFFECTS;
   const [draft, setDraft] = useState<ClipEffects>(saved);
-  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setDraft(saved), [clip.id, saved.blur, saved.sharpen, saved.vignette, saved.glow, saved.grain, saved.denoise, saved.smoothSkin, saved.rgbSplit, saved.shake, saved.posterize, saved.vhs, saved.kaleidoscope]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = (fx: ClipEffects) => {
     try {
       useProject.getState().session?.setClipEffects(clip.id, fx);

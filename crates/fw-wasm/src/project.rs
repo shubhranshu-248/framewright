@@ -881,6 +881,7 @@ impl WasmProject {
                 shake: d.effects.shake,
                 posterize: d.effects.posterize,
                 vhs: d.effects.vhs,
+                kaleidoscope: d.effects.kaleidoscope,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2124,12 +2125,14 @@ struct EffectsDto {
     posterize: u16,
     #[serde(skip_serializing_if = "is_zero_u16")]
     vhs: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    kaleidoscope: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=11).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to eleven amounts"));
+    if !(5..=12).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to twelve amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2143,6 +2146,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         shake: fx.get(8).copied().unwrap_or(0),
         posterize: fx.get(9).copied().unwrap_or(0),
         vhs: fx.get(10).copied().unwrap_or(0),
+        kaleidoscope: fx.get(11).copied().unwrap_or(0),
     })
 }
 
@@ -2676,6 +2680,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     shake: c.effects.shake,
                     posterize: c.effects.posterize,
                     vhs: c.effects.vhs,
+                    kaleidoscope: c.effects.kaleidoscope,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
