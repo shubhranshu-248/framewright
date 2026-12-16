@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, factoryFrom } from "@framewright/engine-wasm";
 import { MemoryDir } from "@framewright/storage";
+import { ZipWriter } from "../export/zip";
 import { FIRST_PROJECT, closeProject, projectId, startProject, useProject } from "./project";
 import {
   deleteProject,
@@ -95,6 +96,18 @@ describe("projects", () => {
     await openProjectFile(new Blob([bytes as Uint8Array<ArrayBuffer>]));
     expect(projectId()).not.toBe(before);
     expect(session().view().media).toHaveLength(1);
+  });
+
+  it("opens a project packed in a ZIP", async () => {
+    session().addMedia(media);
+    const z = new ZipWriter();
+    z.add("Packed.framewright", session().toBytes() as Uint8Array<ArrayBuffer>);
+    await newProject();
+    const before = projectId();
+    await openProjectFile(Object.assign(z.finish(), { name: "Packed.zip" }));
+    expect(projectId()).not.toBe(before);
+    expect(session().view().media).toHaveLength(1);
+    expect(useProject.getState().notice).toMatch(/Opened Packed.zip/);
   });
 
   it("deletes a closed project but not the open one", async () => {

@@ -100,14 +100,48 @@ export async function openProject(id: string): Promise<void> {
   }
 }
 
-/** Open a saved .framewright file as a new project in the list. */
+/**
+ * Open a saved .framewright file, or a ZIP made by "Save with media", as a
+ * new project in the list. A ZIP's media files are added to the new
+ * project, so its clips play straight away.
+ */
 export async function openProjectFile(file: Blob & { name?: string }): Promise<void> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const label = file.name ?? "project file";
   try {
-    await openAs(newId("p"), bytes, `Opened ${file.name ?? "project file"}`);
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const { isZip, unpack } = await import("./package");
+    if (isZip(head)) {
+      const { project, files } = await unpack(file, PROJECT_EXT);
+      await openAs(newId("p"), project, `Opened ${label}`);
+      if (files.length === 0) return;
+      const { importFiles } = await import("./import");
+      const out = await importFiles(files);
+      const failed = out.failed.length ? `; could not read ${out.failed.map((f) => f.name).join(", ")}` : "";
+      useProject.setState({ notice: `Opened ${label} with ${files.length} media file${files.length === 1 ? "" : "s"}${failed}` });
+      return;
+    }
+    await openAs(newId("p"), new Uint8Array(await file.arrayBuffer()), `Opened ${label}`);
   } catch (e) {
     useProject.setState({ notice: `That file is not a Framewright project (${e instanceof Error ? e.message : String(e)})` });
   }
+}
+
+/** Download the open project and its media as one ZIP. */
+export async function saveProjectWithMedia(): Promise<void> {
+  const session = useProject.getState().session;
+  if (!session) return;
+  const { packProject } = await import("./package");
+  const name = projectFileName(session.view().name);
+  useProject.setState({ notice: "Packing the project and its media…" });
+  const res = await packProject(name, (done, total) => useProject.setState({ notice: `Packing media ${done} of ${total}…` }));
+  if (!res) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(res.zip);
+  a.download = name.slice(0, -PROJECT_EXT.length) + ".zip";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  const left = res.missing.length ? `; left out (file not open): ${res.missing.join(", ")}` : "";
+  useProject.setState({ notice: `Saved ${a.download} with ${res.packed} media file${res.packed === 1 ? "" : "s"}${left}` });
 }
 
 /** A file name for the project: its name, made safe, plus the extension. */

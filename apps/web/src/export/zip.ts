@@ -51,10 +51,28 @@ export class ZipWriter {
 
   /** Add a file; ZIP32 limits (4 GB, 65535 files) apply. */
   add(name: string, data: Uint8Array<ArrayBuffer>): void {
+    this.put(name, crc32(data), data.length, new Blob([data]));
+  }
+
+  /**
+   * Add a file kept as a Blob (a video on disk): its CRC is worked out a
+   * piece at a time, and the bytes are only read again when the ZIP is saved.
+   */
+  async addBlob(name: string, blob: Blob, chunk = 8 << 20): Promise<void> {
+    this.check(blob.size);
+    let crc = 0;
+    for (let at = 0; at < blob.size; at += chunk) crc = crc32(new Uint8Array(await blob.slice(at, at + chunk).arrayBuffer()), crc);
+    this.put(name, crc, blob.size, blob);
+  }
+
+  private check(size: number): void {
     if (this.entries.length >= 0xffff) throw new Error("too many files for a ZIP");
-    if (this.offset + data.length > 0xfffffff0) throw new Error("the ZIP would be over 4 GB; export a shorter range");
+    if (this.offset + size > 0xfffffff0) throw new Error("the ZIP would be over 4 GB; export a shorter range");
+  }
+
+  private put(name: string, crc: number, size: number, data: Blob): void {
+    this.check(size);
     const nameBytes = new TextEncoder().encode(name);
-    const crc = crc32(data);
     const head = new DataView(new ArrayBuffer(30));
     head.setUint32(0, 0x04034b50, true);
     head.setUint16(4, 20, true); // version needed
@@ -63,12 +81,12 @@ export class ZipWriter {
     head.setUint16(10, this.when[0], true);
     head.setUint16(12, this.when[1], true);
     head.setUint32(14, crc, true);
-    head.setUint32(18, data.length, true);
-    head.setUint32(22, data.length, true);
+    head.setUint32(18, size, true);
+    head.setUint32(22, size, true);
     head.setUint16(26, nameBytes.length, true);
-    this.parts.push(head.buffer, nameBytes, new Blob([data]));
-    this.entries.push({ name: nameBytes, crc, size: data.length, offset: this.offset });
-    this.offset += 30 + nameBytes.length + data.length;
+    this.parts.push(head.buffer, nameBytes, data);
+    this.entries.push({ name: nameBytes, crc, size, offset: this.offset });
+    this.offset += 30 + nameBytes.length + size;
   }
 
   finish(): Blob {
@@ -105,4 +123,50 @@ export class ZipWriter {
 export function frameName(base: string, i: number, count: number): string {
   const safe = base.replace(/[\\/:*?"<>|]/g, "-").trim() || "frame";
   return `${safe}_${String(i + 1).padStart(Math.max(5, String(count).length), "0")}.png`;
+}
+
+export interface ZipEntry {
+  name: string;
+  /** The entry's bytes, a slice of the ZIP (nothing is copied). */
+  blob: Blob;
+}
+
+/**
+ * The entries of a ZIP whose files are stored, not compressed, as
+ * `ZipWriter` makes them. Read from the central directory at the end.
+ */
+export async function readStoredZip(zip: Blob): Promise<ZipEntry[]> {
+  const tailLen = Math.min(zip.size, 22 + 0xffff);
+  const tail = new DataView(await zip.slice(zip.size - tailLen).arrayBuffer());
+  let end = -1;
+  for (let i = tailLen - 22; i >= 0; i--) {
+    if (tail.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error("not a ZIP file");
+  const count = tail.getUint16(end + 10, true);
+  const dirSize = tail.getUint32(end + 12, true);
+  const dirAt = tail.getUint32(end + 16, true);
+  const dir = new DataView(await zip.slice(dirAt, dirAt + dirSize).arrayBuffer());
+  const out: ZipEntry[] = [];
+  const dec = new TextDecoder();
+  for (let i = 0, p = 0; i < count; i++) {
+    if (dir.getUint32(p, true) !== 0x02014b50) throw new Error("the ZIP's file list is damaged");
+    const method = dir.getUint16(p + 10, true);
+    const size = dir.getUint32(p + 24, true);
+    const nameLen = dir.getUint16(p + 28, true);
+    const extraLen = dir.getUint16(p + 30, true);
+    const commentLen = dir.getUint16(p + 32, true);
+    const local = dir.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(dir.buffer, dir.byteOffset + p + 46, nameLen));
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith("/")) continue;
+    if (method !== 0) throw new Error(`${name} is compressed; only ZIPs saved by Framewright open here`);
+    const head = new DataView(await zip.slice(local, local + 30).arrayBuffer());
+    const data = local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+    out.push({ name, blob: zip.slice(data, data + size) });
+  }
+  return out;
 }

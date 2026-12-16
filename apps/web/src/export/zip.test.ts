@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZipWriter, crc32, frameName } from "./zip";
+import { ZipWriter, crc32, frameName, readStoredZip } from "./zip";
 
 describe("ZIP writer", () => {
   it("computes CRC-32", () => {
@@ -29,5 +29,20 @@ describe("ZIP writer", () => {
     expect(v.getUint32(cd, true)).toBe(0x02014b50);
     expect(v.getUint32(cd + 42, true)).toBe(0);
     expect(cd + v.getUint32(end + 12, true)).toBe(end);
+  });
+
+  it("streams a blob in chunks and reads the entries back", async () => {
+    const big = new Uint8Array(70_000).map((_, i) => (i * 31) & 255);
+    const z = new ZipWriter();
+    await z.addBlob("big.bin", new Blob([big]), 4096);
+    z.add("small.txt", new TextEncoder().encode("hi"));
+    const entries = await readStoredZip(z.finish());
+    expect(entries.map((e) => e.name)).toEqual(["big.bin", "small.txt"]);
+    expect(new Uint8Array(await entries[0]!.blob.arrayBuffer())).toEqual(big);
+    expect(await entries[1]!.blob.text()).toBe("hi");
+  });
+
+  it("refuses a file that is not a ZIP", async () => {
+    await expect(readStoredZip(new Blob([new Uint8Array(40)]))).rejects.toThrow();
   });
 });
