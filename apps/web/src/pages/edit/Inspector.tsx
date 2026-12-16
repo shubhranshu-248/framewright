@@ -4,6 +4,7 @@ import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type Slo
 import { setStopMotion, STOP_MOTION_RATES } from "../../state/stop-motion";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
+import { BEAT_STEPS, beatCutClips, beatCutPlan } from "../../state/beat-cuts";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
 import { RAMPS, rampSpeeds } from "../../player/ramps";
 import { TextBehindRow } from "./TextBehind";
@@ -556,6 +557,7 @@ export function Inspector() {
         {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
         {!isVideo && media?.hasAudio && !clip.freeze && !clip.reversed && (clip.speed ?? 1000) === 1000 ? <FitMusicButton /> : null}
         {isVideo && !clip.adjustment && !clip.reversed && (view?.beats ?? []).length ? <BeatPulse clip={clip} beats={view!.beats!} fps={view!.fpsNum / view!.fpsDen} onEdit={tryEdit} /> : null}
+        {isVideo && !clip.adjustment && view && (view.beats ?? []).length ? <BeatCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
         {isVideo && view && !clip.title && !clip.adjustment && media?.hasVideo && !media.still ? (
           <CutoutRow view={view} clip={clip} onEdit={(kind) => tryEdit(() => session()?.setClipCutout(clip.id, kind))} />
         ) : null}
@@ -1114,7 +1116,6 @@ function JumpZoomButton() {
   );
 }
 
-/** Find the beat of the selected clip's music, or clear the beats. */
 /** Make the clip kick on every beat on the ruler (transform keyframes, one undo step). */
 function BeatPulse({ clip, beats, fps, onEdit }: { clip: ClipView; beats: number[]; fps: number; onEdit: (fn: () => void) => void }) {
   const n = beatsIn(clip, beats);
@@ -1146,6 +1147,47 @@ function BeatPulse({ clip, beats, fps, onEdit }: { clip: ClipView; beats: number
   );
 }
 
+/**
+ * Cut to the beat: the selected clips (or this one and every later clip on
+ * its track) each start on a beat and last a set number of beats.
+ */
+function BeatCuts({ view, clip, onEdit }: { view: ProjectView; clip: ClipView; onEdit: (fn: () => void) => void }) {
+  const selected = useSelection((s) => s.clips);
+  const clips = beatCutClips(view, clip, selected);
+  const what = selected.length > 1 ? `the ${clips.length} selected clips` : clips.length > 1 ? `this clip and the ${clips.length - 1} after it` : "this clip";
+  return (
+    <div className="inspector__row">
+      <span>Cut to beat</span>
+      <select
+        aria-label="Cut to the beat"
+        value=""
+        title={`Line up ${what} so each starts on a beat of the ruler and lasts the beats you choose (one undo step)`}
+        onChange={(e) => {
+          const every = Number(e.target.value);
+          if (!every) return;
+          const plan = beatCutPlan(clips, view.beats ?? [], every);
+          if (!plan.length) {
+            useProject.setState({ notice: "No beat on the ruler after this clip starts" });
+            return;
+          }
+          onEdit(() => {
+            useProject.getState().session?.retimeClips(plan, "Cut to the beat");
+            useProject.setState({ notice: `Cut ${plan.length} clip${plan.length === 1 ? "" : "s"} to the beat` });
+          });
+        }}
+      >
+        <option value="">Line up {clips.length > 1 ? `${clips.length} clips` : "this clip"}…</option>
+        {BEAT_STEPS.map((s) => (
+          <option key={s.every} value={s.every}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Find the beat of the selected clip's music, or clear the beats. */
 function BeatButtons() {
   const { busy } = useBeats();
   const view = useProjectView();
