@@ -42,6 +42,42 @@ export function duotoneLook(dark: string, light: string): Omit<FilmLook, "id" | 
   };
 }
 
+/** Half-width of the kept hue band, and the fade either side of it (degrees). */
+export const POP_KEEP = 22;
+export const POP_FADE = 18;
+
+/** The hue (0..360) of "#rrggbb", or null for a grey that has none. */
+export function hueOfHex(hex: string): number | null {
+  const [r, g, b] = channels(hex).map((v) => v / 1000) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (max <= 0 || d / max < 0.08) return null;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (((h * 60) % 360) + 360) % 360;
+}
+
+/**
+ * Colour pop: the picture turns black and white except one colour, such as
+ * a red coat. The hue-vs-saturation curve keeps the band around `hue`
+ * (degrees) a little richer and drains every other hue, fading over
+ * POP_FADE degrees so edges don't break up.
+ */
+export function colourPopLook(hue: number): Omit<FilmLook, "id" | "label" | "hint"> {
+  const at = (deg: number) => Math.round(((((hue + deg) % 360) + 360) % 360) * (1000 / 360));
+  const pts: [number, number][] = [
+    [at(-POP_KEEP - POP_FADE), 0],
+    [at(-POP_KEEP), 600],
+    [at(POP_KEEP), 600],
+    [at(POP_KEEP + POP_FADE), 0],
+  ];
+  pts.sort((a, b) => a[0] - b[0]);
+  return {
+    grade: { ...NEUTRAL_GRADE, contrast: 1080 },
+    curves: { ...flat, hueSat: pts },
+    effects: NO_EFFECTS,
+  };
+}
+
 /** Ready colour pairs for duotone (dark, light). */
 export const DUOTONES: readonly { id: string; label: string; dark: string; light: string }[] = [
   { id: "duo-pink", label: "Duotone: blue and pink", dark: "#1b1f6b", light: "#ff7ac8" },
