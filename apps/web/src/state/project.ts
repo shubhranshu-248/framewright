@@ -9,9 +9,22 @@ import { originalFile } from "./media-files";
 /** The top bar's save badge: Saving…, Saved, or Not saved. */
 export const useSaveState = create<SaveState>(() => ({ pending: false, savedAt: null, error: null }));
 
-function newAutosave(dir: Dir): Autosave {
+function newAutosave(dir: Dir, id: string): Autosave {
   useSaveState.setState({ pending: false, savedAt: null, error: null });
-  return new Autosave(dir, () => current().toBytes(), { intervalMs: autosaveMs, onState: (st) => useSaveState.setState(st) });
+  return new Autosave(dir, () => current().toBytes(), {
+    intervalMs: autosaveMs,
+    onState: (st) => useSaveState.setState(st),
+    exitMarks: exitMarks(),
+    exitKey: `fw.cleanExit.${id}`,
+  });
+}
+
+function exitMarks(): Storage | undefined {
+  try {
+    return globalThis.localStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Write unsaved changes now (the badge's retry). */
@@ -101,7 +114,7 @@ export async function switchProject(id: string, seed?: Uint8Array | ({ name: str
   detach = null;
   await autosave?.close();
   const dir = await openDirFn(id);
-  autosave = newAutosave(dir);
+  autosave = newAutosave(dir, id);
   const { snapshots } = await autosave.open();
   currentId = id;
   rememberLast(id);
@@ -173,7 +186,7 @@ export async function startProject(deps: StartDeps = {}): Promise<void> {
     currentId = lastProject();
     if (!(await lockProject(currentId))) throw new Error(OTHER_TAB);
     const dir = await openDirFn(currentId);
-    autosave = newAutosave(dir);
+    autosave = newAutosave(dir, currentId);
     const { crashed, snapshots } = await autosave.open();
     if (crashed && snapshots.length > 0) {
       useProject.setState({ status: "recovery", snapshots });
