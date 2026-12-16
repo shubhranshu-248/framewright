@@ -31,7 +31,7 @@ export async function clipPixels(view: ProjectView, c: ClipView, t: number): Pro
     const c2 = makeCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
     const ctx = c2.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(bmp, 0, 0, c2.width, c2.height);
-    return samplesOf(ctx.getImageData(0, 0, c2.width, c2.height).data);
+    return samplesOf(ctx.getImageData(0, 0, c2.width, c2.height).data, 4000, c2.width);
   }
   const src = await playbackSource(m.fingerprint);
   if (!src) return null;
@@ -47,7 +47,7 @@ export async function clipPixels(view: ProjectView, c: ClipView, t: number): Pro
     if (!f) return null;
     const ctx = (f.canvas as HTMLCanvasElement).getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | null;
     if (!ctx) return null;
-    return samplesOf(ctx.getImageData(0, 0, f.canvas.width, f.canvas.height).data);
+    return samplesOf(ctx.getImageData(0, 0, f.canvas.width, f.canvas.height).data, 4000, f.canvas.width);
   } finally {
     input.dispose();
   }
