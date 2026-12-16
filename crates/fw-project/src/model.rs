@@ -603,6 +603,8 @@ pub struct ClipEffects {
     pub vhs: u16,
     /// Kaleidoscope: the picture mirrored into wedges around its centre; more amount gives more wedges (4 up to 12).
     pub kaleidoscope: u16,
+    /// Tilt-shift: everything above and below a sharp middle band blurred, with livelier colour, so the scene looks like a miniature model.
+    pub tilt_shift: u16,
 }
 
 impl ClipEffects {
@@ -620,6 +622,7 @@ impl ClipEffects {
             self.posterize,
             self.vhs,
             self.kaleidoscope,
+            self.tilt_shift,
         ]
         .iter()
         .all(|v| *v <= 1000)

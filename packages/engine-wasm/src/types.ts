@@ -887,6 +887,8 @@ export interface ClipEffects {
   vhs?: number;
   /** Kaleidoscope (left out when off). */
   kaleidoscope?: number;
+  /** Miniature (tilt-shift) (left out when off). */
+  tiltShift?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };
