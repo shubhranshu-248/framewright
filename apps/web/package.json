@@ -23,6 +23,7 @@
     "mediabunny": "^1.66.6",
     "misaki-js": "0.2.0",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
