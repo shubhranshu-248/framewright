@@ -4,6 +4,7 @@ import { FAST_CPS, changeCaptionCase, fastCaptions, selectFastCaptions, shiftCap
 import { bleepWords, sameWords } from "../../state/bleep";
 import { useProject, useProjectView } from "../../state/project";
 import { findRetakes } from "../../state/retakes";
+import { transcriptFileName, transcriptText } from "../../state/transcript-export";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { TranslateCaptions } from "./TranslateCaptions";
@@ -29,6 +30,7 @@ export function Transcript() {
   const t = useUiTime();
   const [find, setFind] = useState("");
   const [translating, setTranslating] = useState(false);
+  const [times, setTimes] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const track = tracks.find((x) => x.id === chosen) ?? tracks[0];
   const lines = useMemo(() => transcriptOf(track), [track]);
@@ -184,6 +186,42 @@ export function Transcript() {
           onClick={() => selectFastCaptions(track.id)}
         >
           Too fast ({fast})
+        </button>
+      </div>
+      <div className="transcript__actions" role="group" aria-label="Transcript text">
+        <span className="muted">Text</span>
+        <label className="transcript__check" title="Start each paragraph with its time, like [1:05]">
+          <input type="checkbox" checked={times} onChange={(e) => setTimes(e.target.checked)} />
+          Times
+        </label>
+        <button
+          type="button"
+          className="btn btn--small"
+          title="Copy the whole transcript as text, in paragraphs, for show notes or a description"
+          onClick={() => {
+            const text = transcriptText(lines, times);
+            void navigator.clipboard
+              ?.writeText(text)
+              .then(() => useProject.setState({ notice: "Copied the transcript" }))
+              .catch(() => useProject.setState({ notice: "Could not copy: the browser blocked the clipboard. Use Save .txt instead." }));
+          }}
+        >
+          Copy text
+        </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          title="Download the whole transcript as a .txt file"
+          onClick={() => {
+            const blob = new Blob([transcriptText(lines, times)], { type: "text/plain;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = transcriptFileName(useProject.getState().session?.view().name ?? "");
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+          }}
+        >
+          Save .txt
         </button>
       </div>
       {translating && <TranslateCaptions track={track} onClose={() => setTranslating(false)} />}
