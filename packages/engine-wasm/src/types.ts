@@ -657,6 +657,7 @@ export interface ProjectCore {
   setKeyEase(clip: string, prop: string, at: number | undefined, ease: string): void;
   setLevelKey(clip: string, level: string, at: number, value: number): void;
   setLevelKeys(level: string, edits: string, label: string): void;
+  bleep(tone: string, ranges: Float64Array, mutesJson: string): string[];
   setTransformKeys(clip: string, keys: string, label: string): void;
   removeMedia(media: string): void;
   moveKey(clip: string, prop: string, from: number, to: number): void;

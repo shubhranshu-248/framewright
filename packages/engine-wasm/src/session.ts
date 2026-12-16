@@ -701,6 +701,11 @@ export class ProjectSession {
 
   /** Add or replace an opacity (thousandths) or volume (millibels) keyframe at media time `at`. */
   /** Replace several clips' opacity or volume keys in one undo step called `label` (an empty list clears). */
+  /** Cover `ranges` (flicks) with the tone media on a new "Bleeps" track and set the clips' volume keys in `mutes`; one undo step "Bleep". */
+  bleep(tone: string, ranges: readonly (readonly [number, number])[], mutes: { clip: string; keys: LevelKey[] }[]): string[] {
+    return this.edit(() => this.core.bleep(tone, new Float64Array(ranges.flat()), JSON.stringify(mutes)));
+  }
+
   setLevelKeys(level: Level, edits: { clip: string; keys: LevelKey[] }[], label: string): void {
     this.edit(() => this.core.setLevelKeys(level, JSON.stringify(edits), label));
   }

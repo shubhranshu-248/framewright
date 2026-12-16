@@ -1205,6 +1205,45 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Lay the tone media over `ranges` (flick pairs) on a new "Bleeps"
+    /// track and set the volume keys in `mutes` (JSON like setLevelKeys), as
+    /// one undo step. Returns the tone clips' ids.
+    #[wasm_bindgen(js_name = bleep)]
+    pub fn bleep(
+        &mut self,
+        tone: &str,
+        ranges: &[f64],
+        mutes: &str,
+    ) -> Result<Vec<String>, JsError> {
+        if ranges.len() % 2 != 0 {
+            return Err(JsError::new("ranges must come in pairs"));
+        }
+        let rs = ranges
+            .chunks(2)
+            .map(|r| Ok((flicks(r[0], "from")?, flicks(r[1], "to")?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
+        let parsed: Vec<ClipKeysDto> = serde_json::from_str(mutes)
+            .map_err(|e| JsError::new(&format!("bad keyframe list: {e}")))?;
+        let mutes = parsed
+            .into_iter()
+            .map(|c| {
+                let keys = c
+                    .keys
+                    .into_iter()
+                    .map(|k| {
+                        Ok(fw_project::LevelKey {
+                            at: Flicks(k.at),
+                            value: k.value,
+                            ease: parse_ease(&k.ease)?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, JsError>>()?;
+                Ok((c.clip, keys))
+            })
+            .collect::<Result<Vec<_>, JsError>>()?;
+        self.inner.bleep(tone, &rs, &mutes).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setLevelKey)]
     pub fn set_level_key(
         &mut self,
