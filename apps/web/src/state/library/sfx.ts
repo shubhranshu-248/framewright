@@ -318,4 +318,69 @@ export const SOUND_EFFECTS: readonly SoundEffect[] = [
           tone(rate, l, r, at, 0.4, 52, 0.08, g);
       }),
   },
+  {
+    id: "shutter",
+    name: "Camera shutter",
+    hint: "A snapshot click, for freeze frames and photos",
+    secs: 0.3,
+    render: (rate) =>
+      make(0.3, rate, (l, r, n) => {
+        const rnd = noiseSource(41);
+        const hp = new Biquad("high", rate, 0.8);
+        for (const [at, g, d] of [
+          [0, 1, 0.012],
+          [0.11, 0.7, 0.02],
+        ] as const) {
+          const s = Math.round(at * rate);
+          for (let k = 0; k < rate * 0.12 && s + k < n; k++) place(l, r, s + k, g * hp.run(rnd(), 1800) * Math.exp(-k / rate / d));
+        }
+      }),
+  },
+  {
+    id: "kaching",
+    name: "Cash register",
+    hint: "Ka-ching, for prices, deals and wins",
+    secs: 1.4,
+    render: (rate) =>
+      make(1.4, rate, (l, r, n) => {
+        const rnd = noiseSource(57);
+        const bp = new Biquad("band", rate, 1.5);
+        for (let i = 0; i < rate * 0.08 && i < n; i++) place(l, r, i, 0.8 * bp.run(rnd(), 2500) * Math.exp(-i / rate / 0.02));
+        bell(rate, l, r, 0.09, 2093, 1.3, 0.9);
+        bell(rate, l, r, 0.09, 2637, 1.3, 0.6);
+      }),
+  },
+  {
+    id: "scratch",
+    name: "Record scratch",
+    hint: "A record stops dead, for a sudden turn",
+    secs: 0.6,
+    render: (rate) =>
+      make(0.6, rate, (l, r, n) => {
+        const rnd = noiseSource(77);
+        const bp = new Biquad("band", rate, 2.5);
+        for (let i = 0; i < n; i++) {
+          const f = i / n;
+          // Two quick back-and-forth sweeps, the second longer and falling.
+          const sweep = f < 0.3 ? Math.sin((Math.PI * f) / 0.3) : Math.sin((Math.PI * (f - 0.3)) / 0.7) * (1 - f);
+          place(l, r, i, bp.run(rnd(), 400 + 2600 * Math.abs(sweep)) * Math.abs(sweep));
+        }
+      }),
+  },
+  {
+    id: "boing",
+    name: "Boing",
+    hint: "A springy bounce, for comedy and pop-ups",
+    secs: 0.8,
+    render: (rate) =>
+      make(0.8, rate, (l, r, n) => {
+        let ph = 0;
+        for (let i = 0; i < n; i++) {
+          const t = i / rate;
+          const freq = 180 + 140 * Math.sin(2 * Math.PI * 9 * t) * Math.exp(-t / 0.35) + 120 * Math.exp(-t / 0.05);
+          ph += (2 * Math.PI * freq) / rate;
+          place(l, r, i, Math.sin(ph) * Math.exp(-t / 0.3));
+        }
+      }),
+  },
 ];
