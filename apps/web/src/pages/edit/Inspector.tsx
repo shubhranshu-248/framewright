@@ -35,6 +35,7 @@ import { BrandColours, BrandStyles } from "./BrandKit";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { glowOf, shadowOf, titleLook } from "../../player/title";
 import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
+import { autoZoomSelected, useAutoZoom } from "../../state/auto-zoom";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { VISUAL_NAMES } from "../../player/visualiser";
 import { PanSlider } from "../mix/Pan";
@@ -558,6 +559,7 @@ export function Inspector() {
       </InspectorGroup>
       <InspectorGroup id="smart" title="Smart tools">
         {isVideo && !title && !clip.freeze && media && !media.still ? <SceneCutsButton /> : null}
+        {isVideo && !title && !clip.freeze && media && !media.still ? <AutoZoomButton /> : null}
         {isVideo && hasSound && !clip.freeze && view ? <SoundCuts view={view} clip={clip} onEdit={tryEdit} /> : null}
         {media?.hasAudio && !clip.freeze ? <BeatButtons /> : null}
         {!isVideo && media?.hasAudio && !clip.freeze && !clip.reversed && (clip.speed ?? 1000) === 1000 ? <FitMusicButton /> : null}
@@ -961,6 +963,25 @@ function SpeedRow({ clipId, speed, onEdit }: { clipId: string; speed: number; on
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** Glide in on where a screen recording changes (typing, menus, clicks). */
+function AutoZoomButton() {
+  const { busy, progress } = useAutoZoom();
+  return (
+    <div className="inspector__row">
+      <span />
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        title="For screen recordings: zooms in where the screen changes (typing, menus, clicks) and back out when the action moves on. Adjust the zooms on the Motion page; one undo step."
+        onClick={() => void autoZoomSelected()}
+      >
+        {busy ? `Finding the action… ${Math.round(progress * 100)}%` : "Auto zoom on the action"}
+      </button>
     </div>
   );
 }
