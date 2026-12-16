@@ -194,6 +194,9 @@ pub struct ClipView {
     /// A title that moves with the tracked mask of this video clip (its
     /// id), or empty.
     pub follow: String,
+    /// Stop motion: the clip moves in steps of this many pictures a
+    /// second (one of STOP_MOTION_RATES), or 0 for smooth.
+    pub stop_fps: u8,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,
@@ -1499,6 +1502,9 @@ pub const CLIP_LABELS: [&str; 8] = [
 ];
 
 /// Voice effects a clip's sound can take (pitch shifts and character filters).
+/// Picture rates a clip can be stepped to for a stop-motion look.
+pub const STOP_MOTION_RATES: [u8; 4] = [6, 8, 12, 15];
+
 pub const VOICES: [&str; 8] = [
     "deep",
     "high",

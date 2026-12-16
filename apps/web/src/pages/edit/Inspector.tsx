@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { VOICES } from "../../player/voice";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type SlowFrames, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
+import { setStopMotion, STOP_MOTION_RATES } from "../../state/stop-motion";
 import { useProject, useProjectView } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { clearBeats, markBeatsOfSelected, useBeats } from "../../state/beats";
@@ -489,6 +490,23 @@ export function Inspector() {
               />
               Keep the original pitch
             </label>
+          </div>
+        ) : null}
+        {isVideo && !clip.freeze && !clip.title && !clip.adjustment ? (
+          <div className="inspector__row">
+            <span>Stop motion</span>
+            <select
+              aria-label="Stop motion"
+              title="Moves the clip in steps, like hand-animated stop motion. Applies to every selected clip."
+              value={clip.stopFps ?? 0}
+              onChange={(e) => setStopMotion(clip.id, Number(e.target.value))}
+            >
+              {STOP_MOTION_RATES.map((fps) => (
+                <option key={fps} value={fps}>
+                  {fps ? `${fps} pictures a second` : "Off (smooth)"}
+                </option>
+              ))}
+            </select>
           </div>
         ) : null}
         {isVideo && !clip.freeze && !clip.title && !clip.adjustment && !clip.reversed && (clip.speed ?? 1000) < 1000 ? (

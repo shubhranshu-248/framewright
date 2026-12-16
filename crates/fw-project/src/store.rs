@@ -30,6 +30,7 @@ mod remix;
 #[cfg(test)]
 mod rollback_tests;
 mod speed_up;
+mod stop_motion;
 mod timelines;
 mod titles;
 mod transforms;
@@ -144,6 +145,8 @@ pub enum ProjectError {
     CannotReverse,
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
+    #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]
+    InvalidStopMotion(u8),
     #[error("titles and adjustment layers have no media to replace")]
     CannotReplace,
     #[error("too many beats ({0}); the most is 14400")]
@@ -1909,6 +1912,10 @@ impl Project {
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
         }
+        if c.stop_fps > 0 {
+            m.insert("stop_fps", i64::from(c.stop_fps))
+                .map_err(corrupt)?;
+        }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
@@ -3171,6 +3178,10 @@ impl Project {
         }
         if !c.keep_pitch {
             m.insert("keep_pitch", false).map_err(corrupt)?;
+        }
+        if c.stop_fps > 0 {
+            m.insert("stop_fps", i64::from(c.stop_fps))
+                .map_err(corrupt)?;
         }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
@@ -4442,6 +4453,10 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         frame: ClipFrame::decode(&get_str(c, "frame")),
         blur_fill: get_bool(c, "blur_fill"),
         follow: get_str(c, "follow"),
+        stop_fps: match u8::try_from(get_i64(c, "stop_fps")) {
+            Ok(n) if crate::model::STOP_MOTION_RATES.contains(&n) => n,
+            _ => 0,
+        },
         face_style: match get_str(c, "face_style") {
             s if FACE_STYLES.contains(&s.as_str()) => s,
             _ => String::new(),

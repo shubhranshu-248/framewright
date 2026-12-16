@@ -449,6 +449,11 @@ export class ProjectSession {
   }
 
   /** Fill the frame around video clips with a blurred copy of their picture, or not. One undo step; returns how many clips changed. */
+  /** Step clips to `fps` pictures a second (6, 8, 12 or 15), or smooth with 0; returns how many changed. */
+  setClipsStopMotion(clips: readonly string[], fps: number): number {
+    return this.edit(() => this.core.setClipsStopMotion(JSON.stringify(clips), fps));
+  }
+
   setClipsBlurFill(clips: readonly string[], on: boolean, label: string): number {
     return this.edit(() => this.core.setClipsBlurFill(JSON.stringify(clips), on, label));
   }
