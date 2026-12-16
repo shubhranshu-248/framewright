@@ -189,6 +189,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
       if (move?.split) hit.effects = split(hit.effects, move.split);
       if (move?.iris !== undefined) hit.mask = irisMask(move.iris, view.width, view.height);
       out.push(hit);
+      if (move?.flash) out.push(solidHit(c.id, "#ffffff", move.flash, start, start + dissolve));
       break;
     }
   }
@@ -237,6 +238,13 @@ export function irisMask(p: number, w: number, h: number): ClipMask {
   return { shape: "ellipse", x: 500, y: 500, width: Math.max(1, Math.round((2 * r * 1000) / w)), height: Math.max(1, Math.round((2 * r * 1000) / h)), feather: 15, invert: false };
 }
 
+/** How bright the white of a flash is at progress `f`: full at the cut, gone by the ends. */
+export function flashAt(f: number): number {
+  const d = (f - 0.5) / (f < 0.5 ? 0.18 : 0.3);
+  const v = Math.exp(-d * d * 2.5);
+  return v < 0.01 ? 0 : v;
+}
+
 /** How many times a glitch jumps between the pictures over the transition. */
 export const GLITCH_STEPS = 14;
 
@@ -280,7 +288,7 @@ export function smearOf(
 export function transitionMove(
   kind: string,
   f: number,
-): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number; iris?: number } | null {
+): { incoming: MoveStep; outgoing?: MoveStep; opacity: number; smear?: boolean; split?: number; iris?: number; flash?: number } | null {
   const [style, dir] = kind.split("-") as [string, string | undefined];
   let e = f * f * (3 - 2 * f); // ease in and out
   // A whip is all speed in the middle: ease twice, so the ends hold still.
@@ -292,6 +300,10 @@ export function transitionMove(
     return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
   }
   if (kind === "iris") return { incoming: STILL, opacity: 1, iris: e };
+  if (kind === "flash") {
+    // A hard cut in the middle under a burst of white that fades fast.
+    return { incoming: STILL, opacity: f >= 0.5 ? 1 : 0, flash: flashAt(f) };
+  }
   if (kind === "glitch") {
     // Jumps between the pictures in steps, jolting sideways with the colours
     // split, strongest in the middle; the new picture holds from 70% on.

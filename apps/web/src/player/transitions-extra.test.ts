@@ -129,3 +129,29 @@ describe("circle reveal", () => {
     expect(transitionMove("iris", 0.5)!.iris).toBeCloseTo(0.5);
   });
 });
+
+describe("flash", () => {
+  it("cuts in the middle under a burst of white", async () => {
+    const { flashAt, videoLayersAt } = await import("./resolve");
+    expect(flashAt(0.5)).toBe(1);
+    expect(flashAt(0)).toBe(0);
+    expect(flashAt(1)).toBe(0);
+    expect(flashAt(0.6)).toBeGreaterThan(flashAt(0.4));
+    expect(transitionMove("flash", 0.4)!.opacity).toBe(0);
+    expect(transitionMove("flash", 0.6)!.opacity).toBe(1);
+    const S = 705_600_000;
+    const base = { opacity: 1000, blend: "normal", volumeMb: 0, fadeIn: 0, fadeOut: 0 };
+    const view = {
+      name: "", fpsNum: 30, fpsDen: 1, width: 1920, height: 1080, sampleRate: 48000, markers: [],
+      media: [{ id: "m", name: "m", fingerprint: "f", duration: 60 * S, hasVideo: true, hasAudio: false }],
+      tracks: [{ id: "t", kind: "video", name: "V1", clips: [
+        { id: "a", media: "m", start: 0, sourceIn: 0, duration: 4 * S, ...base, dissolve: 0 },
+        { id: "b", media: "m", start: 4 * S, sourceIn: 0, duration: 4 * S, ...base, dissolve: S, dissolveKind: "flash" },
+      ] }],
+    } as unknown as ProjectView;
+    const at = videoLayersAt(view, 4.5);
+    expect(at.at(-1)!.solid).toBe("#ffffff");
+    expect(at.at(-1)!.opacity).toBeCloseTo(1);
+    expect(videoLayersAt(view, 5.5).map((h) => h.clipId)).toEqual(["b"]);
+  });
+});

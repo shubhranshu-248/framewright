@@ -340,8 +340,8 @@ pub struct TitleStyle {
 /// Whips are fast pushes smeared by motion blur, "spin" turns the new
 /// picture in, "blur" dissolves through a blur, "zoom-out" lands the new
 /// picture from close up, "glitch" jumps between the two pictures and
-/// "iris" opens a circle on the new picture.
-pub const DISSOLVE_KINDS: [&str; 25] = [
+/// "iris" opens a circle on the new picture; "flash" cuts under a burst of white.
+pub const DISSOLVE_KINDS: [&str; 26] = [
     "cross",
     "black",
     "white",
@@ -367,6 +367,7 @@ pub const DISSOLVE_KINDS: [&str; 25] = [
     "zoom-out",
     "glitch",
     "iris",
+    "flash",
 ];
 
 impl TitleStyle {
