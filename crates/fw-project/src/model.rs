@@ -613,6 +613,8 @@ pub struct ClipEffects {
     pub halftone: u16,
     /// Zoom blur: streaks out from the middle, like a fast zoom (0..1000).
     pub zoom_blur: u16,
+    /// Cartoon: flat colours with ink outlines (0..1000).
+    pub cartoon: u16,
 }
 
 impl ClipEffects {
@@ -635,6 +637,7 @@ impl ClipEffects {
             self.glitch,
             self.halftone,
             self.zoom_blur,
+            self.cartoon,
         ]
         .iter()
         .all(|v| *v <= 1000)

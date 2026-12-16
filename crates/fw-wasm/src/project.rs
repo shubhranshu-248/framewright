@@ -898,6 +898,7 @@ impl WasmProject {
                 glitch: d.effects.glitch,
                 halftone: d.effects.halftone,
                 zoom_blur: d.effects.zoom_blur,
+                cartoon: d.effects.cartoon,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2162,12 +2163,14 @@ struct EffectsDto {
     halftone: u16,
     #[serde(rename = "zoomBlur", skip_serializing_if = "is_zero_u16")]
     zoom_blur: u16,
+    #[serde(skip_serializing_if = "is_zero_u16")]
+    cartoon: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=17).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to seventeen amounts"));
+    if !(5..=18).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to eighteen amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2187,6 +2190,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         glitch: fx.get(14).copied().unwrap_or(0),
         halftone: fx.get(15).copied().unwrap_or(0),
         zoom_blur: fx.get(16).copied().unwrap_or(0),
+        cartoon: fx.get(17).copied().unwrap_or(0),
     })
 }
 
@@ -2726,6 +2730,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     glitch: c.effects.glitch,
                     halftone: c.effects.halftone,
                     zoom_blur: c.effects.zoom_blur,
+                    cartoon: c.effects.cartoon,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,

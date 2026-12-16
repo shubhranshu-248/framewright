@@ -1239,6 +1239,7 @@ fn clip_effects_are_saved_split_and_undone() {
         glitch: 400,
         halftone: 300,
         zoom_blur: 200,
+        cartoon: 500,
     };
     assert_eq!(
         p.set_clip_effects(
