@@ -1232,6 +1232,7 @@ fn clip_effects_are_saved_split_and_undone() {
         rgb_split: 300,
         shake: 200,
         posterize: 100,
+        vhs: 50,
     };
     assert_eq!(
         p.set_clip_effects(
