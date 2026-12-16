@@ -85,6 +85,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   }
   // fx3.x = RGB split, as a fraction of the picture width.
   f[336 / 4] = ((layer.effects?.rgbSplit ?? 0) / 1000) * 0.015;
+  // fx3.y = posterize: levels per channel (0 = off).
+  f[340 / 4] = posterLevels(layer.effects?.posterize ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -113,6 +115,12 @@ export function frameUniform(fr: ClipFrame | undefined): Float32Array {
  * the change from the frame's own placement in x, y (frame fractions), scale
  * (as a ratio) and rotation (radians). Undefined when nothing moves.
  */
+/** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
+export function posterLevels(amount: number): number {
+  if (amount <= 0) return 0;
+  return Math.round(24 - (21 * Math.min(1000, amount)) / 1000);
+}
+
 export function motionUniform(m: MotionSpan | undefined): Float32Array | undefined {
   if (!m) return undefined;
   const now = transformUniform(m.now);
@@ -494,6 +502,11 @@ fn fetch(su: vec2f) -> vec4f {
     let r = textureSampleLevel(fg, smp, su + d, 0.0);
     let b = textureSampleLevel(fg, smp, su - d, 0.0);
     c = vec4f(r.r, c.g, b.b, max(c.a, max(r.a, b.a)));
+  }
+  // fx3.y = posterize: each channel snapped to this many levels.
+  if (p.fx3.y > 0.0) {
+    let n = p.fx3.y - 1.0;
+    c = vec4f(floor(c.rgb * n + 0.5) / n, c.a);
   }
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
