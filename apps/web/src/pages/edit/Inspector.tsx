@@ -389,6 +389,7 @@ export function Inspector() {
                 <option value="glitch">Glitch</option>
                 <option value="iris">Circle reveal</option>
                 <option value="flash">Flash</option>
+                <option value="pixelate">Pixelate</option>
               </optgroup>
               {(["wipe", "slide", "push", "whip"] as const).map((style) => (
                 <optgroup key={style} label={MOVE_NAME[style]}>

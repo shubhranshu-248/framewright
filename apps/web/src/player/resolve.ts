@@ -160,6 +160,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
           if (move.smear) under.motion = smearOf(base, kind, f, dissolve, view, "outgoing") ?? under.motion;
         }
         if (kind === "blur") under.effects = blurred(under.effects, f);
+        if (kind === "pixelate") under.effects = pixelated(under.effects, f);
         if (move?.split) under.effects = split(under.effects, move.split);
         out.push(under);
       }
@@ -186,6 +187,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
         if (move.smear) hit.motion = smearOf(base, kind, f, dissolve, view, "incoming") ?? hit.motion;
       }
       if (kind === "blur" && dissolve > 0 && f < 1) hit.effects = blurred(hit.effects, f);
+      if (kind === "pixelate" && dissolve > 0 && f < 1 && f >= 0.5) hit.effects = pixelated(hit.effects, f);
       if (move?.split) hit.effects = split(hit.effects, move.split);
       if (move?.iris !== undefined) hit.mask = irisMask(move.iris, view.width, view.height);
       out.push(hit);
@@ -249,6 +251,16 @@ export function flashAt(f: number): number {
 export const GLITCH_STEPS = 14;
 
 /** Effects with the blur of a "blur" transition at progress `f` added: none at the ends, most at the middle. */
+/** Peak pixelate amount in the middle of a pixelate transition. */
+export const PIXEL_PEAK = 700;
+
+/** Pixelate for a pixelate transition at progress `f`: blocks grow to the cut, then shrink. */
+export function pixelated(fx: ClipEffects | undefined, f: number): ClipEffects {
+  const amount = Math.round(Math.sin(Math.PI * Math.min(1, Math.max(0, f))) * PIXEL_PEAK);
+  const base = fx ?? NO_EFFECTS;
+  return { ...base, pixelate: Math.max(base.pixelate ?? 0, amount) };
+}
+
 export function blurred(fx: ClipEffects | undefined, f: number): ClipEffects {
   const amount = Math.round(Math.sin(Math.PI * Math.min(1, Math.max(0, f))) * BLUR_PEAK);
   const base = fx ?? NO_EFFECTS;
@@ -300,6 +312,10 @@ export function transitionMove(
     return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
   }
   if (kind === "iris") return { incoming: STILL, opacity: 1, iris: e };
+  if (kind === "pixelate") {
+    // Blocks grow on the old picture, cut at the middle, shrink on the new one.
+    return { incoming: STILL, opacity: f >= 0.5 ? 1 : 0 };
+  }
   if (kind === "flash") {
     // A hard cut in the middle under a burst of white that fades fast.
     return { incoming: STILL, opacity: f >= 0.5 ? 1 : 0, flash: flashAt(f) };
@@ -377,7 +393,7 @@ export function effectsAt(c: ClipView, t: number): ClipEffects | undefined {
       if (keys?.length) fx[l] = Math.round(levelAt(keys, at)!);
     }
   }
-  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin || fx.rgbSplit || fx.posterize || fx.vhs || fx.kaleidoscope || fx.tiltShift || fx.bulge || fx.glitch || fx.halftone || fx.zoomBlur || fx.cartoon) ? fx : undefined;
+  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin || fx.rgbSplit || fx.posterize || fx.vhs || fx.kaleidoscope || fx.tiltShift || fx.bulge || fx.glitch || fx.halftone || fx.zoomBlur || fx.cartoon || fx.pixelate) ? fx : undefined;
 }
 
 /** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */

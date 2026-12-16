@@ -10,7 +10,7 @@ export const ATTRIBUTE_LABELS: Record<ClipAttribute, { name: string; hint: strin
   motion: { name: "Motion", hint: "Position, scale, rotation, crop, frame (corners, border, shadow) and their keyframes" },
   opacity: { name: "Opacity", hint: "Opacity, blend mode and opacity keyframes" },
   color: { name: "Colour", hint: "Grade, curves, qualifier and LUT" },
-  effects: { name: "Effects", hint: "Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, lens bulge, glitch, halftone, zoom blur, cartoon, blur, sharpen, vignette, glow, grain and their keyframes" },
+  effects: { name: "Effects", hint: "Denoise, smooth skin, RGB split, camera shake, posterize, VHS, kaleidoscope, miniature, lens bulge, glitch, halftone, zoom blur, cartoon, pixelate, blur, sharpen, vignette, glow, grain and their keyframes" },
   keying: { name: "Keying and mask", hint: "Chroma key, luma key and shape mask" },
   audio: { name: "Audio", hint: "Volume, pan, clip sound and their keyframes" },
 };

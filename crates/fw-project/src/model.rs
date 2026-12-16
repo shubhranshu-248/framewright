@@ -343,8 +343,9 @@ pub struct TitleStyle {
 /// Whips are fast pushes smeared by motion blur, "spin" turns the new
 /// picture in, "blur" dissolves through a blur, "zoom-out" lands the new
 /// picture from close up, "glitch" jumps between the two pictures and
-/// "iris" opens a circle on the new picture; "flash" cuts under a burst of white.
-pub const DISSOLVE_KINDS: [&str; 26] = [
+/// "iris" opens a circle on the new picture; "flash" cuts under a burst of white; "pixelate" cuts
+/// under growing then shrinking blocks.
+pub const DISSOLVE_KINDS: [&str; 27] = [
     "cross",
     "black",
     "white",
@@ -371,6 +372,7 @@ pub const DISSOLVE_KINDS: [&str; 26] = [
     "glitch",
     "iris",
     "flash",
+    "pixelate",
 ];
 
 impl TitleStyle {
@@ -615,6 +617,8 @@ pub struct ClipEffects {
     pub zoom_blur: u16,
     /// Cartoon: flat colours with ink outlines (0..1000).
     pub cartoon: u16,
+    /// Pixelate: big square blocks, larger with more amount (0..1000).
+    pub pixelate: u16,
 }
 
 impl ClipEffects {
@@ -638,6 +642,7 @@ impl ClipEffects {
             self.halftone,
             self.zoom_blur,
             self.cartoon,
+            self.pixelate,
         ]
         .iter()
         .all(|v| *v <= 1000)

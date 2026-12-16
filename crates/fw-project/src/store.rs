@@ -4498,6 +4498,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             halftone: read_amount(c, "fx_halftone"),
             zoom_blur: read_amount(c, "fx_zoom_blur"),
             cartoon: read_amount(c, "fx_cartoon"),
+            pixelate: read_amount(c, "fx_pixelate"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4722,6 +4723,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_halftone", fx.halftone),
         ("fx_zoom_blur", fx.zoom_blur),
         ("fx_cartoon", fx.cartoon),
+        ("fx_pixelate", fx.pixelate),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;
