@@ -93,6 +93,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[348 / 4] = kaleidoWedges(layer.effects?.kaleidoscope ?? 0);
   // fx4.x = tilt-shift (miniature) amount (0..1).
   f[352 / 4] = (layer.effects?.tiltShift ?? 0) / 1000;
+  // fx4.y = lens bulge amount (0..1).
+  f[356 / 4] = (layer.effects?.bulge ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -147,6 +149,20 @@ export function kaleidoAt(x: number, y: number, wedges: number, aspect: number):
 export function tiltBlurAt(amount: number, y: number): number {
   const e = Math.min(1, Math.max(0, (Math.abs(y - 0.5) - 0.08) / 0.34));
   return (amount / 1000) * 0.014 * e * e * (3 - 2 * e);
+}
+
+/**
+ * Where lens bulge `amount` (0..1000) samples for picture point (x, y)
+ * (fractions) in a picture `aspect` wide. Keep in step with bulge() in the
+ * shader.
+ */
+export function bulgeAt(x: number, y: number, amount: number, aspect: number): [number, number] {
+  const dx = (x - 0.5) * aspect;
+  const dy = y - 0.5;
+  const rmax = 0.5 * Math.hypot(aspect, 1);
+  const q = Math.min(1, Math.hypot(dx, dy) / rmax);
+  const f = 1 - 0.55 * (amount / 1000) * (1 - q * q);
+  return [0.5 + (dx * f) / aspect, 0.5 + dy * f];
 }
 
 /** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
@@ -561,6 +577,16 @@ fn tilt_shift(su: vec2f, c0: vec4f, size: vec2f) -> vec4f {
   return vec4f(clamp((pop - 0.5) * (1.0 + 0.12 * a) + 0.5, vec3f(0), vec3f(1)), c.a);
 }
 
+// fx4.y = lens bulge: points near the middle sample closer to the centre, so
+// it swells; the corners stay where they are. Keep in step with bulgeAt().
+fn bulge(su: vec2f, aspect: f32) -> vec2f {
+  let d = vec2f((su.x - 0.5) * aspect, su.y - 0.5);
+  let rmax = 0.5 * sqrt(aspect * aspect + 1.0);
+  let q = min(1.0, length(d) / rmax);
+  let f = 1.0 - 0.55 * p.fx4.y * (1.0 - q * q);
+  return vec2f(0.5 + d.x * f / aspect, 0.5 + d.y * f);
+}
+
 fn vhs_hash(x: f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
 
 // Sideways shift of one picture line (fraction of the width) at full strength.
@@ -596,6 +622,7 @@ fn fetch(su0: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(fg));
   var su = su0;
   if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
+  if (p.fx4.y > 0.0) { su = bulge(su, size.x / size.y); }
   // fx3.z = VHS: each line nudged sideways, more in a band that rolls down
   // the picture.
   if (p.fx3.z > 0.0) { su = vec2f(su.x + vhs_shift(su.y, p.fx2.y, size.y) * p.fx3.z, su.y); }
