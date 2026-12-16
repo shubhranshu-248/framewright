@@ -654,6 +654,17 @@ impl WasmProject {
         Ok(n as u32)
     }
 
+    /// Mirror clips `clipsJson` (a JSON list of ids): `flip` bit 1 left to
+    /// right, bit 2 upside down, 0 as shot. One undo step; returns how many
+    /// clips changed.
+    #[wasm_bindgen(js_name = setClipsFlip)]
+    pub fn set_clips_flip(&mut self, clips_json: &str, flip: u8) -> Result<u32, JsError> {
+        let ids: Vec<String> =
+            serde_json::from_str(clips_json).map_err(|e| JsError::new(&format!("clips: {e}")))?;
+        let n = self.inner.set_clips_flip(&ids, flip).map_err(err)?;
+        Ok(n as u32)
+    }
+
     /// Step clips `clipsJson` (a JSON list of ids) to `fps` pictures a second
     /// for a stop-motion look (6, 8, 12 or 15), or smooth with 0. One undo
     /// step; returns how many clips changed.
@@ -2098,6 +2109,8 @@ struct ClipDto<'a> {
     follow: &'a str,
     #[serde(skip_serializing_if = "is_zero_u8")]
     stop_fps: u8,
+    #[serde(skip_serializing_if = "is_zero_u8")]
+    flip: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2839,6 +2852,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 blur_fill: c.blur_fill,
                 follow: c.follow.as_str(),
                 stop_fps: c.stop_fps,
+                flip: c.flip,
                 frame: c.frame.as_ref().map(|f| FrameDto {
                     radius: f.radius,
                     border: f.border,

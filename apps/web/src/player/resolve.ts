@@ -96,6 +96,8 @@ export interface LayerHit extends VideoHit {
   frame?: ClipFrame | undefined;
   /** Fill the frame around the picture with a blurred copy of it. */
   blurFill?: boolean | undefined;
+  /** Mirrored: 1 left to right, 2 upside down, 3 both. */
+  flip?: number | undefined;
   /** Tone curves, when any is bent. */
   curves?: ClipCurves | undefined;
   /** HSL qualifier, when set. */
@@ -584,6 +586,7 @@ function hitFor(view: ProjectView, c: ClipView, startSecs: number, endSecs: numb
     mask: trackedMask(c.mask, c.maskPath, c.freeze ? keySecs(c, t) : sourceSecs),
     frame: c.frame && !c.title ? c.frame : undefined,
     blurFill: c.blurFill && !c.title ? true : undefined,
+    flip: c.flip && !c.title ? c.flip : undefined,
     curves: c.curves && !curvesIdentity(c.curves) ? c.curves : undefined,
     qualifier: c.qualifier ?? undefined,
     picture: pictureOf(view, c),

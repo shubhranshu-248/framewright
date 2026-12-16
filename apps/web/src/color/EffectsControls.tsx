@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { NO_EFFECTS, type ClipEffects, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
 import { LevelKeyButtons, commitLevel, useLevelKeys } from "../pages/edit/LevelKeys";
-import { FILM_LOOKS, NO_LOOK, duotoneLook } from "./film-looks";
+import { FILM_LOOKS, NO_LOOK, colourPopLook, duotoneLook, hueOfHex } from "./film-looks";
+import { ColourDropper } from "../pages/edit/ColourDropper";
 
 const SLIDERS = [
   ["blur", "Blur", "Soften the whole picture"],
@@ -82,6 +83,7 @@ export function EffectsControls({ clip }: { clip: ClipView }) {
         <span />
       </label>
       <DuotoneRow clipId={clip.id} />
+      <ColourPopRow clipId={clip.id} />
       {PLAIN.map(([field, label, hint]) => (
         <label key={field} className="inspector__row" title={hint}>
           <span>{label}</span>
@@ -185,6 +187,37 @@ function DuotoneRow({ clipId }: { clipId: string }) {
           onClick={() => {
             try {
               useProject.getState().session?.applyLook(clipId, duotoneLook(dark, light), "Duotone");
+            } catch (err) {
+              useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
+            }
+          }}
+        >
+          Apply
+        </button>
+      </span>
+      <span />
+    </div>
+  );
+}
+
+function ColourPopRow({ clipId }: { clipId: string }) {
+  const [keep, setKeep] = useState("#d8262b");
+  const hue = hueOfHex(keep);
+  return (
+    <div className="inspector__row" title="Black and white except one colour, such as a red coat. Pick the colour to keep, or take it from the viewer with the dropper.">
+      <span>Colour pop</span>
+      <span>
+        <input type="color" aria-label="Colour to keep" value={keep} onChange={(e) => setKeep(e.target.value)} />
+        <ColourDropper label="colour to keep" onPick={setKeep} />{" "}
+        <button
+          type="button"
+          className="btn"
+          disabled={hue === null}
+          title={hue === null ? "Pick a colour, not a grey" : undefined}
+          onClick={() => {
+            if (hue === null) return;
+            try {
+              useProject.getState().session?.applyLook(clipId, colourPopLook(hue), "Colour pop");
             } catch (err) {
               useProject.setState({ notice: err instanceof Error ? err.message : String(err) });
             }
