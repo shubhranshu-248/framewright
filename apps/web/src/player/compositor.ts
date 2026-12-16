@@ -105,6 +105,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[372 / 4] = (layer.effects?.cartoon ?? 0) / 1000;
   // fx5.z = pixelate block size, as a fraction of the picture height (0 = off).
   f[376 / 4] = pixelBlock(layer.effects?.pixelate ?? 0);
+  // fx5.w = sketch amount (0..1). fx5 is now full: the next effect needs a larger block.
+  f[380 / 4] = (layer.effects?.sketch ?? 0) / 1000;
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -195,6 +197,13 @@ export function glitchTearAt(amount: number, y: number, seed: number): number {
   const band = Math.floor(y * (6 + 18 * glitchHash(frame * 4 + 1)));
   if (glitchHash(frame * 131 + band * 7 + 2) > 0.35 * a + 0.1) return 0;
   return (glitchHash(frame * 131 + band * 7 + 3) - 0.5) * 0.2 * a;
+}
+
+/** Sketch: paper brightness for edge strength `edge` and picture brightness `y` (0..1). Keep in step with sketch(). */
+export function sketchTone(edge: number, y: number): number {
+  const t = Math.min(1, Math.max(0, (edge - 0.05) / (0.4 - 0.05)));
+  const e = t * t * (3 - 2 * t);
+  return Math.min(1, Math.max(0, 1 - 0.85 * e - 0.25 * (1 - y)));
 }
 
 /** Cartoon: how dark the ink line is for a luminance edge of strength `mag`. Keep in step with cartoon(). */
@@ -733,10 +742,8 @@ fn halftone(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(r, g, b, c.a);
 }
 
-// fx5.y = cartoon: flat colour tones with dark ink lines where the
-// brightness changes sharply (Sobel). Keep in step with cartoonInk() and
-// cartoonTone().
-fn cartoon(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+// Sobel edge strength of brightness around su, scaled for resolution.
+fn luma_edge(su: vec2f, size: vec2f) -> f32 {
   let px = max(1.0, size.y / 720.0) / size;
   let w = vec3f(0.2126, 0.7152, 0.0722);
   let tl = dot(textureSampleLevel(fg, smp, su + vec2f(-px.x, -px.y), 0.0).rgb, w);
@@ -749,9 +756,25 @@ fn cartoon(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   let br = dot(textureSampleLevel(fg, smp, su + vec2f(px.x, px.y), 0.0).rgb, w);
   let gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
   let gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
-  let ink = smoothstep(0.12, 0.35, length(vec2f(gx, gy)));
+  return length(vec2f(gx, gy));
+}
+
+// fx5.y = cartoon: flat colour tones with dark ink lines where the
+// brightness changes sharply (Sobel). Keep in step with cartoonInk() and
+// cartoonTone().
+fn cartoon(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let ink = smoothstep(0.12, 0.35, luma_edge(su, size));
   let flat = floor(clamp(c.rgb, vec3f(0), vec3f(1)) * 4.0 + 0.5) / 4.0;
   return vec4f(mix(c.rgb, flat * (1.0 - ink), p.fx5.y), c.a);
+}
+
+// fx5.w = sketch: grey pencil strokes where brightness changes, a light
+// shading of the dark parts, on white paper. Keep in step with sketchTone().
+fn sketch(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
+  let e = smoothstep(0.05, 0.4, luma_edge(su, size));
+  let y = dot(c.rgb, vec3f(0.2126, 0.7152, 0.0722));
+  let v = clamp(1.0 - 0.85 * e - 0.25 * (1.0 - y), 0.0, 1.0);
+  return vec4f(mix(c.rgb, vec3f(v), p.fx5.w), c.a);
 }
 
 // fx = blur radius (fraction of width), sharpen, vignette. Taps follow a
@@ -794,6 +817,7 @@ fn fetch(su0: vec2f) -> vec4f {
   }
   if (p.fx2.z > 0.0) { c = denoise(su, c, size); }
   if (p.fx5.y > 0.0) { c = cartoon(su, c, size); }
+  if (p.fx5.w > 0.0) { c = sketch(su, c, size); }
   if (p.fx2.w > 0.0) { c = smooth_skin(su, c, size); }
   if (p.fx.x > 0.0) {
     let r = vec2f(p.fx.x, p.fx.x * size.x / size.y);
