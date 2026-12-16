@@ -903,6 +903,8 @@ export interface ClipEffects {
   cartoon?: number;
   /** Pixelate (left out when off). */
   pixelate?: number;
+  /** Sketch (left out when off). */
+  sketch?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

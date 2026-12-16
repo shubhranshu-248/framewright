@@ -619,6 +619,8 @@ pub struct ClipEffects {
     pub cartoon: u16,
     /// Pixelate: big square blocks, larger with more amount (0..1000).
     pub pixelate: u16,
+    /// Sketch: a pencil drawing on paper (0..1000).
+    pub sketch: u16,
 }
 
 impl ClipEffects {
@@ -643,6 +645,7 @@ impl ClipEffects {
             self.zoom_blur,
             self.cartoon,
             self.pixelate,
+            self.sketch,
         ]
         .iter()
         .all(|v| *v <= 1000)

@@ -393,7 +393,7 @@ export function effectsAt(c: ClipView, t: number): ClipEffects | undefined {
       if (keys?.length) fx[l] = Math.round(levelAt(keys, at)!);
     }
   }
-  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin || fx.rgbSplit || fx.posterize || fx.vhs || fx.kaleidoscope || fx.tiltShift || fx.bulge || fx.glitch || fx.halftone || fx.zoomBlur || fx.cartoon || fx.pixelate) ? fx : undefined;
+  return fx && (fx.blur || fx.sharpen || fx.vignette || fx.glow || fx.grain || fx.denoise || fx.smoothSkin || fx.rgbSplit || fx.posterize || fx.vhs || fx.kaleidoscope || fx.tiltShift || fx.bulge || fx.glitch || fx.halftone || fx.zoomBlur || fx.cartoon || fx.pixelate || fx.sketch) ? fx : undefined;
 }
 
 /** A clip's own opacity (0..1) at timeline time `t`, from its keyframes when it has any. */
