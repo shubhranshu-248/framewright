@@ -925,6 +925,8 @@ export interface ClipEffects {
   outline?: number;
   /** Drop shadow (left out when off). */
   dropShadow?: number;
+  /** Lens flare (left out when off). */
+  lensFlare?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

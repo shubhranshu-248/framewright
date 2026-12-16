@@ -917,6 +917,7 @@ impl WasmProject {
                 swirl: d.effects.swirl,
                 outline: d.effects.outline,
                 drop_shadow: d.effects.drop_shadow,
+                lens_flare: d.effects.lens_flare,
             },
             qualifier: d.qualifier.map(ClipQualifier::from),
             lut: d.lut,
@@ -2239,12 +2240,14 @@ struct EffectsDto {
     outline: u16,
     #[serde(rename = "dropShadow", skip_serializing_if = "is_zero_u16")]
     drop_shadow: u16,
+    #[serde(rename = "lensFlare", skip_serializing_if = "is_zero_u16")]
+    lens_flare: u16,
 }
 
 /// `[blur, sharpen, vignette, glow, grain, denoise, smooth skin]` (the last two may be left off).
 fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
-    if !(5..=25).contains(&fx.len()) {
-        return Err(JsError::new("effects need five to twenty-five amounts"));
+    if !(5..=26).contains(&fx.len()) {
+        return Err(JsError::new("effects need five to twenty-six amounts"));
     }
     Ok(ClipEffects {
         blur: fx[0],
@@ -2272,6 +2275,7 @@ fn effects_of(fx: &[u16]) -> Result<ClipEffects, JsError> {
         swirl: fx.get(22).copied().unwrap_or(0),
         outline: fx.get(23).copied().unwrap_or(0),
         drop_shadow: fx.get(24).copied().unwrap_or(0),
+        lens_flare: fx.get(25).copied().unwrap_or(0),
     })
 }
 
@@ -2819,6 +2823,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                     swirl: c.effects.swirl,
                     outline: c.effects.outline,
                     drop_shadow: c.effects.drop_shadow,
+                    lens_flare: c.effects.lens_flare,
                 }),
                 key: c.key.map(|k| KeyerDto {
                     color: k.color,
