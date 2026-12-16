@@ -18,6 +18,7 @@ use crate::model::{
 mod arrange;
 mod attributes;
 mod behind;
+mod bleep;
 mod boomerang;
 mod compound;
 mod fit_fill;
@@ -190,6 +191,8 @@ pub enum ProjectError {
     NothingToImport,
     #[error("a layout needs 2 to 9 clips with a picture")]
     LayoutSize,
+    #[error("bleeps need 1 to 500 stretches, in order and not overlapping")]
+    InvalidBleeps,
     #[error("the split point must be inside the clip")]
     SplitOutside,
     #[error("opacity must be between 0 and 1000 thousandths, got {0}")]

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { bleepWords, sameWords } from "../../state/bleep";
 import { useProjectView } from "../../state/project";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
@@ -100,6 +101,27 @@ export function Transcript() {
         </button>
         <button type="button" className="btn btn--small" disabled={!picked.size} title="Cut the picked words from the video (Delete)" onClick={cutPicked}>
           Cut {picked.size ? `${picked.size} ` : ""}word{picked.size === 1 ? "" : "s"}
+        </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={!picked.size}
+          title="Cover the picked words with a bleep and silence the speech under it (one undo step)"
+          onClick={() => void bleepWords([...picked].map((i) => all[i]!).filter(Boolean)).then((n) => n && useTranscript.setState({ picked: new Set(), anchor: null }))}
+        >
+          Bleep
+        </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={!picked.size}
+          title="Bleep the picked words everywhere they are said in this transcript"
+          onClick={() => {
+            const every = sameWords(all, picked);
+            void bleepWords([...every].map((i) => all[i]!)).then((n) => n && useTranscript.setState({ picked: new Set(), anchor: null }));
+          }}
+        >
+          Bleep everywhere
         </button>
         <button type="button" className="btn btn--small" aria-expanded={translating} title="Translate these captions onto a new track, on this device" onClick={() => setTranslating((v) => !v)}>
           Translate…

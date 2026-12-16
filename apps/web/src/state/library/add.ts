@@ -164,3 +164,16 @@ export async function addQrCode(text: string, label: string, place: boolean): Pr
   useProject.setState({ notice: "Added the QR code in the corner at the playhead; drag it in the viewer to move it" });
   return clip;
 }
+
+/** Name of the bleep tone in the media pool; reused when it is already there. */
+export const BLEEP_NAME = "Bleep tone";
+
+/** The media id of the 2 s bleep tone, adding it to the media pool the first time. */
+export async function bleepToneMedia(): Promise<string> {
+  const session = useProject.getState().session;
+  if (!session) throw new Error("no project is open");
+  const have = session.view().media.find((m) => m.name === `${BLEEP_NAME}.wav` && m.hasAudio && !m.hasVideo);
+  if (have) return have.id;
+  const { toneSamples, TONE_SECS } = await import("../bleep");
+  return addFile("library", BLEEP_NAME, "wav", encodeWav([toneSamples(TONE_SECS, RATE)], RATE), "audio/wav");
+}
