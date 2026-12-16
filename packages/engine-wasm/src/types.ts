@@ -882,6 +882,8 @@ export interface ClipEffects {
   posterize?: number;
   /** VHS (left out when off). */
   vhs?: number;
+  /** Kaleidoscope (left out when off). */
+  kaleidoscope?: number;
 }
 
 export const NO_EFFECTS: ClipEffects = { blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0 };

@@ -4466,6 +4466,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             shake: read_amount(c, "fx_shake"),
             posterize: read_amount(c, "fx_poster"),
             vhs: read_amount(c, "fx_vhs"),
+            kaleidoscope: read_amount(c, "fx_kaleido"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4683,6 +4684,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_shake", fx.shake),
         ("fx_poster", fx.posterize),
         ("fx_vhs", fx.vhs),
+        ("fx_kaleido", fx.kaleidoscope),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;

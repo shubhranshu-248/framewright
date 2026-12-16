@@ -598,6 +598,8 @@ pub struct ClipEffects {
     pub posterize: u16,
     /// VHS tape look: scanlines, rolling line wobble, colour bleed and tape noise; 1000 is a worn tape.
     pub vhs: u16,
+    /// Kaleidoscope: the picture mirrored into wedges around its centre; more amount gives more wedges (4 up to 12).
+    pub kaleidoscope: u16,
 }
 
 impl ClipEffects {
@@ -614,6 +616,7 @@ impl ClipEffects {
             self.shake,
             self.posterize,
             self.vhs,
+            self.kaleidoscope,
         ]
         .iter()
         .all(|v| *v <= 1000)

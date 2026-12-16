@@ -89,6 +89,8 @@ export function layerUniform(layer: Pick<Layer, "opacity" | "blend" | "adjust" |
   f[340 / 4] = posterLevels(layer.effects?.posterize ?? 0);
   // fx3.z = VHS look amount (0..1).
   f[344 / 4] = (layer.effects?.vhs ?? 0) / 1000;
+  // fx3.w = kaleidoscope: number of wedges (0 = off).
+  f[348 / 4] = kaleidoWedges(layer.effects?.kaleidoscope ?? 0);
   if (!layer.adjust) {
     f.set(frameUniform(layer.frame), 304 / 4);
     if (layer.blurFill) f[332 / 4] = 1;
@@ -117,6 +119,28 @@ export function frameUniform(fr: ClipFrame | undefined): Float32Array {
  * the change from the frame's own placement in x, y (frame fractions), scale
  * (as a ratio) and rotation (radians). Undefined when nothing moves.
  */
+/** Wedges for kaleidoscope `amount` (0..1000): 0 is off, then an even count from 4 up to 12. */
+export function kaleidoWedges(amount: number): number {
+  if (amount <= 0) return 0;
+  return 2 * Math.round(2 + (4 * Math.min(1000, amount)) / 1000);
+}
+
+/**
+ * Where the kaleidoscope samples for picture point (x, y) (fractions), with
+ * `wedges` mirrored slices and the picture `aspect` (width / height). Keep in
+ * step with kaleido() in the shader.
+ */
+export function kaleidoAt(x: number, y: number, wedges: number, aspect: number): [number, number] {
+  const dx = (x - 0.5) * aspect;
+  const dy = y - 0.5;
+  const r = Math.hypot(dx, dy);
+  const w = (2 * Math.PI) / wedges;
+  let a = Math.atan2(dy, dx) + Math.PI / 2 + w / 2;
+  a = a - w * Math.floor(a / w);
+  a = Math.abs(a - w / 2) - Math.PI / 2;
+  return [0.5 + (r * Math.cos(a)) / aspect, 0.5 + r * Math.sin(a)];
+}
+
 /** Levels per channel for posterize `amount` (0..1000): 0 is off, then 24 down to 3. */
 export function posterLevels(amount: number): number {
   if (amount <= 0) return 0;
@@ -494,6 +518,19 @@ fn smooth_skin(su: vec2f, c: vec4f, size: vec2f) -> vec4f {
   return vec4f(mix(c.rgb, acc / wsum, k * p.fx2.w), c.a);
 }
 
+// fx3.w = kaleidoscope wedges: the angle around the centre folded into one
+// mirrored wedge that points up, so the top middle of the picture repeats
+// all the way round. Keep in step with kaleidoAt().
+fn kaleido(su: vec2f, aspect: f32) -> vec2f {
+  let d = vec2f((su.x - 0.5) * aspect, su.y - 0.5);
+  let r = length(d);
+  let w = 6.2831853 / p.fx3.w;
+  var a = atan2(d.y, d.x) + 1.5707963 + w * 0.5;
+  a = a - w * floor(a / w);
+  a = abs(a - w * 0.5) - 1.5707963;
+  return vec2f(0.5 + r * cos(a) / aspect, 0.5 + r * sin(a));
+}
+
 fn vhs_hash(x: f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
 
 // Sideways shift of one picture line (fraction of the width) at full strength.
@@ -528,6 +565,7 @@ fn vhs(su: vec2f, c0: vec4f, size: vec2f) -> vec4f {
 fn fetch(su0: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(fg));
   var su = su0;
+  if (p.fx3.w > 0.0) { su = kaleido(su, size.x / size.y); }
   // fx3.z = VHS: each line nudged sideways, more in a band that rolls down
   // the picture.
   if (p.fx3.z > 0.0) { su = vec2f(su.x + vhs_shift(su.y, p.fx2.y, size.y) * p.fx3.z, su.y); }

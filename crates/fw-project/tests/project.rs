@@ -1233,6 +1233,7 @@ fn clip_effects_are_saved_split_and_undone() {
         shake: 200,
         posterize: 100,
         vhs: 50,
+        kaleidoscope: 600,
     };
     assert_eq!(
         p.set_clip_effects(
