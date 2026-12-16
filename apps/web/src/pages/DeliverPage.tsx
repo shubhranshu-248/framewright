@@ -1,4 +1,8 @@
 import "../styles/deliver-layout.css";
+import { markedRange, useTimelineRange } from "../state/timeline-range";
+import { useSelection } from "../state/selection";
+import { rangePoints, selectionSpan } from "../export/range-points";
+import "../styles/deliver-range.css";
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, defaultPresetFor, shapeOf as presetShapeOf, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
@@ -173,6 +177,15 @@ export default function DeliverPage() {
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState<number | null>(null);
   const marks = (view?.markers ?? []).map((m) => ({ secs: flicksToSeconds(m.at), name: m.name })).filter((m) => m.secs < end);
+  const inOut = useTimelineRange();
+  const selectedIds = useSelection((st) => st.clips);
+  const selSpan = view ? selectionSpan(view, selectedIds) : null;
+  const points = rangePoints(end, marks, inOut, selSpan);
+  const marked = markedRange(inOut);
+  const useRange = (r: readonly [number, number]) => {
+    setFrom(r[0] > 0 ? r[0] : 0);
+    setTo(r[1] < end ? r[1] : null);
+  };
   const rangeTo = to === null ? end : Math.min(to, end);
   const ranged = from > 0 || rangeTo < end;
   const tc = (s: number) => (view ? timecode(s, view.fpsNum, view.fpsDen) : "");
@@ -338,21 +351,32 @@ export default function DeliverPage() {
             <span>Range</span>
             <select aria-label="From" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
               <option value={0}>Start</option>
-              {marks.map((m) => (
+              {points.map((m) => (
                 <option key={`f${m.secs}`} value={m.secs}>
-                  {m.name || "Marker"} ({tc(m.secs)})
+                  {m.label} ({tc(m.secs)})
                 </option>
               ))}
             </select>
             <span aria-hidden="true">to</span>
             <select aria-label="To" value={to ?? "end"} onChange={(e) => setTo(e.target.value === "end" ? null : Number(e.target.value))}>
-              {marks.map((m) => (
+              {points.map((m) => (
                 <option key={`t${m.secs}`} value={m.secs}>
-                  {m.name || "Marker"} ({tc(m.secs)})
+                  {m.label} ({tc(m.secs)})
                 </option>
               ))}
               <option value="end">End</option>
             </select>
+            <span className="deliver__range-quick">
+              <button type="button" className="btn" disabled={!marked} onClick={() => marked && useRange(marked)} title={marked ? "Export between the timeline In and Out" : "Mark an In (I) and an Out (O) on the timeline first"}>
+                In to Out
+              </button>
+              <button type="button" className="btn" disabled={!selSpan} onClick={() => selSpan && useRange(selSpan)} title={selSpan ? "Export just the selected clips' stretch of the timeline" : "Select clips on the timeline first"}>
+                Selected clips
+              </button>
+              <button type="button" className="btn" disabled={!ranged} onClick={() => useRange([0, end])}>
+                Whole timeline
+              </button>
+            </span>
           </div>
           {fmt.video && shapes.length > 0 ? (
             <div className="deliver__row deliver__versions" role="group" aria-label="Also make">
