@@ -3,15 +3,25 @@ import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engi
 import { useProject } from "../../state/project";
 import { useSelection } from "../../state/selection";
 import { usePlayback } from "../../player/playback-store";
-import { clipMenuState } from "../../timeline/clip-menu";
+import { MENU_SPEEDS, clipMenuState } from "../../timeline/clip-menu";
 import { LABEL_COLOURS } from "../../timeline/labels";
 import { copySelected, duplicateSelected, pasteAtPlayhead } from "../../state/clipboard";
 import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "../../state/compound";
-import { detachSelectedAudio, splitAtPlayhead } from "../../shell/edit-shortcuts";
+import { detachSelectedAudio, freezeAtPlayhead, splitAtPlayhead } from "../../shell/edit-shortcuts";
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
 import { toggleClipsEnabled } from "../../state/clip-enable";
 import "../../styles/clip-menu.css";
+
+/** A speed or direction change (later clips on the track move up or back), with the reason in the status line when it cannot be made. */
+function retime(fn: () => void): void {
+  try {
+    fn();
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    useProject.setState({ notice: `Could not change the speed: ${msg}` });
+  }
+}
 
 /**
  * Right-click on a timeline clip: the everyday edits that otherwise need a
@@ -44,7 +54,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (state.canArrange ? 460 : 360));
+  const top = Math.min(y, window.innerHeight - (360 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -69,6 +79,20 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}
+      {state.canRetime ? (
+        <>
+          <div className="clip-menu__speeds" role="group" aria-label="Speed">
+            <span className="muted">Speed</span>
+            {MENU_SPEEDS.map((sp) => (
+              <button key={sp} type="button" className={sp === state.speed ? "clip-menu__speed is-on" : "clip-menu__speed"} aria-pressed={sp === state.speed} onClick={run(() => retime(() => useProject.getState().session?.setClipSpeed(clip, sp)))}>
+                {sp / 1000}×
+              </button>
+            ))}
+          </div>
+          <Item text={state.reversed ? "Play forwards" : "Play backwards"} onClick={run(() => retime(() => useProject.getState().session?.setClipReversed(clip, !state.reversed)))} />
+          <Item text="Freeze frame at playhead" keys="Shift+F" disabled={!state.canSplit} onClick={run(freezeAtPlayhead)} />
+        </>
+      ) : null}
       <Item text={`${state.off ? "Switch on" : "Switch off"}${many}`} keys="Shift+E" onClick={run(() => toggleClipsEnabled(clip))} />
       <Item text="Detach audio" keys="Ctrl+Shift+L" disabled={!state.canDetach} onClick={run(detachSelectedAudio)} />
       {state.compound ? (
