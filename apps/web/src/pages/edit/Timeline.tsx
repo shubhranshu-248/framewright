@@ -396,6 +396,8 @@ export function Timeline() {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const seek = (secs: number) => void player()?.seek(Math.max(0, toFrame(view, secs)));
+  // Dragging the playhead and stepping frames also let you hear the spot.
+  const scrub = (secs: number) => void player()?.scrub(Math.max(0, toFrame(view, secs)));
 
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (e.button !== 0 || !view) return;
@@ -405,7 +407,7 @@ export function Timeline() {
     if (hit.kind === "ruler") {
       e.currentTarget.setPointerCapture(e.pointerId);
       drag.current = { mode: "scrub" };
-      seek(secsAt(vp, x));
+      scrub(secsAt(vp, x));
       return;
     }
     const knob = knobUnder(view, vp, x, y, selected);
@@ -599,7 +601,7 @@ export function Timeline() {
       return;
     }
     if (d.mode === "scrub") {
-      seek(secsAt(vp, x));
+      scrub(secsAt(vp, x));
       return;
     }
     if (!d.started && Math.hypot(x - d.x0, y - d.y0) < DRAG_START_PX) return;
@@ -727,7 +729,7 @@ export function Timeline() {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         e.preventDefault();
         const step = e.shiftKey ? 1 : 1 / fps;
-        seek(t + (e.key === "ArrowLeft" ? -step : step));
+        scrub(t + (e.key === "ArrowLeft" ? -step : step));
         return;
       }
       case "Home":

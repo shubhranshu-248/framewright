@@ -290,6 +290,26 @@ export function slotFor(clip: AudioClip, ts: number, len: number, t0: number, ct
 const LOOKAHEAD_SECS = 2;
 const PREROLL_SECS = 0.15;
 
+/** Length of the sound a scrub plays at each new playhead spot, and the shortest gap between two. */
+export const SCRUB_SECS = 0.08;
+export const SCRUB_GAP_MS = 45;
+/** Fade at both ends of a scrub snippet so it does not click. */
+const SCRUB_FADE_SECS = 0.006;
+
+/** The clips heard at timeline time `t`, each with the source span a scrub of `secs` plays. */
+export function scrubSpans(clips: readonly AudioClip[], t: number, secs = SCRUB_SECS): { clip: AudioClip; from: number; to: number }[] {
+  const out: { clip: AudioClip; from: number; to: number }[] = [];
+  for (const clip of clips) {
+    if (t < clip.startSecs || t >= clip.startSecs + clip.durationSecs) continue;
+    const speed = clip.speed ?? 1;
+    const from = clip.sourceInSecs + (t - clip.startSecs) * speed;
+    const end = clip.sourceInSecs + clip.durationSecs * speed;
+    const to = Math.min(end, from + secs * speed);
+    if (to - from > 1e-4) out.push({ clip, from, to });
+  }
+  return out;
+}
+
 /** Peak level of a stereo signal in dBFS, left and right; -Infinity is silence. */
 export type StereoPeak = [number, number];
 
@@ -595,6 +615,9 @@ export class AudioEngine {
   private run = 0;
   private ctxStart = 0;
   private t0 = 0;
+  private scrubNodes = new Set<AudioBufferSourceNode>();
+  private scrubRun = 0;
+  private lastScrub = Number.NEGATIVE_INFINITY;
 
   /** Start sounding `clips` from timeline time `t0`. Must follow a user gesture. */
   async start(clips: AudioClip[], t0: number, sinkFor: (mediaId: string) => Promise<AudioBufferSink | null>): Promise<void> {
@@ -614,6 +637,73 @@ export class AudioEngine {
     if (run !== this.run) return;
     this.ctxStart = this.ctx.currentTime + PREROLL_SECS;
     for (const clip of clips) void this.feed(run, clip, sinkFor);
+  }
+
+  /**
+   * Play a moment of sound at timeline time `t`, for scrubbing: dragging the
+   * playhead or stepping frames lets you hear where you are. Snippets come
+   * at most every SCRUB_GAP_MS; nothing happens while playing.
+   */
+  async scrub(clips: AudioClip[], t: number, sinkFor: (mediaId: string) => Promise<AudioBufferSink | null>, wallMs = performance.now()): Promise<void> {
+    if (this.nodes.size > 0 || wallMs - this.lastScrub < SCRUB_GAP_MS) return;
+    const spans = scrubSpans(clips, t);
+    if (spans.length === 0) return;
+    this.lastScrub = wallMs;
+    const run = ++this.scrubRun;
+    this.ctx ??= new AudioContext({ latencyHint: "interactive" });
+    if (this.ctx.state === "suspended") await this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== "running") return;
+    await loadClean(this.ctx);
+    if (!this.gain) {
+      this.master = makeBus(this.ctx, this.ctx.destination, 1, true) as Bus;
+      this.gain = this.master.gain;
+    }
+    // The last snippet stops where the new one starts.
+    for (const n of this.scrubNodes) {
+      try {
+        n.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.scrubNodes.clear();
+    for (const span of spans) void this.scrubClip(run, span, t, sinkFor);
+  }
+
+  private async scrubClip(run: number, span: { clip: AudioClip; from: number; to: number }, t: number, sinkFor: (mediaId: string) => Promise<AudioBufferSink | null>) {
+    const { clip, from, to } = span;
+    const sink = await sinkFor(clip.mediaId);
+    const ctx = this.ctx;
+    if (!sink || !ctx || run !== this.scrubRun || this.nodes.size > 0) return;
+    const at = ctx.currentTime + 0.005;
+    const end = at + (to - from) / (clip.speed ?? 1);
+    const env = ctx.createGain();
+    const level = clip.volumeKeys?.length ? gainOfKeys(clip.volumeKeys, t) : clip.gain;
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(level, at + SCRUB_FADE_SECS);
+    env.gain.setValueAtTime(level, Math.max(at + SCRUB_FADE_SECS, end - SCRUB_FADE_SECS));
+    env.gain.linearRampToValueAtTime(0, end);
+    env.connect(this.bus(clip.trackId, clip.trackGain, clip.trackFx, clip).input);
+    const it = clipBuffers(sink, clip, from, to);
+    try {
+      for await (const block of it) {
+        if (run !== this.scrubRun) break;
+        const slot = slotFor(clip, block.timestamp, block.duration, t, at, ctx.currentTime);
+        if (!slot || slot.when >= end) continue;
+        const node = ctx.createBufferSource();
+        node.buffer = block.buffer;
+        node.playbackRate.value = clip.speed ?? 1;
+        node.connect(env);
+        node.start(slot.when, slot.offset, Math.min(slot.duration, (end - slot.when) * (clip.speed ?? 1)));
+        node.onended = () => {
+          this.scrubNodes.delete(node);
+          if (this.scrubNodes.size === 0) env.disconnect();
+        };
+        this.scrubNodes.add(node);
+      }
+    } finally {
+      await it.return(undefined).catch(() => {});
+    }
   }
 
   /** Timeline time the listener hears now, or null when not playing. */

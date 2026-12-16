@@ -3,6 +3,7 @@ import { cutoutExact, cutoutNow } from "./mattes";
 import { facesExact, facesNow } from "./faces";
 import { onPictureLoaded } from "./pictures";
 import type { ClipQualifier, Grade, ProjectView, Transform } from "@framewright/engine-wasm";
+import { scrubOn } from "../state/scrub";
 import { AudioEngine, audioClipsFrom, audioSignature, type MixBusSpec, type TrackFx } from "./audio";
 import { acquireCompositor, releaseCompositor, type Compositor, type Layer } from "./compositor";
 import { StillCache } from "./still-cache";
@@ -262,6 +263,19 @@ export class Player {
     this.emit({});
     await this.drawStill();
     if (wasPlaying) this.play();
+  }
+
+  /**
+   * Seek as the person drags the playhead or steps frames: shows the frame
+   * and, when audio scrubbing is on, plays a moment of the sound there.
+   */
+  scrub(t: number): Promise<void> {
+    const view = this.getView();
+    if (view && !this.playing && this.shuttleRate === 0 && scrubOn()) {
+      const at = Math.max(0, t);
+      void this.audio.scrub(audioClipsFrom(view, at), at, async (id) => (await this.source(id))?.audio ?? null);
+    }
+    return this.seek(t);
   }
 
   /** Peak meters of the master and each track (dBFS), for the Audio page. */

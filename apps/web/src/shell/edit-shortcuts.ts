@@ -176,6 +176,14 @@ export function installEditShortcuts(target: Window = window): () => void {
       useProject.setState({ notice: m.on ? "Free timeline: clips move anywhere and leave gaps" : "Magnetic timeline: clips insert and close gaps" });
       return;
     }
+    if (key === "s" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+      e.preventDefault();
+      void import("../state/scrub").then((m) => {
+        const on = m.useScrub.getState().toggle();
+        useProject.setState({ notice: on ? "Audio scrubbing on: hear the sound as you drag the playhead" : "Audio scrubbing off" });
+      });
+      return;
+    }
     if (key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../pages/edit/Timeline").then((m) => m.addTitleAtPlayhead());
