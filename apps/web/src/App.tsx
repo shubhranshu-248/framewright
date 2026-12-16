@@ -9,6 +9,7 @@ import { RecoveryBanner, ShapeBanner, StatusLine } from "./shell/RecoveryBanner"
 import { ShortcutsHelp } from "./shell/ShortcutsHelp";
 import { CommandPalette } from "./shell/CommandPalette";
 import { FindReplace } from "./shell/FindReplace";
+import { ColourSwatches } from "./shell/ColourSwatches";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
@@ -31,6 +32,7 @@ export function App() {
       <ShortcutsHelp />
       <CommandPalette />
       <FindReplace />
+      <ColourSwatches />
       <ProjectSettingsDialog />
       <ProjectsDialog />
       <LibraryDialog />

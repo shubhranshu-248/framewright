@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COLOUR_LIST_ID } from "../../state/recent-colours";
 import type { ClipFrame, ClipView } from "@framewright/engine-wasm";
 import { applyFrame, FRAME_PRESETS, PLAIN_FRAME, presetOf, setBlurFill } from "../../state/frame-style";
 import { ColourDropper } from "./ColourDropper";
@@ -71,7 +72,7 @@ export function FrameStyle({ clip }: { clip: ClipView }) {
             <label className="inspector__row">
               <span>Border colour</span>
               <input
-                type="color"
+                type="color" list={COLOUR_LIST_ID}
                 aria-label="Frame border colour"
                 value={f.borderColor}
                 onChange={(e) => setF({ ...f, borderColor: e.target.value })}

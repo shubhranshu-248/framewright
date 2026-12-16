@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COLOUR_LIST_ID } from "../state/recent-colours";
 import { NO_EFFECTS, type ClipEffects, type ClipView } from "@framewright/engine-wasm";
 import { useProject } from "../state/project";
 import { LevelKeyButtons, commitLevel, useLevelKeys } from "../pages/edit/LevelKeys";
@@ -179,8 +180,8 @@ function DuotoneRow({ clipId }: { clipId: string }) {
     <div className="inspector__row" title="The picture in two colours: shadows in the first, highlights in the second">
       <span>Duotone</span>
       <span>
-        <input type="color" aria-label="Duotone shadows" value={dark} onChange={(e) => setDark(e.target.value)} />{" "}
-        <input type="color" aria-label="Duotone highlights" value={light} onChange={(e) => setLight(e.target.value)} />{" "}
+        <input type="color" list={COLOUR_LIST_ID} aria-label="Duotone shadows" value={dark} onChange={(e) => setDark(e.target.value)} />{" "}
+        <input type="color" list={COLOUR_LIST_ID} aria-label="Duotone highlights" value={light} onChange={(e) => setLight(e.target.value)} />{" "}
         <button
           type="button"
           className="btn"
@@ -207,7 +208,7 @@ function ColourPopRow({ clipId }: { clipId: string }) {
     <div className="inspector__row" title="Black and white except one colour, such as a red coat. Pick the colour to keep, or take it from the viewer with the dropper.">
       <span>Colour pop</span>
       <span>
-        <input type="color" aria-label="Colour to keep" value={keep} onChange={(e) => setKeep(e.target.value)} />
+        <input type="color" list={COLOUR_LIST_ID} aria-label="Colour to keep" value={keep} onChange={(e) => setKeep(e.target.value)} />
         <ColourDropper label="colour to keep" onPick={setKeep} />{" "}
         <button
           type="button"
