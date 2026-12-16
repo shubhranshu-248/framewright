@@ -78,7 +78,11 @@ export function AutoCaptionsDialog() {
   const stage = useAutoCaptions((s) => s.stage);
   const running = useAutoCaptions((s) => s.abort !== null);
   const selected = useSelection((s) => s.clips.length);
-  const range = useTimelineRange((s) => markedRange(s));
+  // Pick the two numbers, not a new [from, to] array: a selector that builds
+  // a fresh array every call makes React re-render forever once both are set.
+  const rangeIn = useTimelineRange((s) => s.in);
+  const rangeOut = useTimelineRange((s) => s.out);
+  const range = markedRange({ in: rangeIn, out: rangeOut });
 
   const refresh = () => void listCachedModels().then(setModels);
 
