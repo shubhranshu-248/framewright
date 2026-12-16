@@ -19,6 +19,9 @@ import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";
 import { DropAnywhere } from "./shell/DropAnywhere";
 import { StoryboardDialog } from "./shell/Storyboard";
+import { installExportAlerts } from "./state/export-alerts";
+
+installExportAlerts();
 
 export function App() {
   useEffect(() => installKeymap(), []);
