@@ -20,6 +20,8 @@ import { edlTracks, toEdl, toOtio } from "../export/interchange";
 import { toFcpXml } from "../export/fcpxml";
 import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
 import { MB, SIZE_TARGETS, audioBitrate, fitBitrate, longestFit } from "../export/fit-size";
+import { canNotify, setExportNotify, useExportAlerts } from "../state/export-alerts";
+import "../styles/export-alerts.css";
 
 const QUALITIES: { id: ExportQuality; label: string }[] = [
   { id: "medium", label: "Good (small file)" },
@@ -452,7 +454,20 @@ function RenderQueue({ jobs }: { jobs: QueueJob[] }) {
           </button>
         ) : null}
       </div>
+      <NotifyToggle />
     </div>
+  );
+}
+
+/** Ask for a desktop notification when an export ends while Framewright is in the background. */
+function NotifyToggle() {
+  const on = useExportAlerts((s) => s.notify);
+  if (!canNotify()) return null;
+  return (
+    <label className="deliver__notify" title="The tab's title shows the progress either way">
+      <input type="checkbox" checked={on} onChange={(e) => void setExportNotify(e.target.checked)} />
+      Tell me when an export finishes, even in another tab
+    </label>
   );
 }
 

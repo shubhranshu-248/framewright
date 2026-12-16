@@ -18,6 +18,9 @@ import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";
 import { StoryboardDialog } from "./shell/Storyboard";
+import { installExportAlerts } from "./state/export-alerts";
+
+installExportAlerts();
 
 export function App() {
   useEffect(() => installKeymap(), []);

@@ -1,0 +1,1 @@
+.deliver__notify { display: flex; align-items: center; gap: 6px; margin-top: var(--fw-space-2); font-size: var(--fw-size-sm); color: var(--fw-text-muted); }
