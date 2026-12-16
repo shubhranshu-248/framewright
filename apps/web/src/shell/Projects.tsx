@@ -19,6 +19,7 @@ import {
 import "../styles/projects.css";
 import { StorageSection } from "./StorageSection";
 import { VersionsSection } from "./Versions";
+import { ShapeCopySection } from "./ShapeCopy";
 
 export const useProjectsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
   open: false,
@@ -104,6 +105,8 @@ export function ProjectsDialog() {
       </div>
 
       <VersionsSection open={open} />
+
+      <ShapeCopySection disabled={busy} onStart={(job) => run(job)} />
 
       <h3>Recent</h3>
       <ul className="projects__list" aria-label="Recent projects">

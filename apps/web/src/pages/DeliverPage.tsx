@@ -1,6 +1,6 @@
 import "../styles/deliver-layout.css";
 import { useEffect, useRef, useState } from "react";
-import { PRESETS, defaultPresetFor, shapeWarning } from "../export/presets";
+import { PRESETS, defaultPresetFor, shapeOf as presetShapeOf, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
@@ -194,6 +194,12 @@ export default function DeliverPage() {
     presetApplied.current = true;
     choosePreset(defaultPresetFor(view));
   });
+  // A project changed to another shape (or a copy in another shape opened):
+  // move off a platform preset that no longer fits.
+  const shapeNow = view ? presetShapeOf(view) : null;
+  useEffect(() => {
+    if (view && preset && shapeWarning(preset, view)) choosePreset(defaultPresetFor(view));
+  }, [shapeNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const [versions, setVersions] = useState<Shape[]>([]);
   const [follow, setFollow] = useState(true);
   const shapes = view ? otherShapes(view) : [];
