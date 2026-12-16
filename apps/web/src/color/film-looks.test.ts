@@ -53,3 +53,16 @@ describe("skin smoothing", () => {
     expect(grainUniform({ blur: 0, sharpen: 0, vignette: 0, glow: 0, grain: 0, smoothSkin: 500 }, 1)[3]).toBeCloseTo(0.5);
   });
 });
+
+describe("effect looks", () => {
+  it("includes old film, night vision and thermal", () => {
+    const ids = FILM_LOOKS.map((l) => l.id);
+    for (const id of ["oldfilm", "nightvision", "thermal"]) expect(ids).toContain(id);
+  });
+  it("thermal runs cold blue to hot white", () => {
+    const t = FILM_LOOKS.find((l) => l.id === "thermal")!;
+    expect(t.curves.blue[0]![1]).toBeGreaterThan(t.curves.red[0]![1]);
+    expect(t.curves.red.at(-1)![1]).toBe(1000);
+    expect(t.curves.green.at(-1)![1]).toBe(1000);
+  });
+});

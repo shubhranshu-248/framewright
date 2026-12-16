@@ -98,6 +98,35 @@ export const FILM_LOOKS: readonly FilmLook[] = [
     curves: { ...flat, master: [[0, 35], [1000, 1000]] },
     effects: { ...NO_EFFECTS, glow: 650 },
   },
+  {
+    id: "oldfilm",
+    label: "Old film",
+    hint: "Sepia print with heavy grain and dark corners",
+    grade: { ...NEUTRAL_GRADE, contrast: 1100, saturation: 0 },
+    curves: { ...flat, master: [[0, 60], [1000, 930]], red: [[0, 70], [1000, 1000]], green: [[0, 45], [1000, 880]], blue: [[0, 20], [1000, 700]] },
+    effects: { ...NO_EFFECTS, vignette: 550, grain: 650 },
+  },
+  {
+    id: "nightvision",
+    label: "Night vision",
+    hint: "Green goggles look with bright noise",
+    grade: { ...NEUTRAL_GRADE, contrast: 1200, saturation: 0, exposure: 300 },
+    curves: { ...flat, red: [[0, 0], [1000, 260]], green: [[0, 40], [1000, 1000]], blue: [[0, 0], [1000, 220]] },
+    effects: { ...NO_EFFECTS, vignette: 700, glow: 300, grain: 800 },
+  },
+  {
+    id: "thermal",
+    label: "Thermal camera",
+    hint: "Heat-map colours: cold blue to hot yellow",
+    grade: { ...NEUTRAL_GRADE, contrast: 1100, saturation: 0 },
+    curves: {
+      ...flat,
+      red: [[0, 0], [350, 600], [600, 1000], [1000, 1000]],
+      green: [[0, 0], [500, 80], [780, 750], [1000, 1000]],
+      blue: [[0, 350], [300, 750], [550, 150], [800, 0], [1000, 850]],
+    },
+    effects: { ...NO_EFFECTS, blur: 40 },
+  },
   ...DUOTONES.map((d) => ({ id: d.id, label: d.label, hint: "The picture in two colours, for posters and thumbnails", ...duotoneLook(d.dark, d.light) })),
 ];
 
