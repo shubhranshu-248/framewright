@@ -24,6 +24,9 @@ import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "..
 import { useLinkedFiles } from "../../state/media-files";
 import { useStoryboard } from "../../state/storyboard";
 import { useSelection } from "../../state/selection";
+import { TRACK_SIZE_NAMES, useTrackSize } from "../../state/track-size";
+import type { RowSize } from "../../timeline/layout";
+import "../../styles/track-size.css";
 
 /** Longest canvas side for preview; full resolution is for export only. */
 const PREVIEW_MAX_WIDTH = 1280;
@@ -246,6 +249,7 @@ function PhoneCheck() {
 export function TimelineTimecode() {
   const view = useProjectView();
   const magnetic = useMagnetic((s) => s.on);
+  const trackSize = useTrackSize((s) => s.size);
   return (
     <>
       <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
@@ -275,6 +279,13 @@ export function TimelineTimecode() {
       >
         Storyboard
       </button>
+      <select className="tl__size" aria-label="Track size" title="Track size: small rows fit more tracks, big ones show pictures and waveforms better" value={trackSize} onChange={(e) => useTrackSize.getState().set(e.target.value as RowSize)}>
+        {(Object.keys(TRACK_SIZE_NAMES) as RowSize[]).map((k) => (
+          <option key={k} value={k}>
+            {TRACK_SIZE_NAMES[k]} tracks
+          </option>
+        ))}
+      </select>
     </>
   );
 }

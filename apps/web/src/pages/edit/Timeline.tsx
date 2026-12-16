@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTrackSize } from "../../state/track-size";
 import "../../styles/shapes.css";
 import "../../styles/compound.css";
 import { END_SCREEN_SECS, endScreenStyles, shapePreset } from "../../player/shapes";
@@ -264,6 +265,8 @@ export function Timeline() {
       if (u && !isSequenceMedia(m)) requestTimelineMedia(m.fingerprint, { ...u, durationSecs: flicksToSeconds(m.duration) });
     }
   }, [view]);
+  // Rows are measured from the Track size setting: re-render when it changes.
+  const trackSize = useTrackSize((s) => s.size);
   const height = view ? contentHeight(view) : 0;
 
   // Track the lane width.
@@ -296,7 +299,7 @@ export function Timeline() {
       draw(ctx, { view, vp, width, height, selected, also, target, names, stills, compounds, ghost, snapAt, range, ...pictures }, theme.current);
     });
     return () => cancelAnimationFrame(id);
-  }, [view, vp, width, height, selected, also, target, names, stills, compounds, ghost, snapAt, range, pictures]);
+  }, [view, vp, width, height, selected, also, target, names, stills, compounds, ghost, snapAt, range, pictures, trackSize]);
 
   // Theme switches restyle the canvas too.
   useEffect(() => {
