@@ -4495,6 +4495,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             tilt_shift: read_amount(c, "fx_tilt"),
             bulge: read_amount(c, "fx_bulge"),
             glitch: read_amount(c, "fx_glitch"),
+            halftone: read_amount(c, "fx_halftone"),
         },
         title: read_title(c),
         adjustment: matches!(c.get("adjust"), Some(LoroValue::Bool(true))),
@@ -4716,6 +4717,7 @@ fn write_effects(m: &LoroMap, fx: ClipEffects) -> Result<()> {
         ("fx_tilt", fx.tilt_shift),
         ("fx_bulge", fx.bulge),
         ("fx_glitch", fx.glitch),
+        ("fx_halftone", fx.halftone),
     ] {
         if v > 0 {
             m.insert(f, i64::from(v)).map_err(corrupt)?;
