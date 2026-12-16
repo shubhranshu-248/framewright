@@ -1,11 +1,13 @@
 /**
- * Video scopes for the Color page: luma waveform, RGB parade and
- * vectorscope. They read a small copy of the program frame (display-referred
+ * Video scopes for the Color page: luma waveform, RGB parade,
+ * vectorscope and histogram. They read a small copy of the program frame (display-referred
  * 8-bit RGBA, as the viewer shows it) and count where its pixels fall, so
  * the numbers match what the person sees. Rec.709 weights throughout.
  */
 
-export type ScopeKind = "waveform" | "parade" | "vectorscope";
+export type ScopeKind = "waveform" | "parade" | "vectorscope" | "histogram";
+/** The scopes drawn from counts on a grid (the histogram has its own). */
+export type GridScope = Exclude<ScopeKind, "histogram">;
 
 /** Rows in a waveform (each row is two 8-bit code values). */
 export const WAVE_ROWS = 128;
@@ -75,7 +77,7 @@ export function vectorscope(px: Uint8ClampedArray, w: number, h: number): Counts
   return { cols: n, rows: n, counts, samples: w * h };
 }
 
-export function computeScope(kind: ScopeKind, px: Uint8ClampedArray, w: number, h: number): Counts {
+export function computeScope(kind: GridScope, px: Uint8ClampedArray, w: number, h: number): Counts {
   return kind === "waveform" ? waveform(px, w, h) : kind === "parade" ? parade(px, w, h) : vectorscope(px, w, h);
 }
 
@@ -89,7 +91,7 @@ export function cellLevel(count: number, c: Counts): number {
   return Math.min(1, Math.sqrt(count / (expected * 6)) + 0.12);
 }
 
-const TRACE: Record<ScopeKind, (col: number, cols: number) => [number, number, number]> = {
+const TRACE: Record<GridScope, (col: number, cols: number) => [number, number, number]> = {
   // Brand amber for luma.
   waveform: () => [240, 166, 58],
   parade: (col, cols) => {
@@ -101,7 +103,7 @@ const TRACE: Record<ScopeKind, (col: number, cols: number) => [number, number, n
 };
 
 /** Paint counts into RGBA pixels (cols × rows), on a transparent ground. */
-export function paintCounts(kind: ScopeKind, c: Counts): ImageData {
+export function paintCounts(kind: GridScope, c: Counts): ImageData {
   const img = new ImageData(c.cols, c.rows);
   const d = img.data;
   for (let r = 0; r < c.rows; r++) {
@@ -120,7 +122,7 @@ export function paintCounts(kind: ScopeKind, c: Counts): ImageData {
 }
 
 /** Draw the scope and its graticule onto `ctx` (its canvas's full size). */
-export function drawScope(ctx: CanvasRenderingContext2D, kind: ScopeKind, c: Counts): void {
+export function drawScope(ctx: CanvasRenderingContext2D, kind: GridScope, c: Counts): void {
   const { width: W, height: H } = ctx.canvas;
   ctx.clearRect(0, 0, W, H);
   const src = new OffscreenCanvas(c.cols, c.rows);
@@ -177,5 +179,89 @@ export function drawScope(ctx: CanvasRenderingContext2D, kind: ScopeKind, c: Cou
     }
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+export interface Histogram {
+  /** 256 bins each, by 8-bit code value. */
+  r: Uint32Array;
+  g: Uint32Array;
+  b: Uint32Array;
+  luma: Uint32Array;
+  samples: number;
+}
+
+/** How many pixels sit at each level, per channel and for Rec.709 luma. */
+export function histogram(px: Uint8ClampedArray, w: number, h: number): Histogram {
+  const r = new Uint32Array(256);
+  const g = new Uint32Array(256);
+  const b = new Uint32Array(256);
+  const luma = new Uint32Array(256);
+  const n = w * h;
+  for (let i = 0; i < n; i++) {
+    const R = px[i * 4]!;
+    const G = px[i * 4 + 1]!;
+    const B = px[i * 4 + 2]!;
+    r[R]!++;
+    g[G]!++;
+    b[B]!++;
+    luma[Math.min(255, Math.round(luma709(R, G, B)))]!++;
+  }
+  return { r, g, b, luma, samples: n };
+}
+
+/**
+ * The tallest bar to scale to. Pure black or white (a letterbox, a white
+ * card) would flatten everything else, so the two end bins are left out
+ * unless nothing else is there; they then run off the top.
+ */
+export function histogramPeak(h: Histogram): number {
+  let peak = 0;
+  for (const ch of [h.r, h.g, h.b, h.luma]) for (let i = 1; i < 255; i++) peak = Math.max(peak, ch[i]!);
+  if (peak > 0) return peak;
+  for (const ch of [h.r, h.g, h.b, h.luma]) peak = Math.max(peak, ch[0]!, ch[255]!);
+  return Math.max(1, peak);
+}
+
+/** Draw red, green and blue as overlapping areas (white where all three agree), luma as a line. */
+export function drawHistogram(ctx: CanvasRenderingContext2D, h: Histogram): void {
+  const { width: W, height: H } = ctx.canvas;
+  ctx.clearRect(0, 0, W, H);
+  const peak = histogramPeak(h);
+  const yOf = (v: number) => H - Math.min(1, v / peak) * (H - 4);
+  const xOf = (i: number) => (i / 255) * (W - 1);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const fills: [Uint32Array, string][] = [
+    [h.r, "rgba(235,80,70,0.55)"],
+    [h.g, "rgba(90,210,110,0.55)"],
+    [h.b, "rgba(95,140,240,0.55)"],
+  ];
+  for (const [ch, colour] of fills) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let i = 0; i < 256; i++) ctx.lineTo(xOf(i), yOf(ch[i]!));
+    ctx.lineTo(W - 1, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = "rgba(240,166,58,0.9)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < 256; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, xOf(i), yOf(h.luma[i]!));
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(230,232,235,0.16)";
+  ctx.fillStyle = "rgba(230,232,235,0.45)";
+  ctx.font = "10px 'JetBrains Mono', monospace";
+  ctx.beginPath();
+  for (const pct of [0, 25, 50, 75, 100]) {
+    const x = Math.round((pct / 100) * (W - 1)) + 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.fillText(String(pct), Math.min(W - 20, Math.max(2, x + 3)), 11);
+  }
+  ctx.stroke();
   ctx.restore();
 }

@@ -97,6 +97,41 @@ describe("Autosave", () => {
     expect(text(opened.snapshots[0]!.bytes)).toBe("last edit");
   });
 
+  it("a reload counts as clean only when the last change reached the disk", async () => {
+    const marks = new Map<string, string>();
+    const store = { getItem: (k: string) => marks.get(k) ?? null, setItem: (k: string, v: string) => void marks.set(k, v), removeItem: (k: string) => void marks.delete(k) };
+    const opts = { exitMarks: store, exitKey: "exit.p1", intervalMs: 60_000 };
+    const dir = new MemoryDir();
+    const first = new Autosave(dir, () => bytes("saved"), opts);
+    await first.open();
+    first.changed();
+    await first.flush();
+    expect(first.markCleanExit()).toBe(true);
+    // The page closed without close(): the lock is still there.
+    const second = new Autosave(dir, () => bytes("x"), opts);
+    expect((await second.open()).crashed).toBe(false);
+    expect(marks.size).toBe(0);
+
+    // Leaving mid-save: the save the note names never reached the disk.
+    const failing = { ...dir, read: dir.read.bind(dir), list: dir.list.bind(dir), remove: dir.remove.bind(dir), write: (n: string, d: Uint8Array) => (n.startsWith("autosave-") ? new Promise<void>(() => {}) : dir.write(n, d)) };
+    const third = new Autosave(failing, () => bytes("y"), opts);
+    await third.open();
+    third.changed();
+    void third.flush();
+    expect(third.markCleanExit()).toBe(true);
+    const fourth = new Autosave(dir, () => bytes("z"), opts);
+    expect((await fourth.open()).crashed).toBe(true);
+
+    // Back from the back-forward cache: an edit takes the note back.
+    fourth.changed();
+    await fourth.flush();
+    expect(fourth.markCleanExit()).toBe(true);
+    fourth.changed();
+    expect(marks.size).toBe(0);
+    const fifth = new Autosave(dir, () => bytes("w"), opts);
+    expect((await fifth.open()).crashed).toBe(true);
+  });
+
   it("continues numbering after reopening so new saves sort first", async () => {
     const dir = new MemoryDir();
     const a = new Autosave(dir, () => bytes("one"));

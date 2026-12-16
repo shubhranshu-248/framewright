@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
+import { removableMedia, removeUnusedMedia } from "../../state/media-cleanup";
+import { useSlideshow } from "../../state/slideshow";
 import { flicksToSeconds } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { importFiles } from "../../state/import";
@@ -50,6 +52,7 @@ export function MediaPool() {
   const allBins: Bin[] = [...bins.builtIn, ...bins.tags, ...bins.smart];
   const bin = allBins.find((b) => b.key === binKey) ?? allBins[0];
   const used = useMemo(() => (view ? usedMedia(view) : new Set<string>()), [view]);
+  const removable = useMemo(() => (view ? removableMedia(view).length : 0), [view]);
   const terms = useMemo(() => parseQuery(`${bin?.query ?? ""} ${query}`), [bin?.query, query]);
   const shown = (view?.media ?? []).filter((m) => matches(m, terms, { used, linked }));
 
@@ -160,6 +163,15 @@ export function MediaPool() {
         <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
           Sounds &amp; stickers
         </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!view || !view.media.some((m) => m.still)}
+          title={view?.media.some((m) => m.still) ? "Make a slideshow from your photos, with slow zoom, transitions and music" : "Import some photos to make a slideshow"}
+          onClick={() => useSlideshow.getState().set(true)}
+        >
+          Slideshow
+        </button>
         <ScreenRecord disabled={!view || busy} />
         {waiting.length > 0 ? (
           <button type="button" className="btn btn-accent" onClick={() => void reconnectFiles()}>
@@ -214,6 +226,16 @@ export function MediaPool() {
               </optgroup>
             ) : null}
           </select>
+          {bin?.key === "builtin:unused" && removable > 0 ? (
+            <button
+              type="button"
+              className="btn"
+              title="Take every file no clip uses out of the project, compound clips included. The files on disk stay; Ctrl+Z brings them back."
+              onClick={() => removeUnusedMedia()}
+            >
+              Remove {removable}
+            </button>
+          ) : null}
           {bin?.smart ? (
             <button type="button" className="btn pool__bin-delete" onClick={deleteBin} title={`Delete the smart bin “${bin.name}” (${bin.query}); the media stays`} aria-label="Delete smart bin">
               ×

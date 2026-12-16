@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addCaptionEmoji } from "../../state/caption-emoji";
+import { FAST_CPS, changeCaptionCase, fastCaptions, selectFastCaptions, shiftCaptions, type CaseMode } from "../../state/caption-tools";
 import { bleepWords, sameWords } from "../../state/bleep";
-import { useProjectView } from "../../state/project";
+import { useProject, useProjectView } from "../../state/project";
+import { findRetakes } from "../../state/retakes";
 import { captionTracks, cutStretches, pauseRanges, seekTo, transcriptOf, useTranscript, wordRanges } from "../../state/transcript";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { TranslateCaptions } from "./TranslateCaptions";
@@ -33,6 +35,8 @@ export function Transcript() {
   const all = useMemo(() => lines.flatMap((l) => l.words), [lines]);
   const fillers = useMemo(() => new Set(all.flatMap((w, i) => (w.filler ? [i] : []))), [all]);
   const pauses = useMemo(() => pauseRanges(all), [all]);
+  const fast = useMemo(() => (view && track ? fastCaptions(view, track.id).length : 0), [view, track]);
+  const retakes = useMemo(() => findRetakes(all), [all]);
   const needle = find.trim().toLowerCase();
 
   if (!track) {
@@ -100,6 +104,20 @@ export function Transcript() {
         >
           Tighten pauses ({pauses.length})
         </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={!retakes.size}
+          title="Pick the earlier takes of lines said twice or started again, keeping the last take of each. Check them, then press Delete to cut."
+          onClick={() => {
+            const first = Math.min(...retakes);
+            useTranscript.setState({ picked: new Set(retakes), anchor: first });
+            seekTo(all[first]!.start);
+            useProject.setState({ notice: `Picked ${retakes.size} word${retakes.size === 1 ? "" : "s"} of earlier takes. Check them, then press Delete to cut (Esc keeps them).` });
+          }}
+        >
+          Find retakes ({retakes.size})
+        </button>
         <button type="button" className="btn btn--small" disabled={!picked.size} title="Cut the picked words from the video (Delete)" onClick={cutPicked}>
           Cut {picked.size ? `${picked.size} ` : ""}word{picked.size === 1 ? "" : "s"}
         </button>
@@ -134,6 +152,38 @@ export function Transcript() {
         </button>
         <button type="button" className="btn btn--small" aria-expanded={translating} title="Translate these captions onto a new track, on this device" onClick={() => setTranslating((v) => !v)}>
           Translate…
+        </button>
+      </div>
+      <div className="transcript__actions" role="group" aria-label="Caption timing and case">
+        <span className="muted">Captions</span>
+        <button type="button" className="btn btn--small" title="Show every caption 0.1 s earlier (Shift: 1 s), when they run behind the speech" onClick={(e) => shiftCaptions(track.id, e.shiftKey ? -1 : -0.1)}>
+          ◀ Earlier
+        </button>
+        <button type="button" className="btn btn--small" title="Show every caption 0.1 s later (Shift: 1 s), when they come before the speech" onClick={(e) => shiftCaptions(track.id, e.shiftKey ? 1 : 0.1)}>
+          Later ▶
+        </button>
+        <select
+          aria-label="Caption case"
+          value=""
+          title="Change the case of every caption (one undo step)"
+          onChange={(e) => {
+            const v = e.target.value as CaseMode | "";
+            if (v) changeCaptionCase(track.id, v);
+          }}
+        >
+          <option value="">Aa case…</option>
+          <option value="upper">ALL CAPITALS</option>
+          <option value="lower">all lower case</option>
+          <option value="sentence">Sentence case</option>
+        </select>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={!fast}
+          title={`Select the captions shown too briefly to read (over ${FAST_CPS} characters a second)`}
+          onClick={() => selectFastCaptions(track.id)}
+        >
+          Too fast ({fast})
         </button>
       </div>
       {translating && <TranslateCaptions track={track} onClose={() => setTranslating(false)} />}

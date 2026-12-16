@@ -210,6 +210,12 @@ export class ProjectSession {
     this.edit(() => this.core.removeMedia(media));
   }
 
+  /** Remove several media no clip uses, as one undo step; returns how many went. */
+  removeMediaMany(media: readonly string[]): number {
+    if (!media.length) return 0;
+    return this.edit(() => this.core.removeMediaMany(JSON.stringify(media)));
+  }
+
   /** Rename media in the project; the file keeps its name. */
   renameMedia(media: string, name: string): void {
     this.edit(() => this.core.renameMedia(media, name));
@@ -709,6 +715,27 @@ export class ProjectSession {
   /** Cover `ranges` (flicks) with the tone media on a new "Bleeps" track and set the clips' volume keys in `mutes`; one undo step "Bleep". */
   bleep(tone: string, ranges: readonly (readonly [number, number])[], mutes: { clip: string; keys: LevelKey[] }[]): string[] {
     return this.edit(() => this.core.bleep(tone, new Float64Array(ranges.flat()), JSON.stringify(mutes)));
+  }
+
+  /**
+   * A slideshow as one undo step: `slides` back to back on video track
+   * `track` from `start` (each with its own movement and transition in),
+   * and `music` from `start` underneath. Returns the clip ids, pictures first.
+   */
+  makeSlideshow(
+    track: string,
+    start: Flicks,
+    slides: readonly { media: string; duration: Flicks; keys?: readonly TransformKey[]; transition?: { length: Flicks; kind: DissolveKind } }[],
+    music?: { track: string; media: string; duration: Flicks; fadeOut: Flicks },
+  ): string[] {
+    const json = slides.map((s) => ({
+      media: s.media,
+      duration: Math.round(s.duration),
+      keys: s.keys ?? [],
+      ...(s.transition ? { transition: [Math.round(s.transition.length), s.transition.kind] } : {}),
+    }));
+    const m = music ? JSON.stringify({ ...music, duration: Math.round(music.duration), fadeOut: Math.round(music.fadeOut) }) : "";
+    return this.edit(() => this.core.makeSlideshow(track, start, JSON.stringify(json), m));
   }
 
   setLevelKeys(level: Level, edits: { clip: string; keys: LevelKey[] }[], label: string): void {

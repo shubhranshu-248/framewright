@@ -9,6 +9,9 @@
  * - A session lock is written when a project opens and removed on a clean
  *   close. Finding the lock on the next open means the app did not close
  *   cleanly, and the snapshots are offered for recovery.
+ * - A tab that is reloaded or closed gets no chance to remove the lock (file
+ *   writes do not finish while a page unloads), so on leaving with nothing
+ *   left to save it notes a clean exit in synchronous storage instead.
  */
 
 import type { Dir } from "./dir";
@@ -39,7 +42,17 @@ export interface SaveState {
   error: string | null;
 }
 
+/** Synchronous key-value storage (localStorage) for clean-exit notes. */
+export interface ExitMarks {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
 export interface AutosaveOptions {
+  /** Where clean exits are noted, under `exitKey`; without both, any exit but close() counts as a crash. */
+  exitMarks?: ExitMarks;
+  exitKey?: string;
   /** Told whenever the save state changes. */
   onState?: (s: SaveState) => void;
   intervalMs?: number;
@@ -64,6 +77,9 @@ export class Autosave {
   private savedAt: number | null = null;
   private error: string | null = null;
   private readonly onState: (s: SaveState) => void;
+  private readonly marks: { store: ExitMarks; key: string } | null;
+  private token = "";
+  private marked = false;
 
   constructor(
     private readonly dir: Dir,
@@ -71,6 +87,7 @@ export class Autosave {
     opts: AutosaveOptions = {},
   ) {
     this.onState = opts.onState ?? (() => {});
+    this.marks = opts.exitMarks && opts.exitKey ? { store: opts.exitMarks, key: opts.exitKey } : null;
     this.intervalMs = opts.intervalMs ?? 2000;
     this.keep = opts.keep ?? 5;
     this.now = opts.now ?? (() => performance.now());
@@ -80,16 +97,20 @@ export class Autosave {
 
   /** Call once when the project opens. */
   async open(): Promise<OpenResult> {
-    const crashed = (await this.dir.read(LOCK)) !== null;
+    const lock = await this.dir.read(LOCK);
     const snapshots = await this.snapshots();
+    const crashed = lock !== null && !this.exitedCleanly(new TextDecoder().decode(lock), snapshots[0]?.seq ?? 0);
     this.seq = snapshots[0]?.seq ?? 0;
-    await this.dir.write(LOCK, new TextEncoder().encode(String(Date.now())));
+    this.token = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    this.unmark(true);
+    await this.dir.write(LOCK, new TextEncoder().encode(this.token));
     this.lastSave = this.now();
     return { crashed, snapshots };
   }
 
   /** Call after every committed edit. */
   changed(): void {
+    this.unmark();
     const was = this.dirty;
     this.dirty = true;
     if (!was) this.report();
@@ -148,6 +169,44 @@ export class Autosave {
   async close(): Promise<void> {
     await this.flush();
     await this.dir.remove(LOCK);
+    this.unmark(true);
+  }
+
+  /**
+   * The page is going away (reload, tab closed): call after flush(). Notes
+   * which save holds the last change; the next open counts the exit as
+   * clean only if that save made it to disk. An edit after this (the page
+   * came back from the back-forward cache) takes the note back.
+   */
+  markCleanExit(): boolean {
+    if (!this.marks || !this.token || this.dirty) return false;
+    try {
+      this.marks.store.setItem(this.marks.key, `${this.token}#${this.seq}`);
+      this.marked = true;
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  private exitedCleanly(lock: string, newest: number): boolean {
+    if (!this.marks || lock === "") return false;
+    try {
+      return this.marks.store.getItem(this.marks.key) === `${lock}#${newest}`;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Take back the clean-exit note: always with `force`, else only one this session made. */
+  private unmark(force = false): void {
+    if (!this.marks || (!force && !this.marked)) return;
+    this.marked = false;
+    try {
+      this.marks.store.removeItem(this.marks.key);
+    } catch {
+      /* private mode: no notes, so exits count as crashes as before */
+    }
   }
 
   async snapshots(): Promise<Snapshot[]> {
@@ -177,7 +236,10 @@ export function flushOnHide(autosave: Autosave, target: Window = window): () => 
   const onHide = () => {
     if (document.visibilityState === "hidden") void autosave.flush();
   };
-  const onPageHide = () => void autosave.flush();
+  const onPageHide = () => {
+    void autosave.flush();
+    autosave.markCleanExit();
+  };
   target.document.addEventListener("visibilitychange", onHide);
   target.addEventListener("pagehide", onPageHide);
   return () => {
