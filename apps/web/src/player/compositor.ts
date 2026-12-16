@@ -308,9 +308,29 @@ export function motionUniform(m: MotionSpan | undefined): Float32Array | undefin
   return new Float32Array([...delta(m.from), ...delta(m.to)]);
 }
 
+/** Mask shapes in the order the shader numbers them (m1.y). */
+export const MASK_SHAPES = ["rect", "ellipse", "diamond", "heart"] as const;
+
+/**
+ * Signed distance (box units: the mask's half width and height are 1, y up)
+ * from point (x, y) to a heart whose tip is at y = -1 and lobes reach y = 1.
+ * Keep in step with heart_sd() in the shader.
+ */
+export function heartDistance(x: number, y: number): number {
+  const px = Math.abs(x) * 0.6;
+  const py = y * 0.55 + 0.55;
+  let d: number;
+  if (px + py > 1) d = Math.hypot(px - 0.25, py - 0.75) - 0.35355;
+  else {
+    const m = 0.5 * Math.max(px + py, 0);
+    d = Math.sqrt(Math.min(px * px + (py - 1) ** 2, (px - m) ** 2 + (py - m) ** 2)) * Math.sign(px - py);
+  }
+  return d / 0.55;
+}
+
 export function maskUniform(m: ClipMask | undefined): Float32Array {
   if (!m) return new Float32Array(8);
-  return new Float32Array([m.x / 1000, m.y / 1000, m.width / 2000, m.height / 2000, 1, m.shape === "ellipse" ? 1 : 0, m.feather / 1000, m.invert ? 1 : 0]);
+  return new Float32Array([m.x / 1000, m.y / 1000, m.width / 2000, m.height / 2000, 1, MASK_SHAPES.indexOf(m.shape), m.feather / 1000, m.invert ? 1 : 0]);
 }
 
 /**
@@ -320,12 +340,16 @@ export function maskUniform(m: ClipMask | undefined): Float32Array {
  */
 export function maskAt(uv: readonly [number, number], m: ClipMask, aspect: number): number {
   const u = maskUniform(m);
-  const [cx, cy, hw, hh, , ellipse, feather, invert] = u as unknown as number[];
+  const [cx, cy, hw, hh, , shape, feather, invert] = u as unknown as number[];
   const dx = Math.abs(uv[0] - cx!);
   const dy = Math.abs(uv[1] - cy!) * aspect;
   const hy = hh! * aspect;
   let sd: number;
-  if (ellipse) {
+  if (shape === 3) {
+    sd = heartDistance(dx / hw!, (-(uv[1] - cy!) * aspect) / hy) * Math.min(hw!, hy);
+  } else if (shape === 2) {
+    sd = (dx / hw! + dy / hy - 1) * Math.min(hw!, hy) * Math.SQRT1_2;
+  } else if (shape === 1) {
     sd = (Math.hypot(dx / hw!, dy / hy) - 1) * Math.min(hw!, hy);
   } else {
     const qx = dx - hw!;
@@ -958,6 +982,21 @@ fn fetch(su0: vec2f) -> vec4f {
 
 // m0 = centre x, y, half width, half height (picture fractions);
 // m1 = on, ellipse, feather (fraction of width), invert. Keep in step with maskAt().
+// A heart in box units (half width and height 1, y up, tip at -1). Keep in
+// step with heartDistance().
+fn heart_sd(q: vec2f) -> f32 {
+  let hp = vec2f(abs(q.x) * 0.6, q.y * 0.55 + 0.55);
+  var d: f32;
+  if (hp.x + hp.y > 1.0) {
+    d = length(hp - vec2f(0.25, 0.75)) - 0.35355;
+  } else {
+    let a = hp - vec2f(0.0, 1.0);
+    let b = hp - vec2f(0.5 * max(hp.x + hp.y, 0.0));
+    d = sqrt(min(dot(a, a), dot(b, b))) * sign(hp.x - hp.y);
+  }
+  return d / 0.55;
+}
+
 fn mask(su: vec2f) -> f32 {
   if (p.m1.x == 0.0) { return 1.0; }
   let size = vec2f(textureDimensions(fg));
@@ -965,7 +1004,11 @@ fn mask(su: vec2f) -> f32 {
   let d = vec2f(abs(su.x - p.m0.x), abs(su.y - p.m0.y) * aspect);
   let h = vec2f(p.m0.z, p.m0.w * aspect);
   var sd: f32;
-  if (p.m1.y > 0.0) {
+  if (p.m1.y > 2.5) {
+    sd = heart_sd(vec2f(d.x / h.x, -(su.y - p.m0.y) * aspect / h.y)) * min(h.x, h.y);
+  } else if (p.m1.y > 1.5) {
+    sd = (d.x / h.x + d.y / h.y - 1.0) * min(h.x, h.y) * 0.70710678;
+  } else if (p.m1.y > 0.5) {
     sd = (length(d / h) - 1.0) * min(h.x, h.y);
   } else {
     let q = d - h;

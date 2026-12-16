@@ -190,7 +190,7 @@ export function videoLayersAt(full: ProjectView, t: number): LayerHit[] {
       if (kind === "pixelate" && dissolve > 0 && f < 1 && f >= 0.5) hit.effects = pixelated(hit.effects, f);
       if (move?.split) hit.effects = split(hit.effects, move.split);
       if (move?.iris !== undefined) hit.mask = irisMask(move.iris, view.width, view.height);
-      if (move?.reveal) hit.mask = move.reveal;
+      if (move?.reveal) hit.mask = squareReveal(move.reveal, view.width / view.height);
       out.push(hit);
       if (move?.flash) out.push(solidHit(c.id, "#ffffff", move.flash, start, start + dissolve));
       break;
@@ -243,12 +243,24 @@ export function irisMask(p: number, w: number, h: number): ClipMask {
 
 /**
  * The window the new picture shows through for a "door" (a band that opens
- * from the middle to both sides) or "box" (a rectangle that grows from the
- * middle) transition at eased progress `p`.
+ * from the middle to both sides), "box" (a rectangle that grows from the
+ * middle), "diamond" or "heart" transition at eased progress `p`.
  */
-export function revealMask(kind: "door" | "box", p: number): ClipMask {
-  const size = Math.max(1, Math.round(1000 * Math.min(1, Math.max(0, p))));
+export function revealMask(kind: "door" | "box" | "diamond" | "heart", p: number): ClipMask {
+  const q = Math.min(1, Math.max(0, p));
+  // A diamond must pass twice the frame to cover its corners; a heart, more.
+  if (kind === "diamond" || kind === "heart") {
+    const reach = kind === "diamond" ? 2400 : 3200;
+    const size = Math.max(1, Math.round(reach * q));
+    return { shape: kind, x: 500, y: kind === "heart" ? 470 : 500, width: size, height: size, feather: 6, invert: false };
+  }
+  const size = Math.max(1, Math.round(1000 * q));
   return { shape: "rect", x: 500, y: 500, width: size, height: kind === "door" ? 1000 : size, feather: 4, invert: false };
+}
+
+/** A heart or diamond reveal made as tall in pixels as it is wide, on a picture `aspect` wide. */
+export function squareReveal(m: ClipMask, aspect: number): ClipMask {
+  return m.shape === "heart" || m.shape === "diamond" ? { ...m, height: Math.max(1, Math.round(m.height * aspect)) } : m;
 }
 
 /** How bright the white of a flash is at progress `f`: full at the cut, gone by the ends. */
@@ -323,7 +335,7 @@ export function transitionMove(
     return { incoming: { ...STILL, scale: 1 + 2 * rest }, opacity: Math.min(1, f * 3), smear: true };
   }
   if (kind === "iris") return { incoming: STILL, opacity: 1, iris: e };
-  if (kind === "door" || kind === "box") return { incoming: STILL, opacity: 1, reveal: revealMask(kind, e) };
+  if (kind === "door" || kind === "box" || kind === "diamond" || kind === "heart") return { incoming: STILL, opacity: 1, reveal: revealMask(kind, e) };
   if (kind === "pixelate") {
     // Blocks grow on the old picture, cut at the middle, shrink on the new one.
     return { incoming: STILL, opacity: f >= 0.5 ? 1 : 0 };

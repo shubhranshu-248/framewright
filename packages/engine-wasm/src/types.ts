@@ -315,6 +315,8 @@ export const DISSOLVE_KINDS = [
   "pixelate",
   "door",
   "box",
+  "diamond",
+  "heart",
 ] as const;
 
 export type DissolveKind = (typeof DISSOLVE_KINDS)[number];
@@ -821,7 +823,8 @@ export interface ClipFrame {
  * to cut the shape out instead of keeping it.
  */
 export interface ClipMask {
-  shape: "rect" | "ellipse";
+  /** Saved masks are "rect" or "ellipse"; "diamond" and "heart" are drawn for reveal transitions only. */
+  shape: "rect" | "ellipse" | "diamond" | "heart";
   x: number;
   y: number;
   width: number;

@@ -393,6 +393,8 @@ export function Inspector() {
                 <option value="pixelate">Pixelate</option>
                 <option value="door">Doors open</option>
                 <option value="box">Box out</option>
+                <option value="diamond">Diamond</option>
+                <option value="heart">Heart</option>
               </optgroup>
               {(["wipe", "slide", "push", "whip"] as const).map((style) => (
                 <optgroup key={style} label={MOVE_NAME[style]}>
