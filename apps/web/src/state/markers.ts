@@ -59,3 +59,15 @@ export function jumpToMarker(dir: 1 | -1): void {
   }
   void player()?.seek(to);
 }
+
+/** Markers that carry a review note, oldest first; `open` leaves out the ones ticked done. */
+export function reviewNotes(markers: readonly MarkerView[], open = false): MarkerView[] {
+  return markers.filter((m) => m.note?.trim() && (!open || !m.done));
+}
+
+/** The review notes as plain text to paste into a message: "[1:05] Intro: logo cut off (done)". */
+export function reviewNotesText(markers: readonly MarkerView[]): string {
+  return reviewNotes(markers)
+    .map((m) => `[${chapterTime(flicksToSeconds(m.at))}] ${m.name ? `${m.name}: ` : ""}${m.note!.trim().replace(/\s*\n\s*/g, " / ")}${m.done ? " (done)" : ""}`)
+    .join("\n");
+}

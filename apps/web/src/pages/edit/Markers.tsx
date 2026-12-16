@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
-import { flicksToSeconds, secondsToFlicks, type MarkerView } from "@framewright/engine-wasm";
+import { CLIP_LABELS, flicksToSeconds, secondsToFlicks, type ClipLabel, type MarkerView } from "@framewright/engine-wasm";
+import { LABEL_COLOURS } from "../../timeline/labels";
+import "../../styles/marker-notes.css";
 import { useProject, useProjectView } from "../../state/project";
 import { player } from "../../player/playback-store";
 import { timelineEnd, timecode } from "../../player/resolve";
-import { addMarkerAtPlayhead, youtubeChapters } from "../../state/markers";
+import { addMarkerAtPlayhead, reviewNotes, reviewNotesText, youtubeChapters } from "../../state/markers";
 
-/** Every marker: click the time to jump there, rename in place, remove. */
+/** Every marker: click the time to jump there, rename in place, colour it, add a review note, tick it done, remove. */
 export function MarkerList() {
   const view = useProjectView();
   const markers = view?.markers ?? [];
+  const [openOnly, setOpenOnly] = useState(false);
+  const notes = reviewNotes(markers);
+  const open = reviewNotes(markers, true).length;
+  const shown = openOnly ? reviewNotes(markers, true) : markers;
   return (
     <div className="markers">
       <div className="markers__head">
@@ -17,11 +23,31 @@ export function MarkerList() {
           + Marker (M)
         </button>
       </div>
+      {notes.length > 0 ? (
+        <div className="markers__notes" role="group" aria-label="Review notes">
+          <label title="Show only the markers with a note not yet ticked done">
+            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> Open notes ({open} of {notes.length})
+          </label>
+          <button
+            type="button"
+            className="btn btn--small"
+            title="Copy every note with its time, to send to whoever is reviewing"
+            onClick={() =>
+              void navigator.clipboard
+                ?.writeText(reviewNotesText(markers))
+                .then(() => useProject.setState({ notice: `Copied ${notes.length} note${notes.length === 1 ? "" : "s"}` }))
+                .catch(() => useProject.setState({ notice: "Could not copy: the browser blocked the clipboard" }))
+            }
+          >
+            Copy notes
+          </button>
+        </div>
+      ) : null}
       {markers.length === 0 ? (
-        <p className="pool__empty">Press M to mark a moment. Markers become YouTube chapters on the Deliver page.</p>
+        <p className="pool__empty">Press M to mark a moment. Markers become YouTube chapters on the Deliver page; add a note to one to keep a list of things to fix.</p>
       ) : (
         <ol className="markers__list">
-          {markers.map((m) => (
+          {shown.map((m) => (
             <MarkerRow key={m.id} marker={m} fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
           ))}
         </ol>
@@ -30,22 +56,45 @@ export function MarkerList() {
   );
 }
 
+const COLOUR_ORDER: readonly (ClipLabel | "")[] = ["", ...CLIP_LABELS];
+
 function MarkerRow({ marker, fpsNum, fpsDen }: { marker: MarkerView; fpsNum: number; fpsDen: number }) {
   const [name, setName] = useState(marker.name);
+  const [note, setNote] = useState(marker.note ?? "");
+  const [editing, setEditing] = useState(false);
   useEffect(() => setName(marker.name), [marker.name]);
+  useEffect(() => setNote(marker.note ?? ""), [marker.note]);
   const session = () => useProject.getState().session;
   const commit = () => {
     if (name !== marker.name) session()?.setMarker(marker.id, marker.at, name);
   };
+  const meta = (colour: ClipLabel | "", text: string, done: boolean) => {
+    try {
+      session()?.setMarkerNote(marker.id, colour, text, done);
+    } catch (e) {
+      useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const colour = marker.colour ?? "";
+  const nextColour = COLOUR_ORDER[(COLOUR_ORDER.indexOf(colour) + 1) % COLOUR_ORDER.length]!;
   const secs = flicksToSeconds(marker.at);
+  const at = timecode(secs, fpsNum, fpsDen);
   return (
-    <li className="markers__row">
+    <li className={marker.done ? "markers__row markers__row--done" : "markers__row"}>
+      <button
+        type="button"
+        className="markers__colour"
+        style={colour ? { background: LABEL_COLOURS[colour].hex } : undefined}
+        aria-label={`Marker colour: ${colour ? LABEL_COLOURS[colour].name : "default"}`}
+        title={`Colour: ${colour ? LABEL_COLOURS[colour].name : "default"} (click for ${nextColour ? LABEL_COLOURS[nextColour].name : "default"})`}
+        onClick={() => meta(nextColour, marker.note ?? "", !!marker.done)}
+      />
       <button type="button" className="timecode markers__time" title="Go to this marker" onClick={() => void player()?.seek(secs)}>
-        {timecode(secs, fpsNum, fpsDen)}
+        {at}
       </button>
       <input
         value={name}
-        aria-label={`Name of the marker at ${timecode(secs, fpsNum, fpsDen)}`}
+        aria-label={`Name of the marker at ${at}`}
         onChange={(e) => setName(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -53,9 +102,40 @@ function MarkerRow({ marker, fpsNum, fpsDen }: { marker: MarkerView; fpsNum: num
           if (e.key === "Escape") setName(marker.name);
         }}
       />
+      <button type="button" className={marker.note ? "btn btn--small markers__has-note" : "btn btn--small"} aria-expanded={editing} aria-label={`Note on the marker at ${at}`} title={marker.note ? "Edit the note" : "Add a note (a review comment, a thing to fix)"} onClick={() => setEditing((v) => !v)}>
+        ✎
+      </button>
+      <label className="markers__done" title="Done: the note has been dealt with">
+        <input type="checkbox" checked={!!marker.done} aria-label={`Done: marker at ${at}`} onChange={(e) => meta(colour, marker.note ?? "", e.target.checked)} />
+      </label>
       <button type="button" className="btn btn--small" aria-label={`Remove marker ${marker.name}`} onClick={() => session()?.deleteMarker(marker.id)}>
         ✕
       </button>
+      {editing ? (
+        <textarea
+          className="markers__note"
+          value={note}
+          rows={3}
+          maxLength={2000}
+          placeholder="What to change here, for you or whoever edits next"
+          aria-label={`Note text: marker at ${at}`}
+          autoFocus
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => {
+            if (note !== (marker.note ?? "")) meta(colour, note, !!marker.done);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setNote(marker.note ?? "");
+              setEditing(false);
+            }
+          }}
+        />
+      ) : marker.note ? (
+        <p className="markers__note-text" onClick={() => setEditing(true)}>
+          {marker.note}
+        </p>
+      ) : null}
     </li>
   );
 }

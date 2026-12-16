@@ -1377,7 +1377,16 @@ pub struct MarkerView {
     pub id: String,
     pub at: Flicks,
     pub name: String,
+    /// Colour (one of CLIP_LABELS), or None for the default.
+    pub colour: Option<String>,
+    /// A longer note (review comment); empty when none.
+    pub note: String,
+    /// A review note that has been dealt with.
+    pub done: bool,
 }
+
+/// Longest marker note, in characters.
+pub const MARKER_NOTE_CHARS_MAX: usize = 2000;
 
 impl ProjectView {
     /// The rating, tags and note of a piece of media (default when none).

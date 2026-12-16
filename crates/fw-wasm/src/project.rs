@@ -1679,6 +1679,20 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// A marker's colour ("" for the default), note and done tick, as one undo step.
+    #[wasm_bindgen(js_name = setMarkerNote)]
+    pub fn set_marker_note(
+        &mut self,
+        id: &str,
+        colour: &str,
+        note: &str,
+        done: bool,
+    ) -> Result<(), JsError> {
+        self.inner
+            .set_marker_note(id, colour, note, done)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = deleteMarker)]
     pub fn delete_marker(&mut self, id: &str) -> Result<(), JsError> {
         self.inner.delete_marker(id).map_err(err)
@@ -2049,6 +2063,12 @@ struct MarkerDto<'a> {
     id: &'a str,
     at: i64,
     name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    colour: Option<&'a str>,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    note: &'a str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    done: bool,
 }
 
 #[derive(Serialize)]
@@ -3142,6 +3162,9 @@ fn view_json(v: &ProjectView) -> String {
                 id: &m.id,
                 at: m.at.raw(),
                 name: &m.name,
+                colour: m.colour.as_deref(),
+                note: &m.note,
+                done: m.done,
             })
             .collect(),
         luts: v

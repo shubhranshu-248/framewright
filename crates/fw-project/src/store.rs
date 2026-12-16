@@ -29,6 +29,7 @@ mod frame;
 mod grades;
 mod light;
 mod magnetic;
+mod marker_notes;
 mod media_cleanup;
 mod range_edit;
 mod remix;
@@ -131,6 +132,8 @@ pub enum ProjectError {
     InvalidPan(i16),
     #[error("unknown clip colour label {0:?}")]
     InvalidLabel(String),
+    #[error("a marker note can be at most {0} characters")]
+    MarkerNoteTooLong(usize),
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -3706,10 +3709,14 @@ impl Project {
             .into_iter()
             .map(|(id, v)| {
                 let m = as_map(&v);
+                let colour = get_str(&m, "colour");
                 MarkerView {
                     id,
                     at: Flicks(get_i64(&m, "at").max(0)),
                     name: get_str(&m, "name"),
+                    colour: (!colour.is_empty()).then_some(colour),
+                    note: get_str(&m, "note"),
+                    done: get_bool(&m, "done"),
                 }
             })
             .collect();

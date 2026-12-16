@@ -517,6 +517,12 @@ export interface MarkerView {
   id: string;
   at: Flicks;
   name: string;
+  /** Colour (a clip label colour); left out for the default. */
+  colour?: ClipLabel;
+  /** A longer note, such as a review comment; left out when empty. */
+  note?: string;
+  /** A review note that has been dealt with; left out when not. */
+  done?: boolean;
 }
 
 export interface ProjectView {
@@ -697,6 +703,7 @@ export interface ProjectCore {
   addMarker(at: number, name: string): string;
   setBeats(beats: Float64Array): void;
   setMarker(id: string, at: number, name: string): void;
+  setMarkerNote(id: string, colour: string, note: string, done: boolean): void;
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
