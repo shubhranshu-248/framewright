@@ -28,6 +28,7 @@ mod light;
 mod magnetic;
 mod range_edit;
 mod remix;
+mod retime;
 #[cfg(test)]
 mod rollback_tests;
 mod speed_up;

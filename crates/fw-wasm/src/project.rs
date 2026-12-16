@@ -1293,6 +1293,19 @@ impl WasmProject {
         self.inner.move_clips(&list).map_err(err)
     }
 
+    /// Give clips new starts and lengths together: JSON
+    /// `[[clipId, startFlicks, durationFlicks], ...]`; one undo step.
+    #[wasm_bindgen(js_name = retimeClips)]
+    pub fn retime_clips(&mut self, items: &str, label: &str) -> Result<(), JsError> {
+        let raw: Vec<(String, f64, f64)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad retime list: {e}")))?;
+        let mut list = Vec::with_capacity(raw.len());
+        for (c, s, d) in raw {
+            list.push((c, flicks(s, "start")?, flicks(d, "duration")?));
+        }
+        self.inner.retime_clips(&list, label).map_err(err)
+    }
+
     /// Throw away what a failed edit wrote before it failed. Returns
     /// whether there was anything.
     #[wasm_bindgen(js_name = rollbackPending)]

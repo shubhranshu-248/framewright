@@ -661,6 +661,7 @@ export interface ProjectCore {
   setDissolveKind(clip: string, kind: string): void;
   renameTrack(track: string, name: string): void;
   moveClips(items: string): void;
+  retimeClips(items: string, label: string): void;
   deleteClips(ids: string): void;
   makeCompound(ids: string, name: string): string;
   rollbackPending(): boolean;

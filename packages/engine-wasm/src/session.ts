@@ -650,6 +650,11 @@ export class ProjectSession {
     this.edit(() => this.core.moveClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start]))));
   }
 
+  /** New starts and lengths for several clips together, as one undo step named `label`. */
+  retimeClips(items: { clip: string; start: Flicks; duration: Flicks }[], label: string): void {
+    this.edit(() => this.core.retimeClips(JSON.stringify(items.map((i) => [i.clip, i.start, i.duration])), label));
+  }
+
   /** Remove clips together, as one undo step. */
   deleteClips(ids: string[]): void {
     this.edit(() => this.core.deleteClips(JSON.stringify(ids)));
