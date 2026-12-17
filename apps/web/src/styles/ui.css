@@ -129,8 +129,8 @@
   .topbar__search-text, .topbar .tab__icon { display: none; }
   .topbar .tab { padding: 0 var(--fw-space-3); }
 }
-@media (max-width: 1100px) {
-  .topbar__projects { font-size: 0; gap: 0; padding: 0 6px; }
+@media (max-width: 1540px) {
+  .topbar__projects { font-size: 0; gap: 0; padding: 0 7px; }
 }
 .panel__tab { padding: 4px 10px; }
 .panel__tab[aria-pressed="true"] { background: var(--fw-raised); color: var(--fw-text); }

@@ -10,6 +10,7 @@ import { useProjectSettings } from "./ProjectSettings";
 import { useProjectsDialog } from "./Projects";
 import { usePalette } from "./commands";
 import { pressKey } from "./keymap";
+import { AppMenu } from "./AppMenu";
 import { AudioLines, ChevronDown, Film, FolderOpen, Images, Keyboard, Palette, Redo2, Search, Send, Spline, Undo2, Upload, type LucideIcon } from "lucide-react";
 
 const PAGE_ICONS: Record<PageId, LucideIcon> = {
@@ -55,6 +56,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar__project">
+        <AppMenu />
         <img className="topbar__mark" src={markUrl} alt="Framewright" />
         <button type="button" className="topbar__name" title="Project settings: name, frame size, frame rate" onClick={() => useProjectSettings.getState().set(true)}>
           <span className="topbar__name-text">{projectName}</span>
