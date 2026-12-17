@@ -302,6 +302,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/select-same").then((m) => m.selectSameFile());
       return;
     }
+    // Ctrl+↑ / Ctrl+↓: move the selected clips to the track above or below.
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const dir = e.key === "ArrowUp" ? -1 : 1;
+      void import("../state/move-track").then((m) => m.moveSelectedToTrack(dir));
+      return;
+    }
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       const step = (e.shiftKey ? 3 : 1) * (e.key === "ArrowUp" ? 1 : -1);
