@@ -1,4 +1,5 @@
 import { isThroughEdit } from "./through-edit";
+import { syncOffsets, syncText } from "./sync";
 import { LABEL_COLOURS } from "./labels";
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { clipColour } from "./labels";
@@ -189,6 +190,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
   });
 
   // Lanes and clips.
+  const sync = syncOffsets(scene.view);
   for (const row of rows(view)) {
     ctx.fillStyle = row.track.id === scene.target ? theme.laneTarget : theme.lane;
     ctx.fillRect(0, row.y, width, row.h);
@@ -208,7 +210,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         label: clip.name || (clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip")),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
-          : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : "", clip.muted ? "Muted" : "", clip.disabled ? "Off" : ""].filter(Boolean).join("  "),
+          : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : "", clip.muted ? "Muted" : "", clip.disabled ? "Off" : "", outOfSync(scene.view, sync.get(clip.id))].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!clip.disabled || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,
@@ -320,6 +322,11 @@ function drawRange(
     ctx.fillRect(dir > 0 ? x : x - 6, RULER_H - 2, 6, 2);
   }
   ctx.restore();
+}
+
+/** "Out of sync +12f" for a linked clip that slid from its partner, else "". */
+function outOfSync(view: ProjectView, off: number | undefined): string {
+  return off ? `Out of sync ${syncText(view, off)}` : "";
 }
 
 function badge(opacity: number, blend: string, speed = 1000): string {
