@@ -285,6 +285,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/timeline-range").then((m) => m.markAtPlayhead(key === "i" ? "in" : "out", e.shiftKey));
       return;
     }
+    // Ctrl+' keeps only In..Out; Ctrl+Shift+' keeps only the range markers.
+    if ((e.code === "Quote" || e.key === "'" || e.key === '"') && (e.ctrlKey || e.metaKey) && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const shift = e.shiftKey;
+      void import("../state/keep-ranges").then((m) => (shift ? m.keepRangeMarkers() : m.keepInOut()));
+      return;
+    }
     if ((e.key === ";" || e.key === "'") && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../state/timeline-range").then((m) => m.removeMarkedRange(e.key === "'"));
