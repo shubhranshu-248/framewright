@@ -169,4 +169,31 @@ impl Project {
         self.commit("Paste attributes");
         Ok(())
     }
+
+    /// Put the chosen groups of settings on each clip in `clips` back to how
+    /// a clip comes (no move, full opacity, no grade, no effects, no key,
+    /// 0 dB), keyframes included. One undo step "Remove attributes";
+    /// nothing changes if any clip is unknown or locked.
+    pub fn remove_attributes(&mut self, clips: &[String], attributes: &[Attribute]) -> Result<()> {
+        let maps = clips
+            .iter()
+            .map(|c| self.clip_map(c))
+            .collect::<Result<Vec<_>>>()?;
+        for m in maps {
+            for &a in attributes {
+                let mut fields = plain_fields(a);
+                fields.extend(levels(a).iter().map(|l| l.field()));
+                if a == Attribute::Motion {
+                    fields.push("tf_keys");
+                }
+                for f in fields {
+                    if m.get(f).is_some() {
+                        m.delete(f).map_err(corrupt)?;
+                    }
+                }
+            }
+        }
+        self.commit("Remove attributes");
+        Ok(())
+    }
 }
