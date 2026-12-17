@@ -20,6 +20,7 @@ mod attributes;
 mod behind;
 mod bleep;
 mod boomerang;
+mod clip_names;
 mod compound;
 mod disable;
 mod fit_fill;
@@ -1935,6 +1936,9 @@ impl Project {
         if !c.label.is_empty() {
             m.insert("label", c.label.as_str()).map_err(corrupt)?;
         }
+        if !c.name.is_empty() {
+            m.insert("name", c.name.as_str()).map_err(corrupt)?;
+        }
         m.insert("fade_in", c.fade_in.raw()).map_err(corrupt)?;
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if c.speed != SPEED_NORMAL {
@@ -3324,6 +3328,9 @@ impl Project {
         if !c.label.is_empty() {
             m.insert("label", c.label.as_str()).map_err(corrupt)?;
         }
+        if !c.name.is_empty() {
+            m.insert("name", c.name.as_str()).map_err(corrupt)?;
+        }
         // The fade-in stays on the left part, the fade-out moves to the right.
         m.insert("fade_out", c.fade_out.raw()).map_err(corrupt)?;
         if !c.grade.is_neutral() {
@@ -4449,6 +4456,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
             l if CLIP_LABELS.contains(&l.as_str()) => l,
             _ => String::new(),
         },
+        name: get_str(c, "name"),
         fade_in: Flicks(get_i64(c, "fade_in").max(0)),
         fade_out: Flicks(get_i64(c, "fade_out").max(0)),
         dissolve: Flicks(get_i64(c, "dissolve").max(0)),
