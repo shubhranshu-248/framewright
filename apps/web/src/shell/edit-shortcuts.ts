@@ -234,6 +234,17 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/timeline-range").then((m) => m.removeMarkedRange(e.key === "'"));
       return;
     }
+    if (e.code === "KeyA" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/select-same").then((m) => m.selectSameFile());
+      return;
+    }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const step = (e.shiftKey ? 3 : 1) * (e.key === "ArrowUp" ? 1 : -1);
+      void import("../state/clip-gain").then((m) => m.nudgeSelectedGain(step));
+      return;
+    }
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       const p = player();
