@@ -46,7 +46,6 @@ export function CommandPalette() {
     if (!open && d.open) d.close();
   }, [open]);
 
-  useEffect(() => setActive(0), [query]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
@@ -58,15 +57,24 @@ export function CommandPalette() {
     requestAnimationFrame(() => runCommand(cmd));
   };
 
+  const closed = () => {
+    if (usePalette.getState().open) usePalette.getState().set(false);
+  };
+
   return (
-    <dialog ref={dialog} className="palette" aria-label="Commands" data-keycapture onClose={() => usePalette.getState().set(false)}>
+    <dialog ref={dialog} className="palette" aria-label="Commands" data-keycapture onClose={closed}>
       <input
         className="palette__search"
         autoFocus
         aria-label="Search commands"
         placeholder="Type a command, such as split, title, loop…"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          // Reset the highlight here, not in an effect on `query`: an effect would add a
+          // second update after every key, and fast typing then trips React's update limit.
+          setQuery(e.target.value);
+          setActive(0);
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
