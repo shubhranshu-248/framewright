@@ -544,6 +544,8 @@ export interface MarkerView {
   note?: string;
   /** A review note that has been dealt with; left out when not. */
   done?: boolean;
+  /** How long a range marker runs from `at`; left out for a point marker. */
+  length?: Flicks;
 }
 
 export interface ProjectView {
@@ -743,6 +745,8 @@ export interface ProjectCore {
   setBeats(beats: Float64Array): void;
   setMarker(id: string, at: number, name: string): void;
   setMarkerNote(id: string, colour: string, note: string, done: boolean): void;
+  addRangeMarker(from: number, to: number, name: string): string;
+  setMarkerLength(id: string, length: number): void;
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;

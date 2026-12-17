@@ -5,7 +5,7 @@ import "../../styles/marker-notes.css";
 import { useProject, useProjectView } from "../../state/project";
 import { player } from "../../player/playback-store";
 import { timelineEnd, timecode } from "../../player/resolve";
-import { addMarkerAtPlayhead, reviewNotes, reviewNotesText, youtubeChapters } from "../../state/markers";
+import { addMarkerAtPlayhead, addRangeMarkerFromInOut, endMarkerAtPlayhead, markerEnd, markerToInOut, reviewNotes, reviewNotesText, youtubeChapters } from "../../state/markers";
 
 /** Every marker: click the time to jump there, rename in place, colour it, add a review note, tick it done, remove. */
 export function MarkerList() {
@@ -21,6 +21,9 @@ export function MarkerList() {
         <strong>Markers</strong>
         <button type="button" className="btn btn--small" disabled={!view} onClick={() => addMarkerAtPlayhead()}>
           + Marker (M)
+        </button>
+        <button type="button" className="btn btn--small" disabled={!view} title="A marker over the stretch between In and Out (Shift+Alt+M)" onClick={() => addRangeMarkerFromInOut()}>
+          + Range
         </button>
       </div>
       {notes.length > 0 ? (
@@ -89,9 +92,16 @@ function MarkerRow({ marker, fpsNum, fpsDen }: { marker: MarkerView; fpsNum: num
         title={`Colour: ${colour ? LABEL_COLOURS[colour].name : "default"} (click for ${nextColour ? LABEL_COLOURS[nextColour].name : "default"})`}
         onClick={() => meta(nextColour, marker.note ?? "", !!marker.done)}
       />
+      <span className="markers__when">
       <button type="button" className="timecode markers__time" title="Go to this marker" onClick={() => void player()?.seek(secs)}>
         {at}
       </button>
+      {marker.length ? (
+        <button type="button" className="btn btn--small markers__range" title="Set In and Out to this range" aria-label={`Set In and Out to the range at ${at}`} onClick={() => markerToInOut(marker)}>
+          {(markerEnd(marker) - secs).toFixed(1)} s
+        </button>
+      ) : null}
+      </span>
       <input
         value={name}
         aria-label={`Name of the marker at ${at}`}
@@ -104,6 +114,9 @@ function MarkerRow({ marker, fpsNum, fpsDen }: { marker: MarkerView; fpsNum: num
       />
       <button type="button" className={marker.note ? "btn btn--small markers__has-note" : "btn btn--small"} aria-expanded={editing} aria-label={`Note on the marker at ${at}`} title={marker.note ? "Edit the note" : "Add a note (a review comment, a thing to fix)"} onClick={() => setEditing((v) => !v)}>
         ✎
+      </button>
+      <button type="button" className="btn btn--small" aria-label={`End the marker at ${at} at the playhead`} title={marker.length ? "Make it end at the playhead (at or before its start: a point marker again)" : "Make it a range that ends at the playhead"} onClick={() => endMarkerAtPlayhead(marker)}>
+        ⇥
       </button>
       <label className="markers__done" title="Done: the note has been dealt with">
         <input type="checkbox" checked={!!marker.done} aria-label={`Done: marker at ${at}`} onChange={(e) => meta(colour, marker.note ?? "", e.target.checked)} />

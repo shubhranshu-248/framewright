@@ -1850,6 +1850,26 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// A marker covering from..to; returns its id.
+    #[wasm_bindgen(js_name = addRangeMarker)]
+    pub fn add_range_marker(&mut self, from: f64, to: f64, name: &str) -> Result<String, JsError> {
+        self.inner
+            .add_range_marker(
+                flicks(from, "marker start")?,
+                flicks(to, "marker end")?,
+                name,
+            )
+            .map_err(err)
+    }
+
+    /// How long a marker runs (0 makes it a point marker).
+    #[wasm_bindgen(js_name = setMarkerLength)]
+    pub fn set_marker_length(&mut self, id: &str, length: f64) -> Result<(), JsError> {
+        self.inner
+            .set_marker_length(id, flicks(length, "marker length")?)
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = deleteMarker)]
     pub fn delete_marker(&mut self, id: &str) -> Result<(), JsError> {
         self.inner.delete_marker(id).map_err(err)
@@ -2238,6 +2258,8 @@ struct MarkerDto<'a> {
     note: &'a str,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     done: bool,
+    #[serde(skip_serializing_if = "is_zero_i64")]
+    length: i64,
 }
 
 #[derive(Serialize)]
@@ -2301,6 +2323,10 @@ fn is_zero_u16(v: &u16) -> bool {
 }
 
 fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+fn is_zero_i64(v: &i64) -> bool {
     *v == 0
 }
 
@@ -3354,6 +3380,7 @@ fn view_json(v: &ProjectView) -> String {
                 colour: m.colour.as_deref(),
                 note: &m.note,
                 done: m.done,
+                length: m.length.raw(),
             })
             .collect(),
         luts: v

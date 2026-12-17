@@ -395,6 +395,16 @@ export class ProjectSession {
     this.edit(() => this.core.setMarkerNote(id, colour, note, done));
   }
 
+  /** A marker covering from..to; returns its id. */
+  addRangeMarker(from: Flicks, to: Flicks, name: string): string {
+    return this.edit(() => this.core.addRangeMarker(from, to, name));
+  }
+
+  /** How long a marker runs; 0 makes it a point marker. */
+  setMarkerLength(id: string, length: Flicks): void {
+    this.edit(() => this.core.setMarkerLength(id, length));
+  }
+
   deleteMarker(id: string): void {
     this.edit(() => this.core.deleteMarker(id));
   }

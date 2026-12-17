@@ -36,6 +36,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "loop", label: "Loop the selection or the timeline", keys: "Ctrl+/", words: "repeat cycle" },
   { id: "fullscreen", label: "Program viewer full screen", keys: "Ctrl+F", words: "maximise maximize big" },
   { id: "marker", label: "Add a marker at the playhead", keys: "M", words: "bookmark chapter note" },
+  { id: "range-marker", label: "Add a range marker between In and Out", keys: "Shift+Alt+M", words: "region section scene span chapter bookmark note review" },
   { id: "beats", label: "Mark the beats of the selected music", keys: "B", words: "rhythm tempo bpm sync" },
   { id: "next-marker", label: "Go to the next marker", keys: "Shift+M", words: "jump" },
   { id: "prev-marker", label: "Go to the previous marker", keys: "Ctrl+Shift+M", words: "jump back" },

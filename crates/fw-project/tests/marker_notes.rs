@@ -35,6 +35,7 @@ fn marker_notes_round_trip_and_undo() {
     p.set_marker_note(&id, "", "", false).unwrap();
     let back = &p.view().markers[0];
     let want = MarkerView {
+        length: Flicks::ZERO,
         at: back.at,
         name: back.name.clone(),
         ..plain
