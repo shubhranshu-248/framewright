@@ -5,6 +5,7 @@ import { sequenceOfClip } from "../player/compound";
 import { layoutClips } from "../state/layouts";
 import { fillLength } from "../state/fit-fill";
 import { throughEditAfter } from "./through-edit";
+import { syncOffset } from "./sync";
 
 /** What the clip right-click menu offers for `clipId` with `selected` picked and the playhead at `t` seconds. */
 export interface ClipMenuState {
@@ -39,6 +40,8 @@ export interface ClipMenuState {
   muted: boolean;
   /** Every one is linked, so the menu offers to unlink; otherwise two or more can be linked. */
   linked: boolean;
+  /** One linked clip that slid away from its picture or sound, so it can be put back in sync. */
+  outOfSync: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -69,6 +72,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     canMute: found.some((f) => !f.locked && sound(f.clip)),
     muted: found.filter((f) => !f.locked && sound(f.clip)).every((f) => !!f.clip.muted),
     linked: found.every((f) => !!f.clip.link),
+    outOfSync: found.length === 1 && !self.locked && !!syncOffset(view, clipId),
   };
 }
 
