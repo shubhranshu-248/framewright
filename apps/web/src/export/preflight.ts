@@ -1,8 +1,11 @@
 import { FLICKS_PER_SECOND, flicksToSeconds, type ProjectView } from "@framewright/engine-wasm";
 import { syncOffsets, syncText } from "../timeline/sync";
 
+/** Clips shorter than this many frames are flagged as flash frames (slivers left over from editing). */
+export const FLASH_FRAMES = 3;
+
 export interface PreflightIssue {
-  kind: "gap" | "offline" | "sync" | "off" | "notes";
+  kind: "gap" | "offline" | "sync" | "off" | "notes" | "flash";
   /** Where to look, seconds on the timeline. */
   at: number;
   text: string;
@@ -34,7 +37,8 @@ export function pictureGaps(view: ProjectView, from: number, to: number): [numbe
 
 /**
  * Things worth a look before exporting `from`..`to` (seconds): black gaps,
- * media whose file is not open (`linked` = fingerprints open now, `proxied`
+ * flash frames (media clips under FLASH_FRAMES frames, usually left over
+ * from a trim), media whose file is not open (`linked` = fingerprints open now, `proxied`
  * = fingerprints with a ready proxy), linked clips out of sync, clips
  * switched off, and review notes not ticked done.
  */
@@ -43,6 +47,7 @@ export function preflight(view: ProjectView, from: number, to: number, linked: R
   const f0 = Math.round(from * FLICKS_PER_SECOND);
   const f1 = Math.round(to * FLICKS_PER_SECOND);
   const inRange = (s: number, e: number) => s < f1 && e > f0;
+  const frame = (FLICKS_PER_SECOND * view.fpsDen) / view.fpsNum;
   for (const [s, e] of pictureGaps(view, f0, f1)) {
     const len = flicksToSeconds(e - s);
     issues.push({ kind: "gap", at: flicksToSeconds(s), text: `Black for ${len < 1 ? `${Math.round(len * view.fpsNum / view.fpsDen)} frame${Math.round(len * view.fpsNum / view.fpsDen) === 1 ? "" : "s"}` : `${len.toFixed(1)} s`}: no picture on any shown video track` });
@@ -60,6 +65,10 @@ export function preflight(view: ProjectView, from: number, to: number, linked: R
         continue;
       }
       const m = c.media ? view.media.find((x) => x.id === c.media) : undefined;
+      if (m && c.duration < FLASH_FRAMES * frame) {
+        const n = Math.max(1, Math.round(c.duration / frame));
+        issues.push({ kind: "flash", at: flicksToSeconds(c.start), text: `Flash frame: a ${n}-frame sliver of "${m.name}" on ${t.name || t.id}, likely left over from a trim` });
+      }
       if (m && !m.fingerprint.startsWith("seq:") && !linked.has(m.fingerprint) && !seenMedia.has(m.id)) {
         seenMedia.add(m.id);
         issues.push({
