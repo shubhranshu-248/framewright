@@ -40,6 +40,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift+M / Ctrl+Shift+M", "Next / previous marker"],
       ["◐ / M / S on a track", "Hide its picture / mute / solo"],
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],
+      ["E", "Extend edit: bring the selected clip's nearer edge to the playhead (past its end it stretches out, before its start it reaches back)"],
       ["I / O", "Mark the timeline In / Out at the playhead (Shift clears)"],
       ["; / '", "Lift (leave a gap) / extract (close it up) between In and Out"],
       ["Alt+drag an edge", "Ripple trim: the rest of the track follows"],
