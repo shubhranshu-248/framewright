@@ -269,6 +269,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       splitAtPlayhead();
       return;
     }
+    // Ctrl+Shift+V: paste insert, pushing the rest of the edit later.
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/clipboard").then((m) => m.pasteInsertAtPlayhead());
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("./PasteAttributes").then((m) => m.openPasteAttributes());

@@ -31,6 +31,7 @@ mod light;
 mod magnetic;
 mod marker_notes;
 mod media_cleanup;
+mod paste_insert;
 mod range_edit;
 mod remix;
 mod retime;
@@ -2872,6 +2873,23 @@ impl Project {
     /// (clip to copy, track to put it on, start). All of them land or none
     /// do, as one undo step. Returns the new clips' ids in the same order.
     pub fn paste_clips(&mut self, items: &[(String, String, Flicks)]) -> Result<Vec<String>> {
+        let ids = self.paste_uncommitted(items, true)?;
+        self.commit(if items.len() == 1 {
+            "Paste clip"
+        } else {
+            "Paste clips"
+        });
+        Ok(ids)
+    }
+
+    /// `paste_clips` without the commit, for edits that paste as one step
+    /// of something larger. Without `check_space` the caller makes room
+    /// itself (the pasted clips still may not overlap each other).
+    pub(super) fn paste_uncommitted(
+        &mut self,
+        items: &[(String, String, Flicks)],
+        check_space: bool,
+    ) -> Result<Vec<String>> {
         let view = self.view();
         let mut planned: Vec<(String, Flicks, Flicks)> = Vec::new();
         for (clip, track, start) in items {
@@ -2894,7 +2912,9 @@ impl Project {
                     return Err(ProjectError::NestsItself);
                 }
             }
-            check_free(to, None, *start, c.duration)?;
+            if check_space {
+                check_free(to, None, *start, c.duration)?;
+            }
             let end = *start + c.duration;
             if planned
                 .iter()
@@ -2924,11 +2944,6 @@ impl Project {
             m.insert("start", start.raw()).map_err(corrupt)?;
             ids.push(id);
         }
-        self.commit(if items.len() == 1 {
-            "Paste clip"
-        } else {
-            "Paste clips"
-        });
         Ok(ids)
     }
 

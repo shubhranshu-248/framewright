@@ -49,6 +49,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "go-to-time", label: "Go to a time", keys: "Ctrl+G", words: "jump timecode seek playhead position" },
   { id: "copy", label: "Copy the selected clips", keys: "Ctrl+C" },
   { id: "paste", label: "Paste clips at the playhead", keys: "Ctrl+V" },
+  { id: "paste-insert", label: "Paste insert: paste at the playhead and push the rest later", keys: "Ctrl+Shift+V", words: "insert ripple make room push" },
   { id: "paste-attrs", label: "Paste attributes onto the selected clips", keys: "Ctrl+Alt+V", words: "effects colour motion audio settings" },
   { id: "duplicate", label: "Duplicate the selected clip", keys: "Ctrl+D", words: "copy clone" },
   { id: "compound", label: "Make a compound clip", keys: "Alt+G", words: "group nest nested" },

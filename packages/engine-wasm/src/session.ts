@@ -701,6 +701,11 @@ export class ProjectSession {
   }
 
   /** Copy clips (all settings) to new tracks and starts in one undo step; returns the new ids. */
+  /** Paste at `at` and push everything later by the pasted length (every unlocked track, markers too). One undo step. */
+  pasteInsert(items: { clip: string; track: string; start: Flicks }[], at: Flicks): string[] {
+    return this.edit(() => JSON.parse(this.core.pasteInsert(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])), at)) as string[]);
+  }
+
   pasteClips(items: { clip: string; track: string; start: Flicks }[]): string[] {
     return this.edit(() => JSON.parse(this.core.pasteClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])))) as string[]);
   }

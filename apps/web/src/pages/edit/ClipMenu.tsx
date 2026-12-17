@@ -5,7 +5,7 @@ import { useSelection } from "../../state/selection";
 import { usePlayback } from "../../player/playback-store";
 import { MENU_SPEEDS, clipMenuState } from "../../timeline/clip-menu";
 import { LABEL_COLOURS } from "../../timeline/labels";
-import { copySelected, duplicateSelected, pasteAtPlayhead } from "../../state/clipboard";
+import { copySelected, duplicateSelected, pasteAtPlayhead, pasteInsertAtPlayhead } from "../../state/clipboard";
 import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "../../state/compound";
 import { detachSelectedAudio, freezeAtPlayhead, splitAtPlayhead } from "../../shell/edit-shortcuts";
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
@@ -55,7 +55,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (360 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
+  const top = Math.min(y, window.innerHeight - (390 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -77,6 +77,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <hr />
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
+      <Item text="Paste insert at playhead" keys="Ctrl+Shift+V" onClick={run(pasteInsertAtPlayhead)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
       {revealRange(view, clip) ? <Item text="Show in Media" onClick={run(() => showInMedia(view, clip))} /> : null}
       <hr />
