@@ -588,6 +588,7 @@ export interface ProjectCore {
   addStill(name: string, fingerprint: string, duration: number): string;
   addTrack(kind: string, name: string): string;
   insertClip(track: string, media: string, start: number, sourceIn: number, duration: number): string;
+  placeSource(track: string, media: string, start: number, sourceIn: number, duration: number, overwrite: boolean): string;
   moveClip(clip: string, track: string, start: number): void;
   trimClip(clip: string, edge: string, delta: number): void;
   deleteClip(clip: string): void;

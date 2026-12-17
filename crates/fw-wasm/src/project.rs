@@ -227,6 +227,30 @@ impl WasmProject {
         self.inner.add_track(kind, name).map_err(err)
     }
 
+    /// Put a part of a file at `start` on `track`: insert (push everything
+    /// later) or overwrite (replace what is under it on that track only).
+    #[wasm_bindgen(js_name = placeSource)]
+    pub fn place_source(
+        &mut self,
+        track: &str,
+        media: &str,
+        start: f64,
+        source_in: f64,
+        duration: f64,
+        overwrite: bool,
+    ) -> Result<String, JsError> {
+        self.inner
+            .place_source(
+                track,
+                media,
+                flicks(start, "start")?,
+                flicks(source_in, "sourceIn")?,
+                flicks(duration, "duration")?,
+                overwrite,
+            )
+            .map_err(err)
+    }
+
     #[wasm_bindgen(js_name = insertClip)]
     pub fn insert_clip(
         &mut self,

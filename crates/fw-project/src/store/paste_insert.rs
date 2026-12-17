@@ -42,6 +42,21 @@ impl Project {
         // the copies sit where they will end up and are left alone below.
         let ids = self.paste_uncommitted(items, false)?;
         let new: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
+        self.open_gap(at, span, &new)?;
+        self.commit("Paste insert");
+        Ok(ids)
+    }
+
+    /// Make `span` of room at `at`: on every unlocked track, clips crossing
+    /// `at` are cut there and clips from `at` on move later by `span`, and
+    /// markers from `at` on move too. Clips in `skip` stay where they are.
+    pub(super) fn open_gap(
+        &mut self,
+        at: Flicks,
+        span: Flicks,
+        skip: &std::collections::HashSet<&str>,
+    ) -> Result<()> {
+        let view = self.view();
         let tracks: Vec<String> = view
             .tracks
             .iter()
@@ -55,7 +70,7 @@ impl Project {
                 .map(|t| {
                     t.clips
                         .iter()
-                        .filter(|c| !new.contains(c.id.as_str()) && c.start < at && at < c.end())
+                        .filter(|c| !skip.contains(c.id.as_str()) && c.start < at && at < c.end())
                         .map(|c| c.id.clone())
                         .collect()
                 })
@@ -69,7 +84,7 @@ impl Project {
                 .map(|t| {
                     t.clips
                         .iter()
-                        .filter(|c| !new.contains(c.id.as_str()) && c.start >= at)
+                        .filter(|c| !skip.contains(c.id.as_str()) && c.start >= at)
                         .map(|c| (c.id.clone(), c.start + span))
                         .collect()
                 })
@@ -92,7 +107,6 @@ impl Project {
                 m.insert("at", (Flicks(v) + span).raw()).map_err(corrupt)?;
             }
         }
-        self.commit("Paste insert");
-        Ok(ids)
+        Ok(())
     }
 }
