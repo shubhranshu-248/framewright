@@ -620,6 +620,8 @@ export interface ProjectCore {
   slipClip(clip: string, delta: number): void;
   slideClip(clip: string, delta: number): void;
   splitClip(clip: string, at: number): string;
+  /** Cut several clips (JSON list of ids) at one time, in one undo step. */
+  splitClips(clipsJson: string, at: number): string[];
   setClipVolume(clip: string, millibels: number): void;
   setClipPan(clips: string, pan: number): void;
   setTransitions(items: string): void;

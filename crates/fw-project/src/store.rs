@@ -44,6 +44,7 @@ mod rollback_tests;
 mod slideshow;
 mod source_edit;
 mod speed_up;
+mod split_many;
 mod stop_motion;
 mod timelines;
 mod titles;

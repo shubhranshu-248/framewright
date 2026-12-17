@@ -301,6 +301,11 @@ export class ProjectSession {
     return this.edit(() => this.core.splitClip(clip, at));
   }
 
+  /** Cut several clips at one time, as one undo step; returns the new right parts' ids. */
+  splitClips(clips: readonly string[], at: Flicks): string[] {
+    return this.edit(() => this.core.splitClips(JSON.stringify(clips), at));
+  }
+
   /** Clip gain in millibels (-6000..1200, i.e. -60 dB..+12 dB). */
   /** Stereo position of one or more clips, -100 (left) to 100 (right), in one undo step. */
   setClipPan(clips: string | readonly string[], pan: number): void {
