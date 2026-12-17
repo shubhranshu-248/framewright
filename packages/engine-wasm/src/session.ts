@@ -559,6 +559,19 @@ export class ProjectSession {
     return this.edit(() => this.core.replaceClipMedia(JSON.stringify(clips), media, label));
   }
 
+  /** Keep `from..to` (flicks inside the file) of a media file as a favourite. One undo step. */
+  addFavourite(media: string, from: Flicks, to: Flicks, name = ""): string {
+    return this.edit(() => this.core.addFavourite(media, from, to, name));
+  }
+
+  renameFavourite(id: string, name: string): void {
+    this.edit(() => this.core.renameFavourite(id, name));
+  }
+
+  deleteFavourite(id: string): void {
+    this.edit(() => this.core.deleteFavourite(id));
+  }
+
   addBin(name: string, query: string): string {
     return this.edit(() => this.core.addBin(name, query));
   }

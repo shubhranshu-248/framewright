@@ -17,12 +17,13 @@ mod store;
 pub use model::{
     Attribute, BIN_NAME_CHARS_MAX, BIN_QUERY_CHARS_MAX, BlendMode, CLIP_LABELS,
     CLIP_NAME_CHARS_MAX, ChromaKey, ClipCurves, ClipEffects, ClipFrame, ClipMask, ClipQualifier,
-    ClipView, DISSOLVE_KINDS, EASES, EQ_RANGE_MB, Ease, EffectKeys, Grade, ImportClip, ImportTrack,
-    LUT_SIZES, Level, LevelKey, Look, LumaKey, LutInfo, MARKER_NOTE_CHARS_MAX, MAX_RAMP_STEPS,
-    MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo, MediaMeta, MixBus, NOTE_CHARS_MAX, OPACITY_FULL,
-    PAN_MAX, PAN_MIN, ProjectSettings, ProjectView, RATING_MAX, SPEED_MAX, SPEED_MIN, SPEED_NORMAL,
-    SequenceView, SmartBin, TAG_CHARS_MAX, TAGS_MAX, TitleStyle, TrackFlags, TrackFx, TrackKind,
-    TrackRouting, TrackView, Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
+    ClipView, DISSOLVE_KINDS, EASES, EQ_RANGE_MB, Ease, EffectKeys, FAVOURITE_NAME_CHARS_MAX,
+    FavouriteView, Grade, ImportClip, ImportTrack, LUT_SIZES, Level, LevelKey, Look, LumaKey,
+    LutInfo, MARKER_NOTE_CHARS_MAX, MAX_RAMP_STEPS, MIX_BUSES_MAX, MarkerView, MaskKey, MediaInfo,
+    MediaMeta, MixBus, NOTE_CHARS_MAX, OPACITY_FULL, PAN_MAX, PAN_MIN, ProjectSettings,
+    ProjectView, RATING_MAX, SPEED_MAX, SPEED_MIN, SPEED_NORMAL, SequenceView, SmartBin,
+    TAG_CHARS_MAX, TAGS_MAX, TitleStyle, TrackFlags, TrackFx, TrackKind, TrackRouting, TrackView,
+    Transform, TransformKey, TrimEdge, VOLUME_MAX_MB, VOLUME_MIN_MB,
 };
 pub use store::{
     Cue, MAX_UNDO_STEPS, Project, ProjectError, SCHEMA_VERSION, Slide, SlideMusic, TITLE_WORDS_MAX,

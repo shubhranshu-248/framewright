@@ -3,6 +3,9 @@ export type Flicks = number;
 
 export const FLICKS_PER_SECOND = 705_600_000;
 
+/** Longest favourite name, in characters (the engine cuts longer names). */
+export const FAVOURITE_NAME_CHARS_MAX = 80;
+
 /** Longest clip name, in characters (the engine cuts longer names). */
 export const CLIP_NAME_CHARS_MAX = 80;
 
@@ -42,6 +45,15 @@ export interface MediaView {
 }
 
 /** A saved media pool search. */
+/** A favourite part of a media file (flicks inside the file). */
+export interface FavouriteView {
+  id: string;
+  media: string;
+  from: number;
+  to: number;
+  name?: string;
+}
+
 export interface SmartBinView {
   id: string;
   name: string;
@@ -545,6 +557,8 @@ export interface ProjectView {
   luts?: LutView[];
   /** Saved media pool searches, by name. Older views may omit it. */
   bins?: SmartBinView[];
+  /** Favourite parts of media files, by media then start. */
+  favourites?: FavouriteView[];
   /** Mix buses, in the order they were added. Older views may omit it. */
   mixBuses?: MixBusView[];
   /** Beats of the music on the timeline (flicks), ascending. Older views may omit it. */
@@ -653,6 +667,9 @@ export interface ProjectCore {
   replaceMedia(old: string, media: string): number;
   replaceClipMedia(clips: string, media: string, label: string): number;
   addBin(name: string, query: string): string;
+  addFavourite(media: string, from: number, to: number, name: string): string;
+  renameFavourite(id: string, name: string): void;
+  deleteFavourite(id: string): void;
   setBin(bin: string, name: string, query: string): void;
   deleteBin(bin: string): void;
   setClipKey(clip: string, color: number, tolerance: number, softness: number, spill: number): void;

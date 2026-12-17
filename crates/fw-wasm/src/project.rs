@@ -201,6 +201,30 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Keep a part of a media file (flicks) as a favourite; returns its id.
+    #[wasm_bindgen(js_name = addFavourite)]
+    pub fn add_favourite(
+        &mut self,
+        media: &str,
+        from: f64,
+        to: f64,
+        name: &str,
+    ) -> Result<String, JsError> {
+        self.inner
+            .add_favourite(media, flicks(from, "from")?, flicks(to, "to")?, name)
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = renameFavourite)]
+    pub fn rename_favourite(&mut self, id: &str, name: &str) -> Result<(), JsError> {
+        self.inner.rename_favourite(id, name).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = deleteFavourite)]
+    pub fn delete_favourite(&mut self, id: &str) -> Result<(), JsError> {
+        self.inner.delete_favourite(id).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = addBin)]
     pub fn add_bin(&mut self, name: &str, query: &str) -> Result<String, JsError> {
         self.inner.add_bin(name, query).map_err(err)
@@ -2047,6 +2071,18 @@ struct ViewDto<'a> {
     mix_buses: Vec<MixBusDto<'a>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     sequences: Vec<SequenceDto<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    favourites: Vec<FavouriteDto<'a>>,
+}
+
+#[derive(Serialize)]
+struct FavouriteDto<'a> {
+    id: &'a str,
+    media: &'a str,
+    from: i64,
+    to: i64,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    name: &'a str,
 }
 
 #[derive(Serialize)]
@@ -3155,6 +3191,17 @@ fn view_json(v: &ProjectView) -> String {
                 de_ess: b.fx.de_ess,
                 reverb: b.fx.reverb,
                 limiter: b.fx.limiter,
+            })
+            .collect(),
+        favourites: v
+            .favourites
+            .iter()
+            .map(|f| FavouriteDto {
+                id: &f.id,
+                media: &f.media,
+                from: f.from.raw(),
+                to: f.to.raw(),
+                name: &f.name,
             })
             .collect(),
         bins: v
