@@ -385,12 +385,25 @@ interface ClipBox {
   through?: boolean;
 }
 
+/** Corner radius of a clip on the timeline, in CSS pixels. */
+const CLIP_RADIUS = 5;
+
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
   if (b.x1 < 0 || b.x0 > b.width) return;
   const x = Math.max(-2, b.x0);
   const w = Math.max(3, Math.min(b.width + 2, b.x1) - x);
   const y = b.y + 2;
   const h = ROW_H - 4;
+  // Rounded like the clips of other editors; tiny clips stay square.
+  const r = Math.max(0, Math.min(CLIP_RADIUS, w / 2 - 1, h / 2));
+  const shape = (inset: number) => {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(0, r - inset));
+    else ctx.rect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+  };
+  ctx.save();
+  shape(0);
+  ctx.clip();
   ctx.globalAlpha = b.faded ? 0.35 : 1;
   ctx.fillStyle = b.colour;
   ctx.globalAlpha *= 0.32;
@@ -406,9 +419,12 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   drawFades(ctx, b, y + 3, h - 4);
   ctx.fillStyle = b.colour;
   ctx.fillRect(x, y, w, b.tagged ? 6 : 3);
+  ctx.restore();
+  ctx.globalAlpha = b.faded ? 0.35 : 1;
   ctx.strokeStyle = b.selected ? theme.accent : b.colour;
   ctx.lineWidth = b.selected ? 2 : 1;
-  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  shape(b.selected ? 1 : 0.5);
+  ctx.stroke();
   if (b.dissolvePx > 0) drawDissolve(ctx, theme, b, y, h);
   if (b.through) drawThrough(ctx, theme, b.x0, y, h);
   if (b.knobs && b.x1 - b.x0 >= KNOB_MIN_CLIP_PX) drawKnobs(ctx, theme, b);
@@ -417,7 +433,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
     ctx.beginPath();
     ctx.rect(x + 4, y, w - 8, h);
     ctx.clip();
-    ctx.font = `12px ${theme.ui}`;
+    ctx.font = `600 12px ${theme.ui}`;
     ctx.textBaseline = "middle";
     // The name starts after the transition marker, so both stay readable.
     const lead = b.dissolvePx > 0 ? b.x0 + Math.max(8, b.dissolvePx) : x;
@@ -425,11 +441,15 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
     const textY = b.strip || b.peaks ? y + 11 : y + h / 2 + 1;
     if (b.strip || b.peaks) {
       // Keep the name readable over pictures.
-      const tw = Math.min(ctx.measureText(b.label).width + 8, w - 4);
-      ctx.fillStyle = "rgba(22,24,27,0.7)";
-      ctx.fillRect(textX - 4, textY - 8, tw, 16);
+      const tw = Math.min(ctx.measureText(b.label).width + 10, w - 4);
+      ctx.fillStyle = "rgba(14,15,17,0.72)";
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(textX - 5, textY - 8, tw, 16, 4);
+      else ctx.rect(textX - 5, textY - 8, tw, 16);
+      ctx.fill();
     }
-    ctx.fillStyle = theme.text;
+    // Over pictures the chip is dark in either theme, so the name is light there.
+    ctx.fillStyle = b.strip || b.peaks ? "#f1f2f4" : theme.text;
     ctx.fillText(b.label, textX, textY);
     if (b.badge) {
       ctx.fillStyle = theme.muted;
