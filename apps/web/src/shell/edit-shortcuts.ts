@@ -226,6 +226,13 @@ export function installEditShortcuts(target: Window = window): () => void {
         return;
       }
     }
+    // Ctrl+← / Ctrl+→: roll the cut near the playhead a frame (Shift: ten).
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && (e.ctrlKey || e.metaKey) && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const frames = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1);
+      void import("../state/roll-cut").then((m) => m.rollCut(frames));
+      return;
+    }
     // Alt+M: mute the selected clips' sound, or unmute it.
     if (e.code === "KeyM" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
