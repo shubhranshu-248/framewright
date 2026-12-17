@@ -24,6 +24,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
   { id: "audio-crossfade", label: "Add or remove a sound crossfade at the nearest audio cut", keys: "Shift+D", words: "audio music fade blend click pop smooth" },
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
+  { id: "fade-in", label: "Fade in up to the playhead", keys: "Alt+I", words: "fade from black sound ease start" },
+  { id: "fade-out", label: "Fade out from the playhead", keys: "Alt+O", words: "fade to black sound ease end ending" },
   { id: "join", label: "Join a cut back into one clip", keys: "Alt+J", words: "through edit heal merge unsplit glue combine split undo" },
   { id: "freeze", label: "Freeze the frame at the playhead", keys: "Shift+F", words: "still hold pause image" },
   { id: "detach", label: "Detach the selected clips' sound", keys: "Ctrl+Shift+L", words: "audio separate unlink" },

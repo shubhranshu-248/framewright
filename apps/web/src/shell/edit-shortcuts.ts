@@ -226,6 +226,13 @@ export function installEditShortcuts(target: Window = window): () => void {
         return;
       }
     }
+    // Alt+I / Alt+O: fade in up to the playhead, or out from it.
+    if ((e.code === "KeyI" || e.code === "KeyO") && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      const side = e.code === "KeyI" ? "in" : "out";
+      void import("../state/fade-to-playhead").then((m) => m.fadeToPlayhead(side));
+      return;
+    }
     if (e.code === "KeyJ" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../state/join-clips").then((m) => m.joinThroughEdit());

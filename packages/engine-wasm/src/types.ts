@@ -626,6 +626,8 @@ export interface ProjectCore {
   setClipPan(clips: string, pan: number): void;
   setTransitions(items: string): void;
   setClipVolumes(items: string, label: string): void;
+  /** JSON list of [clip, fade in, fade out] in flicks; one undo step. */
+  setManyFades(items: string): void;
   setClipLabel(clips: string, label: string): void;
   setClipName(clips: string, name: string): void;
   pasteAttributes(from: string, to: string, attributes: string): void;
