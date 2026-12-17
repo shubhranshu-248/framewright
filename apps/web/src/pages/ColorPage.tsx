@@ -19,6 +19,8 @@ import { ColorWheels } from "../color/ColorWheels";
 import { AutoColour } from "../color/AutoColour";
 import { Gallery } from "../color/Gallery";
 import { useUiTime } from "../player/live-time";
+import { ColorTab, ColorTabs } from "../color/ColorTabs";
+import { ClipboardPaste, Copy, RotateCcw } from "lucide-react";
 
 interface Control {
   key: keyof Grade;
@@ -79,26 +81,58 @@ export default function ColorPage() {
   return (
     <>
       <ProgramViewer page="color" onPlayer={onPlayer} />
-      <Panel className="area-primaries" title="Primaries" extra={<span className="timecode">{clip ? nameOf(view, clip) : "No clip"}</span>}>
+      <Panel className="area-primaries" title="Grade" extra={<span className="timecode">{clip ? nameOf(view, clip) : "No clip"}</span>}>
         {clip ? (
           <>
-            <Primaries key={clip.id} clip={clip} player={player} />
-            <CurveEditor clip={clip} />
-            <QualifierControls clip={clip} player={player} />
-            <LutControls clip={clip} />
-            <KeyControls clip={clip} />
-            <LumaKeyControls clip={clip} />
-            <MaskControls clip={clip} />
-            <EffectsControls clip={clip} />
+            <ColorTabs active={toolsInUse(clip)} />
+            <ColorTab id="primaries">
+              <Primaries key={clip.id} clip={clip} player={player} />
+            </ColorTab>
+            <ColorTab id="curves">
+              <CurveEditor clip={clip} />
+            </ColorTab>
+            <ColorTab id="qualifier">
+              <QualifierControls clip={clip} player={player} />
+            </ColorTab>
+            <ColorTab id="lut">
+              <LutControls clip={clip} />
+            </ColorTab>
+            <ColorTab id="keys">
+              <KeyControls clip={clip} />
+              <LumaKeyControls clip={clip} />
+            </ColorTab>
+            <ColorTab id="mask">
+              <MaskControls clip={clip} />
+            </ColorTab>
+            <ColorTab id="effects">
+              <EffectsControls clip={clip} />
+            </ColorTab>
           </>
         ) : (
-          <p className="pool__empty">Move the playhead onto a video clip to grade it.</p>
+          <div className="empty-state">
+            <p className="empty-state__title">No clip under the playhead</p>
+            <p className="empty-state__text">Move the playhead onto a video clip, or pick one in Clips below, to grade it.</p>
+          </div>
         )}
       </Panel>
       <ClipStrip current={clip} />
       <Scopes player={live} />
     </>
   );
+}
+
+/** Which grading tools change this clip, for the dots on the tool bar. */
+export function toolsInUse(clip: ClipView): ReadonlySet<string> {
+  const on = new Set<string>();
+  if (!isNeutral(clip.grade)) on.add("primaries");
+  if (clip.curves && Object.values(clip.curves).some((v) => Array.isArray(v) && v.length > 0)) on.add("curves");
+  if (clip.qualifier) on.add("qualifier");
+  if (clip.lut) on.add("lut");
+  if (clip.key || clip.lumaKey) on.add("keys");
+  if (clip.mask || clip.maskPath?.length) on.add("mask");
+  const fx = clip.effects as Record<string, unknown> | undefined;
+  if ((fx && Object.values(fx).some((v) => typeof v === "number" && v !== 0)) || (clip.effectKeys && Object.keys(clip.effectKeys).length)) on.add("effects");
+  return on;
 }
 
 function nameOf(view: ProjectView | null, clip: ClipView): string {
@@ -175,13 +209,14 @@ function Primaries({ clip, player }: { clip: ClipView; player: React.RefObject<P
       })}
       <div className="grade__actions">
         <AutoColour clip={clip} base={saved} onGrade={commit} others={others} />
-        <button type="button" className="btn" disabled={isNeutral(draft)} onClick={() => commit({ ...NEUTRAL_GRADE })}>
+        <button type="button" className="btn" disabled={isNeutral(draft)} title="Put every primary back to neutral" onClick={() => commit({ ...NEUTRAL_GRADE })}>
+          <RotateCcw size={14} aria-hidden="true" />
           Reset all
         </button>
         <CopyGrade grade={saved} />
       </div>
       <p className="inspector__hint">
-        Corrections work in linear light before the clip is blended, so they look the same in the viewer and the export. Drag a wheel's puck towards a colour to tint the shadows (Lift), mid-tones (Gamma), highlights (Gain) or everything (Offset). Double-click a wheel or slider to reset it.
+        Drag a wheel's puck towards a colour to tint the shadows (Lift), mid-tones (Gamma), highlights (Gain) or everything (Offset). Double-click a wheel or slider to reset it. Corrections work in linear light, so the viewer matches the export.
       </p>
     </div>
   );
@@ -199,24 +234,28 @@ function CopyGrade({ grade }: { grade: Grade }) {
       <button
         type="button"
         className="btn"
+        title="Copy this clip's grade"
         onClick={() => {
           clipboard = { ...grade };
           force((n) => n + 1);
           useProject.setState({ notice: "Copied the grade" });
         }}
       >
+        <Copy size={14} aria-hidden="true" />
         Copy
       </button>
       <button
         type="button"
         className="btn"
         disabled={!clipboard || !target}
+        title="Paste the copied grade onto the clip under the playhead"
         onClick={() => {
           if (!clipboard || !target) return;
           useProject.getState().session?.setClipGrade(target.id, clipboard);
           useProject.setState({ notice: "Pasted the grade" });
         }}
       >
+        <ClipboardPaste size={14} aria-hidden="true" />
         Paste
       </button>
     </>

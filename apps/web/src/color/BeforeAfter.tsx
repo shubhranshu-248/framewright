@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { Player } from "../player/player";
+import { SquareSplitHorizontal } from "lucide-react";
 import { useBeforeAfter } from "../state/before-after";
 import "../styles/gallery.css";
 
@@ -9,11 +10,12 @@ export function BeforeAfterButton() {
   return (
     <button
       type="button"
-      className="btn btn--small"
+      className="btn btn-ghost btn--small viewer__tool"
       aria-pressed={on}
       title="Compare the picture as shot (left) with the finished look (right); drag the line to move it"
       onClick={() => useBeforeAfter.getState().set(on ? null : 0.5)}
     >
+      <SquareSplitHorizontal size={14} aria-hidden="true" />
       Before / after
     </button>
   );

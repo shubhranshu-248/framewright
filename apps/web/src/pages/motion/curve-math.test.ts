@@ -1,3 +1,4 @@
+import { groupProps } from "./Curves";
 import { describe, expect, it } from "vitest";
 import type { ClipView } from "@framewright/engine-wasm";
 import { keysOf, rangeFor, snapToFrame, tOf, vOf, valueAt, xOf, yOf, OPACITY_PROP, type Frame } from "./curve-math";
@@ -39,5 +40,17 @@ describe("curve editor maths", () => {
     expect(rangeFor(OPACITY_PROP, [{ at: 0, value: 500 }], 1000)).toEqual([0, 1000]);
     expect(rangeFor({ ...OPACITY_PROP, min: 100, max: 900 }, [{ at: 0, value: 50 }], 950)).toEqual([50, 950]);
     expect(snapToFrame(1.017, 30)).toBeCloseTo(1.0333, 3);
+  });
+});
+
+describe("property groups", () => {
+  it("sorts properties into level, transform, crop and effects in order", () => {
+    const ids = ["opacity", "x", "scale", "cropLeft", "blur", "volume"].map((id) => ({ id }));
+    expect(groupProps(ids).map(([g, l]) => [g, l.map((p) => p.id)])).toEqual([
+      ["Level", ["opacity", "volume"]],
+      ["Transform", ["x", "scale"]],
+      ["Crop", ["cropLeft"]],
+      ["Effects", ["blur"]],
+    ]);
   });
 });
