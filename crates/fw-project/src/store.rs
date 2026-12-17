@@ -3538,46 +3538,96 @@ impl Project {
         {
             return Err(ProjectError::SplitOutside);
         }
-        // Clips after this one on its track, which move left with the cuts.
-        let track = view
-            .clip(clip)
-            .map(|(t, _)| t)
-            .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        let mut moving: Vec<(String, Flicks)> = track
-            .clips
+        // The clip's linked sound (or picture) covering exactly the same
+        // stretch in sync with it is cut the same way, so the two stay in
+        // sync and every later pair moves together.
+        let mut members: Vec<String> = vec![clip.to_string()];
+        let mut tracks: Vec<&TrackView> = vec![
+            view.clip(clip)
+                .map(|(t, _)| t)
+                .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?,
+        ];
+        if !c.link.is_empty() {
+            for t in &view.tracks {
+                if t.flags.locked || tracks.iter().any(|m| m.id == t.id) {
+                    continue;
+                }
+                if let Some(o) = t.clips.iter().find(|o| {
+                    o.link == c.link
+                        && o.media == c.media
+                        && o.start == c.start
+                        && o.duration == c.duration
+                        && o.source_in == c.source_in
+                        && o.speed == c.speed
+                        && o.reversed == c.reversed
+                }) {
+                    members.push(o.id.clone());
+                    tracks.push(t);
+                }
+            }
+        }
+        // Clips after the cut ones on their tracks, which move left with the cuts.
+        let mut moving: Vec<(String, Flicks)> = tracks
             .iter()
-            .filter(|o| o.start >= end)
+            .flat_map(|t| t.clips.iter().filter(|o| o.start >= end))
             .map(|o| (o.id.clone(), o.start))
             .collect();
+        let later = moving.clone();
         // Latest first, so the original id always holds the earliest piece
         // and earlier cut points do not move. Each cut is a split or two and
         // a delete; every piece moves once at the end, not once per cut, so
         // hundreds of pauses stay one quick step.
-        let mut piece_end = end;
-        for &(a, b) in merged.iter().rev() {
-            if b < piece_end {
-                let right = self.split_uncommitted(clip, b)?;
-                moving.push((right, b));
+        let mut pieces: Vec<Vec<String>> = Vec::with_capacity(members.len());
+        for m in &members {
+            let mut mine = Vec::new();
+            let mut piece_end = end;
+            for &(a, b) in merged.iter().rev() {
+                if b < piece_end {
+                    let right = self.split_uncommitted(m, b)?;
+                    moving.push((right.clone(), b));
+                    mine.push(right);
+                }
+                let doomed = if a > start {
+                    self.split_uncommitted(m, a)?
+                } else {
+                    m.clone()
+                };
+                self.doc.get_map("clips").delete(&doomed).map_err(corrupt)?;
+                piece_end = a;
             }
-            let doomed = if a > start {
-                self.split_uncommitted(clip, a)?
-            } else {
-                clip.to_string()
-            };
-            self.doc.get_map("clips").delete(&doomed).map_err(corrupt)?;
-            piece_end = a;
+            pieces.push(mine);
         }
-        for (id, s) in moving {
-            let shift = merged
+        // Matching pieces of linked clips are linked to each other.
+        if members.len() > 1 {
+            for k in 0..pieces[0].len() {
+                let fresh = self.new_id("lk");
+                for mine in &pieces {
+                    self.clip_map(&mine[k])?
+                        .insert("link", fresh.as_str())
+                        .map_err(corrupt)?;
+                }
+            }
+        }
+        let shift_of = |s: Flicks| {
+            merged
                 .iter()
                 .filter(|(_, b)| *b <= s)
-                .fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a));
+                .fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a))
+        };
+        for (id, s) in moving {
+            let shift = shift_of(s);
             if shift > Flicks::ZERO {
                 self.clip_map(&id)?
                     .insert("start", (s - shift).raw())
                     .map_err(corrupt)?;
             }
         }
+        let shifts: Vec<(String, Flicks)> = later
+            .into_iter()
+            .map(|(id, s)| (id, Flicks::ZERO - shift_of(s)))
+            .filter(|(_, d)| *d != Flicks::ZERO)
+            .collect();
+        self.follow_links(&view, &shifts, &std::collections::HashSet::new())?;
         let removed = merged.iter().fold(Flicks::ZERO, |n, (a, b)| n + (*b - *a));
         self.commit("Remove pauses");
         Ok(removed)
