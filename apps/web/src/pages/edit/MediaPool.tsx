@@ -21,6 +21,8 @@ import { isSequenceMedia } from "../../player/compound";
 import { MEDIA_DRAG_TYPE } from "../../timeline/drop";
 import { POOL_SORTS, sortMedia, usePoolView, type PoolSort } from "../../state/pool-view";
 import "../../styles/pool-view.css";
+import "../../styles/used-ranges.css";
+import { mediaUse, mediaUseText, type MediaUse } from "../../state/used-ranges";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -41,6 +43,7 @@ function proxyLabel(p: ProxyState | undefined): string | null {
 export function MediaPool() {
   const view = useProjectView();
   const favCounts = favouriteCounts(view);
+  const uses = useMemo(() => (view ? mediaUse(view) : new Map<string, MediaUse>()), [view]);
   const thumbs = useMediaCache((s) => s.thumbs);
   const proxies = useMediaCache((s) => s.proxies);
   const linked = useLinkedFiles((s) => s.linked);
@@ -292,7 +295,7 @@ export function MediaPool() {
                 type="button"
                 className="pool__item"
                 data-media={m.id}
-                title={`Drag onto the timeline, or double-click or press Enter to add at the end; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
+                title={`${mediaUseText(uses.get(m.id))}\nDrag onto the timeline, or double-click or press Enter to add at the end; 0 to 5 to rate${m.tags?.length ? `\nTags: ${m.tags.join(", ")}` : ""}`}
                 aria-pressed={sourceMedia === m.id}
                 onClick={() => {
                   // A compound clip's sequence has no file to show in the source viewer.
@@ -324,6 +327,13 @@ export function MediaPool() {
                   </span>
                 )}
                 <span className="pool__name">{m.name}</span>
+                {uses.get(m.id) ? (
+                  <span className="pool__used" aria-hidden="true">
+                    {uses.get(m.id)!.ranges.map(([a, b]) => (
+                      <span key={a} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} />
+                    ))}
+                  </span>
+                ) : null}
                 {m.rating ? (
                   <span className="pool__stars" aria-label={`${m.rating} star${m.rating === 1 ? "" : "s"}`}>
                     {stars(m.rating)}

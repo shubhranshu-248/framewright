@@ -1,0 +1,10 @@
+/* Parts of a media file the timeline uses, drawn along the foot of its pool row. */
+.pool__item { position: relative; }
+.pool__used {
+  position: absolute; left: var(--fw-space-2); right: var(--fw-space-2); bottom: 1px; height: 2px;
+  border-radius: 1px; background: color-mix(in srgb, var(--fw-border) 60%, transparent); pointer-events: none;
+}
+.pool__used > span { position: absolute; top: 0; bottom: 0; background: var(--fw-accent); border-radius: 1px; }
+/* The same marks under the Source viewer's position bar. */
+.source__used { position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; pointer-events: none; }
+.source__used > span { position: absolute; top: 0; bottom: 0; background: var(--fw-accent); opacity: 0.8; border-radius: 1px; }
