@@ -5,7 +5,7 @@ import { rangePoints, selectionSpan } from "../export/range-points";
 import { rangeMarkerJobs, type RangeJob } from "../export/range-jobs";
 import "../styles/deliver-range.css";
 import { useEffect, useRef, useState } from "react";
-import { PRESETS, defaultPresetFor, shapeOf as presetShapeOf, shapeWarning } from "../export/presets";
+import { PRESETS, defaultPresetFor, lengthWarning, shapeOf as presetShapeOf, shapeWarning } from "../export/presets";
 import { Panel } from "./Panel";
 import "../styles/queue.css";
 import { ChaptersPanel } from "./edit/Markers";
@@ -197,7 +197,7 @@ export default function DeliverPage() {
   const tc = (s: number) => (view ? timecode(s, view.fpsNum, view.fpsDen) : "");
   const [presetId, setPresetId] = useState("custom");
   const preset = PRESETS.find((p) => p.id === presetId) ?? null;
-  const warning = preset && view ? shapeWarning(preset, view) : null;
+  const warning = preset && view ? (shapeWarning(preset, view) ?? lengthWarning(preset, rangeTo - from)) : null;
   function choosePreset(id: string) {
     setPresetId(id);
     const p = PRESETS.find((x) => x.id === id);
