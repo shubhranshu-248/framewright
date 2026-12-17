@@ -37,7 +37,7 @@ import { PULSE_STYLES, beatsIn, pulseKeys } from "../../player/beat-pulse";
 import { BrandColours, BrandStyles } from "./BrandKit";
 import { commitLevel, LevelKeyButtons, useLevelKeys } from "./LevelKeys";
 import { glowOf, shadowOf, titleLook } from "../../player/title";
-import { splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
+import { markSelectedSceneCuts, splitSelectedAtSceneCuts, useSceneCuts } from "../../state/scene-cuts";
 import { autoZoomSelected, useAutoZoom } from "../../state/auto-zoom";
 import { SPLIT_STEPS, neighbours, splitLimits, splitOffset, type SplitKind } from "../../state/split-edit";
 import { VISUAL_NAMES } from "../../player/visualiser";
@@ -1029,6 +1029,7 @@ function AutoZoomButton() {
 function SceneCutsButton() {
   const { busy, progress } = useSceneCuts();
   return (
+    <>
     <div className="inspector__row">
       <span />
       <button
@@ -1041,6 +1042,15 @@ function SceneCutsButton() {
         {busy ? `Finding cuts… ${Math.round(progress * 100)}%` : "Split at scene cuts"}
       </button>
     </div>
+    {busy ? null : (
+      <div className="inspector__row">
+        <span />
+        <button type="button" className="btn" title="Look through the clip for changes of shot and put a marker at each one; the clip stays whole" onClick={() => void markSelectedSceneCuts()}>
+          Mark scene cuts
+        </button>
+      </div>
+    )}
+    </>
   );
 }
 

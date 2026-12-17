@@ -137,7 +137,21 @@ function selectedVideoClip(view: ProjectView): ClipView | null {
 }
 
 /** Find the shots in the selected clip and split it at each cut (one undo step). */
-export async function splitSelectedAtSceneCuts(): Promise<number> {
+export function splitSelectedAtSceneCuts(): Promise<number> {
+  return sceneCutsOfSelected("split");
+}
+
+/** Find the shots in the selected clip and put a marker at each cut (one undo step), leaving the clip whole. */
+export function markSelectedSceneCuts(): Promise<number> {
+  return sceneCutsOfSelected("mark");
+}
+
+/** Marker names for cuts: "Shot 2", "Shot 3"… (the clip's start is shot 1). */
+export function shotNames(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `Shot ${i + 2}`);
+}
+
+async function sceneCutsOfSelected(mode: "split" | "mark"): Promise<number> {
   const session = useProject.getState().session;
   if (!session || useSceneCuts.getState().busy) return 0;
   const view = session.view();
@@ -170,8 +184,15 @@ export async function splitSelectedAtSceneCuts(): Promise<number> {
       useProject.setState({ notice: "No scene cuts found in this clip" });
       return 0;
     }
-    session.splitClipAt(c.id, times);
-    useProject.setState({ notice: `Split at ${times.length} scene cut${times.length === 1 ? "" : "s"}` });
+    const n = `${times.length} scene cut${times.length === 1 ? "" : "s"}`;
+    if (mode === "mark") {
+      const names = shotNames(times.length);
+      session.addMarkers(times.map((at, i) => ({ at, name: names[i]! })));
+      useProject.setState({ notice: `Marked ${n}` });
+    } else {
+      session.splitClipAt(c.id, times);
+      useProject.setState({ notice: `Split at ${n}` });
+    }
     return times.length;
   } catch (err) {
     useProject.setState({ notice: `Could not find scene cuts: ${err instanceof Error ? err.message : String(err)}` });

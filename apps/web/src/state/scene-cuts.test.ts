@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { secondsToFlicks } from "@framewright/engine-wasm";
-import { cutsOnTimeline, difference, findCuts, histogram } from "./scene-cuts";
+import { cutsOnTimeline, difference, findCuts, histogram, shotNames } from "./scene-cuts";
 
 function solid(r: number, g: number, b: number, n = 16): Uint8ClampedArray {
   const a = new Uint8ClampedArray(n * 4);
@@ -38,5 +38,12 @@ describe("scene cuts", () => {
     const c = { start: secondsToFlicks(10), sourceIn: secondsToFlicks(5), duration: secondsToFlicks(4), speed: 2000 };
     // At 2x, media 9 s is 2 s into the clip; media 20 s is past its end.
     expect(cutsOnTimeline(c, [5, 9, 12.8, 20])).toEqual([secondsToFlicks(12), secondsToFlicks(13.9)]);
+  });
+});
+
+describe("marking scene cuts", () => {
+  it("names the shots after the first", () => {
+    expect(shotNames(3)).toEqual(["Shot 2", "Shot 3", "Shot 4"]);
+    expect(shotNames(0)).toEqual([]);
   });
 });
