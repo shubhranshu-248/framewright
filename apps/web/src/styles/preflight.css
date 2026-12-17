@@ -1,0 +1,5 @@
+.preflight { border: 1px solid var(--fw-warning); border-radius: var(--fw-radius-control, 4px); padding: 4px 8px; font-size: var(--fw-size-sm, 12px); }
+.preflight summary { cursor: pointer; color: var(--fw-warning); }
+.preflight ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.preflight__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.preflight__item span { min-width: 0; }
