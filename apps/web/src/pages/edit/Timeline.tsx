@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTrackSize } from "../../state/track-size";
+import { clipTip } from "../../timeline/clip-tip";
+import "../../styles/clip-tip.css";
 import { useTimelineViewport } from "../../state/timeline-viewport";
 import { liveSnapTargets } from "../../state/snapping";
 import { boxSelection, clipsInBox, normBox, type Box } from "../../timeline/marquee";
@@ -224,6 +226,19 @@ export function Timeline() {
   const boxDrag = useRef<{ x0: number; y0: number; secs: number; click: boolean; add: boolean; before: string[]; started: boolean } | null>(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
+  /** The tooltip over a clip the pointer rests on: shown after a moment, gone on any press. */
+  const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  const tipWait = useRef<{ clip: string; timer: number } | null>(null);
+  const hideTip = () => {
+    if (tipWait.current) window.clearTimeout(tipWait.current.timer);
+    tipWait.current = null;
+    setTip(null);
+  };
+  // A zoom, a scroll or an edit moves the clips from under the tooltip.
+  useEffect(() => hideTip(), [vp.pxPerSec, vp.scroll, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    if (tipWait.current) window.clearTimeout(tipWait.current.timer);
+  }, []);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const rangeIn = useTimelineRange((r) => r.in);
   const rangeOut = useTimelineRange((r) => r.out);
@@ -408,6 +423,7 @@ export function Timeline() {
   const scrub = (secs: number) => void player()?.scrub(Math.max(0, toFrame(view, secs)));
 
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    hideTip();
     if (e.button !== 0 || !view) return;
     const { x, y } = local(e);
     const hit = hitTest(view, vp, x, y);
@@ -617,6 +633,13 @@ export function Timeline() {
       const hit = hitTest(view, vp, x, y);
       e.currentTarget.style.cursor =
         hit.kind === "ruler" ? "text" : hit.kind === "clip" ? (hit.part === "body" ? "grab" : "ew-resize") : "default";
+      if (hit.kind === "clip" && hit.part === "body") {
+        if (tipWait.current?.clip !== hit.clip.id) {
+          hideTip();
+          const lines = clipTip(view, hit.clip, names.get(hit.clip.media));
+          tipWait.current = { clip: hit.clip.id, timer: window.setTimeout(() => setTip({ x, y, lines }), 600) };
+        }
+      } else if (tipWait.current) hideTip();
       return;
     }
     if (d.mode === "scrub") {
@@ -1041,6 +1064,7 @@ export function Timeline() {
             setClipMenu({ clip: hit.clip.id, x: e.clientX, y: e.clientY });
           }}
           onPointerMove={onMove}
+          onPointerLeave={hideTip}
           onPointerUp={onUp}
           onPointerCancel={() => {
             boxDrag.current = null;
@@ -1053,6 +1077,15 @@ export function Timeline() {
           onKeyDown={onKey}
         />
         <div ref={playhead} className="tl__playhead" aria-hidden="true" />
+        {tip ? (
+          <div className="tl__tip" role="tooltip" style={{ left: Math.max(0, Math.min(tip.x + 14, width - 260)), top: tip.y + 18 }}>
+            {tip.lines.map((l, i) => (
+              <div key={i} className={i === 0 ? "tl__tip-name" : undefined}>
+                {l}
+              </div>
+            ))}
+          </div>
+        ) : null}
         {marquee ? <div className="tl__marquee" aria-hidden="true" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} /> : null}
         <ClipList view={view} names={names} selected={selectedAll} onSelect={select} />
       </div>

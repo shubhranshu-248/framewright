@@ -1,0 +1,8 @@
+/* Tooltip over a timeline clip. */
+.tl__tip {
+  position: absolute; z-index: 5; max-width: 260px; padding: 6px 8px; pointer-events: none;
+  background: var(--fw-surface-raised, #22252a); border: 1px solid var(--fw-border); border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); color: var(--fw-text-muted);
+  font-family: var(--fw-font-mono); font-size: var(--fw-size-xs); line-height: 1.45;
+}
+.tl__tip-name { color: var(--fw-text); font-family: var(--fw-font-sans, inherit); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
