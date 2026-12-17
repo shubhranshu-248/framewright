@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { favouritesOf, saveFavourite } from "../../state/favourites";
+import { mediaUse, mediaUseText } from "../../state/used-ranges";
+import "../../styles/used-ranges.css";
 import { Favourites } from "./Favourites";
 import { flicksToSeconds, secondsToFlicks, type ProjectView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
@@ -22,6 +24,7 @@ export function SourceViewer() {
   const view = useProjectView();
   const { media: mediaId, markIn, markOut, mark } = useSource();
   const media = view?.media.find((m) => m.id === mediaId) ?? null;
+  const used = useMemo(() => (view && mediaId ? mediaUse(view).get(mediaId) : undefined), [view, mediaId]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<Player | null>(null);
   const [state, setState] = useState<PlayerState>({ t: 0, playing: false, proxy: false, offline: false, renderer: null, rate: 0 });
@@ -155,6 +158,13 @@ export function SourceViewer() {
                   aria-label="Source position"
                   onChange={(e) => void player.current?.seek(Number(e.target.value))}
                 />
+                {used ? (
+                  <span className="source__used" aria-hidden="true" title={mediaUseText(used)}>
+                    {used.ranges.map(([a, b]) => (
+                      <span key={a} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} />
+                    ))}
+                  </span>
+                ) : null}
                 {markIn !== null || markOut !== null ? (
                   <span
                     className="source__range"
