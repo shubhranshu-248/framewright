@@ -1,0 +1,3 @@
+/* The zoom slider in the timeline header. */
+.tl__zoom { display: inline-flex; align-items: center; gap: 4px; color: var(--fw-text-muted); font-size: var(--fw-size-xs); }
+.tl__zoom input { width: 96px; accent-color: var(--fw-accent); }

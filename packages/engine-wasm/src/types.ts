@@ -627,6 +627,7 @@ export interface ProjectCore {
   setClipLabel(clips: string, label: string): void;
   setClipName(clips: string, name: string): void;
   pasteAttributes(from: string, to: string, attributes: string): void;
+  removeAttributes(clips: string, attributes: string): void;
   setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;
   setClipDissolve(clip: string, length: number): void;

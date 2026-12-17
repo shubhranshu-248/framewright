@@ -472,7 +472,21 @@ function drawStrip(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
   ctx.restore();
 }
 
-/** One bar per pixel column: the loudest peak in that slice of time. */
+/** Colour of waveform bars that would go over full scale (distort) at the clip's volume. */
+export const CLIPPING_COLOUR = "#E5484D";
+
+/**
+ * One waveform column: its height as a share of the row (square root lifts
+ * quiet passages so speech stays visible) and whether the loudest sample,
+ * at the clip's volume, would go over full scale and distort.
+ */
+export function peakColumn(peak: number, gainDb: number): { height: number; clips: boolean } {
+  const gain = gainDb <= -60 ? 0 : 10 ** (gainDb / 20);
+  const level = (peak / 255) * gain;
+  return { height: Math.min(1, Math.sqrt(level)), clips: peak > 0 && level >= 254 / 255 };
+}
+
+/** One bar per pixel column: the loudest peak in that slice of time; red where it would distort. */
 function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: number, y: number, h: number): void {
   const peaks = b.peaks!;
   const mid = y + h / 2;
@@ -489,10 +503,13 @@ function drawPeaks(ctx: CanvasRenderingContext2D, b: ClipBox, x: number, w: numb
     const i1 = Math.max(i0 + 1, Math.ceil(s1 * PEAK_RATE));
     let m = 0;
     for (; i0 < i1 && i0 < peaks.length; i0++) if (i0 >= 0 && peaks[i0]! > m) m = peaks[i0]!;
-    // Square root lifts quiet passages so speech stays visible.
-    const gain = b.gainDb <= -60 ? 0 : 10 ** (b.gainDb / 20);
-    const bh = Math.max(1, Math.min(h, Math.sqrt((m / 255) * gain) * h));
-    ctx.fillRect(px, mid - bh / 2, 1, bh);
+    const col = peakColumn(m, b.gainDb);
+    const bh = Math.max(1, col.height * h);
+    if (col.clips) {
+      ctx.fillStyle = CLIPPING_COLOUR;
+      ctx.fillRect(px, mid - bh / 2, 1, bh);
+      ctx.fillStyle = b.colour;
+    } else ctx.fillRect(px, mid - bh / 2, 1, bh);
   }
   ctx.globalAlpha = prev;
 }

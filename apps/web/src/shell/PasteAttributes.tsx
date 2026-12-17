@@ -15,10 +15,33 @@ export const ATTRIBUTE_LABELS: Record<ClipAttribute, { name: string; hint: strin
   audio: { name: "Audio", hint: "Volume, pan, clip sound and their keyframes" },
 };
 
-export const usePasteAttributes = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+/** The dialog pastes the copied clip's settings, or (`remove`) puts the selected clips' settings back to how a clip comes. */
+export const usePasteAttributes = create<{ open: boolean; remove: boolean; set: (open: boolean, remove?: boolean) => void }>((set) => ({
   open: false,
-  set: (open) => set({ open }),
+  remove: false,
+  set: (open, remove = false) => set(open ? { open, remove } : { open }),
 }));
+
+/** Open the dialog to remove attributes from the selected clips. */
+export function openRemoveAttributes(): void {
+  if (!useSelection.getState().clips.length) return void useProject.setState({ notice: "Select the clips to remove attributes from" });
+  usePasteAttributes.getState().set(true, true);
+}
+
+/** Put the chosen groups on the selected clips back to how a clip comes. */
+export function removeAttributes(attrs: readonly ClipAttribute[]): boolean {
+  const session = useProject.getState().session;
+  const clips = useSelection.getState().clips;
+  if (!session || !clips.length || !attrs.length) return false;
+  try {
+    session.removeAttributes(clips, attrs);
+    useProject.setState({ notice: `Removed ${attrs.length === 1 ? ATTRIBUTE_LABELS[attrs[0]!].name.toLowerCase() : `${attrs.length} attributes`} from ${clips.length} clip${clips.length === 1 ? "" : "s"}` });
+    return true;
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    return false;
+  }
+}
 
 /** Ctrl+Alt+V: open the dialog when there is a copied clip and a selection to paste onto. */
 export function openPasteAttributes(): void {
@@ -60,6 +83,7 @@ function remembered(): ClipAttribute[] {
 /** Pick which of the copied clip's settings land on the selected clips. */
 export function PasteAttributesDialog() {
   const open = usePasteAttributes((s) => s.open);
+  const remove = usePasteAttributes((s) => s.remove);
   const setOpen = usePasteAttributes((s) => s.set);
   const dialog = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState<ClipAttribute[]>(remembered);
@@ -77,12 +101,16 @@ export function PasteAttributesDialog() {
   return (
     <dialog ref={dialog} className="help paste-attrs" aria-labelledby="paste-attrs-title" onClose={() => setOpen(false)}>
       <div className="help__head">
-        <h2 id="paste-attrs-title">Paste attributes</h2>
+        <h2 id="paste-attrs-title">{remove ? "Remove attributes" : "Paste attributes"}</h2>
         <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">
           ×
         </button>
       </div>
-      <p className="muted paste-attrs__note">From the copied clip onto the {count === 1 ? "selected clip" : `${count} selected clips`}. Keyframes keep their distance from the clip's start.</p>
+      <p className="muted paste-attrs__note">
+        {remove
+          ? `Put the chosen settings on the ${count === 1 ? "selected clip" : `${count} selected clips`} back to how a clip comes, keyframes included. Ctrl+Z brings them back.`
+          : `From the copied clip onto the ${count === 1 ? "selected clip" : `${count} selected clips`}. Keyframes keep their distance from the clip's start.`}
+      </p>
       <ul className="paste-attrs__list">
         {CLIP_ATTRIBUTES.map((a) => (
           <li key={a}>
@@ -106,10 +134,10 @@ export function PasteAttributesDialog() {
           disabled={!chosen.length}
           onClick={() => {
             localStorage.setItem(REMEMBER, JSON.stringify(chosen));
-            if (pasteAttributes(chosen)) setOpen(false);
+            if (remove ? removeAttributes(chosen) : pasteAttributes(chosen)) setOpen(false);
           }}
         >
-          Paste
+          {remove ? "Remove" : "Paste"}
         </button>
       </div>
     </dialog>

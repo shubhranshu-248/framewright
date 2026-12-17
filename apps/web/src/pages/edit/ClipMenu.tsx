@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useClipRename } from "../../state/clip-rename";
+import { openPasteAttributes, openRemoveAttributes } from "../../shell/PasteAttributes";
 import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engine-wasm";
 import { useProject } from "../../state/project";
 import { useSelection } from "../../state/selection";
@@ -79,6 +80,8 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
       <Item text="Paste insert at playhead" keys="Ctrl+Shift+V" onClick={run(pasteInsertAtPlayhead)} />
+      <Item text="Paste attributes…" keys="Ctrl+Alt+V" onClick={run(openPasteAttributes)} />
+      <Item text={`Remove attributes${many}…`} keys="Ctrl+Shift+X" onClick={run(openRemoveAttributes)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
       <Item
         text={`Rename${many}…`}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTrackSize } from "../../state/track-size";
 import { clipTip } from "../../timeline/clip-tip";
 import "../../styles/clip-tip.css";
+import { useTimelineViewport } from "../../state/timeline-viewport";
 import { liveSnapTargets } from "../../state/snapping";
 import { boxSelection, clipsInBox, normBox, type Box } from "../../timeline/marquee";
 import "../../styles/marquee.css";
@@ -10,7 +11,6 @@ import "../../styles/compound.css";
 import { END_SCREEN_SECS, endScreenStyles, shapePreset } from "../../player/shapes";
 import { PARTICLE_NAMES, defaultParticleCount } from "../../player/particles";
 import { VISUAL_NAMES, visualPreset } from "../../player/visualiser";
-import { create } from "zustand";
 import { flicksToSeconds, secondsToFlicks, type ClipView, type ProjectView, type TitleParticles, type TitleStyle, type TrackView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { player, usePlayback } from "../../player/playback-store";
@@ -43,7 +43,6 @@ import {
   toFrame,
   xOf,
   zoomAt,
-  type Viewport,
 } from "../../timeline/layout";
 
 /** A 5-second title at the playhead, selected so the inspector can edit it. */
@@ -176,11 +175,7 @@ export function addAdjustmentAtPlayhead(): void {
 }
 
 /** Zoom and scroll outlive page switches, like the rest of the edit page. */
-const useViewport = create<Viewport & { set: (vp: Viewport) => void }>((set) => ({
-  pxPerSec: 24,
-  scroll: 0,
-  set: (vp) => set({ pxPerSec: vp.pxPerSec, scroll: vp.scroll }),
-}));
+const useViewport = useTimelineViewport;
 
 type Drag =
   | { mode: "scrub" }
@@ -294,9 +289,13 @@ export function Timeline() {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    setWidth(el.clientWidth);
+    const measure = () => {
+      setWidth(el.clientWidth);
+      useTimelineViewport.getState().setWidth(el.clientWidth);
+    };
+    measure();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [view !== null && view.tracks.length > 0]);
