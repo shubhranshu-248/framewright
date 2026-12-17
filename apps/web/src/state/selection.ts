@@ -17,18 +17,29 @@ interface Selection {
   target: (track: string | null) => void;
 }
 
+/** Adds clips that go with the picked ones (linked clips); set by state/link. */
+let expand: (ids: readonly string[]) => string[] = (ids) => [...ids];
+
+export function setSelectionExpander(fn: (ids: readonly string[]) => string[]): void {
+  expand = fn;
+}
+
 export const useSelection = create<Selection>((set, get) => ({
   clip: null,
   clips: [],
   track: null,
-  select: (clip) => set({ clip, clips: clip ? [clip] : [] }),
+  select: (clip) => set({ clip, clips: clip ? expand([clip]) : [] }),
   toggle: (clip) => {
     const { clips } = get();
+    const group = expand([clip]);
     if (clips.includes(clip)) {
-      const rest = clips.filter((c) => c !== clip);
+      const rest = clips.filter((c) => !group.includes(c));
       set({ clips: rest, clip: rest[rest.length - 1] ?? null });
-    } else set({ clips: [...clips, clip], clip });
+    } else set({ clips: [...clips, ...group.filter((c) => !clips.includes(c))], clip });
   },
-  selectMany: (clips) => set({ clips, clip: clips[clips.length - 1] ?? null }),
+  selectMany: (clips) => {
+    const all = expand(clips);
+    set({ clips: all, clip: clips[clips.length - 1] ?? null });
+  },
   target: (track) => set({ track }),
 }));

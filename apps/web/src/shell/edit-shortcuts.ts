@@ -401,6 +401,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       detachSelectedAudio();
       return;
     }
+    // Ctrl+L: link the selected clips, or unlink them.
+    if (!e.shiftKey && !e.altKey && key === "l" && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/link").then((m) => m.toggleLinkSelected());
+      return;
+    }
     if (!e.shiftKey && key === "v" && useProject.getState().session) {
       // The paste event decides: files (a screenshot, files from Explorer)
       // are imported, anything else pastes the copied clips. Should no paste

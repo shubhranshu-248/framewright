@@ -494,6 +494,16 @@ export class ProjectSession {
     return this.edit(() => this.core.setClipsDisabled(JSON.stringify(clips), disabled));
   }
 
+  /** Link two or more clips so they are selected and moved together; returns the link id. */
+  linkClips(clips: readonly string[]): string {
+    return this.edit(() => this.core.linkClips(JSON.stringify(clips)));
+  }
+
+  /** Unlink clips and everything linked to them; returns how many changed. */
+  unlinkClips(clips: readonly string[]): number {
+    return this.edit(() => this.core.unlinkClips(JSON.stringify(clips)));
+  }
+
   /** Mute or unmute clips' sound in one undo step; returns how many changed. */
   setClipsMuted(clips: readonly string[], muted: boolean): number {
     return this.edit(() => this.core.setClipsMuted(JSON.stringify(clips), muted));

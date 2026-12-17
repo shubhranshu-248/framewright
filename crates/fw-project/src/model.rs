@@ -204,6 +204,9 @@ pub struct ClipView {
     pub flip: u8,
     /// Switched off: kept on the timeline but not seen, heard or exported.
     pub disabled: bool,
+    /// Clips with the same non-empty link id are selected and moved
+    /// together (a video clip and its detached sound); empty = not linked.
+    pub link: String,
     /// The clip's sound is muted by the user (the picture still plays);
     /// unlike `silent`, its sound was not moved anywhere else.
     pub muted: bool,

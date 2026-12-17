@@ -2,7 +2,7 @@
 
 use fw_core::Flicks;
 
-use super::{Project, ProjectError, Result};
+use super::{Project, ProjectError, Result, corrupt};
 
 impl Project {
     /// Cut every clip in `clips` at timeline time `at` (S with clips on many
@@ -12,9 +12,9 @@ impl Project {
     /// right-hand parts' ids, in the order given.
     pub fn split_clips(&mut self, clips: &[String], at: Flicks) -> Result<Vec<String>> {
         let view = self.view();
-        let mut todo: Vec<&str> = Vec::with_capacity(clips.len());
+        let mut todo: Vec<(&str, String)> = Vec::with_capacity(clips.len());
         for id in clips {
-            if todo.contains(&id.as_str()) {
+            if todo.iter().any(|(t, _)| *t == id.as_str()) {
                 continue;
             }
             let (t, c) = view
@@ -26,14 +26,33 @@ impl Project {
             if at <= c.start || at >= c.end() {
                 return Err(ProjectError::SplitOutside);
             }
-            todo.push(id);
+            todo.push((id, c.link.clone()));
         }
         if todo.is_empty() {
             return Err(ProjectError::SplitOutside);
         }
         let mut ids = Vec::with_capacity(todo.len());
-        for id in todo {
+        for (id, _) in &todo {
             ids.push(self.split_uncommitted(id, at)?);
+        }
+        // Linked clips cut together: their right parts are linked as well,
+        // in a group of their own (the left parts keep the old link).
+        let mut done: Vec<&str> = Vec::new();
+        for (i, (_, link)) in todo.iter().enumerate() {
+            if link.is_empty() || done.contains(&link.as_str()) {
+                continue;
+            }
+            done.push(link);
+            let rights: Vec<usize> = (i..todo.len()).filter(|&j| todo[j].1 == *link).collect();
+            if rights.len() < 2 {
+                continue;
+            }
+            let fresh = self.new_id("lk");
+            for j in rights {
+                self.clip_map(&ids[j])?
+                    .insert("link", fresh.as_str())
+                    .map_err(corrupt)?;
+            }
         }
         self.commit(if ids.len() == 1 {
             "Split clip"

@@ -771,6 +771,25 @@ impl WasmProject {
         Ok(n as u32)
     }
 
+    /// Link clips (JSON list of two or more ids) so they are selected and
+    /// moved together; one undo step. Returns the link id.
+    #[wasm_bindgen(js_name = linkClips)]
+    pub fn link_clips(&mut self, clips_json: &str) -> Result<String, JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips_json)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner.link_clips(&ids).map_err(err)
+    }
+
+    /// Unlink clips (JSON list of ids) and every clip linked to them; one
+    /// undo step. Returns how many changed.
+    #[wasm_bindgen(js_name = unlinkClips)]
+    pub fn unlink_clips(&mut self, clips_json: &str) -> Result<u32, JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips_json)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        let n = self.inner.unlink_clips(&ids).map_err(err)?;
+        Ok(n as u32)
+    }
+
     /// Mute (or unmute) the sound of clips (JSON list of ids), keeping the
     /// picture; one undo step. Returns how many changed.
     #[wasm_bindgen(js_name = setClipsMuted)]
@@ -2396,6 +2415,8 @@ struct ClipDto<'a> {
     disabled: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     muted: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    link: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3161,6 +3182,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 flip: c.flip,
                 disabled: c.disabled,
                 muted: c.muted,
+                link: c.link.as_str(),
                 frame: c.frame.as_ref().map(|f| FrameDto {
                     radius: f.radius,
                     border: f.border,
