@@ -62,3 +62,48 @@ fn reversing_turns_the_linked_sound_round_too() {
     assert!(at(&p, &a).4);
     assert_eq!(at(&p, &a).2, 46.0);
 }
+
+#[test]
+fn slipping_the_picture_slips_its_linked_sound() {
+    let (mut p, [a, _b, sa, _sb]) = setup();
+    p.slip_clip(&a, secs(1.0)).unwrap();
+    assert_eq!(at(&p, &a).2, 11.0);
+    assert_eq!(at(&p, &sa).2, 11.0);
+    assert_eq!(p.undo().unwrap().as_deref(), Some("Slip"));
+    assert_eq!(at(&p, &sa).2, 10.0);
+}
+
+#[test]
+fn speeding_up_pauses_speeds_the_linked_sound_too() {
+    let (mut p, [a, b, _sa, sb]) = setup();
+    let saved = p
+        .speed_up_ranges(&a, &[(secs(1.0), secs(3.0))], 2000, "Speed up pauses")
+        .unwrap();
+    assert_eq!(saved, secs(1.0));
+    let v = p.view();
+    let row = |i: usize| {
+        let mut cs: Vec<_> = v.tracks[i]
+            .clips
+            .iter()
+            .map(|c| {
+                (
+                    c.start.to_seconds_f64(),
+                    c.duration.to_seconds_f64(),
+                    c.speed,
+                    c.link.clone(),
+                )
+            })
+            .collect();
+        cs.sort_by(|x, y| x.0.total_cmp(&y.0));
+        cs
+    };
+    let (v1, a1) = (row(0), row(1));
+    assert_eq!(v1.len(), 4);
+    for k in 0..4 {
+        assert_eq!((v1[k].0, v1[k].1, v1[k].2), (a1[k].0, a1[k].1, a1[k].2));
+        assert_eq!(v1[k].3, a1[k].3);
+    }
+    assert_eq!(v1[1], (1.0, 1.0, 2000, v1[1].3.clone()));
+    assert_eq!(at(&p, &b).0, 3.0);
+    assert_eq!(at(&p, &sb).0, 3.0);
+}

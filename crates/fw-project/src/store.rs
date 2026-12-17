@@ -1766,9 +1766,20 @@ impl Project {
             c.source_span(delta)
         };
         let source_in = self.check_span(&view, c, c.source_in + shift, c.duration)?;
-        self.clip_map(clip)?
-            .insert("source_in", source_in.raw())
-            .map_err(corrupt)?;
+        // Its detached sound (or picture) slips with it.
+        let partners = Self::exact_partners(&view, c);
+        let mut ins: Vec<(String, Flicks)> = vec![(clip.to_string(), source_in)];
+        for (_, o) in partners {
+            ins.push((
+                o.id.clone(),
+                self.check_span(&view, o, o.source_in + shift, o.duration)?,
+            ));
+        }
+        for (id, s) in ins {
+            self.clip_map(&id)?
+                .insert("source_in", s.raw())
+                .map_err(corrupt)?;
+        }
         self.commit("Slip");
         Ok(())
     }
