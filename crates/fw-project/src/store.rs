@@ -22,6 +22,7 @@ mod bleep;
 mod boomerang;
 mod compound;
 mod disable;
+mod favourites;
 mod fit_fill;
 mod flip;
 mod follow;
@@ -134,6 +135,10 @@ pub enum ProjectError {
     InvalidLabel(String),
     #[error("a marker note can be at most {0} characters")]
     MarkerNoteTooLong(usize),
+    #[error("a favourite must be a part of its file that lasts at least one flick")]
+    InvalidFavourite,
+    #[error("no favourite with id {0}")]
+    UnknownFavourite(String),
     #[error("there is no keyframe at that time")]
     NoKey,
     #[error("keyframe value {0} is out of range")]
@@ -3801,7 +3806,9 @@ impl Project {
             })
             .collect();
 
+        let favourites = self.favourite_views(&media);
         ProjectView {
+            favourites,
             sequences,
             mix_buses,
             media_meta,

@@ -1341,7 +1341,24 @@ pub struct ProjectView {
     /// Nested timelines (compound clips), by id. Their clips play where a
     /// clip of their media sits on the timeline.
     pub sequences: Vec<SequenceView>,
+    /// Favourite parts of media files, by media then start.
+    pub favourites: Vec<FavouriteView>,
 }
+
+/// A favourite part of a media file, marked in the source viewer, to put on
+/// the timeline again without finding it twice.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FavouriteView {
+    pub id: String,
+    pub media: String,
+    /// Start and end inside the file.
+    pub from: Flicks,
+    pub to: Flicks,
+    pub name: String,
+}
+
+/// Longest favourite name, in characters.
+pub const FAVOURITE_NAME_CHARS_MAX: usize = 80;
 
 /// A nested timeline: tracks whose clips start at 0, played by every clip
 /// of its media (fingerprint "seq:<id>").

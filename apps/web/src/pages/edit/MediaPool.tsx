@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { favouriteCounts } from "../../state/favourites";
 import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
 import { removableMedia, removeUnusedMedia } from "../../state/media-cleanup";
@@ -38,6 +39,7 @@ function proxyLabel(p: ProxyState | undefined): string | null {
 
 export function MediaPool() {
   const view = useProjectView();
+  const favCounts = favouriteCounts(view);
   const thumbs = useMediaCache((s) => s.thumbs);
   const proxies = useMediaCache((s) => s.proxies);
   const linked = useLinkedFiles((s) => s.linked);
@@ -318,6 +320,11 @@ export function MediaPool() {
                 {m.rating ? (
                   <span className="pool__stars" aria-label={`${m.rating} star${m.rating === 1 ? "" : "s"}`}>
                     {stars(m.rating)}
+                  </span>
+                ) : null}
+                {favCounts.get(m.id) ? (
+                  <span className="pool__badge pool__favs" title={`${favCounts.get(m.id)} favourite part${favCounts.get(m.id) === 1 ? "" : "s"}: click to see them in Source`}>
+                    ★{favCounts.get(m.id)}
                   </span>
                 ) : null}
                 {proxyLabel(proxies[m.fingerprint]) ? (

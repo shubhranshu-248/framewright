@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { favouritesOf, saveFavourite } from "../../state/favourites";
+import { Favourites } from "./Favourites";
 import { flicksToSeconds, secondsToFlicks, type ProjectView } from "@framewright/engine-wasm";
 import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
@@ -107,6 +109,10 @@ export function SourceViewer() {
       e.preventDefault();
       e.stopPropagation();
       mark(k === "i" ? "in" : "out", e.shiftKey ? null : state.t);
+    } else if (k === "b" && !e.shiftKey && (markIn !== null || markOut !== null)) {
+      e.preventDefault();
+      e.stopPropagation();
+      saveFavourite(media.id, range.from, range.to);
     } else if (k === " ") {
       e.preventDefault();
       e.stopPropagation();
@@ -166,7 +172,17 @@ export function SourceViewer() {
                 <button type="button" className="btn-accent" title="Put the marked part after the last clip" onClick={() => place("append")}>
                   Append
                 </button>
+                <button
+                  type="button"
+                  className="btn"
+                  title="Keep the marked part as a favourite, to find it again in one click (B)"
+                  disabled={markIn === null && markOut === null}
+                  onClick={() => saveFavourite(media.id, range.from, range.to)}
+                >
+                  ★ Favourite
+                </button>
               </div>
+              <Favourites list={favouritesOf(view, media.id)} tc={tc} />
             </div>
           </>
         ) : (
