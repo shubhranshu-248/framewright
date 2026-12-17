@@ -1,0 +1,24 @@
+/* The app menu (shell/AppMenu.tsx). */
+.appmenu { position: relative; }
+.appmenu__panel {
+  position: absolute; z-index: 200; top: calc(100% + 6px); left: 0;
+  display: grid; grid-template-columns: 120px 340px; max-height: min(640px, calc(100vh - 64px));
+  border: 1px solid var(--fw-border); border-radius: var(--fw-radius-panel);
+  background: var(--fw-raised); box-shadow: var(--fw-elev-3); overflow: hidden;
+}
+.appmenu__names { list-style: none; margin: 0; padding: 6px; display: grid; align-content: start; gap: 2px; background: var(--fw-surface); border-right: 1px solid var(--fw-border); }
+.appmenu__name {
+  width: 100%; height: 30px; padding: 0 10px; border: 0; border-radius: var(--fw-radius-control);
+  background: transparent; color: var(--fw-text-muted); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.appmenu__name:hover { color: var(--fw-text); background: var(--fw-hover); }
+.appmenu__name[aria-expanded="true"] { color: var(--fw-text); background: var(--fw-accent-soft); box-shadow: inset 2px 0 0 var(--fw-accent); }
+.appmenu__items { padding: 6px; overflow-y: auto; }
+.appmenu__group + .appmenu__group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--fw-border); }
+.appmenu__item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-3); width: 100%; min-height: 28px; padding: 4px 10px;
+  border: 0; border-radius: var(--fw-radius-control); background: transparent; color: var(--fw-text); font: inherit; font-size: var(--fw-size-xs); text-align: left; cursor: pointer;
+}
+.appmenu__item:hover, .appmenu__item:focus-visible { background: var(--fw-accent); color: var(--fw-accent-on); outline: none; }
+.appmenu__item:hover .kbd, .appmenu__item:focus-visible .kbd { color: var(--fw-accent-on); border-color: rgba(0, 0, 0, 0.25); background: transparent; }
+.appmenu__item .kbd { flex: none; }
