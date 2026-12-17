@@ -399,6 +399,15 @@ impl WasmProject {
         self.inner.split_clip(clip, flicks(at, "at")?).map_err(err)
     }
 
+    /// Cut several clips (JSON list of ids) at timeline time `at` (flicks)
+    /// in one undo step; returns the new right parts' ids.
+    #[wasm_bindgen(js_name = splitClips)]
+    pub fn split_clips(&mut self, clips: &str, at: f64) -> Result<Vec<String>, JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner.split_clips(&ids, flicks(at, "at")?).map_err(err)
+    }
+
     /// Clip gain in millibels (-6000..=1200).
     /// Stereo position of clips (JSON list of ids), -100 (left) to 100
     /// (right), in one undo step.

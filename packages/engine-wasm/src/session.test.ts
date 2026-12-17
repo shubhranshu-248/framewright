@@ -277,6 +277,17 @@ describe("ProjectSession over the real engine", () => {
     expect(s.undo()).toBe("Split clip");
   });
 
+  it("splits several clips at once as one undo step", () => {
+    const { s, clip } = withClip();
+    const right = s.splitClip(clip, 4 * S);
+    expect(() => s.splitClips([clip, right], 6 * S)).toThrow(EditError);
+    expect(s.view().tracks[0]!.clips).toHaveLength(2);
+    const [third] = s.splitClips([right, right], 6 * S);
+    expect(s.view().tracks[0]!.clips.map((c) => c.id)).toEqual([clip, right, third]);
+    expect(s.undo()).toBe("Split clip");
+    expect(s.view().tracks[0]!.clips).toHaveLength(2);
+  });
+
   it("creates a project with the given settings", () => {
     const s = ProjectSession.create(factory, { name: "Trip", fpsNum: 25 });
     const v = s.view();

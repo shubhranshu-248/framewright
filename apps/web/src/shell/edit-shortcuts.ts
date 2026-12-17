@@ -13,16 +13,18 @@ import { FLICKS_PER_SECOND, secondsToFlicks } from "@framewright/engine-wasm";
 
 /**
  * Split at the playhead (S, Ctrl/Cmd+B): the selected clip when the playhead
- * is inside it, otherwise every clip under the playhead.
+ * is inside it, otherwise every clip under the playhead, as one undo step.
  */
 export function splitAtPlayhead(): number {
   const session = useProject.getState().session;
   if (!session) return 0;
   const at = secondsToFlicks(usePlayback.getState().t);
-  const under = session.clipsAt(at);
+  const locked = new Set(session.view().tracks.filter((t) => t.locked).map((t) => t.id));
+  const under = session.clipsAt(at).filter((u) => !locked.has(u.track));
   const selected = useSelection.getState().clip;
   const targets = under.some((u) => u.clip === selected) ? under.filter((u) => u.clip === selected) : under;
-  for (const u of targets) session.splitClip(u.clip, at);
+  // One undo step however many tracks the playhead crosses.
+  if (targets.length) session.splitClips(targets.map((u) => u.clip), at);
   useProject.setState({ notice: targets.length ? `Split ${targets.length} clip${targets.length > 1 ? "s" : ""}` : "No clip under the playhead" });
   return targets.length;
 }
