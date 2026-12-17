@@ -3,6 +3,9 @@ export type Flicks = number;
 
 export const FLICKS_PER_SECOND = 705_600_000;
 
+/** Longest clip name, in characters (the engine cuts longer names). */
+export const CLIP_NAME_CHARS_MAX = 80;
+
 export function secondsToFlicks(seconds: number): Flicks {
   return Math.round(seconds * FLICKS_PER_SECOND);
 }
@@ -360,6 +363,8 @@ export interface ClipView {
   /** The clip's own sound processing, before its track's; absent = flat and off. */
   /** Colour label; omitted = none. */
   label?: ClipLabel;
+  /** The clip's own name on the timeline; absent shows the media file's name. */
+  name?: string;
   soundFx?: { eq: [number, number, number]; compressor: boolean; clean: boolean; deEss: boolean; reverb: boolean; limiter: boolean };
   fadeIn: Flicks;
   fadeOut: Flicks;
@@ -605,6 +610,7 @@ export interface ProjectCore {
   setTransitions(items: string): void;
   setClipVolumes(items: string, label: string): void;
   setClipLabel(clips: string, label: string): void;
+  setClipName(clips: string, name: string): void;
   pasteAttributes(from: string, to: string, attributes: string): void;
   setTrackPan(track: string, pan: number): void;
   setClipFades(clip: string, fadeIn: number, fadeOut: number): void;

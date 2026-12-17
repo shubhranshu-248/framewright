@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useClipRename } from "../../state/clip-rename";
 import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engine-wasm";
 import { useProject } from "../../state/project";
 import { useSelection } from "../../state/selection";
@@ -55,7 +56,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (360 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
+  const top = Math.min(y, window.innerHeight - (390 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -78,6 +79,14 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
+      <Item
+        text={`Rename${many}…`}
+        keys="F2"
+        onClick={run(() => {
+          const ids = useSelection.getState().clips;
+          useClipRename.getState().open(ids.includes(clip) ? ids : [clip]);
+        })}
+      />
       {revealRange(view, clip) ? <Item text="Show in Media" onClick={run(() => showInMedia(view, clip))} /> : null}
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}

@@ -47,6 +47,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "nudge-left", label: "Nudge the selected clips a frame left", keys: "Alt+,", words: "move shift earlier frame step" },
   { id: "nudge-right", label: "Nudge the selected clips a frame right", keys: "Alt+.", words: "move shift later frame step" },
   { id: "go-to-time", label: "Go to a time", keys: "Ctrl+G", words: "jump timecode seek playhead position" },
+  { id: "rename-clip", label: "Rename the selected clips", keys: "F2", words: "name label title clip" },
   { id: "copy", label: "Copy the selected clips", keys: "Ctrl+C" },
   { id: "paste", label: "Paste clips at the playhead", keys: "Ctrl+V" },
   { id: "paste-attrs", label: "Paste attributes onto the selected clips", keys: "Ctrl+Alt+V", words: "effects colour motion audio settings" },

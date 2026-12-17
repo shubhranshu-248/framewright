@@ -204,7 +204,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         y: row.y,
         tagged: !!clip.label,
         colour: clipColour(clip.label, clip.title ? theme.title : clip.adjustment ? theme.adjust : colour),
-        label: clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip"),
+        label: clip.name || (clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip")),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
           : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : "", clip.disabled ? "Off" : ""].filter(Boolean).join("  "),
