@@ -2957,6 +2957,9 @@ impl Project {
             planned.push((track.clone(), *start, end));
         }
         let mut ids = Vec::with_capacity(items.len());
+        // Copies of clips linked to each other are linked to each other (in
+        // a new group), never to the originals.
+        let mut relink: Vec<(String, String)> = Vec::new();
         for (clip, track, start) in items {
             let LoroValue::Map(fields) = self.clip_map_any(clip)?.get_deep_value() else {
                 return Err(ProjectError::UnknownClip(clip.clone()));
@@ -2968,13 +2971,35 @@ impl Project {
                 .insert_container(&id, LoroMap::new())
                 .map_err(corrupt)?;
             for (k, v) in fields.iter() {
-                if k != "track" && k != "start" {
+                if k != "track" && k != "start" && k != "link" {
                     m.insert(k, v.clone()).map_err(corrupt)?;
                 }
             }
             m.insert("track", track.as_str()).map_err(corrupt)?;
             m.insert("start", start.raw()).map_err(corrupt)?;
+            if let Some(LoroValue::String(l)) = fields.get("link") {
+                relink.push((l.to_string(), id.clone()));
+            }
             ids.push(id);
+        }
+        let mut groups: Vec<&str> = relink.iter().map(|(l, _)| l.as_str()).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        for old in groups {
+            let copies: Vec<&String> = relink
+                .iter()
+                .filter(|(l, _)| l == old)
+                .map(|(_, id)| id)
+                .collect();
+            if copies.len() < 2 {
+                continue;
+            }
+            let fresh = self.new_id("lk");
+            for id in copies {
+                self.clip_map(id)?
+                    .insert("link", fresh.as_str())
+                    .map_err(corrupt)?;
+            }
         }
         Ok(ids)
     }
