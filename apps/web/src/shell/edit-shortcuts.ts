@@ -2,6 +2,7 @@ import { IMPORT_EVENT, pastedFiles } from "../state/paste-import";
 import { saveNow, useProject } from "../state/project";
 import { hasOwnSound } from "../player/sound";
 import { useMagnetic } from "../state/magnetic";
+import { useSnapping } from "../state/snapping";
 import { editPoints, nextEditPoint } from "../timeline/edit-points";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
@@ -177,6 +178,13 @@ export function installEditShortcuts(target: Window = window): () => void {
       const m = useMagnetic.getState();
       m.set(!m.on);
       useProject.setState({ notice: m.on ? "Free timeline: clips move anywhere and leave gaps" : "Magnetic timeline: clips insert and close gaps" });
+      return;
+    }
+    // Alt+N: snapping on or off (the physical N key: Alt turns letters into symbols on a Mac).
+    if (e.code === "KeyN" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target)) {
+      e.preventDefault();
+      const on = useSnapping.getState().toggle();
+      useProject.setState({ notice: on ? "Snapping on: clips stick to the playhead, markers and other clips" : "Snapping off: clips land on any frame" });
       return;
     }
     if (key === "s" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
