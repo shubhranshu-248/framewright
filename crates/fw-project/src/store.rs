@@ -33,6 +33,7 @@ mod grades;
 mod join;
 mod light;
 mod magnetic;
+mod many_fades;
 mod marker_notes;
 mod media_cleanup;
 mod paste_insert;

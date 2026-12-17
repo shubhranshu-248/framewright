@@ -343,6 +343,12 @@ export class ProjectSession {
     this.edit(() => this.core.setTransitions(JSON.stringify(items.map((i) => [i.clip, Math.round(i.length), i.kind]))));
   }
 
+  /** Fade in and out on several clips in one undo step. */
+  setManyFades(items: readonly { clip: string; fadeIn: Flicks; fadeOut: Flicks }[]): void {
+    if (!items.length) return;
+    this.edit(() => this.core.setManyFades(JSON.stringify(items.map((i) => [i.clip, Math.round(i.fadeIn), Math.round(i.fadeOut)]))));
+  }
+
   /** Several clips' volumes (millibels) in one undo step. */
   setClipVolumes(items: readonly { clip: string; mb: number }[], label: string): void {
     if (!items.length) return;
