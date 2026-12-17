@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AudioLines, Film, Image as ImageIcon, Layers, Type } from "lucide-react";
 import { COLOUR_LIST_ID } from "../../state/recent-colours";
 import { VOICES } from "../../player/voice";
 import { BLEND_MODES, flicksToSeconds, secondsToFlicks, type BlendMode, type SlowFrames, type ClipView, type DissolveKind, type ProjectView, type TitleAnimation, type TitleParticles, type TitleVisual, type TitlePath, type TitleShape, type TitleStyle } from "@framewright/engine-wasm";
@@ -159,7 +160,17 @@ export function Inspector() {
 
   return (
     <div className="inspector">
-      <p className="inspector__name">{title ? "Title" : clip.adjustment ? "Adjustment layer" : (media?.name ?? "Clip")}</p>
+      <div className="inspector__head">
+        <span className={`inspector__kind inspector__kind--${title ? "title" : clip.adjustment ? "adjust" : found.trackKind}`} aria-hidden="true">
+          {title ? <Type size={16} /> : clip.adjustment ? <Layers size={16} /> : found.trackKind === "audio" ? <AudioLines size={16} /> : media?.still ? <ImageIcon size={16} /> : <Film size={16} />}
+        </span>
+        <div className="inspector__head-text">
+          <p className="inspector__name">{title ? "Title" : clip.adjustment ? "Adjustment layer" : (media?.name ?? "Clip")}</p>
+          <span className="inspector__meta">
+            {title ? "Text" : clip.adjustment ? "Adjustment" : found.trackKind === "audio" ? "Sound" : media?.still ? "Photo" : "Video"} · {flicksToSeconds(clip.duration).toFixed(2)} s
+          </span>
+        </div>
+      </div>
       {clip.adjustment ? <p className="inspector__hint">Grade it on the Color page; its look, effects and mask apply to every track below while it plays.</p> : null}
       {count > 1 ? (
         <>
