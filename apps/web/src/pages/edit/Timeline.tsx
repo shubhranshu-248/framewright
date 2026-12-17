@@ -22,7 +22,8 @@ import { MEDIA_DRAG_TYPE, dropPlan } from "../../timeline/drop";
 import { isSequenceMedia } from "../../player/compound";
 import { closeCompound, openCompound, timelineDepth } from "../../state/compound";
 import { closedUp, magneticSlot, useMagnetic } from "../../state/magnetic";
-import { closeGapsPlan } from "../../timeline/gaps";
+import { closeGapPlan, closeGapsPlan, gapAt, gapStillThere, type Gap } from "../../timeline/gaps";
+import "../../styles/gap-select.css";
 import { ClipMenu } from "./ClipMenu";
 import { requestTimelineMedia, useTimelineMedia } from "../../state/timeline-media";
 import { draw, readTheme, titleLabel, type Ghost, type Theme } from "../../timeline/draw";
@@ -224,7 +225,9 @@ export function Timeline() {
   /** A fade knob being dragged (kept apart from clip drags). */
   const fadeDrag = useRef<{ clip: ClipView; trackId: string; edge: FadeEdge; secs: number } | null>(null);
   /** A box dragged from an empty lane selects the clips it touches; a plain click there seeks. */
-  const boxDrag = useRef<{ x0: number; y0: number; secs: number; click: boolean; add: boolean; before: string[]; started: boolean } | null>(null);
+  const boxDrag = useRef<{ x0: number; y0: number; secs: number; click: boolean; add: boolean; before: string[]; started: boolean; lane?: TrackView } | null>(null);
+  /** The empty stretch between clips picked by a click on it; Delete closes it up. */
+  const [gap, setGap] = useState<Gap | null>(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   /** The tooltip over a clip the pointer rests on: shown after a moment, gone on any press. */
@@ -444,7 +447,17 @@ export function Timeline() {
     }
     if (hit.kind === "lane" || hit.kind === "none" || (hit.kind === "clip" && hit.track.locked)) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      boxDrag.current = { x0: x, y0: y, secs: secsAt(vp, x), click: hit.kind !== "none", add: e.shiftKey || e.ctrlKey || e.metaKey, before: useSelection.getState().clips, started: false };
+      boxDrag.current = {
+        x0: x,
+        y0: y,
+        secs: secsAt(vp, x),
+        click: hit.kind !== "none",
+        add: e.shiftKey || e.ctrlKey || e.metaKey,
+        before: useSelection.getState().clips,
+        started: false,
+        lane: hit.kind === "lane" && !hit.track.locked ? hit.track : undefined,
+      };
+      setGap(null);
       return;
     }
     if (hit.kind !== "clip") return;
@@ -680,6 +693,7 @@ export function Timeline() {
       setMarquee(null);
       if (!b.started && b.click) {
         if (!b.add) select(null);
+        if (!b.add && b.lane) setGap(gapAt(b.lane, secondsToFlicks(b.secs)));
         seek(b.secs);
       } else if (b.started) {
         const n = useSelection.getState().clips.length;
@@ -745,8 +759,38 @@ export function Timeline() {
     }
   }
 
+  const liveGap = gap && !selected && view && gapStillThere(view.tracks, gap) ? gap : null;
+  const gapRow = liveGap && view ? rows(view).find((r) => r.track.id === liveGap.track) : undefined;
+  const gapBox =
+    liveGap && gapRow
+      ? (() => {
+          const x0 = xOf(vp, flicksToSeconds(liveGap.from));
+          const x1 = xOf(vp, flicksToSeconds(liveGap.to));
+          return { left: x0, top: gapRow.y, width: Math.max(2, x1 - x0), height: gapRow.h };
+        })()
+      : null;
+
+  /** Delete on a picked gap: the clips after it on that track move up to close it. */
+  function closeGap(g: Gap) {
+    const s = useProject.getState().session;
+    const track = view?.tracks.find((t) => t.id === g.track);
+    if (!s || !track) return;
+    try {
+      s.moveClips(closeGapPlan(track, g));
+      const secs = flicksToSeconds(g.to - g.from);
+      useProject.setState({ notice: `Closed a ${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s gap on ${track.name || "the track"}; the clips after it moved up` });
+    } catch (err) {
+      useProject.setState({ notice: `Could not close the gap: ${err instanceof Error ? err.message : String(err)}` });
+    }
+    setGap(null);
+  }
+
   function remove(ripple: boolean) {
     const s = useProject.getState().session;
+    if (s && !selected && liveGap) {
+      closeGap(liveGap);
+      return;
+    }
     if (!s || !selected) return;
     const all = useSelection.getState().clips;
     ripple = ripple !== useMagnetic.getState().on;
@@ -1088,6 +1132,7 @@ export function Timeline() {
             ))}
           </div>
         ) : null}
+        {gapBox ? <div className="tl__gap" aria-hidden="true" style={gapBox} /> : null}
         {marquee ? <div className="tl__marquee" aria-hidden="true" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} /> : null}
         <ClipList view={view} names={names} selected={selectedAll} onSelect={select} />
       </div>
