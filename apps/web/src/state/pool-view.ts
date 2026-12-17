@@ -28,9 +28,9 @@ interface PoolView {
 function load(): Pick<PoolView, "sort" | "grid"> {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<PoolView>;
-    return { sort: POOL_SORTS.some((s) => s.id === v.sort) ? v.sort! : "added", grid: v.grid === true };
+    return { sort: POOL_SORTS.some((s) => s.id === v.sort) ? v.sort! : "added", grid: v.grid !== false };
   } catch {
-    return { sort: "added", grid: false };
+    return { sort: "added", grid: true };
   }
 }
 

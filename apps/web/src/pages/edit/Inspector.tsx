@@ -51,7 +51,7 @@ import { NormaliseRow } from "./Normalise";
 import { FxPanel } from "../AudioPage";
 import { sequenceOfClip } from "../../player/compound";
 import { CompoundInspector } from "./CompoundInspector";
-import { InspectorGroup } from "./InspectorGroup";
+import { InspectorGroup, InspectorTabs } from "./InspectorGroup";
 import { ColourDropper } from "./ColourDropper";
 import { EmojiPicker } from "./EmojiPicker";
 import { insertEmoji } from "../../player/emoji";
@@ -200,6 +200,7 @@ export function Inspector() {
       {title ? <TitleEditor key={clip.id} clipId={clip.id} style={title} onEdit={tryEdit} /> : null}
       {title && view ? <TextBehindRow view={view} clipId={clip.id} /> : null}
       {title && view ? <FollowRow view={view} clipId={clip.id} follow={clip.follow ?? ""} /> : null}
+      <InspectorTabs />
       <InspectorGroup id="picture" title="Picture">
         {isVideo ? (
           <>

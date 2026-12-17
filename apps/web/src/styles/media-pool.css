@@ -1,0 +1,54 @@
+/* Media pool: a big Import button, quiet tools under it, a search field
+   with its icon, and a grid of pictures by default. */
+.pool { gap: var(--fw-space-3); }
+.pool__bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fw-space-1); }
+.pool__bar .pool__import { grid-column: 1 / -1; height: var(--fw-control-lg); font-size: var(--fw-size-sm); }
+.pool__bar .pool__tool { width: 100%; height: 30px; padding: 0 6px; gap: 5px; font-size: var(--fw-size-xs); color: var(--fw-text-muted); border-color: var(--fw-border); }
+.pool__bar .record { min-width: 0; }
+.pool__bar .record > summary.pool__tool { display: flex; }
+.pool__bar .btn-accent:not(.pool__import) { grid-column: 1 / -1; }
+
+.pool__filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-auto-flow: row dense; gap: var(--fw-space-2); margin-bottom: 0; }
+.pool__filter .pool__search-wrap { grid-row: 1; grid-column: 1 / -1; position: relative; display: block; }
+.pool__filter .pool__bin { grid-column: 1; }
+.pool__filter .pool__sort { grid-column: 2; }
+.pool__filter .pool__views { grid-column: 3; }
+.pool__search-wrap > svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--fw-text-disabled); pointer-events: none; }
+.pool__filter .pool__search { width: 100%; height: var(--fw-control-md); padding-left: 30px; }
+.pool__filter .pool__bin, .pool__filter .pool__sort { height: 28px; min-width: 0; max-width: none; width: 100%; font-size: var(--fw-size-xs); }
+.pool__filter > .btn { grid-column: 1 / -1; justify-self: start; }
+.pool__filter > .pool__bin-delete { grid-column: auto; }
+.pool__views { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--fw-radius-control); background: var(--fw-surface); border: 1px solid var(--fw-border); }
+
+/* Empty pool: the whole area is a drop target that opens the file window. */
+.pool__drop {
+  flex: 1; display: grid; place-content: center; justify-items: center; gap: var(--fw-space-2);
+  min-height: 180px; padding: var(--fw-space-6) var(--fw-space-4);
+  border: 1.5px dashed var(--fw-border-strong); border-radius: var(--fw-radius-panel);
+  background: transparent; color: var(--fw-text-muted); font: inherit; text-align: center; line-height: 1.5; cursor: pointer;
+  transition: border-color var(--fw-dur-fast) var(--fw-ease-standard), background-color var(--fw-dur-fast) var(--fw-ease-standard);
+}
+.pool__drop:hover:not(:disabled) { border-color: var(--fw-accent); background: var(--fw-accent-soft); }
+.pool__drop > svg { color: var(--fw-accent); }
+.pool__drop strong { color: var(--fw-text); font-size: var(--fw-size-md); }
+.pool__drop span { max-width: 240px; font-size: var(--fw-size-xs); }
+.pool__none { text-align: center; padding: var(--fw-space-4) 0; }
+
+/* List rows */
+.pool__list:not(.pool__list--grid) .pool__item { padding: 6px 8px; border-radius: var(--fw-radius-control); }
+.pool__list:not(.pool__list--grid) .pool__thumb { border-radius: 4px; overflow: hidden; }
+
+/* Grid tiles */
+.pool__list--grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--fw-space-2); }
+.pool__list--grid .pool__item {
+  padding: 0; gap: 0; overflow: hidden;
+  border: 1px solid var(--fw-border); border-radius: var(--fw-radius-panel); background: var(--fw-surface);
+  transition: border-color var(--fw-dur-fast) var(--fw-ease-standard);
+}
+.pool__list--grid .pool__item:hover { border-color: var(--fw-border-strong); background: var(--fw-surface); }
+.pool__list--grid .pool__item[aria-pressed="true"] { border-color: var(--fw-accent); box-shadow: 0 0 0 1px var(--fw-accent); background: var(--fw-surface); }
+.pool__list--grid .pool__thumb { border-radius: 0; background: #0b0c0e; }
+.pool__list--grid .pool__name { padding: 6px 8px 7px; font-size: var(--fw-size-xs); color: var(--fw-text); }
+.pool__list--grid .timecode { right: 6px; top: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.72); color: #fff; }
+.pool__list--grid .pool__used { left: 0; right: 0; }
+.pool__list--grid .pool__stars, .pool__list--grid .pool__badge { position: absolute; left: 6px; top: 6px; }
