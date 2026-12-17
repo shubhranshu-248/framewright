@@ -35,6 +35,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "prev-edit", label: "Go to the previous edit point", keys: "↑", words: "cut jump clip back" },
   { id: "trim-start", label: "Ripple trim the clip's start to the playhead", keys: "Q", words: "cut head shorten" },
   { id: "trim-end", label: "Ripple trim the clip's end to the playhead", keys: "W", words: "cut tail shorten" },
+  { id: "extend", label: "Extend the selected clip's nearer edge to the playhead", keys: "E", words: "trim stretch reach lengthen shorten edge edit" },
   { id: "in", label: "Mark In at the playhead", keys: "I", words: "range start" },
   { id: "out", label: "Mark Out at the playhead", keys: "O", words: "range end" },
   { id: "clear-in", label: "Clear the In mark", keys: "Shift+I", words: "range remove" },
