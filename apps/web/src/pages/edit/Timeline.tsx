@@ -272,11 +272,15 @@ export function Timeline() {
   useEffect(() => {
     if (!view) return;
     const used = new Map<string, { video: boolean; audio: boolean }>();
+    const withSound = new Set(view.media.filter((m) => m.hasAudio).map((m) => m.id));
     for (const t of view.tracks) {
       for (const c of t.clips) {
         const u = used.get(c.media) ?? { video: false, audio: false };
-        if (t.kind === "video") u.video = true;
-        else u.audio = true;
+        if (t.kind === "video") {
+          u.video = true;
+          // A video clip with its own sound shows a waveform under its pictures.
+          if (withSound.has(c.media) && !c.silent && !c.freeze) u.audio = true;
+        } else u.audio = true;
         used.set(c.media, u);
       }
     }
