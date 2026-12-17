@@ -47,6 +47,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "select-forward", label: "Select every clip from the playhead on", keys: "Ctrl+Shift+A", words: "forward rest after make room track select" },
   { id: "select-backward", label: "Select every clip before the playhead", keys: "Ctrl+Shift+Alt+A", words: "backward before earlier" },
   { id: "select-same", label: "Select every clip from the same file", keys: "Alt+A", words: "media source footage take matching all uses" },
+  { id: "swap-earlier", label: "Swap the selected clip with the one before", keys: "Alt+[", words: "move reorder shuffle order earlier left" },
+  { id: "swap-later", label: "Swap the selected clip with the one after", keys: "Alt+]", words: "move reorder shuffle order later right" },
   { id: "nudge-left", label: "Nudge the selected clips a frame left", keys: "Alt+,", words: "move shift earlier frame step" },
   { id: "gain-up", label: "Raise the selected clips' volume by 1 dB", keys: "Alt+↑", words: "louder volume gain level audio sound up" },
   { id: "gain-down", label: "Lower the selected clips' volume by 1 dB", keys: "Alt+↓", words: "quieter softer volume gain level audio sound down" },

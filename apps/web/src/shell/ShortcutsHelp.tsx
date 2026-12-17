@@ -58,6 +58,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Alt+A", "Select every clip from the same file as the selected clips (its detached sound too)"],
       ["Ctrl+Shift+A", "Select every clip from the playhead on (Alt: before it), to move the rest of the edit along"],
       ["Alt+↑ / Alt+↓", "Raise / lower the selected clips' volume by 1 dB (Shift: 3 dB)"],
+      ["Alt+[ / Alt+]", "Swap the selected clip with the clip before / after it on its track"],
       ["Alt+, / Alt+.", "Nudge the selected clips one frame left or right (Shift: ten frames)"],
       ["Ctrl+R", "Duration: type a new length for the selected clip; it changes speed to fit, or keeps its speed and trims the end"],
       ["F2", "Rename the selected clips: your own name on the timeline instead of the file name"],
