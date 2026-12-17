@@ -10,7 +10,8 @@ describe("command palette", () => {
   it("finds commands by their words and by other names", () => {
     expect(searchCommands("split")[0]!.id).toBe("split");
     expect(searchCommands("razor")[0]!.id).toBe("split");
-    expect(searchCommands("crossfade")[0]!.id).toBe("dissolve");
+    expect(searchCommands("transition")[0]!.id).toBe("dissolve");
+    expect(searchCommands("crossfade").map((c) => c.id).slice(0, 2).sort()).toEqual(["audio-crossfade", "dissolve"]);
     expect(searchCommands("go deliver")[0]!.id).toBe("page-deliver");
     expect(searchCommands("next marker")[0]!.id).toBe("next-marker");
   });
