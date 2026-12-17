@@ -83,7 +83,7 @@ function inheritFrom(track: TrackView, c: ClipView): Inherit {
     opacity: c.opacity / 1000,
     volumeMb: c.volumeMb + (track.volumeMb ?? 0),
     hidden: !!track.hidden,
-    muted: !!track.muted || !!c.silent || !!c.freeze,
+    muted: !!track.muted || !!c.silent || !!c.muted || !!c.freeze,
     solo: !!track.solo,
   };
 }

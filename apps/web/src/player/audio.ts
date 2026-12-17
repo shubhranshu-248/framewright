@@ -106,7 +106,7 @@ export function audioClipsFrom(full: ProjectView, t0: number): AudioClip[] {
     const sendBus = track.sendBus && track.sendBus !== track.outBus ? buses.get(track.sendBus) : undefined;
     const clips = [...track.clips].sort((a, b) => a.start - b.start);
     clips.forEach((c, i) => {
-      if (!hasAudio.get(c.media) || c.freeze || c.silent) return;
+      if (!hasAudio.get(c.media) || c.freeze || c.silent || c.muted) return;
       const prev = clips[i - 1];
       const next = clips[i + 1];
       const startSecs = flicksToSeconds(c.start);

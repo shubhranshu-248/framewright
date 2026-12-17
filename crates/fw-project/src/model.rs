@@ -204,6 +204,9 @@ pub struct ClipView {
     pub flip: u8,
     /// Switched off: kept on the timeline but not seen, heard or exported.
     pub disabled: bool,
+    /// The clip's sound is muted by the user (the picture still plays);
+    /// unlike `silent`, its sound was not moved anywhere else.
+    pub muted: bool,
     /// A held frame: shows the picture at `source_in` for its whole length,
     /// silently.
     pub freeze: bool,

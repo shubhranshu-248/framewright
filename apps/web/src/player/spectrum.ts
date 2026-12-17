@@ -158,7 +158,7 @@ function heardClips(view: ProjectView) {
   const anySolo = view.tracks.some((t) => t.solo);
   const trackHeard = (t: { muted?: boolean; solo?: boolean }) => !t.muted && (!anySolo || !!t.solo);
   const sound = new Map(view.media.filter((m) => m.hasAudio).map((m) => [m.id, m]));
-  return view.tracks.filter((t) => trackHeard(t)).flatMap((t) => t.clips.filter((c) => !c.title && !c.adjustment && !c.silent && !c.freeze && sound.has(c.media)).map((c) => ({ c, m: sound.get(c.media)! })));
+  return view.tracks.filter((t) => trackHeard(t)).flatMap((t) => t.clips.filter((c) => !c.title && !c.adjustment && !c.silent && !c.muted && !c.freeze && sound.has(c.media)).map((c) => ({ c, m: sound.get(c.media)! })));
 }
 
 /**

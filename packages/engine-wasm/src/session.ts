@@ -494,6 +494,11 @@ export class ProjectSession {
     return this.edit(() => this.core.setClipsDisabled(JSON.stringify(clips), disabled));
   }
 
+  /** Mute or unmute clips' sound in one undo step; returns how many changed. */
+  setClipsMuted(clips: readonly string[], muted: boolean): number {
+    return this.edit(() => this.core.setClipsMuted(JSON.stringify(clips), muted));
+  }
+
   setClipsFlip(clips: readonly string[], flip: number): number {
     return this.edit(() => this.core.setClipsFlip(JSON.stringify(clips), flip));
   }

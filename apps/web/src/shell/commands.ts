@@ -23,6 +23,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "title", label: "Add a title at the playhead", keys: "T", words: "text caption heading" },
   { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
+  { id: "mute-clip", label: "Mute or unmute the selected clips' sound", keys: "Alt+M", words: "silence quiet sound off audio volume" },
   { id: "fade-in", label: "Fade in up to the playhead", keys: "Alt+I", words: "fade from black sound ease start" },
   { id: "fade-out", label: "Fade out from the playhead", keys: "Alt+O", words: "fade to black sound ease end ending" },
   { id: "join", label: "Join a cut back into one clip", keys: "Alt+J", words: "through edit heal merge unsplit glue combine split undo" },

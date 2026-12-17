@@ -34,6 +34,7 @@ export function clipTip(view: ProjectView, c: ClipView, fileName: string | undef
   if (c.reversed) notes.push("backwards");
   if (c.freeze) notes.push("freeze frame");
   if (c.silent) notes.push("sound off");
+  if (c.muted) notes.push("muted");
   if (c.disabled) notes.push("switched off");
   if (notes.length) lines.push(notes.join(" · "));
   return lines;
