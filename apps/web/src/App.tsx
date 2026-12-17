@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { RenameClip } from "./shell/RenameClip";
 import { GoToTime } from "./shell/GoToTime";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { TopBar } from "./shell/TopBar";
@@ -46,6 +47,9 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary name="The command palette" compact>
         <CommandPalette />
+      </ErrorBoundary>
+      <ErrorBoundary name="Rename clip" compact>
+        <RenameClip />
       </ErrorBoundary>
       <ErrorBoundary name="Go to time" compact>
         <GoToTime />

@@ -310,6 +310,12 @@ export class ProjectSession {
   }
 
   /** Colour-label clips, or clear the label with "". One undo step. */
+  /** Name clips (or clear with ""): shown on the timeline instead of the file name. One undo step. */
+  setClipName(clips: string | readonly string[], name: string): void {
+    const ids = typeof clips === "string" ? [clips] : [...clips];
+    this.edit(() => this.core.setClipName(JSON.stringify(ids), name));
+  }
+
   setClipLabel(clips: string | readonly string[], label: ClipLabel | ""): void {
     const ids = typeof clips === "string" ? [clips] : clips;
     this.edit(() => this.core.setClipLabel(JSON.stringify(ids), label));

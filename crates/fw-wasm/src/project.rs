@@ -418,6 +418,14 @@ impl WasmProject {
         self.inner.set_clip_label(&ids, label).map_err(err)
     }
 
+    /// Name clips (JSON list of ids), or clear the name with "". One undo step.
+    #[wasm_bindgen(js_name = setClipName)]
+    pub fn set_clip_name(&mut self, clips: &str, name: &str) -> Result<(), JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        self.inner.set_clip_name(&ids, name).map_err(err)
+    }
+
     /// Many transitions at once: JSON list of [clip, length in flicks, look];
     /// one undo step.
     #[wasm_bindgen(js_name = setTransitions)]
@@ -2222,6 +2230,8 @@ struct ClipDto<'a> {
     sound_fx: Option<SoundFxDto>,
     #[serde(skip_serializing_if = "str::is_empty")]
     label: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    name: &'a str,
     fade_in: i64,
     fade_out: i64,
     dissolve: i64,
@@ -2961,6 +2971,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 pan: c.pan,
                 sound_fx: sound_fx_dto(&c.sound_fx),
                 label: c.label.as_str(),
+                name: c.name.as_str(),
                 fade_in: c.fade_in.raw(),
                 fade_out: c.fade_out.raw(),
                 dissolve: c.dissolve.raw(),

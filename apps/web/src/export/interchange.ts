@@ -59,7 +59,7 @@ function otioClip(view: ProjectView, clip: ClipView, rate: number) {
       };
   return {
     OTIO_SCHEMA: "Clip.2",
-    name: mediaName(view, clip),
+    name: clip.name || mediaName(view, clip),
     source_range: range(src.start, dur, rate),
     effects,
     markers: [],

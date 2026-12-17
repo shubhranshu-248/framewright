@@ -133,6 +133,9 @@ pub struct ClipView {
     /// Colour label for sorting the timeline by eye (one of CLIP_LABELS);
     /// empty when none.
     pub label: String,
+    /// The clip's own name on the timeline ("Interview A"); empty shows the
+    /// media file's name (or the title text).
+    pub name: String,
     /// Fade from black / silence at the start, and to it at the end. Picture
     /// and sound fade together. Never longer than the clip together.
     pub fade_in: Flicks,
@@ -1404,6 +1407,9 @@ pub struct MarkerView {
 
 /// Longest marker note, in characters.
 pub const MARKER_NOTE_CHARS_MAX: usize = 2000;
+
+/// Longest clip name, in characters.
+pub const CLIP_NAME_CHARS_MAX: usize = 80;
 
 impl ProjectView {
     /// The rating, tags and note of a piece of media (default when none).
