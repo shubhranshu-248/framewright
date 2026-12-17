@@ -1,0 +1,17 @@
+.clipdur__how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.clipdur__how label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.clipdur__how label:has(input:disabled) {
+  color: var(--fw-text-muted);
+}

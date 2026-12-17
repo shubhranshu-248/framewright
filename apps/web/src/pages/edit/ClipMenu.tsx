@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useClipRename } from "../../state/clip-rename";
+import { useClipDuration } from "../../state/clip-duration";
 import { openPasteAttributes, openRemoveAttributes } from "../../shell/PasteAttributes";
 import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engine-wasm";
 import { useProject } from "../../state/project";
@@ -58,7 +59,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (416 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
+  const top = Math.min(y, window.innerHeight - (442 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -84,6 +85,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text="Paste attributes…" keys="Ctrl+Alt+V" onClick={run(openPasteAttributes)} />
       <Item text={`Remove attributes${many}…`} keys="Ctrl+Shift+X" onClick={run(openRemoveAttributes)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
+      <Item text="Duration…" keys="Ctrl+R" onClick={run(() => useClipDuration.getState().open(clip))} />
       <Item
         text={`Rename${many}…`}
         keys="F2"
