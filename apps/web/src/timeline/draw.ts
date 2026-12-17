@@ -1,3 +1,4 @@
+import { isThroughEdit } from "./through-edit";
 import { LABEL_COLOURS } from "./labels";
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { clipColour } from "./labels";
@@ -223,6 +224,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         knobs: clip.id === scene.selected && !row.track.locked,
         gainDb: (clip.volumeMb ?? 0) / 100,
         dissolvePx: dissolves ? flicksToSeconds(clip.dissolve ?? 0) * vp.pxPerSec : 0,
+        through: !!prev && !(dissolves && clip.dissolve) && isThroughEdit(prev, clip),
         accent: theme.accent,
       });
     });
@@ -358,6 +360,8 @@ interface ClipBox {
   tagged?: boolean;
   /** Show the fade knobs (the selected clip). */
   knobs?: boolean;
+  /** The cut into this clip changed nothing (a through edit): marked so it can be joined back. */
+  through?: boolean;
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void {
@@ -380,6 +384,7 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.lineWidth = b.selected ? 2 : 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   if (b.dissolvePx > 0) drawDissolve(ctx, theme, b, y, h);
+  if (b.through) drawThrough(ctx, theme, b.x0, y, h);
   if (b.knobs && b.x1 - b.x0 >= KNOB_MIN_CLIP_PX) drawKnobs(ctx, theme, b);
   if (w > 24) {
     ctx.save();
@@ -450,6 +455,18 @@ function drawDissolve(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox, y
   ctx.lineTo(x1 - 1, y + 2);
   ctx.stroke();
   ctx.strokeRect(x0 + 0.75, y + 0.75, x1 - x0 - 1.5, h - 1.5);
+  ctx.restore();
+}
+
+/** A through edit: a small "=" on the cut, as editors mark a cut that can be joined back. */
+function drawThrough(ctx: CanvasRenderingContext2D, theme: Theme, x: number, y: number, h: number): void {
+  const cy = y + h - 9;
+  ctx.save();
+  ctx.fillStyle = "rgba(22,24,27,0.75)";
+  ctx.fillRect(x - 5, cy - 5, 10, 10);
+  ctx.fillStyle = theme.accent;
+  ctx.fillRect(x - 3, cy - 2.5, 6, 1.5);
+  ctx.fillRect(x - 3, cy + 1, 6, 1.5);
   ctx.restore();
 }
 

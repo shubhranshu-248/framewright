@@ -23,6 +23,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "title", label: "Add a title at the playhead", keys: "T", words: "text caption heading" },
   { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
+  { id: "join", label: "Join a cut back into one clip", keys: "Alt+J", words: "through edit heal merge unsplit glue combine split undo" },
   { id: "freeze", label: "Freeze the frame at the playhead", keys: "Shift+F", words: "still hold pause image" },
   { id: "detach", label: "Detach the selected clips' sound", keys: "Ctrl+Shift+L", words: "audio separate unlink" },
   { id: "loop", label: "Loop the selection or the timeline", keys: "Ctrl+/", words: "repeat cycle" },
