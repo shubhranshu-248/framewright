@@ -37,6 +37,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "fullscreen", label: "Program viewer full screen", keys: "Ctrl+F", words: "maximise maximize big" },
   { id: "marker", label: "Add a marker at the playhead", keys: "M", words: "bookmark chapter note" },
   { id: "range-marker", label: "Add a range marker between In and Out", keys: "Shift+Alt+M", words: "region section scene span chapter bookmark note review" },
+  { id: "split-markers", label: "Split every clip at the markers", keys: "Ctrl+Alt+M", words: "cut chop scenes chapters sections razor blade all" },
   { id: "beats", label: "Mark the beats of the selected music", keys: "B", words: "rhythm tempo bpm sync" },
   { id: "next-marker", label: "Go to the next marker", keys: "Shift+M", words: "jump" },
   { id: "prev-marker", label: "Go to the previous marker", keys: "Ctrl+Shift+M", words: "jump back" },

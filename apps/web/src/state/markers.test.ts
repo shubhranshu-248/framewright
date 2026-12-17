@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S } from "@framewright/engine-wasm";
-import { chapterTime, markerEnd, neighbourMarker, reviewNotes, reviewNotesText, youtubeChapters } from "./markers";
+import { chapterTime, markerCutTimes, markerEnd, neighbourMarker, reviewNotes, reviewNotesText, youtubeChapters } from "./markers";
 
 const mk = (at: number, name: string) => ({ id: name, at: at * S, name });
 
@@ -47,5 +47,9 @@ describe("markers", () => {
     expect(markerEnd(r)).toBe(80);
     expect(markerEnd(mk(4, "p"))).toBe(4);
     expect(reviewNotesText([r])).toBe("[01:05-01:20] Scene: Too slow");
+  });
+  it("cuts at each marker and at range ends", () => {
+    const r = { id: "r", at: 4 * S, name: "R", length: 2 * S };
+    expect(markerCutTimes([mk(1, "a"), r, mk(6, "b")])).toEqual([1 * S, 4 * S, 6 * S]);
   });
 });

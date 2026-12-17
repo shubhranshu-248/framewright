@@ -10,3 +10,4 @@
 .markers__note-text { grid-column: 2 / -1; margin: 0; white-space: pre-wrap; font-size: var(--fw-size-sm); color: var(--fw-text-muted); cursor: text; }
 .markers__notes { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fw-size-sm); }
 .markers__notes label { display: inline-flex; align-items: center; gap: 4px; }
+.markers .markers__head { flex-wrap: wrap; gap: 4px; }

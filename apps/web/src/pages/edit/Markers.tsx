@@ -5,7 +5,7 @@ import "../../styles/marker-notes.css";
 import { useProject, useProjectView } from "../../state/project";
 import { player } from "../../player/playback-store";
 import { timelineEnd, timecode } from "../../player/resolve";
-import { addMarkerAtPlayhead, addRangeMarkerFromInOut, endMarkerAtPlayhead, markerEnd, markerToInOut, reviewNotes, reviewNotesText, youtubeChapters } from "../../state/markers";
+import { addMarkerAtPlayhead, addRangeMarkerFromInOut, splitAtMarkers, endMarkerAtPlayhead, markerEnd, markerToInOut, reviewNotes, reviewNotesText, youtubeChapters } from "../../state/markers";
 
 /** Every marker: click the time to jump there, rename in place, colour it, add a review note, tick it done, remove. */
 export function MarkerList() {
@@ -24,6 +24,9 @@ export function MarkerList() {
         </button>
         <button type="button" className="btn btn--small" disabled={!view} title="A marker over the stretch between In and Out (Shift+Alt+M)" onClick={() => addRangeMarkerFromInOut()}>
           + Range
+        </button>
+        <button type="button" className="btn btn--small" disabled={!view || markers.length === 0} title="Cut every clip at every marker, and at the end of each range (Ctrl+Alt+M)" onClick={() => splitAtMarkers()}>
+          Split at markers
         </button>
       </div>
       {notes.length > 0 ? (
