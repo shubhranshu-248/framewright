@@ -42,6 +42,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Q / W", "Ripple trim the start / end of the clip to the playhead"],
       ["E", "Extend edit: bring the selected clip's nearer edge to the playhead (past its end it stretches out, before its start it reaches back)"],
       ["I / O", "Mark the timeline In / Out at the playhead (Shift clears)"],
+      ["X", "Mark clip: set In and Out around the selected clips, or the clip under the playhead"],
       ["; / '", "Lift (leave a gap) / extract (close it up) between In and Out"],
       ["Alt+drag an edge", "Ripple trim: the rest of the track follows"],
       ["Ctrl+drag a cut", "Roll: move the cut between two clips"],
