@@ -30,6 +30,7 @@ mod flip;
 mod follow;
 mod frame;
 mod grades;
+mod join;
 mod light;
 mod magnetic;
 mod marker_notes;
@@ -165,6 +166,10 @@ pub enum ProjectError {
     CannotReverse,
     #[error("a boomerang needs a moving video clip and 1 to 4 bounces")]
     CannotBoomerang,
+    #[error(
+        "only two touching parts of one clip, cut apart and otherwise unchanged in speed and direction, can join"
+    )]
+    CannotJoin,
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
     #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]

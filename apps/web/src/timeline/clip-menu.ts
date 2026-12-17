@@ -4,6 +4,7 @@ import { flicksToSeconds } from "@framewright/engine-wasm";
 import { sequenceOfClip } from "../player/compound";
 import { layoutClips } from "../state/layouts";
 import { fillLength } from "../state/fit-fill";
+import { throughEditAfter } from "./through-edit";
 
 /** What the clip right-click menu offers for `clipId` with `selected` picked and the playhead at `t` seconds. */
 export interface ClipMenuState {
@@ -30,6 +31,8 @@ export interface ClipMenuState {
   reversed: boolean;
   /** The clip plays a file (not a title or adjustment clip), so "Select clips from the same file" applies. */
   hasFile: boolean;
+  /** The cut after the clip changed nothing, so the two parts can join back. */
+  canJoin: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -56,6 +59,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     speed: self.clip.speed ?? 1000,
     reversed: !!self.clip.reversed,
     hasFile: !self.clip.title && !self.clip.adjustment && !!self.clip.media,
+    canJoin: found.length === 1 && !!throughEditAfter(view, clipId),
   };
 }
 

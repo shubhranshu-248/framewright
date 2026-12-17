@@ -1092,6 +1092,13 @@ impl WasmProject {
         self.inner.boomerang(clip, bounces).map_err(err)
     }
 
+    /// Join a clip with the next one when the cut between them changed
+    /// nothing (a through edit). Returns the joined clip's id.
+    #[wasm_bindgen(js_name = joinClip)]
+    pub fn join_clip(&mut self, clip: &str) -> Result<String, JsError> {
+        self.inner.join_clip(clip).map_err(err)
+    }
+
     /// Play a clip backwards, or forwards again.
     #[wasm_bindgen(js_name = setClipReversed)]
     pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<(), JsError> {

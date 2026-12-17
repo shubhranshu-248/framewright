@@ -688,6 +688,11 @@ export class ProjectSession {
     return this.edit(() => this.core.boomerang(clip, bounces));
   }
 
+  /** Join a clip with the next one on its track when the cut between them changed nothing (a through edit); one undo step. */
+  joinClip(clip: string): string {
+    return this.edit(() => this.core.joinClip(clip));
+  }
+
   setClipReversed(clip: string, reversed: boolean): void {
     this.edit(() => this.core.setClipReversed(clip, reversed));
   }

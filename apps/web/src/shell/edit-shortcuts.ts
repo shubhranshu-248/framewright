@@ -224,6 +224,11 @@ export function installEditShortcuts(target: Window = window): () => void {
         return;
       }
     }
+    if (e.code === "KeyJ" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/join-clips").then((m) => m.joinThroughEdit());
+      return;
+    }
     const bracket = e.code === "BracketLeft" || e.key === "[" ? -1 : e.code === "BracketRight" || e.key === "]" ? 1 : 0;
     if (bracket && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

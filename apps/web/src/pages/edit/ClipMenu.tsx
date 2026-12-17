@@ -15,6 +15,7 @@ import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
 import { revealRange, showInMedia } from "../../state/reveal";
 import { toggleClipsEnabled } from "../../state/clip-enable";
+import { joinThroughEdit } from "../../state/join-clips";
 import { selectSameFile } from "../../state/select-same";
 import "../../styles/clip-menu.css";
 
@@ -78,6 +79,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       }}
     >
       <Item text="Split at playhead" keys="S" disabled={!state.canSplit} onClick={run(splitAtPlayhead)} />
+      {state.canJoin ? <Item text="Join with the next clip" keys="Alt+J" onClick={run(() => joinThroughEdit(clip))} /> : null}
       <hr />
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />

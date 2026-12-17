@@ -660,6 +660,7 @@ export interface ProjectCore {
   setClipFaceStyle(clip: string, style: string): void;
   setClipReversed(clip: string, reversed: boolean): void;
   boomerang(clip: string, bounces: number): string[];
+  joinClip(clip: string): string;
   /** `[blur, sharpen, vignette, glow, grain, denoise]`. */
   setClipEffects(clip: string, fx: Uint16Array): void;
   applyLook(clip: string, gradeJson: string, curvesJson: string, fx: Uint16Array, label: string): void;
