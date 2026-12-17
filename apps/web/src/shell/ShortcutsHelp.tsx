@@ -27,6 +27,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Home / End", "Start / end of the timeline"],
       ["↑ / ↓", "Previous / next edit point (any clip's start or end)"],
       ["S or Ctrl+B", "Split at the playhead"],
+      ["Alt+M", "Mute or unmute the selected clips' sound; the picture still plays"],
       ["Alt+I / Alt+O", "Fade the clips under the playhead in up to it / out from it (selected clips only, if any are there)"],
       ["Alt+J", "Join a cut that changed nothing (left by a split, marked = on the timeline) back into one clip: the selected clip with the next, or the cut at the playhead"],
       ["T", "Add a title at the playhead"],

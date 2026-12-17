@@ -118,7 +118,7 @@ export function linkedSound(view: ProjectView): TrackView[] {
   const out: TrackView[] = [];
   for (const t of view.tracks) {
     if (t.kind !== "video") continue;
-    const clips = t.clips.filter((c) => !c.title && !c.silent && !c.freeze && view.media.find((m) => m.id === c.media)?.hasAudio);
+    const clips = t.clips.filter((c) => !c.title && !c.silent && !c.muted && !c.freeze && view.media.find((m) => m.id === c.media)?.hasAudio);
     if (clips.length > 0) out.push({ ...t, kind: "audio", name: `${t.name} sound`, muted: t.muted, clips });
   }
   return out;

@@ -14,6 +14,7 @@ import { detachSelectedAudio, freezeAtPlayhead, splitAtPlayhead } from "../../sh
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
 import { revealRange, showInMedia } from "../../state/reveal";
+import { toggleClipsMuted } from "../../state/clip-mute";
 import { toggleClipsEnabled } from "../../state/clip-enable";
 import { joinThroughEdit } from "../../state/join-clips";
 import { selectSameFile } from "../../state/select-same";
@@ -60,7 +61,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (442 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
+  const top = Math.min(y, window.innerHeight - (468 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -115,6 +116,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
         </>
       ) : null}
       <Item text={`${state.off ? "Switch on" : "Switch off"}${many}`} keys="Shift+E" onClick={run(() => toggleClipsEnabled(clip))} />
+      {state.canMute ? <Item text={`${state.muted ? "Unmute sound" : "Mute sound"}${many}`} keys="Alt+M" onClick={run(() => toggleClipsMuted(clip))} /> : null}
       <Item text="Detach audio" keys="Ctrl+Shift+L" disabled={!state.canDetach} onClick={run(detachSelectedAudio)} />
       {state.compound ? (
         <>

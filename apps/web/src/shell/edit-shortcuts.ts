@@ -226,6 +226,12 @@ export function installEditShortcuts(target: Window = window): () => void {
         return;
       }
     }
+    // Alt+M: mute the selected clips' sound, or unmute it.
+    if (e.code === "KeyM" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/clip-mute").then((m) => m.toggleClipsMuted());
+      return;
+    }
     // Alt+I / Alt+O: fade in up to the playhead, or out from it.
     if ((e.code === "KeyI" || e.code === "KeyO") && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

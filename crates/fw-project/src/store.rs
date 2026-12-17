@@ -36,6 +36,7 @@ mod magnetic;
 mod many_fades;
 mod marker_notes;
 mod media_cleanup;
+mod mute;
 mod paste_insert;
 mod range_edit;
 mod remix;
@@ -1972,6 +1973,9 @@ impl Project {
         if c.disabled {
             m.insert("disabled", true).map_err(corrupt)?;
         }
+        if c.muted {
+            m.insert("muted", true).map_err(corrupt)?;
+        }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
@@ -3266,6 +3270,9 @@ impl Project {
         if c.disabled {
             m.insert("disabled", true).map_err(corrupt)?;
         }
+        if c.muted {
+            m.insert("muted", true).map_err(corrupt)?;
+        }
         if c.frame_blend {
             m.insert("frame_blend", true).map_err(corrupt)?;
         }
@@ -4547,6 +4554,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         blur_fill: get_bool(c, "blur_fill"),
         follow: get_str(c, "follow"),
         disabled: get_bool(c, "disabled"),
+        muted: get_bool(c, "muted"),
         flip: match u8::try_from(get_i64(c, "flip")) {
             Ok(n) if n <= 3 => n,
             _ => 0,

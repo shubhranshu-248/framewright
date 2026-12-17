@@ -771,6 +771,16 @@ impl WasmProject {
         Ok(n as u32)
     }
 
+    /// Mute (or unmute) the sound of clips (JSON list of ids), keeping the
+    /// picture; one undo step. Returns how many changed.
+    #[wasm_bindgen(js_name = setClipsMuted)]
+    pub fn set_clips_muted(&mut self, clips_json: &str, muted: bool) -> Result<u32, JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips_json)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        let n = self.inner.set_clips_muted(&ids, muted).map_err(err)?;
+        Ok(n as u32)
+    }
+
     #[wasm_bindgen(js_name = setClipsFlip)]
     pub fn set_clips_flip(&mut self, clips_json: &str, flip: u8) -> Result<u32, JsError> {
         let ids: Vec<String> =
@@ -2384,6 +2394,8 @@ struct ClipDto<'a> {
     flip: u8,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     disabled: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    muted: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     curves: Option<CurvesDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3148,6 +3160,7 @@ fn track_dto(t: &fw_project::TrackView) -> TrackDto<'_> {
                 stop_fps: c.stop_fps,
                 flip: c.flip,
                 disabled: c.disabled,
+                muted: c.muted,
                 frame: c.frame.as_ref().map(|f| FrameDto {
                     radius: f.radius,
                     border: f.border,

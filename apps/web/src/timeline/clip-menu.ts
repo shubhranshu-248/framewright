@@ -33,6 +33,10 @@ export interface ClipMenuState {
   hasFile: boolean;
   /** The cut after the clip changed nothing, so the two parts can join back. */
   canJoin: boolean;
+  /** Some of them have sound of their own that can be muted. */
+  canMute: boolean;
+  /** Every one with sound is muted, so the menu offers to unmute. */
+  muted: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -60,6 +64,8 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     reversed: !!self.clip.reversed,
     hasFile: !self.clip.title && !self.clip.adjustment && !!self.clip.media,
     canJoin: found.length === 1 && !!throughEditAfter(view, clipId),
+    canMute: found.some((f) => !f.locked && sound(f.clip)),
+    muted: found.filter((f) => !f.locked && sound(f.clip)).every((f) => !!f.clip.muted),
   };
 }
 
