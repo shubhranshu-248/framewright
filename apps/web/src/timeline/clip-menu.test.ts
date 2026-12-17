@@ -38,6 +38,9 @@ describe("clipMenuState", () => {
   it("offers speed and direction on one video clip only", () => {
     expect(clipMenuState(view, "a", [], 0)).toMatchObject({ canRetime: true, speed: 1000, reversed: false });
     expect(clipMenuState(view, "a", ["a", "b"], 0)!.canRetime).toBe(false);
+    // With only its linked sound selected too, the clip still counts as one.
+    const linked = { ...view, tracks: [{ ...view.tracks[0]!, clips: [{ ...view.tracks[0]!.clips[0]!, link: "L" }] }, { id: "A1", kind: "audio", name: "A1", clips: [clip("s", "cam", 0, 10, { link: "L" })] }] } as unknown as ProjectView;
+    expect(clipMenuState(linked, "a", ["a", "s"], 0)).toMatchObject({ count: 2, canRetime: true });
     expect(clipMenuState(view, "l", [], 0)!.canRetime).toBe(false);
     expect(clipMenuState(view, "n", [], 0)!.canRetime).toBe(false);
   });

@@ -2457,7 +2457,21 @@ impl Project {
     /// and length and shows the same stretch of media; its keyframes stay on
     /// the same moments of the picture. One undo step.
     pub fn set_clip_reversed(&mut self, clip: &str, reversed: bool) -> Result<()> {
+        // Its detached sound (or picture) turns round with it.
+        let view = self.view();
+        let partners: Vec<String> = view
+            .clip(clip)
+            .map(|(_, c)| {
+                Self::exact_partners(&view, c)
+                    .into_iter()
+                    .map(|(_, o)| o.id.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         if self.reverse_uncommitted(clip, reversed)? {
+            for p in &partners {
+                self.reverse_uncommitted(p, reversed)?;
+            }
             self.commit(if reversed { "Reverse" } else { "Play forwards" });
         }
         Ok(())
@@ -2548,20 +2562,30 @@ impl Project {
             return Err(ProjectError::EmptyClip);
         }
         let shift = duration - c.duration;
-        let later: Vec<(String, Flicks)> = t
-            .clips
+        // Its detached sound (or picture) changes speed with it.
+        let mut members: Vec<(&TrackView, &ClipView)> = vec![(t, c)];
+        members.extend(Self::exact_partners(&view, c));
+        let later: Vec<(String, Flicks)> = members
             .iter()
-            .filter(|o| o.id != c.id && o.start >= c.end())
+            .flat_map(|(mt, m)| {
+                mt.clips
+                    .iter()
+                    .filter(|o| o.id != m.id && o.start >= m.end())
+            })
             .map(|o| (o.id.clone(), o.start))
             .collect();
-        let m = self.clip_map(clip)?;
-        m.insert("speed", i64::from(speed)).map_err(corrupt)?;
-        m.insert("duration", duration.raw()).map_err(corrupt)?;
-        for (id, s) in later {
-            self.clip_map(&id)?
-                .insert("start", (s + shift).raw())
+        for (_, mc) in &members {
+            let m = self.clip_map(&mc.id)?;
+            m.insert("speed", i64::from(speed)).map_err(corrupt)?;
+            m.insert("duration", duration.raw()).map_err(corrupt)?;
+        }
+        for (id, s) in &later {
+            self.clip_map(id)?
+                .insert("start", (*s + shift).raw())
                 .map_err(corrupt)?;
         }
+        let shifts: Vec<(String, Flicks)> = later.into_iter().map(|(id, _)| (id, shift)).collect();
+        self.follow_links(&view, &shifts, &std::collections::HashSet::new())?;
         self.commit("Speed");
         Ok(())
     }
@@ -3547,24 +3571,9 @@ impl Project {
                 .map(|(t, _)| t)
                 .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?,
         ];
-        if !c.link.is_empty() {
-            for t in &view.tracks {
-                if t.flags.locked || tracks.iter().any(|m| m.id == t.id) {
-                    continue;
-                }
-                if let Some(o) = t.clips.iter().find(|o| {
-                    o.link == c.link
-                        && o.media == c.media
-                        && o.start == c.start
-                        && o.duration == c.duration
-                        && o.source_in == c.source_in
-                        && o.speed == c.speed
-                        && o.reversed == c.reversed
-                }) {
-                    members.push(o.id.clone());
-                    tracks.push(t);
-                }
-            }
+        for (t, o) in Self::exact_partners(&view, c) {
+            members.push(o.id.clone());
+            tracks.push(t);
         }
         // Clips after the cut ones on their tracks, which move left with the cuts.
         let mut moving: Vec<(String, Flicks)> = tracks

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use fw_core::Flicks;
 
 use super::{Project, ProjectError, Result, corrupt};
-use crate::model::{ClipView, ProjectView};
+use crate::model::{ClipView, ProjectView, TrackView};
 
 impl Project {
     /// Link `clips` (two or more, on unlocked tracks) into one group: any
@@ -131,5 +131,40 @@ impl Project {
             n += 1;
         }
         Ok(n)
+    }
+}
+
+impl Project {
+    /// Clips linked to `c` on other unlocked tracks (one per track) that
+    /// play exactly the same stretch of the same file in sync with it: its
+    /// detached sound, or the picture of a sound clip. Edits that change
+    /// what a clip plays (speed, pauses cut out) apply to them as well.
+    pub(super) fn exact_partners<'v>(
+        view: &'v ProjectView,
+        c: &ClipView,
+    ) -> Vec<(&'v TrackView, &'v ClipView)> {
+        let mut out: Vec<(&TrackView, &ClipView)> = Vec::new();
+        if c.link.is_empty() {
+            return out;
+        }
+        let own = view.clip(&c.id).map(|(t, _)| t.id.clone());
+        for t in &view.tracks {
+            if t.flags.locked || own.as_deref() == Some(t.id.as_str()) {
+                continue;
+            }
+            if let Some(o) = t.clips.iter().find(|o| {
+                o.id != c.id
+                    && o.link == c.link
+                    && o.media == c.media
+                    && o.start == c.start
+                    && o.duration == c.duration
+                    && o.source_in == c.source_in
+                    && o.speed == c.speed
+                    && o.reversed == c.reversed
+            }) {
+                out.push((t, o));
+            }
+        }
+        out
     }
 }
