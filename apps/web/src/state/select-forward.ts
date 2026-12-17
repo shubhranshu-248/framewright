@@ -15,3 +15,15 @@ export function clipsFrom(view: ProjectView, secs: number, backward = false): st
   }
   return out;
 }
+
+/** Every clip on an unlocked track that overlaps `from`..`to` (seconds): what In to Out covers. */
+export function clipsBetween(view: ProjectView, from: number, to: number): string[] {
+  const a = secondsToFlicks(from);
+  const b = secondsToFlicks(to);
+  const out: string[] = [];
+  for (const t of view.tracks) {
+    if (t.locked) continue;
+    for (const c of t.clips) if (c.start < b && c.start + c.duration > a) out.push(c.id);
+  }
+  return out;
+}
