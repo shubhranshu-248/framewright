@@ -48,6 +48,9 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
   const self = found.find((f) => f.clip.id === clipId);
   if (!self) return null;
   const sound = hasOwnSound(view);
+  // The clip alone, or with only its linked sound or picture: single-clip
+  // actions (speed, duration, fill, join) still apply, to the clicked clip.
+  const alone = found.every((f) => f.clip.id === clipId || (!!self.clip.link && f.clip.link === self.clip.link));
   const inside = (c: ClipView) => {
     const s = flicksToSeconds(c.start);
     return t > s && t < s + flicksToSeconds(c.duration);
@@ -57,15 +60,15 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     off: found.every((f) => !!f.clip.disabled),
     canSplit: found.some((f) => !f.locked && inside(f.clip)),
     canDetach: found.some((f) => f.kind === "video" && sound(f.clip)),
-    compound: found.length === 1 && !!sequenceOfClip(view, self.clip),
+    compound: alone && !!sequenceOfClip(view, self.clip),
     canCompound: found.every((f) => !f.locked),
     canArrange: layoutClips(view, [...ids]) !== null,
-    canFill: found.length === 1 && !self.locked && fillLength(view, clipId) !== null,
-    canRetime: found.length === 1 && !self.locked && retimable(view, self.clip),
+    canFill: alone && !self.locked && fillLength(view, clipId) !== null,
+    canRetime: alone && !self.locked && retimable(view, self.clip),
     speed: self.clip.speed ?? 1000,
     reversed: !!self.clip.reversed,
     hasFile: !self.clip.title && !self.clip.adjustment && !!self.clip.media,
-    canJoin: found.length === 1 && !!throughEditAfter(view, clipId),
+    canJoin: alone && !!throughEditAfter(view, clipId),
     canMute: found.some((f) => !f.locked && sound(f.clip)),
     muted: found.filter((f) => !f.locked && sound(f.clip)).every((f) => !!f.clip.muted),
     linked: found.every((f) => !!f.clip.link),
