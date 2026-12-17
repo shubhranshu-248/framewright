@@ -233,6 +233,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/roll-cut").then((m) => m.rollCut(frames));
       return;
     }
+    // Shift+Alt+F: short fades at the sound cuts (selected clips, or all) so they do not click.
+    if (e.code === "KeyF" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/soften-cuts").then((m) => m.softenCuts());
+      return;
+    }
     // Alt+R: repeat the selected clip up to the Out point, the playhead or the end.
     if (e.code === "KeyR" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

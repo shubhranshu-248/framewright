@@ -74,6 +74,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "paste-insert", label: "Paste insert: paste at the playhead and push the rest later", keys: "Ctrl+Shift+V", words: "insert ripple make room push" },
   { id: "paste-attrs", label: "Paste attributes onto the selected clips", keys: "Ctrl+Alt+V", words: "effects colour motion audio settings" },
   { id: "remove-attrs", label: "Remove attributes from the selected clips", keys: "Ctrl+Shift+X", words: "reset clear effects colour motion audio settings default undo look" },
+  { id: "soften-cuts", label: "Soften the sound cuts (short fades so cuts do not click)", keys: "Shift+Alt+F", words: "click pop declick fade audio smooth micro edges" },
   { id: "repeat-clip", label: "Repeat the selected clip up to the Out point or the playhead", keys: "Alt+R", words: "loop fill tile copy again cycle background extend" },
   { id: "duplicate", label: "Duplicate the selected clip", keys: "Ctrl+D", words: "copy clone" },
   { id: "compound", label: "Make a compound clip", keys: "Alt+G", words: "group nest nested" },

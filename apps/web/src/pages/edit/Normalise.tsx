@@ -36,6 +36,14 @@ export function NormaliseRow() {
         >
           {busy ? "Measuring…" : "Normalise"}
         </button>
+        <button
+          type="button"
+          className="btn btn--small"
+          title="Short fades at both ends of the selected sound clips (on audio tracks) so their cuts do not click (Shift+Alt+F; one undo step)"
+          onClick={() => void import("../../state/soften-cuts").then((m) => m.softenCuts())}
+        >
+          Soften cuts
+        </button>
       </span>
     </div>
   );
