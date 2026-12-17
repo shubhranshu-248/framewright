@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTrackSize } from "../../state/track-size";
+import { liveSnapTargets } from "../../state/snapping";
 import "../../styles/shapes.css";
 import "../../styles/compound.css";
 import { END_SCREEN_SECS, endScreenStyles, shapePreset } from "../../player/shapes";
@@ -483,7 +484,7 @@ export function Timeline() {
     // Media seconds per timeline second.
     const speed = (d.clip.speed ?? 1000) / 1000;
     const mediaLen = media ? flicksToSeconds(media.duration) : Infinity;
-    const targets = snapTargets(v, usePlayback.getState().t, d.clip.id);
+    const targets = liveSnapTargets(() => snapTargets(v, usePlayback.getState().t, d.clip.id));
     const frame = 1 / fps;
     if (d.mode === "slip" || d.mode === "slide") {
       const live = v.tracks.find((t) => t.id === d.track.id) ?? d.track;
