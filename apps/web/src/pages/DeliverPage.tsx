@@ -2,6 +2,7 @@ import "../styles/deliver-layout.css";
 import { markedRange, useTimelineRange } from "../state/timeline-range";
 import { useSelection } from "../state/selection";
 import { rangePoints, selectionSpan } from "../export/range-points";
+import { rangeMarkerJobs, type RangeJob } from "../export/range-jobs";
 import "../styles/deliver-range.css";
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, defaultPresetFor, shapeOf as presetShapeOf, shapeWarning } from "../export/presets";
@@ -176,7 +177,11 @@ export default function DeliverPage() {
   // Range: the whole timeline, or between two markers (Start and End count as markers).
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState<number | null>(null);
-  const marks = (view?.markers ?? []).map((m) => ({ secs: flicksToSeconds(m.at), name: m.name })).filter((m) => m.secs < end);
+  // A range marker offers its end as a point too.
+  const marks = (view?.markers ?? [])
+    .flatMap((m) => [{ secs: flicksToSeconds(m.at), name: m.name }, ...(m.length ? [{ secs: flicksToSeconds(m.at + m.length), name: `${m.name || "Marker"} end` }] : [])])
+    .filter((m) => m.secs < end);
+  const rangeJobs = view ? rangeMarkerJobs(view.markers ?? [], end) : [];
   const inOut = useTimelineRange();
   const selectedIds = useSelection((st) => st.clips);
   const selSpan = view ? selectionSpan(view, selectedIds) : null;
@@ -223,18 +228,19 @@ export default function DeliverPage() {
   const bitrateVideo = fmt.video === "avc" || fmt.video === "hevc" || fmt.video === "av1" || fmt.video === "vp9";
   const sizeFits = bitrateVideo && fitMb !== null;
   const fitTooSmall = sizeFits && rangeTo > from && fitBitrate(fitMb * MB, rangeTo - from, audioBitrate("aac")) === null;
-  async function addJob(start: boolean) {
+  async function addJob(start: boolean, only?: RangeJob) {
     const lufs = LOUDNESS.find((l) => l.id === level)?.lufs;
+    const base = fileName.trim() || defaultName;
     const settings: JobSettings = {
       quality,
       ...(fitMb && sizeFits ? { targetBytes: fitMb * MB } : {}),
       format,
       size,
-      fileName: fileName.trim() || defaultName,
+      fileName: only ? `${base.replace(/\.[a-z0-9]{2,4}$/i, "")} - ${only.name}` : base,
       timeline: useDeliverTimeline.getState().seq,
-      ...(ranged ? { range: { from, to: rangeTo } } : {}),
+      ...(only ? { range: { from: only.from, to: only.to } } : ranged ? { range: { from, to: rangeTo } } : {}),
       ...(lufs !== undefined ? { loudness: lufs } : {}),
-      ...(burnIn && fmt.video ? { burnIn: { label: (fileName.trim() || defaultName).replace(/\.[a-z0-9]{2,4}$/i, "") } } : {}),
+      ...(burnIn && fmt.video ? { burnIn: { label: (only ? `${base} - ${only.name}` : base).replace(/\.[a-z0-9]{2,4}$/i, "") } } : {}),
     };
     const label = jobLabel(settings, tc) + (preset ? ` (${preset.label})` : "");
     const id = await queueExport(settings, label, start);
@@ -244,6 +250,18 @@ export default function DeliverPage() {
       await queueExport(vs, `${jobLabel(vs, tc)} (${v.label}${follow ? ", following the action" : ", centred"})`, start);
     }
     return id;
+  }
+  /** One job per range marker with these settings, rendered one after another. */
+  async function queueRanges() {
+    let added = 0;
+    for (const r of rangeJobs) {
+      if (fitMb && sizeFits && fitBitrate(fitMb * MB, r.to - r.from, audioBitrate("aac")) === null) continue;
+      if ((await addJob(false, r)) === null) break;
+      added++;
+    }
+    if (added > 0) void runQueue();
+    const skipped = rangeJobs.length - added;
+    useProject.setState({ notice: `Queued ${added} range export${added === 1 ? "" : "s"}${skipped ? `; ${skipped} left out (too long for the size limit or cancelled)` : ""}` });
   }
   // Changing a setting by hand leaves the preset.
   const custom = <T,>(set: (v: T) => void) => (v: T) => {
@@ -424,6 +442,11 @@ export default function DeliverPage() {
             <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
               Add to queue
             </button>
+            {rangeJobs.length > 0 ? (
+              <button type="button" className="btn" disabled={!view} onClick={() => void queueRanges()} title={`Export each range marker as its own file with these settings: ${rangeJobs.map((r) => r.name).join(", ")}`}>
+                Export each range ({rangeJobs.length})
+              </button>
+            ) : null}
             <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveFrame(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
               Save frame as PNG
             </button>
