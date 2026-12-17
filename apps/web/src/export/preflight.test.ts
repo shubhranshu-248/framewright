@@ -24,6 +24,13 @@ describe("preflight", () => {
     // No video at all (a podcast): no gaps.
     expect(pictureGaps(view([{ id: "a1", kind: "audio", clips: [clip("x", 0, 5)] }]), 0, 5 * S)).toEqual([]);
   });
+  it("flags flash frames left over from trims", () => {
+    const v = view([{ id: "v1", name: "V1", kind: "video", clips: [clip("a", 0, 2), clip("sl", 2, 2 / 30), clip("b", 2 + 2 / 30, 2), clip("ok", 4.1, 3 / 30)] }]);
+    const flash = preflight(v, 0, 5, new Set(["fp1"]), new Set()).filter((i) => i.kind === "flash");
+    expect(flash).toHaveLength(1);
+    expect(flash[0]!.at).toBeCloseTo(2);
+    expect(flash[0]!.text).toBe('Flash frame: a 2-frame sliver of "cam.mp4" on V1, likely left over from a trim');
+  });
   it("lists offline media once, clips switched off, sync and open notes, in time order", () => {
     const v = view(
       [
