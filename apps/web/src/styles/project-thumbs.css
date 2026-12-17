@@ -1,0 +1,6 @@
+/* Pictures in the Projects list. */
+.projects__open { align-items: center; justify-content: flex-start; }
+.projects__open .timecode { margin-left: auto; }
+.projects__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects__thumb { flex: none; width: 64px; height: 36px; border-radius: 3px; overflow: hidden; background: var(--fw-viewer-surround, #000); display: grid; place-items: center; }
+.projects__thumb img { max-width: 100%; max-height: 100%; display: block; }

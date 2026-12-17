@@ -18,6 +18,8 @@ import {
   useProjects,
 } from "../state/projects";
 import "../styles/projects.css";
+import "../styles/project-thumbs.css";
+import { captureProjectThumb, projectThumb, useProjectThumbs } from "../state/project-thumbs";
 import { StorageSection } from "./StorageSection";
 import { VersionsSection } from "./Versions";
 import { ShapeCopySection } from "./ShapeCopy";
@@ -33,6 +35,16 @@ function when(ms: number): string {
   return d.toDateString() === today.toDateString()
     ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
     : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+/** A project's picture in the list, or an empty frame until it has one. */
+function ProjectThumb({ id }: { id: string }) {
+  const src = useProjectThumbs((s) => s.thumbs[id]);
+  useEffect(() => {
+    // Read the kept picture once; projectThumb fills the store.
+    if (!(id in useProjectThumbs.getState().thumbs)) projectThumb(id);
+  }, [id]);
+  return <span className="projects__thumb" aria-hidden="true">{src ? <img src={src} alt="" /> : null}</span>;
 }
 
 /** Projects: start, open, save a copy, recent list and templates. */
@@ -52,6 +64,7 @@ export function ProjectsDialog() {
     if (!d) return;
     if (open) {
       refreshProjects();
+      void captureProjectThumb();
       setTplName(name);
     }
     if (open && !d.open) d.showModal?.();
@@ -117,7 +130,8 @@ export function ProjectsDialog() {
         {projects.map((p) => (
           <li key={p.id} className={p.id === openId ? "projects__item projects__item--open" : "projects__item"}>
             <button type="button" className="projects__open" disabled={busy || p.id === openId} onClick={() => run(() => openProject(p.id))}>
-              <span>{p.name}</span>
+              <ProjectThumb id={p.id} />
+              <span className="projects__name">{p.name}</span>
               <span className="muted timecode">{p.id === openId ? "open" : when(p.openedAt)}</span>
             </button>
             {p.id === openId ? null : (

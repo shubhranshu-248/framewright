@@ -3,6 +3,7 @@ import type { ProjectSettings } from "@framewright/engine-wasm";
 import { create } from "zustand";
 import { MemoryDir, OpfsDir, type Dir } from "@framewright/storage";
 import { FIRST_PROJECT, projectId, switchProject, useProject } from "./project";
+import { captureProjectThumbSoon, forgetProjectThumb } from "./project-thumbs";
 
 /**
  * Several projects and project templates. Each project autosaves into its
@@ -72,6 +73,8 @@ function newId(prefix: string): string {
 
 async function openAs(id: string, seed: Uint8Array | ({ name: string } & Partial<ProjectSettings>) | undefined, notice: string): Promise<void> {
   refreshProjects();
+  // Keep a picture of the project being left for the Projects list.
+  if (useProject.getState().session && id !== projectId()) await captureProjectThumbSoon();
   await switchProject(id, seed, notice);
   refreshProjects();
 }
@@ -186,6 +189,7 @@ export async function deleteProject(id: string): Promise<void> {
   }
   await removeDir(["projects", id]).catch(() => {});
   await removeDir(["versions", id]).catch(() => {});
+  forgetProjectThumb(id);
   writeList(
     PROJECTS_KEY,
     readList<ProjectEntry>(PROJECTS_KEY).filter((p) => p.id !== id),
