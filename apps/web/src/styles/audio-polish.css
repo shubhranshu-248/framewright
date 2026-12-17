@@ -1,0 +1,14 @@
+/* Audio page: a console look, wider strips, readable switches. */
+.page--audio .mixer { gap: var(--fw-space-3); padding: var(--fw-space-1) 0 var(--fw-space-3); }
+.page--audio .strip { min-width: 124px; padding: 12px 10px; gap: 8px; background: linear-gradient(180deg, var(--fw-raised), var(--fw-surface)); border-radius: var(--fw-radius-panel); box-shadow: var(--fw-elev-2); }
+.page--audio .strip__name { font-family: var(--fw-font-ui); font-weight: 600; font-size: var(--fw-size-xs); color: var(--fw-text); max-width: 100px; }
+.page--audio .strip__body { gap: 8px; }
+.page--audio .strip__switches { gap: 6px; }
+.page--audio .strip .tl__switch { width: 34px; height: 24px; border-radius: 4px; font: 600 11px/1 var(--fw-font-ui); }
+.page--audio .strip .tl__switch:not([aria-pressed="true"]):hover { border-color: var(--fw-border-strong); color: var(--fw-text); }
+.page--audio .strip--add { min-width: 96px; border-radius: var(--fw-radius-panel); font-size: var(--fw-size-sm); box-shadow: none; background: transparent; }
+.page--audio .voiceover { max-width: 460px; padding: var(--fw-space-4); border: 1px solid var(--fw-border); border-radius: var(--fw-radius-panel); background: var(--fw-surface); }
+.page--audio .strip:not(.strip--master):not(.strip--add) { width: 200px; }
+.page--audio .eq__switches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; }
+.page--audio .strip .eq__comp { width: 100%; height: 24px; padding: 0 4px; white-space: nowrap; font-size: 11px; }
+.page--audio .eq { width: 100%; display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--fw-border); }

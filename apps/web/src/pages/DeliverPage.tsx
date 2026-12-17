@@ -1,4 +1,17 @@
 import "../styles/deliver-layout.css";
+import { Archive, Briefcase, ClipboardCopy, Film, ImageDown, ListPlus, Mic, MonitorPlay, Monitor, Settings2, Smartphone, Square, AtSign, Upload, type LucideIcon } from "lucide-react";
+import "../styles/deliver-polish.css";
+
+const PRESET_ICONS: Record<string, LucideIcon> = {
+  "youtube-1080": MonitorPlay,
+  "youtube-4k": Monitor,
+  shorts: Smartphone,
+  "instagram-feed": Square,
+  x: AtSign,
+  linkedin: Briefcase,
+  podcast: Mic,
+  master: Archive,
+};
 import { markedRange, useTimelineRange } from "../state/timeline-range";
 import { useSelection } from "../state/selection";
 import { rangePoints, selectionSpan } from "../export/range-points";
@@ -281,17 +294,30 @@ export default function DeliverPage() {
           }}
         >
           <TimelineChoice />
-          <label className="deliver__row">
-            <span>Preset</span>
-            <select aria-label="Preset" value={presetId} onChange={(e) => choosePreset(e.target.value)}>
-              <option value="custom">Custom</option>
-              {PRESETS.map((p) => (
-                <option key={p.id} value={p.id} disabled={usable[p.format] === false}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="deliver__presets" role="radiogroup" aria-label="Preset">
+            {PRESETS.map((p) => {
+              const Icon = PRESET_ICONS[p.id] ?? Film;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={presetId === p.id}
+                  className="deliver__preset"
+                  disabled={usable[p.format] === false}
+                  title={p.note}
+                  onClick={() => choosePreset(p.id)}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{p.label}</span>
+                </button>
+              );
+            })}
+            <button type="button" role="radio" aria-checked={presetId === "custom"} className="deliver__preset" title="Your own settings below" onClick={() => choosePreset("custom")}>
+              <Settings2 size={20} aria-hidden="true" />
+              <span>Custom</span>
+            </button>
+          </div>
           {preset ? <p className="inspector__hint deliver__note">{preset.note}</p> : null}
           {warning ? (
             <p className="inspector__hint deliver__shape" role="status">
@@ -387,14 +413,14 @@ export default function DeliverPage() {
               ))}
               <option value="end">End</option>
             </select>
-            <span className="deliver__range-quick">
-              <button type="button" className="btn" disabled={!marked} onClick={() => marked && useRange(marked)} title={marked ? "Export between the timeline In and Out" : "Mark an In (I) and an Out (O) on the timeline first"}>
+            <span className="deliver__range-quick seg">
+              <button type="button" className="seg__btn" disabled={!marked} onClick={() => marked && useRange(marked)} title={marked ? "Export between the timeline In and Out" : "Mark an In (I) and an Out (O) on the timeline first"}>
                 In to Out
               </button>
-              <button type="button" className="btn" disabled={!selSpan} onClick={() => selSpan && useRange(selSpan)} title={selSpan ? "Export just the selected clips' stretch of the timeline" : "Select clips on the timeline first"}>
+              <button type="button" className="seg__btn" disabled={!selSpan} onClick={() => selSpan && useRange(selSpan)} title={selSpan ? "Export just the selected clips' stretch of the timeline" : "Select clips on the timeline first"}>
                 Selected clips
               </button>
-              <button type="button" className="btn" disabled={!ranged} onClick={() => useRange([0, end])}>
+              <button type="button" className="seg__btn" disabled={!ranged} onClick={() => useRange([0, end])}>
                 Whole timeline
               </button>
             </span>
@@ -437,11 +463,13 @@ export default function DeliverPage() {
               ? `${fmt.label}${fmt.video ? `, ${size.width}×${size.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps` : ""}, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. ${sizeFits && !fitTooSmall ? `Fits under ${fitMb} MB. ` : ""}${fmt.note} Uses the hardware encoder when there is one; your media never leaves this device.`
               : "Loading the engine…"}
           </p>
-          <div className="grade__actions">
-            <button type="submit" className="btn btn-accent" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall}>
+          <div className="grade__actions deliver__actions">
+            <button type="submit" className="btn btn-accent deliver__go" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall}>
+              <Upload size={17} aria-hidden="true" />
               {end <= 0 ? "Add clips to export" : "Export"}
             </button>
             <button type="button" className="btn" disabled={!view || end <= 0 || rangeTo <= from || fitTooSmall} onClick={() => void addJob(false)} title="Keep these settings as a job; render the queue when it is ready">
+              <ListPlus size={16} aria-hidden="true" />
               Add to queue
             </button>
             {rangeJobs.length > 0 ? (
@@ -450,10 +478,12 @@ export default function DeliverPage() {
               </button>
             ) : null}
             <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void saveFrame(fileName.trim() || defaultName)} title="The frame at the playhead, full size">
-              Save frame as PNG
+              <ImageDown size={16} aria-hidden="true" />
+              Save frame
             </button>
             {canCopyPicture() ? (
               <button type="button" className="btn" disabled={!view || end <= 0} onClick={() => void copyFrame()} title="Copy the frame at the playhead, full size, to paste anywhere (Ctrl+Shift+C)">
+                <ClipboardCopy size={16} aria-hidden="true" />
                 Copy frame
               </button>
             ) : null}
