@@ -29,7 +29,7 @@ export const useProjectsDialog = create<{ open: boolean; set: (open: boolean) =>
   set: (open) => set({ open }),
 }));
 
-function when(ms: number): string {
+export function when(ms: number): string {
   const d = new Date(ms);
   const today = new Date();
   return d.toDateString() === today.toDateString()
@@ -38,7 +38,7 @@ function when(ms: number): string {
 }
 
 /** A project's picture in the list, or an empty frame until it has one. */
-function ProjectThumb({ id }: { id: string }) {
+export function ProjectThumb({ id }: { id: string }) {
   const src = useProjectThumbs((s) => s.thumbs[id]);
   useEffect(() => {
     // Read the kept picture once; projectThumb fills the store.
