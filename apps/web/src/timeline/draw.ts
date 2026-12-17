@@ -1,4 +1,5 @@
 import { isThroughEdit } from "./through-edit";
+import { syncOffsets, syncText } from "./sync";
 import { LABEL_COLOURS } from "./labels";
 import type { TitleStyle } from "@framewright/engine-wasm";
 import { clipColour } from "./labels";
@@ -200,6 +201,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
   });
 
   // Lanes and clips.
+  const sync = syncOffsets(scene.view);
   for (const row of rows(view)) {
     ctx.fillStyle = row.track.id === scene.target ? theme.laneTarget : theme.lane;
     ctx.fillRect(0, row.y, width, row.h);
@@ -219,7 +221,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         label: clip.name || (clip.title ? titleLabel(clip.title) : clip.adjustment ? "Adjustment" : (scene.names.get(clip.media) ?? "clip")),
         badge: clip.freeze
           ? scene.stills?.has(clip.media) ? "" : "Freeze"
-          : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : "", clip.muted ? "Muted" : "", clip.disabled ? "Off" : ""].filter(Boolean).join("  "),
+          : [scene.compounds?.has(clip.media) ? "▣ Compound" : "", badge(clip.opacity, clip.blend, clip.speed ?? 1000), clip.reversed ? "◀ Reverse" : "", clip.silent ? "No sound" : "", clip.muted ? "Muted" : "", clip.disabled ? "Off" : "", outOfSync(scene.view, sync.get(clip.id))].filter(Boolean).join("  "),
         selected: clip.id === scene.selected || !!scene.also?.has(clip.id),
         faded: moving || !!clip.disabled || !!row.track.hidden || !!row.track.locked || (row.track.kind === "audio" && !!row.track.muted),
         width,
@@ -229,7 +231,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
         keysPx: [...(clip.transformKeys ?? []), ...(clip.opacityKeys ?? []), ...(clip.volumeKeys ?? [])].map((k) => xOf(vp, flicksToSeconds(clip.start + (k.at - clip.sourceIn) / ((clip.speed ?? 1000) / 1000)))),
         pxPerSec: vp.pxPerSec,
         strip: row.track.kind === "video" ? scene.strips?.get(clip.media) : undefined,
-        peaks: row.track.kind === "audio" ? scene.peaks?.get(clip.media) : undefined,
+        peaks: row.track.kind === "audio" || (!clip.silent && !clip.muted && !clip.freeze && !clip.title) ? scene.peaks?.get(clip.media) : undefined,
         fadeInPx: (fading?.edge === "in" ? fading.secs : flicksToSeconds(clip.fadeIn ?? 0)) * vp.pxPerSec,
         fadeOutPx: (fading?.edge === "out" ? fading.secs : flicksToSeconds(clip.fadeOut ?? 0)) * vp.pxPerSec,
         knobs: clip.id === scene.selected && !row.track.locked,
@@ -333,6 +335,14 @@ function drawRange(
   ctx.restore();
 }
 
+/** Rows shorter than this show a video clip's pictures alone, without its waveform band. */
+export const STRIP_WAVE_MIN_PX = 30;
+
+/** "Out of sync +12f" for a linked clip that slid from its partner, else "". */
+function outOfSync(view: ProjectView, off: number | undefined): string {
+  return off ? `Out of sync ${syncText(view, off)}` : "";
+}
+
 function badge(opacity: number, blend: string, speed = 1000): string {
   const parts: string[] = [];
   if (opacity < 1000 || blend !== "normal") parts.push(blend === "normal" ? `${Math.round(opacity / 10)}%` : `${Math.round(opacity / 10)}% ${blend}`);
@@ -386,8 +396,13 @@ function drawClip(ctx: CanvasRenderingContext2D, theme: Theme, b: ClipBox): void
   ctx.globalAlpha *= 0.32;
   ctx.fillRect(x, y, w, h);
   ctx.globalAlpha = b.faded ? 0.35 : 1;
-  if (b.strip) drawStrip(ctx, b, x, w, y + 3, h - 4);
-  if (b.peaks) drawPeaks(ctx, b, x, w, y + 3, h - 4);
+  if (b.strip && b.peaks) {
+    // Pictures on top, the clip's own sound in a band underneath (when the row is tall enough).
+    const band = h - 4 >= STRIP_WAVE_MIN_PX ? Math.round((h - 4) * 0.34) : 0;
+    drawStrip(ctx, b, x, w, y + 3, h - 4 - band);
+    if (band) drawPeaks(ctx, b, x, w, y + h - 1 - band, band);
+  } else if (b.strip) drawStrip(ctx, b, x, w, y + 3, h - 4);
+  else if (b.peaks) drawPeaks(ctx, b, x, w, y + 3, h - 4);
   drawFades(ctx, b, y + 3, h - 4);
   ctx.fillStyle = b.colour;
   ctx.fillRect(x, y, w, b.tagged ? 6 : 3);
