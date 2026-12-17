@@ -24,6 +24,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
   { id: "audio-crossfade", label: "Add or remove a sound crossfade at the nearest audio cut", keys: "Shift+D", words: "audio music fade blend click pop smooth" },
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
+  { id: "roll-earlier", label: "Roll the cut near the playhead a frame earlier", keys: "Ctrl+←", words: "trim edit point move cut left roll" },
+  { id: "roll-later", label: "Roll the cut near the playhead a frame later", keys: "Ctrl+→", words: "trim edit point move cut right roll" },
   { id: "mute-clip", label: "Mute or unmute the selected clips' sound", keys: "Alt+M", words: "silence quiet sound off audio volume" },
   { id: "fade-in", label: "Fade in up to the playhead", keys: "Alt+I", words: "fade from black sound ease start" },
   { id: "fade-out", label: "Fade out from the playhead", keys: "Alt+O", words: "fade to black sound ease end ending" },
