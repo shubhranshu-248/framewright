@@ -1,0 +1,43 @@
+.findclip {
+  width: min(520px, 94vw);
+}
+.findclip__list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.findclip__item {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.findclip__item[aria-selected="true"] {
+  background: var(--fw-raised);
+}
+.findclip__track {
+  min-width: 2.5em;
+  color: var(--fw-text-muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+.findclip__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.findclip__file {
+  color: var(--fw-text-muted);
+}
+.findclip__time {
+  color: var(--fw-text-muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}

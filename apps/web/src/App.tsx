@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { FindClip } from "./shell/FindClip";
 import { RenameClip } from "./shell/RenameClip";
 import { GoToTime } from "./shell/GoToTime";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
@@ -50,6 +51,9 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary name="Rename clip" compact>
         <RenameClip />
+      </ErrorBoundary>
+      <ErrorBoundary name="Find clip" compact>
+        <FindClip />
       </ErrorBoundary>
       <ErrorBoundary name="Go to time" compact>
         <GoToTime />
