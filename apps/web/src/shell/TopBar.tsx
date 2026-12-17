@@ -9,6 +9,17 @@ import { saveNow, useProjectView, useSaveState } from "../state/project";
 import { useProjectSettings } from "./ProjectSettings";
 import { useProjectsDialog } from "./Projects";
 import { usePalette } from "./commands";
+import { pressKey } from "./keymap";
+import { AudioLines, ChevronDown, Film, FolderOpen, Images, Keyboard, Palette, Redo2, Search, Send, Spline, Undo2, Upload, type LucideIcon } from "lucide-react";
+
+const PAGE_ICONS: Record<PageId, LucideIcon> = {
+  media: Images,
+  edit: Film,
+  color: Palette,
+  audio: AudioLines,
+  motion: Spline,
+  deliver: Send,
+};
 
 export function goToPage(page: PageId, startedAt?: number): void {
   const view = useView.getState();
@@ -45,18 +56,30 @@ export function TopBar() {
     <header className="topbar">
       <div className="topbar__project">
         <img className="topbar__mark" src={markUrl} alt="Framewright" />
-        <button type="button" className="topbar__name" title="Project settings" onClick={() => useProjectSettings.getState().set(true)}>
-          {projectName}
+        <button type="button" className="topbar__name" title="Project settings: name, frame size, frame rate" onClick={() => useProjectSettings.getState().set(true)}>
+          <span className="topbar__name-text">{projectName}</span>
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
         <SaveBadge />
-        <button type="button" className="btn topbar__projects" title="Projects: new, open, save a copy, templates" onClick={() => useProjectsDialog.getState().set(true)}>
+        <span className="toolbar__sep" aria-hidden="true" />
+        <button type="button" className="btn btn-ghost topbar__projects" title="Projects: new, open, save a copy, templates" onClick={() => useProjectsDialog.getState().set(true)}>
+          <FolderOpen size={16} aria-hidden="true" />
           Projects
         </button>
+        <span className="toolbar__group topbar__history">
+          <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={() => pressKey("Ctrl+Z")}>
+            <Undo2 size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" onClick={() => pressKey("Ctrl+Shift+Z")}>
+            <Redo2 size={17} aria-hidden="true" />
+          </button>
+        </span>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Pages" onKeyDown={onKeyDown}>
         {PAGES.map((p) => {
           const selected = p.id === page;
+          const Icon = PAGE_ICONS[p.id];
           return (
             <button
               key={p.id}
@@ -76,25 +99,25 @@ export function TopBar() {
               onClick={() => goToPage(p.id)}
               title={`${p.label} (Shift+${p.key})`}
             >
+              <Icon className="tab__icon" size={16} aria-hidden="true" />
               {p.label}
-              <span className="tab__key" aria-hidden="true">
-                ⇧{p.key}
-              </span>
             </button>
           );
         })}
       </div>
 
       <div className="topbar__actions">
-        <button type="button" className="btn" title="Search every command (Ctrl+K)" aria-label="Commands" onClick={() => usePalette.getState().set(true)}>
-          ⌕ Ctrl+K
+        <button type="button" className="topbar__search" title="Search every command (Ctrl+K)" aria-label="Commands" onClick={() => usePalette.getState().set(true)}>
+          <Search size={15} aria-hidden="true" />
+          <span className="topbar__search-text">Search commands</span>
+          <kbd className="kbd">Ctrl K</kbd>
         </button>
-        <button type="button" className="btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => useShortcutsHelp.getState().set(true)}>
-          ?
+        <button type="button" className="icon-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => useShortcutsHelp.getState().set(true)}>
+          <Keyboard size={18} aria-hidden="true" />
         </button>
         <button
           type="button"
-          className="btn-accent"
+          className="btn-accent topbar__export"
           title="Go to Deliver to export"
           onPointerDown={(e) => e.button === 0 && goToPage("deliver", e.timeStamp)}
           onClick={(e) => {
@@ -102,7 +125,8 @@ export function TopBar() {
             if (e.detail === 0) goToPage("deliver");
           }}
         >
-          Export…
+          <Upload size={16} aria-hidden="true" />
+          Export
         </button>
       </div>
     </header>

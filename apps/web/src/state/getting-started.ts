@@ -51,6 +51,6 @@ export function gettingStartedSteps(view: Pick<ProjectView, "media" | "tracks"> 
     { id: "import", label: "Bring in your media", hint: "Import, drop files on the media pool, or paste a screenshot (Ctrl+V)", done: (view?.media.length ?? 0) > 0 },
     { id: "timeline", label: "Put a clip on the timeline", hint: "Double-click it in Media, or drag it down", done: clips.some((c) => !c.title && !c.adjustment) },
     { id: "title", label: "Add a title", hint: "Press T at the playhead", done: clips.some((c) => !!c.title) },
-    { id: "export", label: "Export your video", hint: "Export… at the top right; Ctrl+K finds any other action", done: exported },
+    { id: "export", label: "Export your video", hint: "Export at the top right; Ctrl+K finds any other action", done: exported },
   ];
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftToLine, ArrowRightToLine, BetweenVerticalStart, Clapperboard, ListEnd, Pause, Play, Replace, Star } from "lucide-react";
 import { favouritesOf, saveFavourite } from "../../state/favourites";
 import { mediaUse, mediaUseText } from "../../state/used-ranges";
 import "../../styles/used-ranges.css";
@@ -173,40 +174,67 @@ export function SourceViewer() {
                   />
                 ) : null}
               </div>
-              <div className="transport">
-                <button type="button" className="btn" title="Mark In (I)" onClick={() => mark("in", state.t)}>
-                  In {markIn !== null ? tc(markIn) : ""}
-                </button>
-                <button type="button" className="btn" aria-label={state.playing ? "Pause source" : "Play source"} onClick={() => player.current?.toggle()}>
-                  {state.playing ? "❚❚" : "▶"}
-                </button>
-                <button type="button" className="btn" title="Mark Out (O)" onClick={() => mark("out", state.t)}>
-                  Out {markOut !== null ? tc(markOut) : ""}
-                </button>
-                <button type="button" className="btn" title="Put the marked part at the timeline playhead and push everything after it later (,)" onClick={() => place("insert")}>
-                  Insert
-                </button>
-                <button type="button" className="btn" title="Put the marked part at the timeline playhead, replacing what is under it on that track (.)" onClick={() => place("overwrite")}>
-                  Overwrite
-                </button>
-                <button type="button" className="btn-accent" title="Put the marked part after the last clip" onClick={() => place("append")}>
-                  Append
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  title="Keep the marked part as a favourite, to find it again in one click (B)"
-                  disabled={markIn === null && markOut === null}
-                  onClick={() => saveFavourite(media.id, range.from, range.to)}
-                >
-                  ★ Favourite
-                </button>
+              <div className="transport source__transport">
+                <span className="transport__side">
+                  <button type="button" className="icon-btn" aria-label="Mark In" title="Mark In (I)" aria-pressed={markIn !== null} onClick={() => mark("in", state.t)}>
+                    <ArrowRightToLine size={16} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="icon-btn" aria-label="Mark Out" title="Mark Out (O)" aria-pressed={markOut !== null} onClick={() => mark("out", state.t)}>
+                    <ArrowLeftToLine size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Favourite"
+                    title="Keep the marked part as a favourite, to find it again in one click (B)"
+                    disabled={markIn === null && markOut === null}
+                    onClick={() => saveFavourite(media.id, range.from, range.to)}
+                  >
+                    <Star size={16} aria-hidden="true" />
+                  </button>
+                </span>
+                <span className="transport__main">
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn--play"
+                    aria-label={state.playing ? "Pause source" : "Play source"}
+                    title={state.playing ? "Pause (Space)" : "Play (Space)"}
+                    onClick={() => player.current?.toggle()}
+                  >
+                    {state.playing ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" className="transport__play-glyph" aria-hidden="true" />}
+                  </button>
+                </span>
+                <span className="transport__side transport__side--end source__place">
+                  <button type="button" className="btn btn-ghost" title="Put the marked part at the timeline playhead and push everything after it later (,)" onClick={() => place("insert")}>
+                    <BetweenVerticalStart size={15} aria-hidden="true" />
+                    Insert
+                  </button>
+                  <button type="button" className="btn btn-ghost" title="Put the marked part at the timeline playhead, replacing what is under it on that track (.)" onClick={() => place("overwrite")}>
+                    <Replace size={15} aria-hidden="true" />
+                    Overwrite
+                  </button>
+                  <button type="button" className="btn-accent" title="Put the marked part after the last clip" onClick={() => place("append")}>
+                    <ListEnd size={15} aria-hidden="true" />
+                    Append
+                  </button>
+                </span>
               </div>
+              {markIn !== null || markOut !== null ? (
+                <p className="source__marks">
+                  <span>In <span className="timecode">{tc(range.from)}</span></span>
+                  <span>Out <span className="timecode">{tc(range.to)}</span></span>
+                  <span>Length <span className="timecode">{tc(range.to - range.from)}</span></span>
+                </p>
+              ) : null}
               <Favourites list={favouritesOf(view, media.id)} tc={tc} />
             </div>
           </>
         ) : (
-          <p className="pool__empty">Click a clip in Media to see it here, mark In and Out, then Insert or Append.</p>
+          <div className="empty-state">
+            <Clapperboard size={28} aria-hidden="true" />
+            <strong>No clip in the source viewer</strong>
+            <span>Click a clip in Media to watch it here. Mark In (I) and Out (O), then Insert or Append the part you want.</span>
+          </div>
         )}
       </div>
     </div>
