@@ -278,7 +278,16 @@ export function Inspector() {
           </div>
         ) : null}
         {isVideo && clip.silent && media?.hasAudio ? (
-          <p className="inspector__hint">Sound detached to an audio track. Undo to put it back.</p>
+          <p className="inspector__hint">
+            {clip.link ? "Sound detached to an audio track and linked to this picture: they are picked and moved together (Ctrl+L to unlink)." : "Sound detached to an audio track. Undo to put it back."}
+          </p>
+        ) : null}
+        {!isVideo && clip.link ? <p className="inspector__hint">Linked to its picture: they are picked and moved together (Ctrl+L to unlink).</p> : null}
+        {hasSound && !clip.freeze && !clip.title ? (
+          <label className="inspector__row" title="Mute this clip's sound; the picture still plays (Alt+M)">
+            <span>Mute</span>
+            <input type="checkbox" aria-label="Mute this clip's sound" checked={!!clip.muted} onChange={(e) => tryEdit(() => session()?.setClipsMuted([clip.id], e.target.checked))} />
+          </label>
         ) : null}
         {hasSound ? (
           <label className="inspector__row">
