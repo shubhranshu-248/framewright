@@ -56,6 +56,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "duplicate", label: "Duplicate the selected clip", keys: "Ctrl+D", words: "copy clone" },
   { id: "compound", label: "Make a compound clip", keys: "Alt+G", words: "group nest nested" },
   { id: "break-compound", label: "Break the compound clip apart", keys: "Shift+Alt+G", words: "ungroup unnest" },
+  { id: "zoom-selection", label: "Zoom the timeline to the selected clips", keys: "Shift+\\", words: "fit zoom in selection range in out frame show" },
   { id: "magnetic", label: "Magnetic timeline on or off", keys: "N", words: "ripple snap gaps" },
   { id: "undo", label: "Undo", keys: "Ctrl+Z", words: "back revert" },
   { id: "redo", label: "Redo", keys: "Ctrl+Shift+Z", words: "again" },

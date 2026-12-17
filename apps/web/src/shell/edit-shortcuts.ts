@@ -179,6 +179,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       useProject.setState({ notice: m.on ? "Free timeline: clips move anywhere and leave gaps" : "Magnetic timeline: clips insert and close gaps" });
       return;
     }
+    // Shift+\ (|): zoom the timeline to the selected clips, or to In..Out.
+    if ((e.key === "|" || (e.key === "\\" && e.shiftKey)) && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/zoom-selection").then((m) => m.zoomToSelection());
+      return;
+    }
     if (key === "s" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
       e.preventDefault();
       void import("../state/scrub").then((m) => {
