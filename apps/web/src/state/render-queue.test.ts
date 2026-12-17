@@ -15,5 +15,7 @@ describe("render queue", () => {
     const tc = (s: number) => `${s}s`;
     expect(jobLabel({ quality: "high", format: "mp4-h264", size: { width: 1080, height: 1920 }, fileName: "x", range: { from: 5, to: 20 } }, tc)).toBe("MP4, H.264, 1080×1920, 5s to 20s");
     expect(jobLabel({ quality: "high", format: "wav", size: { width: 1920, height: 1080 }, fileName: "x" }, tc)).toBe("Sound only, WAV");
+    expect(jobLabel({ quality: "high", format: "mp4-h264", size: { width: 1920, height: 1080 }, fileName: "x", burnIn: { label: "x" } }, tc)).toBe("MP4, H.264, 1920×1080, timecode burned in");
+    expect(jobLabel({ quality: "high", format: "wav", size: { width: 1920, height: 1080 }, fileName: "x", burnIn: { label: "x" } }, tc)).toBe("Sound only, WAV");
   });
 });
