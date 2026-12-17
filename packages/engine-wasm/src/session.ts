@@ -400,6 +400,11 @@ export class ProjectSession {
     return this.edit(() => this.core.addRangeMarker(from, to, name));
   }
 
+  /** Many markers as one undo step (a pasted chapter list); returns their ids. */
+  addMarkers(list: readonly { at: Flicks; name: string; length?: Flicks }[]): string[] {
+    return this.edit(() => this.core.addMarkers(JSON.stringify(list)));
+  }
+
   /** How long a marker runs; 0 makes it a point marker. */
   setMarkerLength(id: string, length: Flicks): void {
     this.edit(() => this.core.setMarkerLength(id, length));

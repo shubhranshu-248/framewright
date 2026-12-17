@@ -747,6 +747,7 @@ export interface ProjectCore {
   setMarkerNote(id: string, colour: string, note: string, done: boolean): void;
   addRangeMarker(from: number, to: number, name: string): string;
   setMarkerLength(id: string, length: number): void;
+  addMarkers(list: string): string[];
   deleteMarker(id: string): void;
   insertTitle(track: string, start: number, duration: number, text: string): string;
   insertStyledTitle(track: string, start: number, duration: number, style: string, label: string): string;
