@@ -14,6 +14,7 @@ import { useProject, useProjectView } from "../state/project";
 import { useView } from "../state/view";
 
 import { METER_MIN, meterFraction } from "../player/levels";
+import "../styles/audio-polish.css";
 
 export { meterFraction };
 

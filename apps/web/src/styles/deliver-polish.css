@@ -1,0 +1,26 @@
+/* Deliver: preset cards, a calmer settings column, a big Export button. */
+.deliver { max-width: 560px; gap: var(--fw-space-4); }
+.deliver__presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--fw-space-2); }
+.deliver__preset {
+  display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 64px; padding: 8px 6px;
+  border: 1px solid var(--fw-border); border-radius: var(--fw-radius-panel); background: var(--fw-surface);
+  color: var(--fw-text-muted); font: inherit; font-size: var(--fw-size-xs); line-height: 1.25; text-align: center; cursor: pointer;
+  transition: border-color var(--fw-dur-fast) var(--fw-ease-standard), background-color var(--fw-dur-fast) var(--fw-ease-standard);
+}
+.deliver__preset:hover:not(:disabled) { border-color: var(--fw-border-strong); color: var(--fw-text); }
+.deliver__preset[aria-checked="true"] { border-color: var(--fw-accent); background: var(--fw-accent-soft); color: var(--fw-text); }
+.deliver__preset[aria-checked="true"] svg { color: var(--fw-accent); }
+.deliver__preset:disabled { opacity: 0.45; cursor: default; }
+.deliver__row { grid-template-columns: 112px minmax(0, 1fr); }
+.deliver__row > span:first-child { color: var(--fw-text-muted); }
+.deliver__note, .deliver__shape { margin-left: 0; }
+.deliver__range { grid-template-columns: 112px minmax(0, 1fr) auto minmax(0, 1fr); }
+.deliver__range .deliver__range-quick { grid-column: 2 / -1; margin-left: 0; }
+.deliver__range-quick.seg { display: inline-flex; flex-wrap: nowrap; justify-self: start; }
+.deliver__range-quick .seg__btn { padding: 4px 10px; font-size: var(--fw-size-xs); white-space: nowrap; }
+.deliver__range-quick .seg__btn:disabled { opacity: 0.45; cursor: default; }
+.deliver__summary { padding: var(--fw-space-3); border-radius: var(--fw-radius-panel); background: var(--fw-surface); line-height: 1.5; }
+.deliver__actions { display: flex; flex-wrap: wrap; gap: var(--fw-space-2); padding-top: var(--fw-space-1); }
+.deliver__actions .deliver__go { height: 40px; min-width: 160px; padding: 0 var(--fw-space-5); font-size: var(--fw-size-md); }
+.deliver__actions .btn:not(.deliver__go) { height: 40px; }
+.deliver__sub { font-size: var(--fw-size-sm); color: var(--fw-text); margin: var(--fw-space-5) 0 var(--fw-space-2); }
