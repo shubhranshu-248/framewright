@@ -138,7 +138,7 @@ export function SlideshowDialog() {
                 <span>Spread the photos over the whole song</span>
               </label>
             ) : songs.length === 0 ? (
-              <p className="muted slideshow__hint">No music in the project yet: Sounds &amp; stickers makes some, free to use.</p>
+              <p className="muted slideshow__hint">No music in the project yet: the Library in Media has some, free to use.</p>
             ) : null}
           </div>
           <div className="slideshow__foot">

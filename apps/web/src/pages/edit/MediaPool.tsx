@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { GalleryHorizontalEnd, ImagePlus, LayoutGrid, List, Music2, Search, Upload } from "lucide-react";
 import { favouriteCounts } from "../../state/favourites";
 import { PoolSkim } from "./PoolSkim";
 import { IMPORT_EVENT } from "../../state/paste-import";
@@ -23,6 +24,7 @@ import { POOL_SORTS, sortMedia, usePoolView, type PoolSort } from "../../state/p
 import "../../styles/pool-view.css";
 import "../../styles/used-ranges.css";
 import { mediaUse, mediaUseText, type MediaUse } from "../../state/used-ranges";
+import "../../styles/media-pool.css";
 
 function proxyLabel(p: ProxyState | undefined): string | null {
   if (!p) return null;
@@ -170,19 +172,22 @@ export function MediaPool() {
       }}
     >
       <div className="pool__bar">
-        <button type="button" className="btn" title="Import media (Ctrl+I). You can also paste a screenshot with Ctrl+V." disabled={!view || busy} onClick={() => void onImportClick()}>
+        <button type="button" className="btn-accent pool__import" title="Import video, sound, photos, subtitles or a timeline. You can also drop files here or paste a screenshot (Ctrl+I)" disabled={!view || busy} onClick={() => void onImportClick()}>
+          <Upload size={16} aria-hidden="true" />
           {busy ? "Importing…" : "Import"}
         </button>
-        <button type="button" className="btn" disabled={!view} title="Sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
-          Sounds &amp; stickers
+        <button type="button" className="btn btn-ghost pool__tool" disabled={!view} title="Library: sound effects and stickers made by Framewright, free to use" onClick={() => useLibrary.getState().set(true)}>
+          <Music2 size={15} aria-hidden="true" />
+          Library
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn btn-ghost pool__tool"
           disabled={!view || !view.media.some((m) => m.still)}
           title={view?.media.some((m) => m.still) ? "Make a slideshow from your photos, with slow zoom, transitions and music" : "Import some photos to make a slideshow"}
           onClick={() => useSlideshow.getState().set(true)}
         >
+          <GalleryHorizontalEnd size={15} aria-hidden="true" />
           Slideshow
         </button>
         <ScreenRecord disabled={!view || busy} />
@@ -254,6 +259,8 @@ export function MediaPool() {
               ×
             </button>
           ) : null}
+          <span className="pool__search-wrap">
+          <Search size={14} aria-hidden="true" />
           <input
             className="pool__search"
             type="search"
@@ -266,6 +273,7 @@ export function MediaPool() {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveBin();
             }}
           />
+          </span>
           {query.trim() ? (
             <button type="button" className="btn" onClick={saveBin} title="Keep this search as a smart bin (Ctrl+Enter)">
               Save bin
@@ -278,15 +286,24 @@ export function MediaPool() {
               </option>
             ))}
           </select>
-          <button type="button" className="btn pool__view" aria-pressed={grid} title={grid ? "Show as a list" : "Show as a grid of pictures"} aria-label="Grid view" onClick={() => usePoolView.getState().set({ grid: !grid })}>
-            {grid ? "☰" : "▦"}
-          </button>
+          <span className="pool__views" role="group" aria-label="Show media as">
+            <button type="button" className="icon-btn icon-btn--sm" aria-pressed={grid} title="Grid of pictures" aria-label="Grid view" onClick={() => usePoolView.getState().set({ grid: true })}>
+              <LayoutGrid size={14} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-btn icon-btn--sm" aria-pressed={!grid} title="List with names and lengths" aria-label="List view" onClick={() => usePoolView.getState().set({ grid: false })}>
+              <List size={14} aria-hidden="true" />
+            </button>
+          </span>
         </div>
       ) : null}
       {!view || view.media.length === 0 ? (
-        <p className="pool__empty">Import clips, drop them here, or paste a screenshot (Ctrl+V).</p>
+        <button type="button" className="pool__drop" disabled={!view || busy} onClick={() => void onImportClick()}>
+          <ImagePlus size={30} aria-hidden="true" />
+          <strong>Import your media</strong>
+          <span>Click to choose files, or drop video, sound and photos here. Ctrl+V pastes a screenshot.</span>
+        </button>
       ) : shown.length === 0 ? (
-        <p className="pool__empty">Nothing {binKey !== "all" ? `in “${bin?.name}” ` : ""}matches{query.trim() ? ` “${query.trim()}”` : ""}.</p>
+        <p className="pool__empty pool__none">Nothing {binKey !== "all" ? `in “${bin?.name}” ` : ""}matches{query.trim() ? ` “${query.trim()}”` : ""}.</p>
       ) : (
         <ul className={grid ? "pool__list pool__list--grid" : "pool__list"} aria-label="Media">
           {shown.map((m) => (

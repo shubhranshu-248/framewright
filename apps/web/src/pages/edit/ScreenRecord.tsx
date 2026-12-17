@@ -1,4 +1,5 @@
 import "../../styles/record.css";
+import { MonitorDot } from "lucide-react";
 import { startScreenRecord, stopScreenRecord, useScreenRecord, type RecordMode } from "../../state/screen-record";
 
 const MODES: [RecordMode, string][] = [
@@ -24,7 +25,8 @@ export function ScreenRecord({ disabled }: { disabled: boolean }) {
   }
   return (
     <details className="record">
-      <summary className="btn" aria-disabled={disabled}>
+      <summary className="btn btn-ghost pool__tool" aria-disabled={disabled} title="Record the screen, a window or the camera, with or without the microphone">
+        <MonitorDot size={15} aria-hidden="true" />
         Record
       </summary>
       <div className="record__panel" role="group" aria-label="Record">
