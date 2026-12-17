@@ -51,6 +51,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Alt+← / Alt+→", "Slip the selected clip one frame"],
       ["Alt+Shift+← / Alt+Shift+→", "Slide the selected clip one frame"],
       ["Shift or Ctrl+click", "Add a clip to the selection; drag any of them to move them together"],
+      ["Drag from an empty spot", "Draw a box to select every clip it touches (Shift or Ctrl: add to the selection)"],
       ["Ctrl+A", "Select every clip"],
       ["Ctrl+Shift+A", "Select every clip from the playhead on (Alt: before it), to move the rest of the edit along"],
       ["Alt+, / Alt+.", "Nudge the selected clips one frame left or right (Shift: ten frames)"],
