@@ -323,6 +323,11 @@ export function installEditShortcuts(target: Window = window): () => void {
       useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"}` });
       return;
     }
+    if (e.shiftKey && key === "x" && useProject.getState().session) {
+      e.preventDefault();
+      void import("./PasteAttributes").then((m) => m.openRemoveAttributes());
+      return;
+    }
     if (e.shiftKey && key === "l" && useProject.getState().session) {
       e.preventDefault();
       detachSelectedAudio();

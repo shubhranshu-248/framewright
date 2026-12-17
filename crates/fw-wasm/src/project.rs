@@ -433,6 +433,25 @@ impl WasmProject {
         self.inner.paste_attributes(from, &ids, &attrs).map_err(err)
     }
 
+    /// Put groups of settings ("motion", "opacity", "color", "effects",
+    /// "keying", "audio"; JSON list) on clips (JSON list of ids) back to
+    /// how a clip comes, keyframes included, in one undo step.
+    #[wasm_bindgen(js_name = removeAttributes)]
+    pub fn remove_attributes(&mut self, clips: &str, attributes: &str) -> Result<(), JsError> {
+        let ids: Vec<String> = serde_json::from_str(clips)
+            .map_err(|e| JsError::new(&format!("bad clip list: {e}")))?;
+        let names: Vec<String> = serde_json::from_str(attributes)
+            .map_err(|e| JsError::new(&format!("bad attribute list: {e}")))?;
+        let attrs = names
+            .iter()
+            .map(|n| {
+                fw_project::Attribute::parse(n)
+                    .ok_or_else(|| JsError::new(&format!("unknown attribute {n}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.inner.remove_attributes(&ids, &attrs).map_err(err)
+    }
+
     /// Colour label for clips (JSON list of ids): "red", "orange", "yellow",
     /// "green", "cyan", "blue", "purple", "pink", or "" for none.
     #[wasm_bindgen(js_name = setClipLabel)]

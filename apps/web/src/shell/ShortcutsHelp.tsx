@@ -65,6 +65,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Ctrl+I", "Import media"],
       ["N", "Magnetic timeline on or off: dragged clips insert and Delete closes the gap"],
       ["Ctrl+Alt+V", "Paste attributes: the copied clip's motion, colour, effects or audio onto the selected clips"],
+      ["Ctrl+Shift+X", "Remove attributes: put the selected clips' motion, colour, effects, keying or audio back to how a clip comes"],
       ["Ctrl+D", "Duplicate the selected clip right after itself"],
       ["Alt+G", "Make a compound clip of the selected clips; double-click it to edit inside, Esc to come back out"],
       ["Shift+Alt+G", "Break the selected compound clip apart"],

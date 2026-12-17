@@ -308,6 +308,12 @@ export class ProjectSession {
     this.edit(() => this.core.setClipPan(JSON.stringify(ids), Math.round(pan)));
   }
 
+  /** Put the chosen groups of settings on clips back to how a clip comes, keyframes included; one undo step. */
+  removeAttributes(clips: readonly string[], attributes: readonly ClipAttribute[]): void {
+    if (!clips.length || !attributes.length) return;
+    this.edit(() => this.core.removeAttributes(JSON.stringify(clips), JSON.stringify(attributes)));
+  }
+
   /** Copy the chosen groups of settings from one clip onto others, keyframes included; one undo step. */
   pasteAttributes(from: string, to: readonly string[], attributes: readonly ClipAttribute[]): void {
     if (!to.length || !attributes.length) return;
