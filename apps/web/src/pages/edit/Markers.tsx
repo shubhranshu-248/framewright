@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CLIP_LABELS, flicksToSeconds, secondsToFlicks, type ClipLabel, type MarkerView } from "@framewright/engine-wasm";
 import { LABEL_COLOURS } from "../../timeline/labels";
 import { addPastedChapters } from "../../state/chapter-paste";
+import { addMarkerTitles } from "../../state/marker-titles";
 import "../../styles/marker-notes.css";
 import { useProject, useProjectView } from "../../state/project";
 import { player } from "../../player/playback-store";
@@ -57,6 +58,17 @@ export function MarkerList() {
             }}
           >
             Add as markers
+          </button>
+        </div>
+      ) : null}
+      {markers.some((m) => m.name.trim()) ? (
+        <div className="markers__titles" role="group" aria-label="Chapter titles">
+          <span>Titles from markers:</span>
+          <button type="button" className="btn btn--small" title="A name strip at the bottom left at each named marker, on a new track" onClick={() => addMarkerTitles("lower")}>
+            Name strip
+          </button>
+          <button type="button" className="btn btn--small" title="Big words in the middle at each named marker, on a new track" onClick={() => addMarkerTitles("card")}>
+            Big card
           </button>
         </div>
       ) : null}
