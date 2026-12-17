@@ -1,0 +1,4 @@
+/* Skimming a picture in the media pool. */
+.pool__skim { position: relative; cursor: ew-resize; }
+.pool__skim-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pool__skim-line { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--fw-accent); pointer-events: none; }

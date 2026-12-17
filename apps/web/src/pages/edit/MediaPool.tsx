@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { favouriteCounts } from "../../state/favourites";
+import { PoolSkim } from "./PoolSkim";
 import { IMPORT_EVENT } from "../../state/paste-import";
 import { ScreenRecord } from "./ScreenRecord";
 import { removableMedia, removeUnusedMedia } from "../../state/media-cleanup";
@@ -313,9 +314,15 @@ export function MediaPool() {
                   }
                 }}
               >
-                <span className="pool__thumb" aria-hidden="true">
-                  {isSequenceMedia(m) ? <span className="pool__compound">▣</span> : thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : !m.hasVideo ? <span className="pool__audio">♪</span> : null}
-                </span>
+                {m.hasVideo && !m.still && !isSequenceMedia(m) ? (
+                  <PoolSkim media={m.id} fingerprint={m.fingerprint} secs={flicksToSeconds(m.duration)}>
+                    {thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : null}
+                  </PoolSkim>
+                ) : (
+                  <span className="pool__thumb" aria-hidden="true">
+                    {isSequenceMedia(m) ? <span className="pool__compound">▣</span> : thumbs[m.fingerprint] ? <img src={thumbs[m.fingerprint]} alt="" /> : !m.hasVideo ? <span className="pool__audio">♪</span> : null}
+                  </span>
+                )}
                 <span className="pool__name">{m.name}</span>
                 {m.rating ? (
                   <span className="pool__stars" aria-label={`${m.rating} star${m.rating === 1 ? "" : "s"}`}>

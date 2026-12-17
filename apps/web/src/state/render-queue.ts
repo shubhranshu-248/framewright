@@ -28,6 +28,8 @@ export interface JobSettings {
   version?: { shape: Shape; follow: boolean };
   /** Which timeline: an extra timeline's id; absent or null is the main one. */
   timeline?: string | null;
+  /** Draw the timeline's timecode (after `label`, when not empty) at the bottom of every frame, for review copies. */
+  burnIn?: { label: string };
 }
 
 /**
@@ -93,7 +95,8 @@ export function jobLabel(s: JobSettings, tc: (secs: number) => string): string {
   const size = fmt.video ? `, ${s.size.width}×${s.size.height}` : "";
   const range = s.range ? `, ${tc(s.range.from)} to ${tc(s.range.to)}` : "";
   const fit = s.targetBytes ? `, under ${Math.round(s.targetBytes / 1_000_000)} MB` : "";
-  return `${fmt.label}${size}${range}${fit}`;
+  const burn = s.burnIn && fmt.video ? ", timecode burned in" : "";
+  return `${fmt.label}${size}${range}${fit}${burn}`;
 }
 
 /** The first job waiting its turn, unless one is running. */
@@ -150,9 +153,10 @@ export async function runQueue(): Promise<void> {
       try {
         const { exportTimeline } = await import("../export/render");
         const { quality, targetBytes, format, size, range, loudness, fileName, version, timeline } = job.settings;
-        const view = version
+        const shaped = version
           ? await versionView(exportView(session, timeline ?? null), size, version.follow, (f, note) => patch(job.id, { state: "running", progress: f * 0.1, note, started }), abort.signal)
           : exportView(session, timeline ?? null);
+        const view = job.settings.burnIn ? (await import("../export/burn-in")).burnInView(shaped, job.settings.burnIn.label) : shaped;
         if (abort.signal.aborted) throw Object.assign(new Error("cancelled"), { name: "ExportCancelledError" });
         const common = {
           quality,

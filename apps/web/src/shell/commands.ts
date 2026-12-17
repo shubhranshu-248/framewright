@@ -58,6 +58,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "break-compound", label: "Break the compound clip apart", keys: "Shift+Alt+G", words: "ungroup unnest" },
   { id: "zoom-selection", label: "Zoom the timeline to the selected clips", keys: "Shift+\\", words: "fit zoom in selection range in out frame show" },
   { id: "magnetic", label: "Magnetic timeline on or off", keys: "N", words: "ripple snap gaps" },
+  { id: "snapping", label: "Snapping on or off", keys: "Alt+N", words: "snap stick magnet align edges free" },
   { id: "undo", label: "Undo", keys: "Ctrl+Z", words: "back revert" },
   { id: "redo", label: "Redo", keys: "Ctrl+Shift+Z", words: "again" },
   { id: "import", label: "Import media", keys: "Ctrl+I", words: "add files open video photo music" },

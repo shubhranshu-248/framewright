@@ -3,6 +3,7 @@ import { useGoToTime } from "../../state/go-to-time";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
 import { TimelineZoom } from "./TimelineZoom";
+import { useSnapping } from "../../state/snapping";
 import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
@@ -251,6 +252,7 @@ function PhoneCheck() {
 export function TimelineTimecode() {
   const view = useProjectView();
   const magnetic = useMagnetic((s) => s.on);
+  const snapping = useSnapping((s) => s.on);
   const trackSize = useTrackSize((s) => s.size);
   return (
     <>
@@ -266,6 +268,16 @@ export function TimelineTimecode() {
         onClick={() => useMagnetic.getState().set(!magnetic)}
       >
         Magnetic
+      </button>
+      <button
+        type="button"
+        className="tl__switch tl__magnet"
+        aria-pressed={snapping}
+        aria-label="Snapping"
+        title={snapping ? "Snapping: clips and edges stick to the playhead, markers, beats and other clips (Alt+N to turn off)" : "Snapping off: clips land on any frame (Alt+N to turn on)"}
+        onClick={() => useSnapping.getState().toggle()}
+      >
+        Snap
       </button>
       <button
         type="button"

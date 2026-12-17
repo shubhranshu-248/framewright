@@ -23,6 +23,7 @@ mod boomerang;
 mod clip_names;
 mod compound;
 mod disable;
+mod duplicate_track;
 mod favourites;
 mod fit_fill;
 mod flip;

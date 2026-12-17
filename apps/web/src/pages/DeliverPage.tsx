@@ -217,6 +217,7 @@ export default function DeliverPage() {
   }, [shapeNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const [versions, setVersions] = useState<Shape[]>([]);
   const [follow, setFollow] = useState(true);
+  const [burnIn, setBurnIn] = useState(false);
   const shapes = view ? otherShapes(view) : [];
   const chosenVersions = fmt.video ? shapes.filter((v) => versions.includes(v.shape)) : [];
   const bitrateVideo = fmt.video === "avc" || fmt.video === "hevc" || fmt.video === "av1" || fmt.video === "vp9";
@@ -233,6 +234,7 @@ export default function DeliverPage() {
       timeline: useDeliverTimeline.getState().seq,
       ...(ranged ? { range: { from, to: rangeTo } } : {}),
       ...(lufs !== undefined ? { loudness: lufs } : {}),
+      ...(burnIn && fmt.video ? { burnIn: { label: (fileName.trim() || defaultName).replace(/\.[a-z0-9]{2,4}$/i, "") } } : {}),
     };
     const label = jobLabel(settings, tc) + (preset ? ` (${preset.label})` : "");
     const id = await queueExport(settings, label, start);
@@ -400,6 +402,14 @@ export default function DeliverPage() {
                 ) : null}
               </span>
             </div>
+          ) : null}
+          {fmt.video ? (
+            <label className="deliver__row deliver__burn" title="For review copies: the timeline's timecode and the file's name at the bottom of every frame, so notes can point at an exact frame. The project is not changed.">
+              <span>Review copy</span>
+              <span>
+                <input type="checkbox" checked={burnIn} onChange={(e) => setBurnIn(e.target.checked)} /> Burn in timecode
+              </span>
+            </label>
           ) : null}
           {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
           <p className="deliver__summary">
