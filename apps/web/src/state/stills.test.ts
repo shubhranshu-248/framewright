@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isImageFile, stillSize } from "./stills";
+import { STILL_SECONDS, isImageFile, setStillSeconds, stillSeconds, stillSize } from "./stills";
 
 describe("still pictures", () => {
   it("recognises pictures by type or name", () => {
@@ -14,5 +14,17 @@ describe("still pictures", () => {
     expect(stillSize(801, 601)).toEqual([802, 602]);
     expect(stillSize(8000, 6000)).toEqual([2880, 2160]);
     expect(stillSize(12000, 1000)).toEqual([3840, 320]);
+  });
+});
+
+describe("photo length", () => {
+  it("keeps a chosen length and ignores odd values", () => {
+    localStorage.removeItem("fw.stillSecs");
+    expect(stillSeconds()).toBe(STILL_SECONDS);
+    setStillSeconds(3);
+    expect(stillSeconds()).toBe(3);
+    localStorage.setItem("fw.stillSecs", "7.5");
+    expect(stillSeconds()).toBe(STILL_SECONDS);
+    localStorage.removeItem("fw.stillSecs");
   });
 });

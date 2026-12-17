@@ -3,7 +3,7 @@ import { useProject } from "./project";
 import { offerShapeFor } from "./shape";
 import { ensureProxy, ensureThumbnail } from "./media-cache";
 import { registerFile } from "./media-files";
-import { STILL_SECONDS, isImageFile, probeStill } from "./stills";
+import { isImageFile, probeStill, stillSeconds } from "./stills";
 import { SUBTITLE_STYLE, isSubtitleFile, parseSubtitles } from "./subtitles";
 import { isTimelineFile, parseTimeline, planImport } from "./timeline-import";
 
@@ -82,7 +82,7 @@ export async function importFiles(
         registerFile(fingerprint, file);
         if (handle) void import("./file-links").then((l) => l.saveHandle(fingerprint, handle));
         void ensureThumbnail(fingerprint, file).catch(() => {});
-        return () => session.view().media.find((m) => m.fingerprint === fingerprint)?.id ?? session.addStill({ name: file.name, fingerprint, duration: secondsToFlicks(STILL_SECONDS) });
+        return () => session.view().media.find((m) => m.fingerprint === fingerprint)?.id ?? session.addStill({ name: file.name, fingerprint, duration: secondsToFlicks(stillSeconds()) });
       }
       const [probe, fingerprint] = await Promise.all([probeMedia(file, file.name), fingerprintMedia(file)]);
       shapes[i] = probe.video;
