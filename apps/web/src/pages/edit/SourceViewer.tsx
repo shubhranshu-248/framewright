@@ -80,7 +80,7 @@ export function SourceViewer() {
   const tc = (secs: number) => timecode(secs, view?.fpsNum ?? 30, view?.fpsDen ?? 1);
   const range = markedRange(markIn, markOut, length);
 
-  function place(where: "insert" | "append") {
+  function place(where: "insert" | "overwrite" | "append") {
     const session = useProject.getState().session;
     if (!session || !media) return;
     const kind = media.hasVideo ? "video" : "audio";
@@ -94,9 +94,12 @@ export function SourceViewer() {
         where === "append"
           ? track.clips.reduce((end, c) => Math.max(end, c.start + c.duration), 0)
           : secondsToFlicks(usePlayback.getState().t);
-      const clip = session.insertClip(id, media.id, at, secondsToFlicks(range.from), secondsToFlicks(range.to - range.from));
+      const from = secondsToFlicks(range.from);
+      const len = secondsToFlicks(range.to - range.from);
+      const clip = where === "append" ? session.insertClip(id, media.id, at, from, len) : session.placeSource(id, media.id, at, from, len, where === "overwrite");
       useSelection.getState().select(clip);
-      useProject.setState({ notice: `${where === "append" ? "Appended" : "Inserted"} ${media.name} (${tc(range.to - range.from)})` });
+      const done = where === "append" ? "Appended" : where === "overwrite" ? "Overwrote with" : "Inserted";
+      useProject.setState({ notice: `${done} ${media.name} (${tc(range.to - range.from)})${where === "insert" ? "; everything after it moved later" : ""}` });
     } catch (e) {
       useProject.setState({ notice: `Could not place the clip: ${e instanceof Error ? e.message : String(e)}` });
     }
@@ -109,6 +112,10 @@ export function SourceViewer() {
       e.preventDefault();
       e.stopPropagation();
       mark(k === "i" ? "in" : "out", e.shiftKey ? null : state.t);
+    } else if ((e.key === "," || e.key === ".") && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      place(e.key === "," ? "insert" : "overwrite");
     } else if (k === "b" && !e.shiftKey && (markIn !== null || markOut !== null)) {
       e.preventDefault();
       e.stopPropagation();
@@ -166,8 +173,11 @@ export function SourceViewer() {
                 <button type="button" className="btn" title="Mark Out (O)" onClick={() => mark("out", state.t)}>
                   Out {markOut !== null ? tc(markOut) : ""}
                 </button>
-                <button type="button" className="btn" title="Put the marked part at the timeline playhead" onClick={() => place("insert")}>
+                <button type="button" className="btn" title="Put the marked part at the timeline playhead and push everything after it later (,)" onClick={() => place("insert")}>
                   Insert
+                </button>
+                <button type="button" className="btn" title="Put the marked part at the timeline playhead, replacing what is under it on that track (.)" onClick={() => place("overwrite")}>
+                  Overwrite
                 </button>
                 <button type="button" className="btn-accent" title="Put the marked part after the last clip" onClick={() => place("append")}>
                   Append
