@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wasm";
-import { clipsFrom } from "./select-forward";
+import { clipsBetween, clipsFrom } from "./select-forward";
 
 const c = (id: string, start: number) => ({ id, start: start * S, duration: S });
 const view = {
@@ -16,5 +16,9 @@ describe("select forward", () => {
     expect(clipsFrom(view, 5)).toEqual(["b", "c", "n"]);
     expect(clipsFrom(view, 5, true)).toEqual(["a", "m"]);
     expect(clipsFrom(view, 100)).toEqual([]);
+  });
+  it("picks clips overlapping In to Out on unlocked tracks", () => {
+    expect(clipsBetween(view, 5.5, 9)).toEqual(["b", "m", "n"]);
+    expect(clipsBetween(view, 1, 4.9)).toEqual([]);
   });
 });

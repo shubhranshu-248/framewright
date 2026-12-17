@@ -7,7 +7,7 @@ import { editPoints, nextEditPoint } from "../timeline/edit-points";
 import { player, usePlayback } from "../player/playback-store";
 import { nextShuttleRate } from "../player/player";
 import { useSelection } from "../state/selection";
-import { clipsFrom } from "../state/select-forward";
+import { clipsBetween, clipsFrom } from "../state/select-forward";
 import { nudgeSelected } from "../state/nudge";
 import { FLICKS_PER_SECOND, secondsToFlicks } from "@framewright/engine-wasm";
 
@@ -377,6 +377,21 @@ export function installEditShortcuts(target: Window = window): () => void {
     if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyV" && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("./PasteAttributes").then((m) => m.openPasteAttributes());
+      return;
+    }
+    // Ctrl+Alt+A: select every clip between In and Out.
+    if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyA" && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/timeline-range").then((m) => {
+        const r = m.markedRange(m.useTimelineRange.getState());
+        if (!r) {
+          useProject.setState({ notice: "Mark an In (I) and an Out (O) on the timeline first" });
+          return;
+        }
+        const ids = clipsBetween(useProject.getState().session!.view(), r[0], r[1]);
+        useSelection.getState().selectMany(ids);
+        useProject.setState({ notice: `Selected ${ids.length} clip${ids.length === 1 ? "" : "s"} between In and Out` });
+      });
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyA" && !isTyping(e.target) && useProject.getState().session) {

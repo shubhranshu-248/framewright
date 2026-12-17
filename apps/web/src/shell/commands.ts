@@ -56,6 +56,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "keep-in-out", label: "Keep only between In and Out (remove the rest)", keys: "Ctrl+'", words: "crop trim timeline range keep cut outside delete rest" },
   { id: "keep-ranges", label: "Keep only the range markers (remove the rest)", keys: "Ctrl+Shift+'", words: "selects assemble good parts best takes keep cut outside" },
   { id: "select-all", label: "Select every clip", keys: "Ctrl+A", words: "all" },
+  { id: "select-in-out", label: "Select every clip between In and Out", keys: "Ctrl+Alt+A", words: "range marked region inside choose pick" },
   { id: "select-forward", label: "Select every clip from the playhead on", keys: "Ctrl+Shift+A", words: "forward rest after make room track select" },
   { id: "select-backward", label: "Select every clip before the playhead", keys: "Ctrl+Shift+Alt+A", words: "backward before earlier" },
   { id: "select-same", label: "Select every clip from the same file", keys: "Alt+A", words: "media source footage take matching all uses" },
