@@ -46,6 +46,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "select-backward", label: "Select every clip before the playhead", keys: "Ctrl+Shift+Alt+A", words: "backward before earlier" },
   { id: "nudge-left", label: "Nudge the selected clips a frame left", keys: "Alt+,", words: "move shift earlier frame step" },
   { id: "nudge-right", label: "Nudge the selected clips a frame right", keys: "Alt+.", words: "move shift later frame step" },
+  { id: "find-clip", label: "Find a clip on the timeline", keys: "Ctrl+Shift+F", words: "search name file title jump locate" },
   { id: "go-to-time", label: "Go to a time", keys: "Ctrl+G", words: "jump timecode seek playhead position" },
   { id: "rename-clip", label: "Rename the selected clips", keys: "F2", words: "name label title clip" },
   { id: "copy", label: "Copy the selected clips", keys: "Ctrl+C" },

@@ -236,6 +236,11 @@ export class ProjectSession {
     return this.edit(() => (inside ? this.core.addSequenceTrack(inside, kind, name) : this.core.addTrack(kind, name)));
   }
 
+  /** Source viewer edit at `start`: insert pushes everything later on every unlocked track; overwrite replaces what is under it on `track` only. One undo step. */
+  placeSource(track: string, media: string, start: Flicks, sourceIn: Flicks, duration: Flicks, overwrite: boolean): string {
+    return this.edit(() => this.core.placeSource(track, media, start, sourceIn, duration, overwrite));
+  }
+
   insertClip(track: string, media: string, start: Flicks, sourceIn: Flicks, duration: Flicks): string {
     return this.edit(() => this.core.insertClip(track, media, start, sourceIn, duration));
   }

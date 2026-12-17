@@ -40,6 +40,7 @@ mod retime;
 #[cfg(test)]
 mod rollback_tests;
 mod slideshow;
+mod source_edit;
 mod speed_up;
 mod stop_motion;
 mod timelines;

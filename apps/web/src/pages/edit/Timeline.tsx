@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTrackSize } from "../../state/track-size";
 import { liveSnapTargets } from "../../state/snapping";
+import { boxSelection, clipsInBox, normBox, type Box } from "../../timeline/marquee";
+import "../../styles/marquee.css";
 import "../../styles/shapes.css";
 import "../../styles/compound.css";
 import { END_SCREEN_SECS, endScreenStyles, shapePreset } from "../../player/shapes";
@@ -223,6 +225,9 @@ export function Timeline() {
   const drag = useRef<Drag | null>(null);
   /** A fade knob being dragged (kept apart from clip drags). */
   const fadeDrag = useRef<{ clip: ClipView; trackId: string; edge: FadeEdge; secs: number } | null>(null);
+  /** A box dragged from an empty lane selects the clips it touches; a plain click there seeks. */
+  const boxDrag = useRef<{ x0: number; y0: number; secs: number; click: boolean; add: boolean; before: string[]; started: boolean } | null>(null);
+  const [marquee, setMarquee] = useState<Box | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const rangeIn = useTimelineRange((r) => r.in);
@@ -421,9 +426,9 @@ export function Timeline() {
       fadeDrag.current = { clip: knob.clip, trackId: hit.track.id, edge: knob.edge, secs: flicksToSeconds(fade ?? 0) };
       return;
     }
-    if (hit.kind === "lane" || (hit.kind === "clip" && hit.track.locked)) {
-      select(null);
-      seek(secsAt(vp, x));
+    if (hit.kind === "lane" || hit.kind === "none" || (hit.kind === "clip" && hit.track.locked)) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      boxDrag.current = { x0: x, y0: y, secs: secsAt(vp, x), click: hit.kind !== "none", add: e.shiftKey || e.ctrlKey || e.metaKey, before: useSelection.getState().clips, started: false };
       return;
     }
     if (hit.kind !== "clip") return;
@@ -592,6 +597,17 @@ export function Timeline() {
       setGhost({ clipId: f.clip.id, trackId: f.trackId, start: s.start, end: s.end, ok: true, fade: { edge: f.edge, secs: f.secs }, readout: { text: fadeReadout(f.edge, f.secs, fps), at: f.edge === "in" ? "start" : "end" } });
       return;
     }
+    const b = boxDrag.current;
+    if (b) {
+      if (!b.started && Math.hypot(x - b.x0, y - b.y0) < DRAG_START_PX) return;
+      b.started = true;
+      const box = { x0: b.x0, y0: b.y0, x1: x, y1: y };
+      setMarquee(normBox(box));
+      const next = boxSelection(b.before, clipsInBox(view, vp, box), b.add);
+      const now = useSelection.getState().clips;
+      if (next.length !== now.length || next.some((id, i) => id !== now[i])) useSelection.getState().selectMany(next);
+      return;
+    }
     const d = drag.current;
     if (!d) {
       // Hover cursor.
@@ -631,6 +647,19 @@ export function Timeline() {
         useProject.getState().session?.setClipFades(c.id, fadeIn, fadeOut);
       } catch (err) {
         useProject.setState({ notice: `Could not do that: ${err instanceof Error ? err.message : String(err)}` });
+      }
+      return;
+    }
+    const b = boxDrag.current;
+    if (b) {
+      boxDrag.current = null;
+      setMarquee(null);
+      if (!b.started && b.click) {
+        if (!b.add) select(null);
+        seek(b.secs);
+      } else if (b.started) {
+        const n = useSelection.getState().clips.length;
+        if (n > 0) useProject.setState({ notice: `Selected ${n} clip${n === 1 ? "" : "s"}` });
       }
       return;
     }
@@ -1015,6 +1044,8 @@ export function Timeline() {
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={() => {
+            boxDrag.current = null;
+            setMarquee(null);
             drag.current = null;
             fadeDrag.current = null;
             setGhost(null);
@@ -1023,7 +1054,8 @@ export function Timeline() {
           onKeyDown={onKey}
         />
         <div ref={playhead} className="tl__playhead" aria-hidden="true" />
-        <ClipList view={view} names={names} selected={selected} onSelect={select} />
+        {marquee ? <div className="tl__marquee" aria-hidden="true" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} /> : null}
+        <ClipList view={view} names={names} selected={selectedAll} onSelect={select} />
       </div>
     </div>
   );
@@ -1033,7 +1065,8 @@ export function Timeline() {
 function ClipList(props: {
   view: ProjectView;
   names: ReadonlyMap<string, string>;
-  selected: string | null;
+  /** Every selected clip: each one reads as pressed. */
+  selected: readonly string[];
   onSelect: (id: string) => void;
 }) {
   const { view, names, selected, onSelect } = props;
@@ -1046,7 +1079,7 @@ function ClipList(props: {
             <li key={c.id}>
               <button
                 type="button"
-                aria-pressed={selected === c.id}
+                aria-pressed={selected.includes(c.id)}
                 onClick={() => onSelect(c.id)}
                 data-clip={c.id}
               >
