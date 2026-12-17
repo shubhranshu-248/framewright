@@ -19,6 +19,8 @@ import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
 import { LibraryDialog } from "./shell/Library";
 import "./state/spectrum-load";
+// Linked clips are picked together: registers the selection expander.
+import "./state/link";
 import { PasteAttributesDialog } from "./shell/PasteAttributes";
 import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";

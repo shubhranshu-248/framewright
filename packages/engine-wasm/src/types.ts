@@ -441,6 +441,8 @@ export interface ClipView {
   disabled?: boolean;
   /** Sound muted by the user; the picture still plays. Absent = heard. */
   muted?: boolean;
+  /** Clips sharing a link id are selected and moved together; absent = not linked. */
+  link?: string;
   /** Tone curves; straight when never set. Older views may omit it. */
   curves?: ClipCurves;
   /** HSL qualifier with its correction, when set. Older views may omit it. */
@@ -647,6 +649,8 @@ export interface ProjectCore {
   setClipsFlip(clipsJson: string, flip: number): number;
   setClipsDisabled(clipsJson: string, disabled: boolean): number;
   setClipsMuted(clipsJson: string, muted: boolean): number;
+  linkClips(clipsJson: string): string;
+  unlinkClips(clipsJson: string): number;
   setClipFrames(clipsJson: string, radius: number, border: number, borderColor: string, shadow: number, label: string): number;
   fitToFill(clip: string, length: number): number;
   blurCopyAbove(clip: string, from: number, to: number, ellipse: boolean, x: number, y: number, width: number, height: number, feather: number, blur: number, label: string): string[];

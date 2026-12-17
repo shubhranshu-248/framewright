@@ -37,6 +37,8 @@ export interface ClipMenuState {
   canMute: boolean;
   /** Every one with sound is muted, so the menu offers to unmute. */
   muted: boolean;
+  /** Every one is linked, so the menu offers to unlink; otherwise two or more can be linked. */
+  linked: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -66,6 +68,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     canJoin: found.length === 1 && !!throughEditAfter(view, clipId),
     canMute: found.some((f) => !f.locked && sound(f.clip)),
     muted: found.filter((f) => !f.locked && sound(f.clip)).every((f) => !!f.clip.muted),
+    linked: found.every((f) => !!f.clip.link),
   };
 }
 

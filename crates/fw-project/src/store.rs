@@ -32,6 +32,7 @@ mod frame;
 mod grades;
 mod join;
 mod light;
+mod link;
 mod magnetic;
 mod many_fades;
 mod marker_notes;
@@ -173,6 +174,8 @@ pub enum ProjectError {
         "only two touching parts of one clip, cut apart and otherwise unchanged in speed and direction, can join"
     )]
     CannotJoin,
+    #[error("linking needs two or more clips on unlocked tracks")]
+    CannotLink,
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
     #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]
@@ -2015,9 +2018,16 @@ impl Project {
             m.insert(Level::Volume.field(), encode_level_keys(keys).as_str())
                 .map_err(corrupt)?;
         }
-        self.clip_map(clip)?
-            .insert("silent", true)
-            .map_err(corrupt)?;
+        // The sound stays linked to its picture, so they move together.
+        let link = if c.link.is_empty() {
+            self.new_id("lk")
+        } else {
+            c.link.clone()
+        };
+        m.insert("link", link.as_str()).map_err(corrupt)?;
+        let v = self.clip_map(clip)?;
+        v.insert("silent", true).map_err(corrupt)?;
+        v.insert("link", link.as_str()).map_err(corrupt)?;
         Ok(id)
     }
 
@@ -4555,6 +4565,7 @@ fn read_clip(id: String, c: &HashMap<String, LoroValue>) -> ClipView {
         follow: get_str(c, "follow"),
         disabled: get_bool(c, "disabled"),
         muted: get_bool(c, "muted"),
+        link: get_str(c, "link"),
         flip: match u8::try_from(get_i64(c, "flip")) {
             Ok(n) if n <= 3 => n,
             _ => 0,

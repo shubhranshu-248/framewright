@@ -26,6 +26,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
   { id: "roll-earlier", label: "Roll the cut near the playhead a frame earlier", keys: "Ctrl+←", words: "trim edit point move cut left roll" },
   { id: "roll-later", label: "Roll the cut near the playhead a frame later", keys: "Ctrl+→", words: "trim edit point move cut right roll" },
+  { id: "link", label: "Link or unlink the selected clips", keys: "Ctrl+L", words: "group sync together attach join audio video" },
   { id: "mute-clip", label: "Mute or unmute the selected clips' sound", keys: "Alt+M", words: "silence quiet sound off audio volume" },
   { id: "fade-in", label: "Fade in up to the playhead", keys: "Alt+I", words: "fade from black sound ease start" },
   { id: "fade-out", label: "Fade out from the playhead", keys: "Alt+O", words: "fade to black sound ease end ending" },

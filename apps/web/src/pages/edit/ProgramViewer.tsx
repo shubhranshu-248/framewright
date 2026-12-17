@@ -3,6 +3,7 @@ import { useGoToTime } from "../../state/go-to-time";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
 import { TimelineZoom } from "./TimelineZoom";
+import { useLinkedSelection } from "../../state/link";
 import { useSnapping } from "../../state/snapping";
 import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
@@ -253,6 +254,7 @@ export function TimelineTimecode() {
   const view = useProjectView();
   const magnetic = useMagnetic((s) => s.on);
   const snapping = useSnapping((s) => s.on);
+  const linked = useLinkedSelection((s) => s.on);
   const trackSize = useTrackSize((s) => s.size);
   return (
     <>
@@ -278,6 +280,16 @@ export function TimelineTimecode() {
         onClick={() => useSnapping.getState().toggle()}
       >
         Snap
+      </button>
+      <button
+        type="button"
+        className="tl__switch tl__magnet"
+        aria-pressed={linked}
+        aria-label="Linked selection"
+        title={linked ? "Linked selection: a click picks a clip with its linked sound or picture, so they move together (click to pick parts alone)" : "Linked selection off: a click picks only that clip (click to pick linked clips together)"}
+        onClick={() => useLinkedSelection.getState().set(!linked)}
+      >
+        Linked
       </button>
       <button
         type="button"
