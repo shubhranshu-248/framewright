@@ -1,0 +1,17 @@
+/* The Elements tab of the left panel (pages/edit/Elements.tsx). */
+.elements { display: grid; gap: var(--fw-space-4); }
+.elements__section { display: grid; gap: var(--fw-space-2); }
+.elements__title { margin: 0; font-size: var(--fw-size-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fw-text-muted); }
+.elements__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.elements__tile {
+  display: grid; justify-items: center; gap: 6px; padding: 0 0 8px; overflow: hidden;
+  border: 1px solid var(--fw-border); border-radius: var(--fw-radius-panel); background: var(--fw-surface);
+  color: var(--fw-text-muted); font: inherit; font-size: var(--fw-size-2xs); line-height: 1.25; text-align: center; cursor: pointer;
+  transition: border-color var(--fw-dur-fast) var(--fw-ease-standard), color var(--fw-dur-fast) var(--fw-ease-standard);
+}
+.elements__tile:hover:not(:disabled) { border-color: var(--fw-accent); color: var(--fw-text); }
+.elements__tile:hover:not(:disabled) .elements__icon { color: var(--fw-accent); }
+.elements__tile:disabled { opacity: 0.45; cursor: default; }
+.elements__icon { display: grid; place-items: center; width: 100%; height: 46px; background: #0b0c0e; color: var(--fw-text); }
+.elements__label { padding: 0 4px; max-width: 100%; min-height: 2.5em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.elements__hint { margin: 0; font-size: var(--fw-size-xs); color: var(--fw-text-disabled); }

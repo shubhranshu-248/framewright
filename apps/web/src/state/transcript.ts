@@ -105,7 +105,7 @@ export function pauseRanges(all: readonly TranscriptWord[], min = 1, keep = 0.25
   return out;
 }
 
-export type LeftTab = "media" | "transcript" | "history";
+export type LeftTab = "media" | "elements" | "transcript" | "history";
 
 /** Which panel the Edit page's left column shows. */
 export const useEditLeftTab = create<{ tab: LeftTab }>(() => ({ tab: "media" }));
