@@ -64,7 +64,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Ctrl+V (screenshot or files)", "Paste a copied screenshot or files from Explorer / Finder into the media pool"],
       ["Ctrl+I", "Import media"],
       ["N", "Magnetic timeline on or off: dragged clips insert and Delete closes the gap"],
-      ["Alt+N", "Snapping on or off: dragged clips and edges stick to the playhead, markers, beats and other clips"],
+      ["Alt+N", "Snapping on or off: dragged clips and edges stick to the playhead, markers, beats and other clips, and the playhead dragged on the ruler sticks to cuts (hold Shift to place it anywhere)"],
       ["Ctrl+Alt+V", "Paste attributes: the copied clip's motion, colour, effects or audio onto the selected clips"],
       ["Ctrl+Shift+X", "Remove attributes: put the selected clips' motion, colour, effects, keying or audio back to how a clip comes"],
       ["Ctrl+D", "Duplicate the selected clip right after itself"],

@@ -72,3 +72,14 @@ describe("timeline layout", () => {
     expect(formatRulerLabel(2 + 10 / 30, 1 / 6, 30)).toBe("2:10");
   });
 });
+
+describe("ruler drag snapping", () => {
+  it("sticks the playhead to a cut within reach, unless free", async () => {
+    const { scrubSnap } = await import("./layout");
+    expect(scrubSnap(4.05, [0, 4, 8], 100)).toBe(4);
+    expect(scrubSnap(4.2, [0, 4, 8], 100)).toBe(4.2);
+    expect(scrubSnap(4.05, [0, 4, 8], 100, true)).toBe(4.05);
+    expect(scrubSnap(4.05, [], 100)).toBe(4.05);
+    expect(scrubSnap(-1, [], 100)).toBe(0);
+  });
+});
