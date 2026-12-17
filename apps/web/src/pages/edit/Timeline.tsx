@@ -1183,6 +1183,32 @@ function TrackMenu({ view, track, x, y, onClose, onRename }: { view: ProjectView
       <button
         type="button"
         role="menuitem"
+        title="Copy this track and every clip on it next to it, to try another version without losing this one (one undo step)"
+        onClick={() =>
+          act((s) => {
+            const id = s.duplicateTrack(track);
+            useSelection.getState().target(id);
+            useProject.setState({ notice: `Duplicated ${t.name} as ${t.name} copy${t.clips.length ? ` with ${t.clips.length} clip${t.clips.length > 1 ? "s" : ""}` : ""}` });
+          })
+        }
+      >
+        Duplicate track
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        disabled={t.clips.length === 0}
+        title="Select every clip on this track, to move, copy or change them together"
+        onClick={() => {
+          useSelection.getState().selectMany([...t.clips].sort((x, y) => x.start - y.start).map((c) => c.id));
+          onClose();
+        }}
+      >
+        Select all clips on this track
+      </button>
+      <button
+        type="button"
+        role="menuitem"
         disabled={closeGapsPlan(t).length === 0}
         title="Slide every clip on this track left so they play end to end from the start (one undo step)"
         onClick={() => act((s) => s.moveClips(closeGapsPlan(t)))}

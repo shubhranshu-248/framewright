@@ -714,6 +714,11 @@ export class ProjectSession {
     this.edit(() => this.core.deleteTrack(track));
   }
 
+  /** Copy a track and every clip on it next to it, named "<name> copy" (one undo step). Returns the new track's id. */
+  duplicateTrack(track: string): string {
+    return this.edit(() => this.core.duplicateTrack(track));
+  }
+
   /** Move a track to index `to` in the track order (bottom first). */
   moveTrack(track: string, to: number): void {
     this.edit(() => this.core.moveTrack(track, to));

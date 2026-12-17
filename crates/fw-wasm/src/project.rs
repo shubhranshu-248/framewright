@@ -1582,6 +1582,12 @@ impl WasmProject {
         self.inner.delete_track(track).map_err(err)
     }
 
+    /// Copy a track and its clips next to it ("V1 copy"); returns the new id.
+    #[wasm_bindgen(js_name = duplicateTrack)]
+    pub fn duplicate_track(&mut self, track: &str) -> Result<String, JsError> {
+        self.inner.duplicate_track(track).map_err(err)
+    }
+
     /// Move a track to `to` in the track order (0 = first).
     #[wasm_bindgen(js_name = moveTrack)]
     pub fn move_track(&mut self, track: &str, to: u32) -> Result<(), JsError> {
