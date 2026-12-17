@@ -62,8 +62,8 @@ export function addTitleAtPlayhead(): void {
   }
 }
 
-type ShapeKind = Parameters<typeof shapePreset>[0];
-const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
+export type ShapeKind = Parameters<typeof shapePreset>[0];
+export const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "lower", label: "Lower third" },
   { kind: "box", label: "Box" },
   { kind: "circle", label: "Circle" },
@@ -74,9 +74,9 @@ const SHAPE_MENU: { kind: ShapeKind; label: string }[] = [
   { kind: "subscribe", label: "Subscribe button" },
   { kind: "follow", label: "Follow me" },
 ];
-const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks"];
+export const PARTICLE_MENU: TitleParticles[] = ["snow", "confetti", "sparks", "bubbles", "dust", "rain", "leaks"];
 
-const VISUAL_MENU = Object.keys(VISUAL_NAMES) as (keyof typeof VISUAL_NAMES)[];
+export const VISUAL_MENU = Object.keys(VISUAL_NAMES) as (keyof typeof VISUAL_NAMES)[];
 
 /** An audio visualiser over the clip under the playhead (or 10 s), selected. */
 export function addVisualiserAtPlayhead(kind: keyof typeof VISUAL_NAMES): void {
@@ -146,7 +146,7 @@ export function addEndScreen(): void {
   }
 }
 
-const TIMER_MENU = [
+export const TIMER_MENU = [
   { label: "Countdown timer", text: "{countdown}", size: 200, y: 500 },
   { label: "Running clock", text: "{elapsed}", size: 72, y: 120 },
   { label: "Chapter name", text: "{chapter}", size: 56, y: 880 },

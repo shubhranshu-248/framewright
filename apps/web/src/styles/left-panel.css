@@ -1,2 +1,10 @@
 /* The Edit page left panel: its tabs are the title. */
 .area-left .panel__tabs { margin-left: 0; }
+.area-left > .panel__head { padding: 0 var(--fw-space-2); }
+.area-left .panel__tabs { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.area-left .panel__tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 5px 4px; }
+.area-left .panel__tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area-left { container-type: inline-size; }
+@container (max-width: 300px) {
+  .area-left .panel__tab:not([aria-pressed="true"]) .panel__tab-label { display: none; }
+}
