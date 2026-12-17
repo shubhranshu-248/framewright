@@ -75,3 +75,23 @@ fn links_two_or_more_clips_as_one_group() {
     assert!(link(&p, &a).is_empty());
     assert_eq!(p.unlink_clips(&[a.clone(), b.clone()]).unwrap(), 0);
 }
+
+#[test]
+fn pasted_copies_link_to_each_other_not_to_the_originals() {
+    let (mut p, v1, a) = setup();
+    let s = p.detach_audio(&a).unwrap();
+    let a1 = p.view().clip(&s).unwrap().0.id.clone();
+    let old = link(&p, &a);
+    let both = p
+        .paste_clips(&[
+            (a.clone(), v1.clone(), secs(20.0)),
+            (s.clone(), a1.clone(), secs(20.0)),
+        ])
+        .unwrap();
+    let fresh = link(&p, &both[0]);
+    assert!(!fresh.is_empty() && fresh != old);
+    assert_eq!(link(&p, &both[1]), fresh);
+    let one = p.paste_clips(&[(a.clone(), v1, secs(40.0))]).unwrap();
+    assert!(link(&p, &one[0]).is_empty());
+    assert_eq!(link(&p, &a), old);
+}
