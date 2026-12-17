@@ -25,6 +25,7 @@ import { edlTracks, toEdl, toOtio } from "../export/interchange";
 import { toFcpXml } from "../export/fcpxml";
 import { FORMATS, SIZES, formatInfo, outputSize, type ExportFormat, type SizeId } from "../export/formats";
 import { MB, SIZE_TARGETS, audioBitrate, fitBitrate, longestFit } from "../export/fit-size";
+import { Preflight } from "./deliver/Preflight";
 import { canNotify, setExportNotify, useExportAlerts } from "../state/export-alerts";
 import "../styles/export-alerts.css";
 
@@ -430,6 +431,7 @@ export default function DeliverPage() {
             </label>
           ) : null}
           {ranged && rangeTo <= from ? <p className="deliver__warn">The range ends before it starts.</p> : null}
+          {view && rangeTo > from ? <Preflight view={view} from={from} to={rangeTo} /> : null}
           <p className="deliver__summary">
             {view
               ? `${fmt.label}${fmt.video ? `, ${size.width}×${size.height} at ${+(view.fpsNum / view.fpsDen).toFixed(3)} fps` : ""}, ${timecode(rangeTo - from, view.fpsNum, view.fpsDen)} long${ranged ? ` (${tc(from)} to ${tc(rangeTo)})` : ""}. ${sizeFits && !fitTooSmall ? `Fits under ${fitMb} MB. ` : ""}${fmt.note} Uses the hardware encoder when there is one; your media never leaves this device.`
