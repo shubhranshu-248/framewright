@@ -787,6 +787,11 @@ export class ProjectSession {
     return this.edit(() => JSON.parse(this.core.pasteInsert(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])), at)) as string[]);
   }
 
+  /** Push everything from `at` on later by `span` (every unlocked track, clips crossing `at` cut, markers too). One undo step. */
+  insertSpace(at: Flicks, span: Flicks): void {
+    this.edit(() => this.core.insertSpace(at, span));
+  }
+
   pasteClips(items: { clip: string; track: string; start: Flicks }[]): string[] {
     return this.edit(() => JSON.parse(this.core.pasteClips(JSON.stringify(items.map((i) => [i.clip, i.track, i.start])))) as string[]);
   }

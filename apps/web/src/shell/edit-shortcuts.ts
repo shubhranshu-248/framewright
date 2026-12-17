@@ -285,6 +285,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/timeline-range").then((m) => m.markAtPlayhead(key === "i" ? "in" : "out", e.shiftKey));
       return;
     }
+    // Shift+Alt+I: insert space at In..Out (or a second at the playhead).
+    if (e.code === "KeyI" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/insert-space").then((m) => m.insertSpace());
+      return;
+    }
     // Ctrl+' keeps only In..Out; Ctrl+Shift+' keeps only the range markers.
     if ((e.code === "Quote" || e.key === "'" || e.key === '"') && (e.ctrlKey || e.metaKey) && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

@@ -53,6 +53,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "clear-out", label: "Clear the Out mark", keys: "Shift+O", words: "range remove" },
   { id: "lift", label: "Lift between In and Out (leave a gap)", keys: ";", words: "remove range delete" },
   { id: "extract", label: "Extract between In and Out (close the gap)", keys: "'", words: "remove range ripple delete" },
+  { id: "insert-space", label: "Insert space between In and Out (or a second at the playhead)", keys: "Shift+Alt+I", words: "gap room make push later open add time blank empty" },
   { id: "keep-in-out", label: "Keep only between In and Out (remove the rest)", keys: "Ctrl+'", words: "crop trim timeline range keep cut outside delete rest" },
   { id: "keep-ranges", label: "Keep only the range markers (remove the rest)", keys: "Ctrl+Shift+'", words: "selects assemble good parts best takes keep cut outside" },
   { id: "select-all", label: "Select every clip", keys: "Ctrl+A", words: "all" },
