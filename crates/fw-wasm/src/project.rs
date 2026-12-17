@@ -1439,6 +1439,24 @@ impl WasmProject {
         serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
     }
 
+    /// Paste clips at `at` and push everything from there on later by their
+    /// length, on every unlocked track (markers too). Same JSON as
+    /// `pasteClips`; one undo step.
+    #[wasm_bindgen(js_name = pasteInsert)]
+    pub fn paste_insert(&mut self, items: &str, at: f64) -> Result<String, JsError> {
+        let raw: Vec<(String, String, f64)> = serde_json::from_str(items)
+            .map_err(|e| JsError::new(&format!("bad paste list: {e}")))?;
+        let mut list = Vec::with_capacity(raw.len());
+        for (c, t, s) in raw {
+            list.push((c, t, flicks(s, "start")?));
+        }
+        let ids = self
+            .inner
+            .paste_insert(&list, flicks(at, "at")?)
+            .map_err(err)?;
+        serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
+    }
+
     /// Move clips together: JSON `[[clipId, trackId, startFlicks], ...]`.
     #[wasm_bindgen(js_name = moveClips)]
     pub fn move_clips(&mut self, items: &str) -> Result<(), JsError> {

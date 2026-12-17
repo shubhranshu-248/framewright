@@ -698,6 +698,7 @@ export interface ProjectCore {
   renameMedia(media: string, name: string): void;
   deleteLevelKey(clip: string, level: string, at?: number): void;
   pasteClips(items: string): string;
+  pasteInsert(items: string, at: number): string;
   setDissolveKind(clip: string, kind: string): void;
   renameTrack(track: string, name: string): void;
   moveClips(items: string): void;

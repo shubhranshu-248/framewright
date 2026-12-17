@@ -58,6 +58,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Ctrl+G", "Go to a time: type 1:30, a timecode, 90s, 12f, or +2s / -10f from the playhead"],
       ["Shift+S", "Audio scrubbing on or off: hear the sound while dragging the playhead or stepping frames"],
       ["Ctrl+C / Ctrl+V", "Copy the selected clips / paste them at the playhead"],
+      ["Ctrl+Shift+V", "Paste insert: paste at the playhead and push everything after it later"],
       ["Ctrl+V (screenshot or files)", "Paste a copied screenshot or files from Explorer / Finder into the media pool"],
       ["Ctrl+I", "Import media"],
       ["N", "Magnetic timeline on or off: dragged clips insert and Delete closes the gap"],

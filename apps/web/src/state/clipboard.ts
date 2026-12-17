@@ -78,6 +78,41 @@ export function pasteAtPlayhead(): boolean {
   return copied.length > 1 ? placeMany(copied, at) : place(copied[0]!, at, "Pasted the clip at the playhead");
 }
 
+/**
+ * Ctrl+Shift+V: paste the copied clips at the playhead and push everything
+ * after it later to make room, on every unlocked track. Clips under the
+ * playhead are cut there. One undo step.
+ */
+export function pasteInsertAtPlayhead(): boolean {
+  const session = useProject.getState().session;
+  if (!session) return false;
+  if (copied.length === 0) {
+    useProject.setState({ notice: "Copy a clip first (Ctrl+C)" });
+    return false;
+  }
+  const view = session.view();
+  const found = view.tracks.flatMap((t) => t.clips.filter((c) => copied.includes(c.id)).map((c) => ({ c, track: t.id })));
+  if (found.length === 0) {
+    useProject.setState({ notice: "The copied clips are no longer in the project" });
+    return false;
+  }
+  const at = secondsToFlicks(usePlayback.getState().t);
+  const first = Math.min(...found.map((f) => f.c.start));
+  try {
+    const made = session.pasteInsert(
+      found.map((f) => ({ clip: f.c.id, track: f.track, start: at + (f.c.start - first) })),
+      at,
+    );
+    useSelection.getState().selectMany(made);
+    useProject.setState({ notice: `Inserted ${made.length === 1 ? "the clip" : `${made.length} clips`} at the playhead; everything after it moved later` });
+    return true;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    useProject.setState({ notice: /locked/.test(msg) ? "Unlock the track to insert there" : `Could not insert: ${msg}` });
+    return false;
+  }
+}
+
 /** Ctrl+D: a copy of the selected clip right after it. */
 export function duplicateSelected(): boolean {
   const session = useProject.getState().session;

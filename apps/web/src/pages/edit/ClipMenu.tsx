@@ -6,7 +6,7 @@ import { useSelection } from "../../state/selection";
 import { usePlayback } from "../../player/playback-store";
 import { MENU_SPEEDS, clipMenuState } from "../../timeline/clip-menu";
 import { LABEL_COLOURS } from "../../timeline/labels";
-import { copySelected, duplicateSelected, pasteAtPlayhead } from "../../state/clipboard";
+import { copySelected, duplicateSelected, pasteAtPlayhead, pasteInsertAtPlayhead } from "../../state/clipboard";
 import { breakSelectedCompound, makeCompoundFromSelection, openCompound } from "../../state/compound";
 import { detachSelectedAudio, freezeAtPlayhead, splitAtPlayhead } from "../../shell/edit-shortcuts";
 import { LAYOUTS, arrangeSelected } from "../../state/layouts";
@@ -78,6 +78,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <hr />
       <Item text={`Copy${many}`} keys="Ctrl+C" onClick={run(copySelected)} />
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
+      <Item text="Paste insert at playhead" keys="Ctrl+Shift+V" onClick={run(pasteInsertAtPlayhead)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
       <Item
         text={`Rename${many}…`}
