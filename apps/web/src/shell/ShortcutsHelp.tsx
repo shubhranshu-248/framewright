@@ -76,6 +76,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift+Alt+G", "Break the selected compound clip apart"],
       ["Delete", "Remove the selected clip"],
       ["Shift+Delete", "Remove it and close the gap"],
+      ["Click a gap, then Delete", "Close up the gap: the clips after it on that track move earlier"],
       ["+ / -", "Zoom in / out"],
       ["\\", "Fit the whole timeline"],
       ["Shift+\\", "Zoom to the selected clips (or In to Out); the zoom slider is beside the track size"],

@@ -1,0 +1,9 @@
+/* A gap picked on the timeline: Delete closes it up. */
+.tl__gap {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--fw-accent);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fw-accent) 18%, transparent) 0 6px, transparent 6px 12px);
+  border-radius: 3px;
+  box-sizing: border-box;
+}
