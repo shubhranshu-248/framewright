@@ -8,7 +8,6 @@ export function TimelineZoom() {
   const pxPerSec = useTimelineViewport((s) => s.pxPerSec);
   return (
     <label className="tl__zoom" title="Zoom the timeline (also Ctrl+wheel, + and -, \\ to fit everything, Shift+\\ to fit the selected clips)">
-      <span aria-hidden="true">−</span>
       <input
         type="range"
         min={0}
@@ -21,7 +20,6 @@ export function TimelineZoom() {
           vp.set(zoomTo(vp, pxPerSecOf(Number(e.target.value)), zoomAnchor(vp, usePlayback.getState().t, vp.width)));
         }}
       />
-      <span aria-hidden="true">+</span>
     </label>
   );
 }
