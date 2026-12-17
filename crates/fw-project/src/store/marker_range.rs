@@ -44,4 +44,37 @@ impl Project {
         self.commit("Marker length");
         Ok(())
     }
+
+    /// Add many markers as one undo step "Add markers" (a pasted chapter
+    /// list): each is (start, name, length; zero for a point). Returns the
+    /// new ids in the order given. Nothing changes if any is invalid.
+    pub fn add_markers(&mut self, list: &[(Flicks, String, Flicks)]) -> Result<Vec<String>> {
+        for (at, _, length) in list {
+            if *at < Flicks::ZERO {
+                return Err(ProjectError::NegativeStart);
+            }
+            if *length < Flicks::ZERO {
+                return Err(ProjectError::InvalidMarkerLength);
+            }
+        }
+        let mut ids = Vec::with_capacity(list.len());
+        for (at, name, length) in list {
+            let id = self.new_id("k");
+            let m = self
+                .doc
+                .get_map("markers")
+                .insert_container(&id, loro::LoroMap::new())
+                .map_err(corrupt)?;
+            m.insert("at", at.raw()).map_err(corrupt)?;
+            m.insert("name", name.as_str()).map_err(corrupt)?;
+            if *length > Flicks::ZERO {
+                m.insert("length", length.raw()).map_err(corrupt)?;
+            }
+            ids.push(id);
+        }
+        if !ids.is_empty() {
+            self.commit("Add markers");
+        }
+        Ok(ids)
+    }
 }

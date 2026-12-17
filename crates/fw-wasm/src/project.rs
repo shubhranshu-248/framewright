@@ -1874,6 +1874,26 @@ impl WasmProject {
             .map_err(err)
     }
 
+    /// Many markers as one undo step: a JSON list of {at, name, length?}
+    /// (flicks); returns their ids.
+    #[wasm_bindgen(js_name = addMarkers)]
+    pub fn add_markers(&mut self, list: &str) -> Result<Vec<String>, JsError> {
+        #[derive(serde::Deserialize)]
+        struct M {
+            at: i64,
+            name: String,
+            #[serde(default)]
+            length: i64,
+        }
+        let list: Vec<M> = serde_json::from_str(list)
+            .map_err(|e| JsError::new(&format!("bad marker list: {e}")))?;
+        let list: Vec<(Flicks, String, Flicks)> = list
+            .into_iter()
+            .map(|m| (Flicks(m.at), m.name, Flicks(m.length)))
+            .collect();
+        self.inner.add_markers(&list).map_err(err)
+    }
+
     /// How long a marker runs (0 makes it a point marker).
     #[wasm_bindgen(js_name = setMarkerLength)]
     pub fn set_marker_length(&mut self, id: &str, length: f64) -> Result<(), JsError> {

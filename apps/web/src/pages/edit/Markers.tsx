@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CLIP_LABELS, flicksToSeconds, secondsToFlicks, type ClipLabel, type MarkerView } from "@framewright/engine-wasm";
 import { LABEL_COLOURS } from "../../timeline/labels";
+import { addPastedChapters } from "../../state/chapter-paste";
 import "../../styles/marker-notes.css";
 import { useProject, useProjectView } from "../../state/project";
 import { player } from "../../player/playback-store";
@@ -12,6 +13,8 @@ export function MarkerList() {
   const view = useProjectView();
   const markers = view?.markers ?? [];
   const [openOnly, setOpenOnly] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState("");
   const notes = reviewNotes(markers);
   const open = reviewNotes(markers, true).length;
   const shown = openOnly ? reviewNotes(markers, true) : markers;
@@ -28,7 +31,35 @@ export function MarkerList() {
         <button type="button" className="btn btn--small" disabled={!view || markers.length === 0} title="Cut every clip at every marker, and at the end of each range (Ctrl+Alt+M)" onClick={() => splitAtMarkers()}>
           Split at markers
         </button>
+        <button type="button" className="btn btn--small" disabled={!view} aria-expanded={pasting} title="Turn a chapter list (a YouTube description, show notes) into markers" onClick={() => setPasting((v) => !v)}>
+          Paste chapters
+        </button>
       </div>
+      {pasting ? (
+        <div className="markers__paste">
+          <textarea
+            rows={4}
+            value={pasted}
+            aria-label="Chapter list to add as markers"
+            placeholder={"00:00 Intro\n01:05 Setup\n4:00-4:30 Demo"}
+            autoFocus
+            onChange={(e) => setPasted(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn--small btn-accent"
+            disabled={!pasted.trim()}
+            onClick={() => {
+              if (addPastedChapters(pasted) > 0) {
+                setPasted("");
+                setPasting(false);
+              }
+            }}
+          >
+            Add as markers
+          </button>
+        </div>
+      ) : null}
       {notes.length > 0 ? (
         <div className="markers__notes" role="group" aria-label="Review notes">
           <label title="Show only the markers with a note not yet ticked done">

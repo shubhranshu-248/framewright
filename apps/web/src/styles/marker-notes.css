@@ -11,3 +11,5 @@
 .markers__notes { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fw-size-sm); }
 .markers__notes label { display: inline-flex; align-items: center; gap: 4px; }
 .markers .markers__head { flex-wrap: wrap; gap: 4px; }
+.markers__paste { display: grid; gap: 4px; justify-items: end; }
+.markers__paste textarea { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--fw-border); border-radius: 4px; background: var(--fw-surface); color: var(--fw-text); font-family: var(--fw-font-mono); font-size: var(--fw-size-sm); resize: vertical; }
