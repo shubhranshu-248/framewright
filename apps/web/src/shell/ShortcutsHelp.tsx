@@ -58,6 +58,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Ctrl+Shift+A", "Select every clip from the playhead on (Alt: before it), to move the rest of the edit along"],
       ["Alt+↑ / Alt+↓", "Raise / lower the selected clips' volume by 1 dB (Shift: 3 dB)"],
       ["Alt+, / Alt+.", "Nudge the selected clips one frame left or right (Shift: ten frames)"],
+      ["Ctrl+R", "Duration: type a new length for the selected clip; it changes speed to fit, or keeps its speed and trims the end"],
       ["F2", "Rename the selected clips: your own name on the timeline instead of the file name"],
       ["Ctrl+Shift+F", "Find a clip by its name, file or title text, and jump to it"],
       ["Ctrl+G", "Go to a time: type 1:30, a timecode, 90s, 12f, or +2s / -10f from the playhead"],
