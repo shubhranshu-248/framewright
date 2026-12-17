@@ -42,6 +42,7 @@ mod mute;
 mod paste_insert;
 mod range_edit;
 mod remix;
+mod repeat;
 mod retime;
 #[cfg(test)]
 mod rollback_tests;
@@ -179,6 +180,8 @@ pub enum ProjectError {
     CannotLink,
     #[error("a range marker must end after it starts")]
     InvalidMarkerLength,
+    #[error("that would take more than {0} copies; pick a shorter stretch")]
+    TooManyRepeats(usize),
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
     #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]

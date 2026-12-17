@@ -408,6 +408,15 @@ impl WasmProject {
         self.inner.split_clips(&ids, flicks(at, "at")?).map_err(err)
     }
 
+    /// Copies of a clip back to back until `until` (flicks) or the next clip;
+    /// returns the copies' ids (empty when there is no room).
+    #[wasm_bindgen(js_name = repeatClip)]
+    pub fn repeat_clip(&mut self, clip: &str, until: f64) -> Result<Vec<String>, JsError> {
+        self.inner
+            .repeat_clip(clip, flicks(until, "until")?)
+            .map_err(err)
+    }
+
     /// Cut every clip on an unlocked track at each time (flicks), as one
     /// undo step; returns how many cuts were made.
     #[wasm_bindgen(js_name = splitAtTimes)]
