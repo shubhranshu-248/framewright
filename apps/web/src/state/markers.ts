@@ -85,6 +85,30 @@ export function endMarkerAtPlayhead(m: MarkerView): void {
   useProject.setState({ notice: length ? `"${m.name || "Marker"}" now ends at the playhead` : `"${m.name || "Marker"}" is a point marker again` });
 }
 
+/** The times to cut at for "Split at markers": each marker, and the end of each range marker. */
+export function markerCutTimes(markers: readonly MarkerView[]): number[] {
+  return [...new Set(markers.flatMap((m) => (m.length ? [m.at, m.at + m.length] : [m.at])))].sort((a, b) => a - b);
+}
+
+/** Cut every clip (on unlocked tracks) at every marker, as one undo step. */
+export function splitAtMarkers(): number {
+  const session = useProject.getState().session;
+  if (!session) return 0;
+  const markers = session.view().markers ?? [];
+  if (markers.length === 0) {
+    useProject.setState({ notice: "Add markers (M) where the cuts should go first" });
+    return 0;
+  }
+  try {
+    const cuts = session.splitAtTimes(markerCutTimes(markers));
+    useProject.setState({ notice: cuts ? `Made ${cuts} cut${cuts === 1 ? "" : "s"} at the markers` : "No clip runs across a marker" });
+    return cuts;
+  } catch (e) {
+    useProject.setState({ notice: e instanceof Error ? e.message : String(e) });
+    return 0;
+  }
+}
+
 /** The next (dir 1) or previous (dir -1) marker time from `t`, or null. */
 export function neighbourMarker(markers: readonly MarkerView[], t: number, dir: 1 | -1): number | null {
   const times = markers.map((m) => flicksToSeconds(m.at));

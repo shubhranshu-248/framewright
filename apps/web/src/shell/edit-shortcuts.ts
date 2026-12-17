@@ -233,6 +233,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/roll-cut").then((m) => m.rollCut(frames));
       return;
     }
+    // Ctrl+Alt+M: split every clip at the markers.
+    if (e.code === "KeyM" && e.altKey && (e.ctrlKey || e.metaKey) && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/markers").then((m) => m.splitAtMarkers());
+      return;
+    }
     // Shift+Alt+M: a range marker over In..Out.
     if (e.code === "KeyM" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();

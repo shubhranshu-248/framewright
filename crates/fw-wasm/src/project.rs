@@ -408,6 +408,18 @@ impl WasmProject {
         self.inner.split_clips(&ids, flicks(at, "at")?).map_err(err)
     }
 
+    /// Cut every clip on an unlocked track at each time (flicks), as one
+    /// undo step; returns how many cuts were made.
+    #[wasm_bindgen(js_name = splitAtTimes)]
+    pub fn split_at_times(&mut self, times: &[f64]) -> Result<u32, JsError> {
+        let times = times
+            .iter()
+            .map(|&t| flicks(t, "split time"))
+            .collect::<Result<Vec<_>, _>>()?;
+        let n = self.inner.split_at_times(&times).map_err(err)?;
+        Ok(u32::try_from(n).unwrap_or(u32::MAX))
+    }
+
     /// Clip gain in millibels (-6000..=1200).
     /// Stereo position of clips (JSON list of ids), -100 (left) to 100
     /// (right), in one undo step.
