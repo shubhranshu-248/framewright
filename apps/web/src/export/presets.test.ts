@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, defaultPresetFor, shapeOf, shapeWarning } from "./presets";
+import { PRESETS, defaultPresetFor, lengthWarning, shapeOf, shapeWarning } from "./presets";
 import { FORMATS, SIZES } from "./formats";
 
 const byId = (id: string) => PRESETS.find((p) => p.id === id)!;
@@ -23,6 +23,15 @@ describe("export presets", () => {
     expect(shapeWarning(byId("shorts"), { width: 1920, height: 1080 })).toMatch(/vertical/);
     expect(shapeWarning(byId("shorts"), { width: 1080, height: 1920 })).toBeNull();
     expect(shapeWarning(byId("podcast"), { width: 1920, height: 1080 })).toBeNull();
+  });
+});
+
+describe("lengthWarning", () => {
+  it("warns only past the destination's limit", () => {
+    expect(lengthWarning(byId("x"), 140)).toBeNull();
+    expect(lengthWarning(byId("x"), 200)).toBe("X (Twitter) takes up to 2:20 and this export is 3:20: set In and Out (or a range marker) to export a part");
+    expect(lengthWarning(byId("youtube-1080"), 36000)).toBeNull();
+    expect(lengthWarning(byId("linkedin"), 600)).toBeNull();
   });
 });
 
