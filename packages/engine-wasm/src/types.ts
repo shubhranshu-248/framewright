@@ -715,6 +715,7 @@ export interface ProjectCore {
   addSequenceTrack(seq: string, kind: string, name: string): string;
   deleteTrack(track: string): void;
   moveTrack(track: string, to: number): void;
+  duplicateTrack(track: string): string;
   setSettings(name: string, fpsNum: number, fpsDen: number, width: number, height: number): void;
   setTrackFlags(track: string, muted: boolean, solo: boolean, hidden: boolean, locked: boolean): void;
   setTrackVolume(track: string, millibels: number): void;
