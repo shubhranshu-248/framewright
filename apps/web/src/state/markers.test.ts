@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S } from "@framewright/engine-wasm";
-import { chapterTime, neighbourMarker, reviewNotes, reviewNotesText, youtubeChapters } from "./markers";
+import { chapterTime, markerEnd, neighbourMarker, reviewNotes, reviewNotesText, youtubeChapters } from "./markers";
 
 const mk = (at: number, name: string) => ({ id: name, at: at * S, name });
 
@@ -41,5 +41,11 @@ describe("markers", () => {
     expect(reviewNotes(ms).map((m) => m.id)).toEqual(["b", "c"]);
     expect(reviewNotes(ms, true).map((m) => m.id)).toEqual(["b"]);
     expect(reviewNotesText(ms)).toBe("[01:05] Logo: Cut off at the top / move it down\n[01:30] Music too loud (done)");
+  });
+  it("writes a range marker's span and end", () => {
+    const r = { id: "r", at: 65 * S, name: "Scene", length: 15 * S, note: "Too slow" };
+    expect(markerEnd(r)).toBe(80);
+    expect(markerEnd(mk(4, "p"))).toBe(4);
+    expect(reviewNotesText([r])).toBe("[01:05-01:20] Scene: Too slow");
   });
 });

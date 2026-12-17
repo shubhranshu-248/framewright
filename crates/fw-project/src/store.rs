@@ -36,6 +36,7 @@ mod link;
 mod magnetic;
 mod many_fades;
 mod marker_notes;
+mod marker_range;
 mod media_cleanup;
 mod mute;
 mod paste_insert;
@@ -176,6 +177,8 @@ pub enum ProjectError {
     CannotJoin,
     #[error("linking needs two or more clips on unlocked tracks")]
     CannotLink,
+    #[error("a range marker must end after it starts")]
+    InvalidMarkerLength,
     #[error("only a title can follow, and only a video clip with a mask")]
     CannotFollow,
     #[error("stop motion steps at 6, 8, 12 or 15 pictures a second, got {0}")]
@@ -3904,6 +3907,7 @@ impl Project {
                     colour: (!colour.is_empty()).then_some(colour),
                     note: get_str(&m, "note"),
                     done: get_bool(&m, "done"),
+                    length: Flicks(get_i64(&m, "length").max(0)),
                 }
             })
             .collect();

@@ -1,6 +1,7 @@
 import { flicksToSeconds, secondsToFlicks, type MarkerView } from "@framewright/engine-wasm";
 import { useProject } from "./project";
 import { player, usePlayback } from "../player/playback-store";
+import { markedRange, useTimelineRange } from "./timeline-range";
 
 /** "M:SS", or "H:MM:SS" from an hour, as YouTube writes chapter times. */
 export function chapterTime(secs: number): string {
@@ -40,6 +41,50 @@ export function addMarkerAtPlayhead(): string | null {
   return id;
 }
 
+/**
+ * Shift+Alt+M: a range marker over In..Out (a scene, a part to review or
+ * cut), named after how many range markers there are.
+ */
+export function addRangeMarkerFromInOut(): string | null {
+  const session = useProject.getState().session;
+  if (!session) return null;
+  const range = markedRange(useTimelineRange.getState());
+  if (!range) {
+    useProject.setState({ notice: "Mark In and Out (I, O) first: the range marker covers what is between them" });
+    return null;
+  }
+  const n = (session.view().markers ?? []).filter((m) => m.length).length + 1;
+  const id = session.addRangeMarker(secondsToFlicks(range[0]), secondsToFlicks(range[1]), `Range ${n}`);
+  useProject.setState({ notice: `Added Range ${n} (${(range[1] - range[0]).toFixed(1)} s)` });
+  return id;
+}
+
+/** Where a marker ends, seconds (its start for a point marker). */
+export function markerEnd(m: MarkerView): number {
+  return flicksToSeconds(m.at + (m.length ?? 0));
+}
+
+/** Set the timeline In and Out to a range marker's span and go to its start. */
+export function markerToInOut(m: MarkerView): void {
+  if (!m.length) return;
+  const from = flicksToSeconds(m.at);
+  const r = useTimelineRange.getState();
+  r.mark("in", from);
+  r.mark("out", markerEnd(m));
+  void player()?.seek(from);
+  useProject.setState({ notice: `In and Out set to "${m.name || "range"}"` });
+}
+
+/** Make a marker run up to the playhead (a point marker becomes a range); at or before its start, a point again. */
+export function endMarkerAtPlayhead(m: MarkerView): void {
+  const session = useProject.getState().session;
+  if (!session) return;
+  const t = secondsToFlicks(usePlayback.getState().t);
+  const length = t > m.at ? t - m.at : 0;
+  session.setMarkerLength(m.id, length);
+  useProject.setState({ notice: length ? `"${m.name || "Marker"}" now ends at the playhead` : `"${m.name || "Marker"}" is a point marker again` });
+}
+
 /** The next (dir 1) or previous (dir -1) marker time from `t`, or null. */
 export function neighbourMarker(markers: readonly MarkerView[], t: number, dir: 1 | -1): number | null {
   const times = markers.map((m) => flicksToSeconds(m.at));
@@ -68,6 +113,6 @@ export function reviewNotes(markers: readonly MarkerView[], open = false): Marke
 /** The review notes as plain text to paste into a message: "[1:05] Intro: logo cut off (done)". */
 export function reviewNotesText(markers: readonly MarkerView[]): string {
   return reviewNotes(markers)
-    .map((m) => `[${chapterTime(flicksToSeconds(m.at))}] ${m.name ? `${m.name}: ` : ""}${m.note!.trim().replace(/\s*\n\s*/g, " / ")}${m.done ? " (done)" : ""}`)
+    .map((m) => `[${chapterTime(flicksToSeconds(m.at))}${m.length ? `-${chapterTime(markerEnd(m))}` : ""}] ${m.name ? `${m.name}: ` : ""}${m.note!.trim().replace(/\s*\n\s*/g, " / ")}${m.done ? " (done)" : ""}`)
     .join("\n");
 }

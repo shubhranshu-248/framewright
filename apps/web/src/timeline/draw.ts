@@ -164,10 +164,21 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
     const x = Math.round(xOf(vp, flicksToSeconds(m.at))) + 0.5;
     const next = markers[i + 1];
     const room = (next ? xOf(vp, flicksToSeconds(next.at)) : width) - x - 10;
-    if (x < -120 || x > width + 6) return;
+    // A range marker also shades the ruler over its span, with a bar along the foot.
+    const xEnd = m.length ? Math.round(xOf(vp, flicksToSeconds(m.at + m.length))) + 0.5 : x;
+    if (xEnd < -120 || x > width + 6) return;
     // A review note that is done is drawn hollow; colours come from the marker.
     ctx.fillStyle = m.colour ? LABEL_COLOURS[m.colour].hex : theme.accent;
     ctx.strokeStyle = ctx.fillStyle;
+    if (xEnd > x) {
+      const a = Math.max(x, -2);
+      const b = Math.min(xEnd, width + 2);
+      ctx.globalAlpha = m.done ? 0.08 : 0.16;
+      ctx.fillRect(a, 0, b - a, RULER_H);
+      ctx.globalAlpha = m.done ? 0.5 : 0.9;
+      ctx.fillRect(a, RULER_H - 3, b - a, 3);
+      ctx.fillRect(xEnd - 1, RULER_H - 10, 1, 10);
+    }
     ctx.globalAlpha = m.done ? 0.5 : 1;
     ctx.beginPath();
     ctx.moveTo(x - 5, RULER_H - 10);

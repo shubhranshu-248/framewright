@@ -1409,6 +1409,8 @@ pub struct MarkerView {
     pub note: String,
     /// A review note that has been dealt with.
     pub done: bool,
+    /// How long the marker runs from `at`; zero for a plain point marker.
+    pub length: Flicks,
 }
 
 /// Longest marker note, in characters.

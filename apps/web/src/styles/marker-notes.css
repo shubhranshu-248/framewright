@@ -1,4 +1,6 @@
-.markers .markers__row { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; }
+.markers .markers__row { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto; }
+.markers__when { display: inline-flex; align-items: center; gap: 4px; }
+.markers__range { font-family: var(--fw-font-mono); font-size: 11px; padding: 1px 5px; }
 .markers__colour { width: 12px; height: 12px; padding: 0; border: 1px solid var(--fw-border); border-radius: 50%; background: var(--fw-accent); cursor: pointer; }
 .markers__done { display: inline-flex; align-items: center; }
 .markers__done input { width: auto; padding: 0; accent-color: var(--fw-success, #46a758); }
