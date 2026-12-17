@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { STRAIGHT_CURVES, type ClipCurves, type ClipView, type CurvePoint } from "@framewright/engine-wasm";
+import { RotateCcw } from "lucide-react";
 import { useProject } from "../state/project";
 import { curveFn, FLAT_HUE, hueCurveFn, STRAIGHT } from "./curves";
 
@@ -120,24 +121,35 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
   return (
     <div className="curves">
       <h3 className="deliver__sub">Curves</h3>
-      <div className="keyer__buttons curves__tabs" role="group" aria-label="Curve channel">
-        {CHANNELS.map(([ch, name]) => (
-          <button key={ch} type="button" className="btn" aria-pressed={channel === ch} onClick={() => setChannel(ch)}>
-            {name}
-            {pts(ch).length ? " •" : ""}
-          </button>
-        ))}
+      <div className="curves__bar">
+        <div className="seg curves__tabs" role="group" aria-label="Curve channel">
+          {CHANNELS.map(([ch, name, swatch]) => (
+            <button
+              key={ch}
+              type="button"
+              className="seg__btn curves__tab"
+              aria-pressed={channel === ch}
+              title={pts(ch).length ? `${name} (changed)` : name}
+              onClick={() => setChannel(ch)}
+            >
+              <i className={`curves__swatch${isHue(ch) ? " curves__swatch--hue" : ""}`} style={isHue(ch) ? undefined : { background: swatch }} aria-hidden="true" />
+              {name.replace("Hue vs ", "vs ")}
+              {pts(ch).length ? <b className="curves__changed" aria-label="changed"> •</b> : null}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
-          className="btn"
+          className="icon-btn"
           disabled={!bent.length}
           title="Straighten every curve"
+          aria-label="Reset curves"
           onClick={() => {
             setDraft({ ...STRAIGHT_CURVES });
             save({ ...STRAIGHT_CURVES });
           }}
         >
-          Reset
+          <RotateCcw size={15} aria-hidden="true" />
         </button>
       </div>
       <svg
@@ -180,7 +192,7 @@ export function CurveEditor({ clip }: { clip: ClipView }) {
         })}
       </svg>
       {HINT[channel] && <p className="inspector__hint">{HINT[channel]}</p>}
-      <p className="inspector__hint">Click to add a point, drag to shape the curve, double-click a point to remove it. Curves work on the picture's display values, after the corrections above and before the LUT.</p>
+      <p className="inspector__hint">Click to add a point, drag to shape the curve, double-click a point to remove it. Curves work on the picture's display values, after Primaries and before the LUT.</p>
     </div>
   );
 }

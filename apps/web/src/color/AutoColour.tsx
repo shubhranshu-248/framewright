@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Wand2 } from "lucide-react";
 import { NEUTRAL_GRADE, flicksToSeconds, type ClipView, type Grade, type ProjectView } from "@framewright/engine-wasm";
 import { gradeLinear } from "../player/compositor";
 import { useUiTime } from "../player/live-time";
@@ -65,6 +66,7 @@ export function AutoColour({ clip, base, onGrade, others }: { clip: ClipView; ba
   return (
     <>
       <button type="button" className="btn" disabled={busy} title="Balance exposure, contrast and white balance from the frame under the playhead" onClick={() => void run("auto")}>
+        <Wand2 size={14} aria-hidden="true" />
         {busy ? "Working…" : "Auto"}
       </button>
       {others.length ? (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FLICKS_PER_SECOND as S, type ProjectView } from "@framewright/engine-wasm";
-import { clipUnderPlayhead, gradableClips } from "./ColorPage";
+import { clipUnderPlayhead, gradableClips, toolsInUse } from "./ColorPage";
+import { NEUTRAL_GRADE, STRAIGHT_CURVES, type ClipView } from "@framewright/engine-wasm";
 
 const clip = (id: string, start: number, duration: number, title = false) => ({
   id, media: title ? "" : "m", start: start * S, sourceIn: 0, duration: duration * S, opacity: 1000, blend: "normal" as const,
@@ -24,5 +25,24 @@ describe("color page clip picking", () => {
   });
   it("lists video clips in time order without titles or audio", () => {
     expect(gradableClips(view).map((c) => c.clip.id)).toEqual(["a", "c", "b"]);
+  });
+});
+
+describe("grading tools in use", () => {
+  const base = clip("a", 0, 4) as unknown as ClipView;
+  it("marks nothing on an untouched clip", () => {
+    expect([...toolsInUse(base)]).toEqual([]);
+    expect([...toolsInUse({ ...base, grade: { ...NEUTRAL_GRADE }, curves: { ...STRAIGHT_CURVES } })]).toEqual([]);
+  });
+  it("marks each tool that changes the clip", () => {
+    const used = toolsInUse({
+      ...base,
+      grade: { ...NEUTRAL_GRADE, exposure: 500 },
+      curves: { ...STRAIGHT_CURVES, red: [[0, 0], [500, 600], [1000, 1000]] },
+      lut: "l1",
+      lumaKey: { low: 0, high: 100, softness: 10 } as ClipView["lumaKey"],
+      effects: { blur: 0, sharpen: 0, vignette: 300, glow: 0, grain: 0 },
+    });
+    expect([...used].sort()).toEqual(["curves", "effects", "keys", "lut", "primaries"]);
   });
 });

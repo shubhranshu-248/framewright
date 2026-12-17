@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Sun } from "lucide-react";
 import type { Player } from "../player/player";
 import { exposureMap, exposureSummary, paintExposure, useExposure } from "../state/exposure";
 import "../styles/exposure.css";
@@ -14,11 +15,12 @@ export function ExposureButton() {
   return (
     <button
       type="button"
-      className="btn btn--small"
+      className="btn btn-ghost btn--small viewer__tool"
       aria-pressed={on}
       title="Exposure warnings: red stripes where the picture is blown out, blue where it is crushed to black"
       onClick={() => useExposure.getState().toggle()}
     >
+      <Sun size={14} aria-hidden="true" />
       Zebras
     </button>
   );

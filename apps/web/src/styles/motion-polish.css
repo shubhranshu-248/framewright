@@ -1,0 +1,15 @@
+/* Motion page polish: grouped property list, readable curve hints. */
+.motion-props { gap: var(--fw-space-3); }
+.motion-props__groups { display: grid; gap: var(--fw-space-3); }
+.motion-props__group { display: grid; gap: 2px; }
+.motion-props__head {
+  margin: 0 0 2px; padding: 0 var(--fw-space-2);
+  font-size: var(--fw-size-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--fw-text-muted);
+}
+.motion-props__item { min-height: var(--fw-control-md); grid-template-columns: 1fr auto 34px; }
+.motion-props__keys { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.motion-props__diamond { color: var(--fw-text-muted); opacity: 0.35; }
+.motion-props__diamond--on { color: var(--fw-accent); fill: currentColor; }
+.motion__hint { display: inline-flex; flex-wrap: wrap; gap: var(--fw-space-3); color: var(--fw-text-muted); font-size: var(--fw-size-xs); }
+.motion__hint > span { display: inline-flex; align-items: center; gap: 5px; }

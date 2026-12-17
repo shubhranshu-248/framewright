@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Diamond } from "lucide-react";
 import { IDENTITY_TRANSFORM, KEY_EASES, flicksToSeconds, type ClipView, type KeyEase, type Level, type ProjectView, type Transform } from "@framewright/engine-wasm";
 import { EASE_LABELS } from "../../player/easing";
 import "../../styles/easing.css";
@@ -100,28 +101,62 @@ export function PropertyList({ prop, onProp }: { prop: CurveProp["id"]; onProp: 
         </select>
       </label>
       {!found ? (
-        <p className="pool__empty">Pick a clip to see and shape its keyframe curves.</p>
+        <div className="empty-state">
+          <p className="empty-state__title">No clip chosen</p>
+          <p className="empty-state__text">Pick a clip above, or click one on the Edit timeline, to shape its keyframe curves.</p>
+        </div>
       ) : (
-        <ul className="motion-props__list" aria-label="Properties">
-          {props.map((p) => {
-            const keys = keysOf(found.clip, p.id);
-            const at = sourceAt(found.clip, Math.min(Math.max(t, flicksToSeconds(found.clip.start)), flicksToSeconds(found.clip.start + found.clip.duration)));
-            return (
-              <li key={p.id}>
-                <button type="button" className="motion-props__item" aria-pressed={p.id === prop} onClick={() => onProp(p.id)}>
-                  <span>{p.label}</span>
-                  <span className="timecode">{p.show(Math.round(valueAt(found.clip, p.id, at)))}</span>
-                  <span className="motion-props__keys" title={`${keys.length} keyframe${keys.length === 1 ? "" : "s"}`}>
-                    {keys.length ? `◆ ${keys.length}` : ""}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="motion-props__groups">
+          {groupProps(props).map(([group, list]) => (
+            <section key={group} className="motion-props__group" aria-label={group}>
+              <h3 className="motion-props__head">{group}</h3>
+              <ul className="motion-props__list">
+                {list.map((p) => {
+                  const keys = keysOf(found.clip, p.id);
+                  const at = sourceAt(found.clip, Math.min(Math.max(t, flicksToSeconds(found.clip.start)), flicksToSeconds(found.clip.start + found.clip.duration)));
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className="motion-props__item" aria-pressed={p.id === prop} onClick={() => onProp(p.id)}>
+                        <span>{p.label}</span>
+                        <span className="timecode">{p.show(Math.round(valueAt(found.clip, p.id, at)))}</span>
+                        <span className="motion-props__keys" title={keys.length ? `${keys.length} keyframe${keys.length === 1 ? "" : "s"}` : "No keyframes"}>
+                          <Diamond size={11} aria-hidden="true" className={keys.length ? "motion-props__diamond--on" : "motion-props__diamond"} />
+                          {keys.length ? keys.length : ""}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );
+}
+
+/** Sections of the property list, as in the Inspector: level, transform, crop, effects. */
+const GROUP_OF: Record<string, string> = {
+  opacity: "Level",
+  volume: "Level",
+  pan: "Level",
+  x: "Transform",
+  y: "Transform",
+  scale: "Transform",
+  rotation: "Transform",
+  cropLeft: "Crop",
+  cropRight: "Crop",
+  cropTop: "Crop",
+  cropBottom: "Crop",
+};
+export function groupProps<P extends { id: string }>(props: P[]): [string, P[]][] {
+  const out = new Map<string, P[]>();
+  for (const p of props) {
+    const g = GROUP_OF[p.id] ?? "Effects";
+    out.set(g, [...(out.get(g) ?? []), p]);
+  }
+  return [...out];
 }
 
 interface Drag {
