@@ -166,3 +166,14 @@ export function zoomAt(vp: Viewport, factor: number, anchorX: number): Viewport 
   const t = secsAt(vp, anchorX);
   return { pxPerSec, scroll: Math.max(0, t - anchorX / pxPerSec) };
 }
+
+/**
+ * Where a playhead dragged along the ruler lands: on the nearest cut,
+ * marker or beat within the snap reach, else where the pointer is. `targets`
+ * are the snap times (none with snapping off); `free` (Shift held) skips
+ * snapping.
+ */
+export function scrubSnap(t: number, targets: readonly number[], pxPerSec: number, free = false): number {
+  if (free) return Math.max(0, t);
+  return Math.max(0, t + snapShift([t], targets, pxPerSec));
+}

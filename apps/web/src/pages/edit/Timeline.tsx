@@ -35,6 +35,7 @@ import {
   rowAt,
   rows,
   secsAt,
+  scrubSnap,
   snapShift,
   snapTargets,
   span,
@@ -621,7 +622,8 @@ export function Timeline() {
       return;
     }
     if (d.mode === "scrub") {
-      scrub(secsAt(vp, x));
+      // The playhead sticks to cuts, markers and beats (Shift: anywhere).
+      scrub(scrubSnap(secsAt(vp, x), liveSnapTargets(() => snapTargets(view, -Infinity, "")), vp.pxPerSec, e.shiftKey));
       return;
     }
     if (!d.started && Math.hypot(x - d.x0, y - d.y0) < DRAG_START_PX) return;
