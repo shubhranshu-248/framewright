@@ -1049,7 +1049,7 @@ function ClipList(props: {
                 onClick={() => onSelect(c.id)}
                 data-clip={c.id}
               >
-                {`${r.track.name}: ${c.title ? spokenTitle(c.title) : (names.get(c.media) ?? "clip")}, ${timecode(s.start, view.fpsNum, view.fpsDen)} to ${timecode(s.end, view.fpsNum, view.fpsDen)}`}
+                {`${r.track.name}: ${c.name || (c.title ? spokenTitle(c.title) : (names.get(c.media) ?? "clip"))}, ${timecode(s.start, view.fpsNum, view.fpsDen)} to ${timecode(s.end, view.fpsNum, view.fpsDen)}`}
               </button>
             </li>
           );

@@ -315,6 +315,12 @@ export class ProjectSession {
   }
 
   /** Colour-label clips, or clear the label with "". One undo step. */
+  /** Name clips (or clear with ""): shown on the timeline instead of the file name. One undo step. */
+  setClipName(clips: string | readonly string[], name: string): void {
+    const ids = typeof clips === "string" ? [clips] : [...clips];
+    this.edit(() => this.core.setClipName(JSON.stringify(ids), name));
+  }
+
   setClipLabel(clips: string | readonly string[], label: ClipLabel | ""): void {
     const ids = typeof clips === "string" ? [clips] : clips;
     this.edit(() => this.core.setClipLabel(JSON.stringify(ids), label));
@@ -556,6 +562,19 @@ export class ProjectSession {
   /** Swap the media of `clips` for `media`, as one undo step named `label`; returns how many changed. */
   replaceClipMedia(clips: string[], media: string, label = "Replace clip"): number {
     return this.edit(() => this.core.replaceClipMedia(JSON.stringify(clips), media, label));
+  }
+
+  /** Keep `from..to` (flicks inside the file) of a media file as a favourite. One undo step. */
+  addFavourite(media: string, from: Flicks, to: Flicks, name = ""): string {
+    return this.edit(() => this.core.addFavourite(media, from, to, name));
+  }
+
+  renameFavourite(id: string, name: string): void {
+    this.edit(() => this.core.renameFavourite(id, name));
+  }
+
+  deleteFavourite(id: string): void {
+    this.edit(() => this.core.deleteFavourite(id));
   }
 
   addBin(name: string, query: string): string {

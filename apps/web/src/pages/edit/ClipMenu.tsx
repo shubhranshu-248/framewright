@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useClipRename } from "../../state/clip-rename";
 import { CLIP_LABELS, type ClipLabel, type ProjectView } from "@framewright/engine-wasm";
 import { useProject } from "../../state/project";
 import { useSelection } from "../../state/selection";
@@ -79,6 +80,14 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
       <Item text="Paste at playhead" keys="Ctrl+V" onClick={run(pasteAtPlayhead)} />
       <Item text="Paste insert at playhead" keys="Ctrl+Shift+V" onClick={run(pasteInsertAtPlayhead)} />
       <Item text={`Duplicate${many}`} keys="Ctrl+D" onClick={run(duplicateSelected)} />
+      <Item
+        text={`Rename${many}…`}
+        keys="F2"
+        onClick={run(() => {
+          const ids = useSelection.getState().clips;
+          useClipRename.getState().open(ids.includes(clip) ? ids : [clip]);
+        })}
+      />
       {revealRange(view, clip) ? <Item text="Show in Media" onClick={run(() => showInMedia(view, clip))} /> : null}
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}
