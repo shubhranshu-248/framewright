@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, Film, Headphones, Layers, Lock, LockOpen, Music, Shapes, SquarePlay, Type, Volume2, VolumeX } from "lucide-react";
 import { useTrackSize } from "../../state/track-size";
 import { clipTip } from "../../timeline/clip-tip";
 import "../../styles/clip-tip.css";
@@ -415,9 +416,11 @@ export function Timeline() {
   };
   if (view.tracks.length === 0)
     return (
-      <p className="pool__empty tl__drop-empty" {...dragProps}>
-        Drag clips here from Media, or double-click them.
-      </p>
+      <div className="empty-state tl__drop-empty" {...dragProps}>
+        <Film size={28} aria-hidden="true" />
+        <strong>Your timeline is empty</strong>
+        <span>Drag clips here from Media, or double-click a clip to add it at the end. Press T for a title.</span>
+      </div>
     );
   const ordered = rows(view);
   const fps = view.fpsNum / view.fpsDen;
@@ -897,7 +900,7 @@ export function Timeline() {
         <div className="tl__head tl__head--ruler">
           <button
             type="button"
-            className="tl__label tl__add"
+            className="icon-btn icon-btn--sm tl__add"
             title="Add a video track"
             aria-label="Add a video track"
             onClick={() => {
@@ -905,20 +908,20 @@ export function Timeline() {
               if (id) setTarget(id);
             }}
           >
-            +V
+            <SquarePlay size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="tl__label tl__add"
+            className="icon-btn icon-btn--sm tl__add"
             title="Add a title at the playhead (T)"
             aria-label="Add a title at the playhead"
             onClick={() => addTitleAtPlayhead()}
           >
-            +T
+            <Type size={15} aria-hidden="true" />
           </button>
           <details className="tl__shapes">
-            <summary className="tl__label tl__add" title="Add a shape, lower third, particles or an audio visualiser at the playhead" aria-label="Add a shape at the playhead">
-              +S
+            <summary className="icon-btn icon-btn--sm tl__add" title="Add a shape, lower third, particles, an end screen, a timer or an audio visualiser at the playhead" aria-label="Add a shape at the playhead">
+              <Shapes size={15} aria-hidden="true" />
             </summary>
             <div className="tl__shapes-menu" role="menu">
               {SHAPE_MENU.map((m) => (
@@ -991,16 +994,16 @@ export function Timeline() {
           </details>
           <button
             type="button"
-            className="tl__label tl__add"
+            className="icon-btn icon-btn--sm tl__add"
             title="Add an adjustment layer at the playhead: its grade and effects apply to every track below"
             aria-label="Add an adjustment layer at the playhead"
             onClick={() => addAdjustmentAtPlayhead()}
           >
-            +Adj
+            <Layers size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="tl__label tl__add"
+            className="icon-btn icon-btn--sm tl__add"
             title="Add an audio track"
             aria-label="Add an audio track"
             onClick={() => {
@@ -1008,7 +1011,7 @@ export function Timeline() {
               if (id) setTarget(id);
             }}
           >
-            +A
+            <Music size={15} aria-hidden="true" />
           </button>
         </div>
         {ordered.map((r) => (
@@ -1054,11 +1057,32 @@ export function Timeline() {
             )}
             <span className="tl__switches">
               {r.track.kind === "video" ? (
-                <TrackSwitch track={r.track.id} name={r.track.name} flag="hidden" on={!!r.track.hidden} label="Hide picture" text="◐" />
+                <TrackSwitch
+                  track={r.track.id}
+                  name={r.track.name}
+                  flag="hidden"
+                  on={!!r.track.hidden}
+                  label={r.track.hidden ? "Show picture of" : "Hide picture of"}
+                  text={r.track.hidden ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                />
               ) : null}
-              <TrackSwitch track={r.track.id} name={r.track.name} flag="muted" on={!!r.track.muted} label="Mute" text="M" />
-              <TrackSwitch track={r.track.id} name={r.track.name} flag="solo" on={!!r.track.solo} label="Solo" text="S" />
-              <TrackSwitch track={r.track.id} name={r.track.name} flag="locked" on={!!r.track.locked} label="Lock" text="L" />
+              <TrackSwitch
+                track={r.track.id}
+                name={r.track.name}
+                flag="muted"
+                on={!!r.track.muted}
+                label={r.track.muted ? "Unmute" : "Mute"}
+                text={r.track.muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+              />
+              <TrackSwitch track={r.track.id} name={r.track.name} flag="solo" on={!!r.track.solo} label="Solo" text={<Headphones size={14} aria-hidden="true" />} />
+              <TrackSwitch
+                track={r.track.id}
+                name={r.track.name}
+                flag="locked"
+                on={!!r.track.locked}
+                label={r.track.locked ? "Unlock" : "Lock"}
+                text={r.track.locked ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
+              />
             </span>
           </div>
         ))}
@@ -1177,7 +1201,7 @@ function ClipList(props: {
 }
 
 /** One mixer switch on a track head (mute, solo or hide); each press is one undo step. */
-function TrackSwitch({ track, name, flag, on, label, text }: { track: string; name: string; flag: "muted" | "solo" | "hidden" | "locked"; on: boolean; label: string; text: string }) {
+function TrackSwitch({ track, name, flag, on, label, text }: { track: string; name: string; flag: "muted" | "solo" | "hidden" | "locked"; on: boolean; label: string; text: ReactNode }) {
   return (
     <button
       type="button"

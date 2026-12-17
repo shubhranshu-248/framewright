@@ -4,8 +4,8 @@ import { History } from "./edit/History";
 import { SourceViewer } from "./edit/SourceViewer";
 import { MediaPool } from "./edit/MediaPool";
 import { Timeline } from "./edit/Timeline";
-import { TimelinePicker } from "./edit/TimelinePicker";
-import { ProgramViewer, TimelineTimecode } from "./edit/ProgramViewer";
+import { TimelineToolbar } from "./edit/TimelineToolbar";
+import { ProgramViewer } from "./edit/ProgramViewer";
 import { Inspector } from "./edit/Inspector";
 import { MulticamPanel } from "./edit/Multicam";
 import { Transcript } from "./edit/Transcript";
@@ -39,7 +39,7 @@ export default function EditPage() {
       <Panel title="Inspector">
         <Inspector />
       </Panel>
-      <Panel className="area-timeline" title={<TimelinePicker />} extra={<TimelineTimecode />}>
+      <Panel className="area-timeline" title={<TimelineToolbar />}>
         <Timeline />
       </Panel>
       <MulticamPanel />

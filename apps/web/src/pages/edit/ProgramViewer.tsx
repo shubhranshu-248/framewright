@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Grid3x3, Maximize, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import { timelineEnd } from "../../player/resolve";
-import { useGoToTime } from "../../state/go-to-time";
-import { openAutoCaptions } from "../../shell/AutoCaptions";
-import { useMagnetic } from "../../state/magnetic";
-import { TimelineZoom } from "./TimelineZoom";
-import { useLinkedSelection } from "../../state/link";
-import { useSnapping } from "../../state/snapping";
-import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
 import { playbackSource } from "../../state/media-files";
 import { Player } from "../../player/player";
@@ -28,10 +21,6 @@ import { MasterMeter } from "../../player/MasterMeter";
 import "../../styles/guides.css";
 import { GUIDE_KINDS, guideShapes, titlesUnderPhoneUi, type GuideKind } from "../../state/guides";
 import { useLinkedFiles } from "../../state/media-files";
-import { useStoryboard } from "../../state/storyboard";
-import { useSelection } from "../../state/selection";
-import { TRACK_SIZE_NAMES, useTrackSize } from "../../state/track-size";
-import type { RowSize } from "../../timeline/layout";
 import "../../styles/track-size.css";
 
 /** Longest canvas side for preview; full resolution is for export only. */
@@ -277,72 +266,3 @@ function PhoneCheck() {
   );
 }
 
-/** The playhead's timecode, for the timeline header. */
-export function TimelineTimecode() {
-  const view = useProjectView();
-  const magnetic = useMagnetic((s) => s.on);
-  const snapping = useSnapping((s) => s.on);
-  const linked = useLinkedSelection((s) => s.on);
-  const trackSize = useTrackSize((s) => s.size);
-  return (
-    <>
-      <button type="button" className="tl__goto" title="Go to a time (Ctrl+G)" aria-label="Playhead time: go to a time" onClick={() => useGoToTime.getState().set(true)}>
-        <LiveTimecode fpsNum={view?.fpsNum ?? 30} fpsDen={view?.fpsDen ?? 1} />
-      </button>
-      <button
-        type="button"
-        className="tl__switch tl__magnet"
-        aria-pressed={magnetic}
-        aria-label="Magnetic timeline"
-        title={magnetic ? "Magnetic: dragged clips insert, Delete closes the gap, edges ripple (N to turn off; Alt for the other way)" : "Free: clips move anywhere and leave gaps (N for magnetic)"}
-        onClick={() => useMagnetic.getState().set(!magnetic)}
-      >
-        Magnetic
-      </button>
-      <button
-        type="button"
-        className="tl__switch tl__magnet"
-        aria-pressed={snapping}
-        aria-label="Snapping"
-        title={snapping ? "Snapping: clips and edges stick to the playhead, markers, beats and other clips (Alt+N to turn off)" : "Snapping off: clips land on any frame (Alt+N to turn on)"}
-        onClick={() => useSnapping.getState().toggle()}
-      >
-        Snap
-      </button>
-      <button
-        type="button"
-        className="tl__switch tl__magnet"
-        aria-pressed={linked}
-        aria-label="Linked selection"
-        title={linked ? "Linked selection: a click picks a clip with its linked sound or picture, so they move together (click to pick parts alone)" : "Linked selection off: a click picks only that clip (click to pick linked clips together)"}
-        onClick={() => useLinkedSelection.getState().set(!linked)}
-      >
-        Linked
-      </button>
-      <button
-        type="button"
-        className="tl__switch tl__magnet"
-        title="Auto captions: turn the speech into captions on a new track (runs on this device)"
-        onClick={() => openAutoCaptions("timeline")}
-      >
-        Captions
-      </button>
-      <button
-        type="button"
-        className="tl__switch tl__magnet"
-        title="Storyboard: the clips as cards, to change their order by dragging"
-        onClick={() => useStoryboard.getState().set(true, useSelection.getState().track)}
-      >
-        Storyboard
-      </button>
-      <select className="tl__size" aria-label="Track size" title="Track size: small rows fit more tracks, big ones show pictures and waveforms better" value={trackSize} onChange={(e) => useTrackSize.getState().set(e.target.value as RowSize)}>
-        {(Object.keys(TRACK_SIZE_NAMES) as RowSize[]).map((k) => (
-          <option key={k} value={k}>
-            {TRACK_SIZE_NAMES[k]} tracks
-          </option>
-        ))}
-      </select>
-      <TimelineZoom />
-    </>
-  );
-}
