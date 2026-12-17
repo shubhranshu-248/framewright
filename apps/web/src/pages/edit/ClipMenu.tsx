@@ -14,6 +14,7 @@ import { LAYOUTS, arrangeSelected } from "../../state/layouts";
 import { fitToFill } from "../../state/fit-fill";
 import { revealRange, showInMedia } from "../../state/reveal";
 import { toggleClipsEnabled } from "../../state/clip-enable";
+import { selectSameFile } from "../../state/select-same";
 import "../../styles/clip-menu.css";
 
 /** A speed or direction change (later clips on the track move up or back), with the reason in the status line when it cannot be made. */
@@ -57,7 +58,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
   };
   // Keep the menu on screen near the right and bottom edges.
   const left = Math.min(x, window.innerWidth - 230);
-  const top = Math.min(y, window.innerHeight - (390 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
+  const top = Math.min(y, window.innerHeight - (416 + (state.canArrange ? 100 : 0) + (state.canRetime ? 90 : 0)));
   return (
     <div
       ref={ref}
@@ -91,6 +92,7 @@ export function ClipMenu(props: { view: ProjectView; clip: string; x: number; y:
           useClipRename.getState().open(ids.includes(clip) ? ids : [clip]);
         })}
       />
+      {state.hasFile ? <Item text="Select clips from the same file" keys="Alt+A" onClick={run(selectSameFile)} /> : null}
       {revealRange(view, clip) ? <Item text="Show in Media" onClick={run(() => showInMedia(view, clip))} /> : null}
       <hr />
       {state.canFill ? <Item text="Fit to fill the gap" onClick={run(() => fitToFill(clip))} /> : null}

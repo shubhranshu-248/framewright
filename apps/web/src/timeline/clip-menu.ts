@@ -28,6 +28,8 @@ export interface ClipMenuState {
   /** Its speed in thousandths (1000 = normal), and whether it plays backwards. */
   speed: number;
   reversed: boolean;
+  /** The clip plays a file (not a title or adjustment clip), so "Select clips from the same file" applies. */
+  hasFile: boolean;
 }
 
 export function clipMenuState(view: ProjectView, clipId: string, selected: readonly string[], t: number): ClipMenuState | null {
@@ -53,6 +55,7 @@ export function clipMenuState(view: ProjectView, clipId: string, selected: reado
     canRetime: found.length === 1 && !self.locked && retimable(view, self.clip),
     speed: self.clip.speed ?? 1000,
     reversed: !!self.clip.reversed,
+    hasFile: !self.clip.title && !self.clip.adjustment && !!self.clip.media,
   };
 }
 
