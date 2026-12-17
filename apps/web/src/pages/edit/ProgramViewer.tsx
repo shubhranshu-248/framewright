@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Grid3x3, Maximize, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import { timelineEnd } from "../../player/resolve";
 import { useGoToTime } from "../../state/go-to-time";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
@@ -50,6 +52,12 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
   const proxy = usePlayback((s) => s.proxy);
   const offline = usePlayback((s) => s.offline);
   const rate = usePlayback((s) => s.rate);
+  const stepFrames = (n: number) => {
+    const p = playerRef.current;
+    if (!p || !view) return;
+    const fps = view.fpsNum / view.fpsDen;
+    void p.scrub(Math.max(0, (Math.round(p.time * fps) + n) / fps));
+  };
   const width = view?.width ?? 1920;
   const height = view?.height ?? 1080;
   const scale = Math.min(1, PREVIEW_MAX_WIDTH / width);
@@ -139,51 +147,71 @@ export function ProgramViewer({ page = "edit", onPlayer }: { page?: PageId; onPl
         {guides && guideKind === "phone" && page === "edit" ? <PhoneCheck /> : null}
         {offline ? <p className="viewer__note">Media offline: import the file again to play this clip.</p> : null}
         <div className="transport">
-          <button
-            type="button"
-            className="btn"
-            aria-label={playing || rate !== 0 ? "Pause" : "Play"}
-            disabled={!view || view.tracks.length === 0}
-            onClick={() => playerRef.current?.toggle()}
-          >
-            {playing || rate !== 0 ? "❚❚" : "▶"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={loop}
-            title="Loop: repeat the selected clips, or the whole timeline (Ctrl+/)"
-            onClick={() => useLoop.getState().toggle()}
-          >
-            ⟲
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={guides}
-            title={`Guides: ${GUIDE_KINDS.find((g) => g.kind === guideKind)?.title ?? ""}`}
-            onClick={() => useGuides.getState().toggle()}
-          >
-            ⊡
-          </button>
-          {guides ? (
-            <select
-              className="viewer__guide-kind"
-              aria-label="Which guides"
-              value={guideKind}
-              onChange={(e) => useGuides.getState().setKind(e.target.value as GuideKind)}
+          <span className="transport__side" />
+          <span className="transport__main">
+            <button type="button" className="icon-btn" aria-label="Go to start" title="Go to start (Home)" disabled={!view || view.tracks.length === 0} onClick={() => void playerRef.current?.seek(0)}>
+              <SkipBack size={16} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Back one frame" title="Back one frame (←)" disabled={!view || view.tracks.length === 0} onClick={() => stepFrames(-1)}>
+              <StepBack size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn icon-btn--play"
+              aria-label={playing || rate !== 0 ? "Pause" : "Play"}
+              title={playing || rate !== 0 ? "Pause (Space)" : "Play (Space)"}
+              disabled={!view || view.tracks.length === 0}
+              onClick={() => playerRef.current?.toggle()}
             >
-              {GUIDE_KINDS.map((g) => (
-                <option key={g.kind} value={g.kind} title={g.title}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          <button type="button" className="btn" title="Full screen (Ctrl+F); Esc to leave" onClick={() => toggleViewerFullscreen()}>
-            ⛶
-          </button>
-          {page !== "audio" ? <MasterMeter player={playerRef} active={active} /> : null}
+              {playing || rate !== 0 ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" className="transport__play-glyph" aria-hidden="true" />}
+            </button>
+            <button type="button" className="icon-btn" aria-label="Forward one frame" title="Forward one frame (→)" disabled={!view || view.tracks.length === 0} onClick={() => stepFrames(1)}>
+              <StepForward size={16} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Go to end" title="Go to end (End)" disabled={!view || view.tracks.length === 0} onClick={() => view && void playerRef.current?.seek(timelineEnd(view))}>
+              <SkipForward size={16} aria-hidden="true" />
+            </button>
+          </span>
+          <span className="transport__side transport__side--end">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Loop"
+              aria-pressed={loop}
+              title="Loop: repeat the selected clips, or the whole timeline (Ctrl+/)"
+              onClick={() => useLoop.getState().toggle()}
+            >
+              <Repeat size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Guides"
+              aria-pressed={guides}
+              title={`Guides: ${GUIDE_KINDS.find((g) => g.kind === guideKind)?.title ?? ""}`}
+              onClick={() => useGuides.getState().toggle()}
+            >
+              <Grid3x3 size={16} aria-hidden="true" />
+            </button>
+            {guides ? (
+              <select
+                className="viewer__guide-kind"
+                aria-label="Which guides"
+                value={guideKind}
+                onChange={(e) => useGuides.getState().setKind(e.target.value as GuideKind)}
+              >
+                {GUIDE_KINDS.map((g) => (
+                  <option key={g.kind} value={g.kind} title={g.title}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <button type="button" className="icon-btn" aria-label="Full screen" title="Full screen, Esc to leave (Ctrl+F)" onClick={() => toggleViewerFullscreen()}>
+              <Maximize size={16} aria-hidden="true" />
+            </button>
+            {page !== "audio" ? <MasterMeter player={playerRef} active={active} /> : null}
+          </span>
         </div>
       </div>
     </div>

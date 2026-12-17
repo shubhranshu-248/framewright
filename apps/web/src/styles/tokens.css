@@ -18,6 +18,11 @@
   --fw-warning: #e8cf52;
   --fw-elev-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   --fw-elev-2: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --fw-elev-3: 0 12px 32px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --fw-hover: rgba(255, 255, 255, 0.06);
+  --fw-press: rgba(255, 255, 255, 0.1);
+  --fw-accent-soft: rgba(240, 166, 58, 0.16);
+  --fw-border-strong: #4b525b;
 }
 
 [data-theme="light"] {
@@ -38,6 +43,11 @@
   --fw-warning: #806500;
   --fw-elev-1: 0 1px 2px rgba(16, 24, 40, 0.06);
   --fw-elev-2: 0 8px 24px -12px rgba(16, 24, 40, 0.18);
+  --fw-elev-3: 0 12px 32px -8px rgba(16, 24, 40, 0.24), 0 0 0 1px rgba(16, 24, 40, 0.08);
+  --fw-hover: rgba(16, 24, 40, 0.05);
+  --fw-press: rgba(16, 24, 40, 0.09);
+  --fw-accent-soft: rgba(154, 86, 0, 0.12);
+  --fw-border-strong: #b5bbc3;
 }
 
 :root {
@@ -58,10 +68,15 @@
   --fw-space-2: 8px;
   --fw-space-3: 12px;
   --fw-space-4: 16px;
+  --fw-space-5: 20px;
+  --fw-space-6: 24px;
 
-  --fw-control-md: 28px;
-  --fw-titlebar: 36px;
-  --fw-radius-control: 4px;
+  --fw-control-sm: 24px;
+  --fw-control-md: 30px;
+  --fw-control-lg: 36px;
+  --fw-titlebar: 44px;
+  --fw-panel-head: 36px;
+  --fw-radius-control: 6px;
   --fw-radius-panel: 8px;
 
   /* Motion rules: anything dragged or scrubbed is instant; a page switch is
