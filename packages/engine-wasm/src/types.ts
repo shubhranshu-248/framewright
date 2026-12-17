@@ -715,6 +715,7 @@ export interface ProjectCore {
   deleteLevelKey(clip: string, level: string, at?: number): void;
   pasteClips(items: string): string;
   pasteInsert(items: string, at: number): string;
+  insertSpace(at: number, span: number): void;
   setDissolveKind(clip: string, kind: string): void;
   renameTrack(track: string, name: string): void;
   moveClips(items: string): void;

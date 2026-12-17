@@ -1579,6 +1579,15 @@ impl WasmProject {
         serde_json::to_string(&ids).map_err(|e| JsError::new(&e.to_string()))
     }
 
+    /// Push everything from `at` on later by `span` on every unlocked track
+    /// (clips crossing `at` are cut, markers move too). One undo step.
+    #[wasm_bindgen(js_name = insertSpace)]
+    pub fn insert_space(&mut self, at: f64, span: f64) -> Result<(), JsError> {
+        self.inner
+            .insert_space(flicks(at, "at")?, flicks(span, "span")?)
+            .map_err(err)
+    }
+
     /// Move clips together: JSON `[[clipId, trackId, startFlicks], ...]`.
     #[wasm_bindgen(js_name = moveClips)]
     pub fn move_clips(&mut self, items: &str) -> Result<(), JsError> {
