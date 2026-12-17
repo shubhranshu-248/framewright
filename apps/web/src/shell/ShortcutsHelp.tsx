@@ -29,6 +29,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["S or Ctrl+B", "Split at the playhead"],
       ["T", "Add a title at the playhead"],
       ["D", "Add or remove a dissolve at the nearest cut"],
+      ["Shift+D", "Add or remove a sound crossfade at the nearest audio cut"],
       ["F", "Match frame: open the clip's media in the source viewer at the same frame"],
       ["Shift+F", "Freeze the frame at the playhead for 2 seconds"],
       ["Shift+E", "Switch the selected clips off or on (kept, but not played or exported)"],

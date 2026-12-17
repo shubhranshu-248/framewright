@@ -22,6 +22,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "split", label: "Split at the playhead", keys: "S", words: "cut razor blade" },
   { id: "title", label: "Add a title at the playhead", keys: "T", words: "text caption heading" },
   { id: "dissolve", label: "Add or remove a dissolve at the nearest cut", keys: "D", words: "transition crossfade fade" },
+  { id: "audio-crossfade", label: "Add or remove a sound crossfade at the nearest audio cut", keys: "Shift+D", words: "audio music fade blend click pop smooth" },
   { id: "match", label: "Match frame", keys: "F", words: "source find original" },
   { id: "freeze", label: "Freeze the frame at the playhead", keys: "Shift+F", words: "still hold pause image" },
   { id: "detach", label: "Detach the selected clips' sound", keys: "Ctrl+Shift+L", words: "audio separate unlink" },

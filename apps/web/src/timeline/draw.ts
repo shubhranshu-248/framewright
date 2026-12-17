@@ -196,7 +196,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, theme: Theme):
       const fading = scene.ghost?.clipId === clip.id ? scene.ghost.fade : undefined;
       const moving = scene.ghost?.clipId === clip.id && !fading;
       const prev = i > 0 ? row.track.clips[i - 1]! : null;
-      const dissolves = row.track.kind === "video" && !!prev && prev.start + prev.duration === clip.start;
+      const dissolves = (row.track.kind === "video" || row.track.kind === "audio") && !!prev && prev.start + prev.duration === clip.start;
       const s = span(clip);
       drawClip(ctx, theme, {
         x0: xOf(vp, s.start),

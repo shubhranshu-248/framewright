@@ -300,6 +300,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/compound").then((m) => m.closeCompound());
       return;
     }
+    // Shift+D: crossfade at the nearest cut on an audio track.
+    if (e.code === "KeyD" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/audio-crossfade").then((m) => m.toggleAudioCrossfade());
+      return;
+    }
     if (key === "d" && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       toggleDissolveAtPlayhead();
