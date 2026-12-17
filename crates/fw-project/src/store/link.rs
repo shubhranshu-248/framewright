@@ -1,6 +1,11 @@
 //! Link clips so they are selected and moved together, and unlink them.
 
+use std::collections::{HashMap, HashSet};
+
+use fw_core::Flicks;
+
 use super::{Project, ProjectError, Result, corrupt};
+use crate::model::{ClipView, ProjectView};
 
 impl Project {
     /// Link `clips` (two or more, on unlocked tracks) into one group: any
@@ -56,6 +61,74 @@ impl Project {
         }
         if n > 0 {
             self.commit("Unlink clips");
+        }
+        Ok(n)
+    }
+}
+
+impl Project {
+    /// After a ripple edit shifted clips along their tracks (`shifts`: clip,
+    /// how far; `before` is the view before the edit; `gone` were deleted),
+    /// shift each clip linked to a shifted one by the same amount, so a
+    /// picture and its detached sound stay in sync. A partner that is
+    /// shifted already, deleted, on a locked track, or would land on another
+    /// clip stays where it is (the timeline then shows it out of sync).
+    /// Uncommitted; returns how many partners moved.
+    pub(super) fn follow_links(
+        &mut self,
+        before: &ProjectView,
+        shifts: &[(String, Flicks)],
+        gone: &HashSet<&str>,
+    ) -> Result<usize> {
+        let by_id: HashMap<&str, Flicks> = shifts.iter().map(|(id, d)| (id.as_str(), *d)).collect();
+        let mut cand: Vec<(String, String, Flicks, Flicks)> = Vec::new();
+        for (id, d) in shifts {
+            let Some((_, c)) = before.clip(id) else {
+                continue;
+            };
+            if c.link.is_empty() {
+                continue;
+            }
+            for t in &before.tracks {
+                for o in &t.clips {
+                    if o.link == c.link
+                        && !by_id.contains_key(o.id.as_str())
+                        && !gone.contains(o.id.as_str())
+                        && !cand.iter().any(|(p, ..)| *p == o.id)
+                    {
+                        cand.push((o.id.clone(), t.id.clone(), o.start + *d, o.duration));
+                    }
+                }
+            }
+        }
+        let final_start = |o: &ClipView, cand: &[(String, String, Flicks, Flicks)]| -> Flicks {
+            if let Some(d) = by_id.get(o.id.as_str()) {
+                return o.start + *d;
+            }
+            cand.iter()
+                .find(|(p, ..)| *p == o.id)
+                .map_or(o.start, |(_, _, s, _)| *s)
+        };
+        let mut n = 0;
+        for (pid, tid, start, dur) in &cand {
+            let Some(t) = before.track(tid) else { continue };
+            if t.flags.locked || *start < Flicks::ZERO {
+                continue;
+            }
+            let end = *start + *dur;
+            let blocked = t.clips.iter().any(|o| {
+                o.id != *pid && !gone.contains(o.id.as_str()) && {
+                    let s = final_start(o, &cand);
+                    s < end && *start < s + o.duration
+                }
+            });
+            if blocked {
+                continue;
+            }
+            self.clip_map(pid)?
+                .insert("start", start.raw())
+                .map_err(corrupt)?;
+            n += 1;
         }
         Ok(n)
     }

@@ -131,6 +131,11 @@ impl Project {
         for (m, s) in maps {
             m.insert("start", s.raw()).map_err(corrupt)?;
         }
+        let shifts: Vec<(String, Flicks)> = moves
+            .iter()
+            .filter_map(|(id, s)| view.clip(id).map(|(_, c)| (id.clone(), *s - c.start)))
+            .collect();
+        self.follow_links(&view, &shifts, &gone)?;
         self.commit(if ids.len() == 1 {
             "Ripple delete"
         } else {
