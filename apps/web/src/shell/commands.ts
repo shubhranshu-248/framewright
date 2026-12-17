@@ -38,6 +38,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "extend", label: "Extend the selected clip's nearer edge to the playhead", keys: "E", words: "trim stretch reach lengthen shorten edge edit" },
   { id: "in", label: "Mark In at the playhead", keys: "I", words: "range start" },
   { id: "out", label: "Mark Out at the playhead", keys: "O", words: "range end" },
+  { id: "mark-clip", label: "Mark In and Out around the selected clip", keys: "X", words: "range clip select export lift extract" },
   { id: "clear-in", label: "Clear the In mark", keys: "Shift+I", words: "range remove" },
   { id: "clear-out", label: "Clear the Out mark", keys: "Shift+O", words: "range remove" },
   { id: "lift", label: "Lift between In and Out (leave a gap)", keys: ";", words: "remove range delete" },
