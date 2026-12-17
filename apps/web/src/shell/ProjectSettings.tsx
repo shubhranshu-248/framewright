@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { useProject, useProjectView } from "../state/project";
+import { STILL_CHOICES, setStillSeconds, stillSeconds } from "../state/stills";
 
 export const FRAME_SIZES: { label: string; width: number; height: number }[] = [
   { label: "HD 1080p (16:9)", width: 1920, height: 1080 },
@@ -43,6 +44,7 @@ export function ProjectSettingsDialog() {
   const [w, setW] = useState(1920);
   const [h, setH] = useState(1080);
   const [rate, setRate] = useState("30/1");
+  const [stillSecs, setStillSecsState] = useState(stillSeconds);
 
   useEffect(() => {
     const d = dialog.current;
@@ -125,6 +127,25 @@ export function ProjectSettingsDialog() {
               {FRAME_RATES.map((r) => (
                 <option key={r.label} value={`${r.num}/${r.den}`}>
                   {r.label} fps
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inspector__row">
+            <span>New photos last</span>
+            <select
+              aria-label="New photos last"
+              value={stillSecs}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setStillSecsState(v);
+                setStillSeconds(v);
+              }}
+              title="How long a picture lasts when you import it (this browser; pictures already imported keep their length)"
+            >
+              {STILL_CHOICES.map((s) => (
+                <option key={s} value={s}>
+                  {s} seconds
                 </option>
               ))}
             </select>

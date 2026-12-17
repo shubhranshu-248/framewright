@@ -8,8 +8,31 @@
 
 const IMAGE_NAME = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 
-/** How long a still's clip is when first placed, seconds. */
+/** How long a still's clip is when first placed, seconds, unless changed in Project settings. */
 export const STILL_SECONDS = 5;
+
+/** Lengths offered for new photos, seconds. */
+export const STILL_CHOICES = [2, 3, 4, 5, 6, 8, 10] as const;
+
+const STILL_KEY = "fw.stillSecs";
+
+/** How long newly imported pictures last on the timeline (this browser's choice, else STILL_SECONDS). */
+export function stillSeconds(): number {
+  try {
+    const v = Number(localStorage.getItem(STILL_KEY));
+    return (STILL_CHOICES as readonly number[]).includes(v) ? v : STILL_SECONDS;
+  } catch {
+    return STILL_SECONDS;
+  }
+}
+
+export function setStillSeconds(secs: number): void {
+  try {
+    localStorage.setItem(STILL_KEY, String(secs));
+  } catch {
+    // Private mode: the default stays.
+  }
+}
 
 /** Largest picture kept: bigger ones are scaled down to fit 4K UHD. */
 const MAX_W = 3840;
