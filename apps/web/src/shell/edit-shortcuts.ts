@@ -229,6 +229,12 @@ export function installEditShortcuts(target: Window = window): () => void {
       void import("../state/join-clips").then((m) => m.joinThroughEdit());
       return;
     }
+    const bracket = e.code === "BracketLeft" || e.key === "[" ? -1 : e.code === "BracketRight" || e.key === "]" ? 1 : 0;
+    if (bracket && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isTyping(e.target) && useProject.getState().session) {
+      e.preventDefault();
+      void import("../state/swap-clips").then((m) => m.swapSelected(bracket as -1 | 1));
+      return;
+    }
     if (key === "x" && plain && !isTyping(e.target) && useProject.getState().session) {
       e.preventDefault();
       void import("../state/mark-clip").then((m) => m.markClip());
