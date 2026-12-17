@@ -1,0 +1,8 @@
+/* Box select on the timeline: drag from an empty lane. */
+.tl__marquee {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--fw-accent);
+  background: color-mix(in srgb, var(--fw-accent) 14%, transparent);
+  border-radius: 2px;
+}
