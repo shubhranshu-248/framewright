@@ -988,6 +988,11 @@ export class ProjectSession {
    * step; returns the parts' ids in order.
    */
   /** Cut a clip at several timeline times (flicks) in one undo step; new ids earliest first. */
+  /** Copies of a clip back to back until `until` or the next clip; returns their ids. */
+  repeatClip(clip: string, until: Flicks): string[] {
+    return this.edit(() => this.core.repeatClip(clip, until));
+  }
+
   /** Cut every clip on an unlocked track at each time, as one undo step; returns how many cuts. */
   splitAtTimes(times: readonly Flicks[]): number {
     return this.edit(() => this.core.splitAtTimes(Float64Array.from(times)));

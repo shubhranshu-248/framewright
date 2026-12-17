@@ -760,6 +760,7 @@ export interface ProjectCore {
   speedRamp(clip: string, speeds: Uint32Array): string[];
   splitClipAt(clip: string, times: Float64Array): string[];
   splitAtTimes(times: Float64Array): number;
+  repeatClip(clip: string, until: number): string[];
   cutRanges(clip: string, ranges: Float64Array): number;
   speedUpRanges(clip: string, ranges: Float64Array, times: number, label: string): number;
   remixClip(clip: string, pieces: Float64Array, joinFade: number, endFade: number, label: string): string[];
