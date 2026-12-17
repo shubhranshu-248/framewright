@@ -17,6 +17,7 @@ import { FindReplace } from "./shell/FindReplace";
 import { ColourSwatches } from "./shell/ColourSwatches";
 import { ProjectSettingsDialog } from "./shell/ProjectSettings";
 import { ProjectsDialog } from "./shell/Projects";
+import { Welcome } from "./shell/Welcome";
 import { LibraryDialog } from "./shell/Library";
 import "./state/spectrum-load";
 // Linked clips are picked together: registers the selection expander.
@@ -75,6 +76,9 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary name="Projects" compact>
         <ProjectsDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="The start screen" compact>
+        <Welcome />
       </ErrorBoundary>
       <ErrorBoundary name="The library" compact>
         <LibraryDialog />

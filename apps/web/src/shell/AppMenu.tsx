@@ -5,6 +5,7 @@ import { runCommand } from "./CommandPalette";
 import { useProjectsDialog } from "./Projects";
 import { useProjectSettings } from "./ProjectSettings";
 import { useShortcutsHelp } from "./ShortcutsHelp";
+import { useWelcome } from "./Welcome";
 import { goToPage } from "./TopBar";
 import "../styles/app-menu.css";
 
@@ -83,6 +84,7 @@ export const MENUS: { name: string; groups: Item[][] }[] = [
       [
         { label: "Search every command…", keys: "Ctrl+K", run: () => usePalette.getState().set(true) },
         { label: "Keyboard shortcuts", keys: "?", run: () => useShortcutsHelp.getState().set(true) },
+        { label: "Welcome screen", run: () => useWelcome.getState().set(true) },
       ],
     ],
   },
