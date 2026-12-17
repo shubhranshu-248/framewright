@@ -1657,26 +1657,60 @@ impl Project {
         let (t, c) = view
             .clip(clip)
             .ok_or_else(|| ProjectError::UnknownClip(clip.to_string()))?;
-        let (source_in, duration) = match edge {
-            TrimEdge::Head => (c.source_in + c.source_span(delta), c.duration - delta),
-            TrimEdge::Tail => (c.source_in, c.duration + delta),
-        };
-        let source_in = self.check_span(&view, c, source_in, duration)?;
-        let shift = duration - c.duration;
-        let later: Vec<(String, Flicks)> = t
-            .clips
-            .iter()
-            .filter(|o| o.id != c.id && o.start >= c.end())
-            .map(|o| (o.id.clone(), o.start))
-            .collect();
-        let m = self.clip_map(clip)?;
-        m.insert("source_in", source_in.raw()).map_err(corrupt)?;
-        m.insert("duration", duration.raw()).map_err(corrupt)?;
-        for (id, s) in later {
-            self.clip_map(&id)?
-                .insert("start", (s + shift).raw())
+        // Linked clips of the same file in sync with it whose trimmed edge
+        // lines up (its detached sound) are trimmed and rippled with it.
+        let mut members: Vec<(&TrackView, &ClipView)> = vec![(t, c)];
+        if !c.link.is_empty() {
+            for t2 in &view.tracks {
+                if t2.flags.locked || members.iter().any(|(mt, _)| mt.id == t2.id) {
+                    continue;
+                }
+                let lined_up = t2.clips.iter().find(|o| {
+                    o.link == c.link
+                        && o.media == c.media
+                        && o.speed == c.speed
+                        && o.reversed == c.reversed
+                        && o.source_in == c.source_in + c.source_span(o.start - c.start)
+                        && match edge {
+                            TrimEdge::Head => o.start == c.start,
+                            TrimEdge::Tail => o.end() == c.end(),
+                        }
+                });
+                if let Some(o) = lined_up {
+                    members.push((t2, o));
+                }
+            }
+        }
+        let mut plans: Vec<(String, Flicks, Flicks)> = Vec::with_capacity(members.len());
+        for (_, m) in &members {
+            let (source_in, duration) = match edge {
+                TrimEdge::Head => (m.source_in + m.source_span(delta), m.duration - delta),
+                TrimEdge::Tail => (m.source_in, m.duration + delta),
+            };
+            let source_in = self.check_span(&view, m, source_in, duration)?;
+            plans.push((m.id.clone(), source_in, duration));
+        }
+        let shift = plans[0].2 - c.duration;
+        let mut later: Vec<(String, Flicks)> = Vec::new();
+        for (mt, m) in &members {
+            for o in &mt.clips {
+                if o.id != m.id && o.start >= m.end() {
+                    later.push((o.id.clone(), o.start));
+                }
+            }
+        }
+        for (id, source_in, duration) in &plans {
+            let m = self.clip_map(id)?;
+            m.insert("source_in", source_in.raw()).map_err(corrupt)?;
+            m.insert("duration", duration.raw()).map_err(corrupt)?;
+        }
+        for (id, s) in &later {
+            self.clip_map(id)?
+                .insert("start", (*s + shift).raw())
                 .map_err(corrupt)?;
         }
+        let shifts: Vec<(String, Flicks)> = later.into_iter().map(|(id, _)| (id, shift)).collect();
+        self.follow_links(&view, &shifts, &std::collections::HashSet::new())?;
         self.commit("Ripple trim");
         Ok(())
     }
@@ -3460,11 +3494,16 @@ impl Project {
             .map(|o| (o.id.clone(), o.start))
             .collect();
         self.doc.get_map("clips").delete(clip).map_err(corrupt)?;
-        for (id, s) in later {
-            self.clip_map(&id)?
-                .insert("start", (s - shift).raw())
+        for (id, s) in &later {
+            self.clip_map(id)?
+                .insert("start", (*s - shift).raw())
                 .map_err(corrupt)?;
         }
+        let shifts: Vec<(String, Flicks)> = later
+            .into_iter()
+            .map(|(id, _)| (id, Flicks::ZERO - shift))
+            .collect();
+        self.follow_links(&view, &shifts, &std::collections::HashSet::from([clip]))?;
         self.commit("Ripple delete");
         Ok(())
     }
