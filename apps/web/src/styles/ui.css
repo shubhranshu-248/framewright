@@ -1,6 +1,9 @@
 /* Shared controls: buttons, fields, sliders, toolbars, tooltips.
    Element defaults use :where() so any panel's own rule still wins. */
 
+/* The first-paint style in index.html is dark; once the app loads, follow the theme. */
+html, #root { color: var(--fw-text); background: var(--fw-bg); }
+
 /* ---- Buttons ---- */
 .btn, .btn-accent {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -10,7 +13,7 @@
 .btn:not(:disabled):hover { background: var(--fw-raised); border-color: var(--fw-border-strong); color: var(--fw-text); }
 .btn:not(:disabled):active { background: var(--fw-press); }
 .btn[aria-pressed="true"] { background: var(--fw-accent-soft); border-color: var(--fw-accent); color: var(--fw-text); }
-.btn-accent:not(:disabled):hover, .btn.btn-accent:not(:disabled):hover { background: #f5b459; border-color: transparent; color: var(--fw-accent-on); }
+.btn-accent:not(:disabled):hover, .btn.btn-accent:not(:disabled):hover { background: var(--fw-accent); border-color: transparent; color: var(--fw-accent-on); filter: brightness(1.1); }
 .btn-accent:not(:disabled):active { filter: brightness(0.94); }
 .btn svg, .btn-accent svg, .icon-btn svg { flex: none; }
 
@@ -171,3 +174,16 @@
 .empty-state > svg { color: var(--fw-text-disabled); margin-bottom: var(--fw-space-1); }
 .empty-state strong { color: var(--fw-text); font-size: var(--fw-size-md); font-weight: 600; }
 .empty-state .btn, .empty-state .btn-accent { margin-top: var(--fw-space-2); }
+
+/* ---- Dialogs: more air, a softer frame, a quiet close button ---- */
+dialog.help { padding: var(--fw-space-5) var(--fw-space-6) var(--fw-space-6); border-radius: 12px; background: var(--fw-surface); border-color: var(--fw-border); box-shadow: var(--fw-elev-3); line-height: 1.45; }
+dialog.help::backdrop { background: rgba(8, 9, 11, 0.62); backdrop-filter: blur(3px); }
+dialog.help .help__head { gap: var(--fw-space-3); margin: 0 0 var(--fw-space-3); padding-bottom: var(--fw-space-3); border-bottom: 1px solid var(--fw-border); }
+dialog.help .help__head h2 { font-size: 17px; font-weight: 600; letter-spacing: 0.005em; }
+dialog.help .help__head .btn[aria-label="Close"] {
+  width: var(--fw-control-md); padding: 0; border-color: transparent; background: transparent;
+  color: var(--fw-text-muted); font-size: 20px; line-height: 1;
+}
+dialog.help .help__head .btn[aria-label="Close"]:hover { background: var(--fw-hover); color: var(--fw-text); }
+dialog.help h3 { margin: var(--fw-space-4) 0 var(--fw-space-2); font-size: var(--fw-size-sm); font-weight: 600; color: var(--fw-text); }
+dialog.help .help__head + h3, dialog.help .help__head + * > h3:first-child { margin-top: 0; }
