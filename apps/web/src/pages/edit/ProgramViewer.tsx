@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGoToTime } from "../../state/go-to-time";
 import { openAutoCaptions } from "../../shell/AutoCaptions";
 import { useMagnetic } from "../../state/magnetic";
+import { TimelineZoom } from "./TimelineZoom";
 import { useSnapping } from "../../state/snapping";
 import "../../styles/magnetic.css";
 import { useProject, useProjectView } from "../../state/project";
@@ -301,6 +302,7 @@ export function TimelineTimecode() {
           </option>
         ))}
       </select>
+      <TimelineZoom />
     </>
   );
 }

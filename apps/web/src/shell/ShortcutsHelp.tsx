@@ -74,6 +74,7 @@ export const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
       ["Shift+Delete", "Remove it and close the gap"],
       ["+ / -", "Zoom in / out"],
       ["\\", "Fit the whole timeline"],
+      ["Shift+\\", "Zoom to the selected clips (or In to Out); the zoom slider is beside the track size"],
       ["Ctrl+wheel", "Zoom at the pointer"],
       ["Shift+wheel", "Scroll in time"],
     ],
