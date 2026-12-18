@@ -41,6 +41,14 @@ describe("preferences", () => {
     expect(screen.getByText("Managed")).toBeTruthy();
   });
 
+  it("open on General and switch to the light theme", () => {
+    render(<PreferencesDialog />);
+    act(() => usePreferences.getState().set(true, "general"));
+    fireEvent.click(screen.getByRole("radio", { name: /Light/ }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("radio", { name: /Light/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("move between sections", () => {
     render(<PreferencesDialog />);
     act(() => usePreferences.getState().set(true, "privacy"));

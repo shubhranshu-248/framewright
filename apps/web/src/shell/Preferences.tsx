@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
-import { Building2, Download, HardDrive, Info, ShieldCheck, X } from "lucide-react";
+import { Building2, Download, HardDrive, Info, Monitor, Moon, ShieldCheck, SlidersHorizontal, Sun, X } from "lucide-react";
 import { APP_VERSION, CHANNELS, CONSOLE_URL, isDesktop, type Channel } from "../platform/env";
 import { usePolicy } from "../platform/policy";
 import { effective, usePrefs } from "../platform/prefs";
 import { buildReport } from "../platform/crash";
 import { forgetUsage, pendingReports } from "../platform/usage";
 import { checkForUpdate, installUpdate, useUpdates } from "../platform/updates";
+import { useTheme, type Theme } from "../platform/theme";
 import { StorageSection } from "./StorageSection";
 import "../styles/preferences.css";
 
-export type PrefTab = "privacy" | "updates" | "storage" | "about";
+export type PrefTab = "general" | "privacy" | "updates" | "storage" | "about";
 
 export const usePreferences = create<{ open: boolean; tab: PrefTab; set: (open: boolean, tab?: PrefTab) => void }>((set) => ({
   open: false,
-  tab: "privacy",
+  tab: "general",
   set: (open, tab) => set((s) => ({ open, tab: tab ?? s.tab })),
 }));
 
 const TABS: { id: PrefTab; label: string; icon: ReactNode }[] = [
+  { id: "general", label: "General", icon: <SlidersHorizontal size={16} aria-hidden /> },
   { id: "privacy", label: "Privacy", icon: <ShieldCheck size={16} aria-hidden /> },
   { id: "updates", label: "Updates", icon: <Download size={16} aria-hidden /> },
   { id: "storage", label: "Storage", icon: <HardDrive size={16} aria-hidden /> },
@@ -50,6 +52,33 @@ function Switch({ label, checked, disabled, onChange, children }: { label: strin
         {children}
       </span>
     </label>
+  );
+}
+
+const THEMES: { id: Theme; label: string; hint: string; icon: ReactNode }[] = [
+  { id: "dark", label: "Dark", hint: "Easiest on the eyes when judging colour", icon: <Moon size={18} aria-hidden /> },
+  { id: "light", label: "Light", hint: "For bright rooms", icon: <Sun size={18} aria-hidden /> },
+  { id: "system", label: "Match system", hint: "Follows your computer's setting", icon: <Monitor size={18} aria-hidden /> },
+];
+
+function General() {
+  const { theme, set } = useTheme();
+  return (
+    <section aria-labelledby="prefs-general">
+      <h3 id="prefs-general">General</h3>
+      <p className="prefs__lead">How Framewright looks on this computer. Your projects and exports are not affected.</p>
+      <div className="prefs__themes" role="radiogroup" aria-label="Appearance">
+        {THEMES.map((t) => (
+          <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} className="prefs__theme" onClick={() => set(t.id)}>
+            <span className={`prefs__swatch prefs__swatch--${t.id}`} aria-hidden>
+              {t.icon}
+            </span>
+            <strong>{t.label}</strong>
+            <span className="muted">{t.hint}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -260,6 +289,7 @@ export function PreferencesDialog() {
           ))}
         </nav>
         <div className="prefs__panel">
+          {open && tab === "general" ? <General /> : null}
           {open && tab === "privacy" ? <Privacy /> : null}
           {open && tab === "updates" ? <Updates /> : null}
           {open && tab === "storage" ? (
