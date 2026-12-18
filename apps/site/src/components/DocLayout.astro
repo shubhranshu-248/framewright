@@ -1,0 +1,16 @@
+---
+/** Side navigation plus long-form text, for Learn and the legal pages. */
+interface Props {
+  section: string;
+  links: { href: string; label: string }[];
+}
+const { section, links } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+---
+<div class="wrap doc-layout">
+  <nav class="doc-nav" aria-label={section}>
+    <h2>{section}</h2>
+    {links.map((l) => <a href={l.href} aria-current={path === l.href ? "page" : undefined}>{l.label}</a>)}
+  </nav>
+  <article class="prose"><slot /></article>
+</div>

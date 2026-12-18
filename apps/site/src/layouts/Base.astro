@@ -1,7 +1,8 @@
 ---
 import "../styles/site.css";
+import "../styles/pages.css";
 import Mark from "../components/Mark.astro";
-import { DESCRIPTOR, REPO } from "../data/site";
+import { DESCRIPTOR, FOOTER, LICENSE_URL, NAV, REPO, latest } from "../data/site";
 
 interface Props {
   title: string;
@@ -9,11 +10,8 @@ interface Props {
 }
 const { title, description = DESCRIPTOR } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, "") || "/";
-const nav = [
-  { href: "/#features", label: "Features" },
-  { href: "/download", label: "Download" },
-  { href: REPO, label: "GitHub" },
-];
+const current = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+const year = new Date().getFullYear();
 ---
 <!doctype html>
 <html lang="en">
@@ -26,6 +24,7 @@ const nav = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL("/screens/edit.jpg", Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
   </head>
@@ -35,25 +34,48 @@ const nav = [
       <div class="wrap top__in">
         <a class="brand" href="/" aria-label="Framewright home"><Mark /> Framewright</a>
         <nav class="nav" aria-label="Main">
-          {nav.map((n) => <a href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</a>)}
-          <a class="btn btn--primary btn--small" href="/download">Download</a>
+          {NAV.map((n) => <a href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n.label}</a>)}
         </nav>
+        <div class="top__end">
+          <a class="nav__icon" href={REPO} aria-label="Source code on GitHub" title="Source code on GitHub">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+          </a>
+          <a class="btn btn--primary btn--small" href="/download">Download</a>
+          <details class="menu">
+            <summary aria-label="Menu"><span></span><span></span><span></span></summary>
+            <nav aria-label="Menu">
+              {NAV.map((n) => <a href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n.label}</a>)}
+              <a href="/download">Download</a>
+              <a href={REPO}>Source code</a>
+            </nav>
+          </details>
+        </div>
       </div>
     </header>
     <main id="main"><slot /></main>
     <footer class="foot">
-      <div class="wrap foot__in">
-        <div>
-          <div class="brand"><Mark /> Framewright</div>
-          <p style="margin-top:12px">{DESCRIPTOR}<br />Free software under the <a href={`${REPO}/blob/main/LICENSE`}>AGPL-3.0</a>.</p>
+      <div class="wrap">
+        <div class="foot__grid">
+          <div class="foot__brand">
+            <div class="brand"><Mark /> Framewright</div>
+            <p>{DESCRIPTOR}</p>
+            <p class="foot__build mono">{latest.version ? `Latest: ${latest.version} (${latest.channel})` : "First preview on the way"}</p>
+          </div>
+          {
+            FOOTER.map((col) => (
+              <nav aria-label={col.title}>
+                <h2>{col.title}</h2>
+                {col.links.map((l) => (
+                  <a href={l.href}>{l.label}</a>
+                ))}
+              </nav>
+            ))
+          }
         </div>
-        <nav aria-label="Footer">
-          <a href="/download">Download</a>
-          <a href="/download#requirements">System requirements</a>
-          <a href={REPO}>Source code</a>
-          <a href={`${REPO}/issues`}>Report a problem</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
+        <div class="foot__base">
+          <span>© {year} Framewright contributors. Free software under the <a href={LICENSE_URL}>AGPL-3.0</a>.</span>
+          <span>No cookies. No trackers. Nothing loaded from other companies.</span>
+        </div>
       </div>
     </footer>
   </body>
