@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { identify, resetKeyCache, roleOf } from "../src/access";
@@ -6,9 +6,10 @@ import type { Db } from "../src/db";
 import { compareVersions } from "../src/releases";
 import { handle, type Deps } from "../src/worker";
 
-function memoryDb(): Db {
+export function memoryDb(): Db {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  const dir = new URL("../migrations/", import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) db.exec(readFileSync(new URL(f, dir), "utf8"));
   const p = (params: unknown[]) => params as (string | number | null)[];
   return {
     async run(sql, ...params) {
@@ -68,7 +69,9 @@ describe("releases and the update feed", () => {
       version: "0.1.0",
       platforms: { "windows-x86_64": { signature: "dW50cnVzdGVkIGNvbW1lbnQ=", url: expect.stringContaining("setup.exe") } },
     });
-    expect((await call(deps, "GET", "/feed/stable.json")).status).toBe(204);
+    const empty = await call(deps, "GET", "/feed/stable.json");
+    expect(empty.status).toBe(204);
+    expect(empty.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
   it("promotes, stages, pauses and falls back to the previous live release", async () => {

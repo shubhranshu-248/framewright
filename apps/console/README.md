@@ -12,7 +12,32 @@ Owner-only admin (plan card C1) on Cloudflare's free tier: a Worker with D1 and 
 
 Signing stays out of the Console: the release workflow signs installers with the updater key, and the Console only passes the signature on. A compromised Console cannot make the Editor install something unsigned.
 
+## Platform modules (C2 to C5)
+
+| Module | Owner | Moderator | Public endpoint (no sign-in) |
+|---|---|---|---|
+| Feature flags and kill switches | change | read | `GET /config/<channel>.json` (signed) |
+| In-app messages | change | read | inside `/config/<channel>.json` |
+| AI model registry (allowed licences only) | change | read | `GET /registry/models.json` (signed) |
+| Asset catalogue (SFX, music, LUTs, templates) | change | read | `GET /registry/assets.json` (signed) |
+| Reviews and showcase | moderate | moderate | `POST /api/public/submissions`, approved ones in `GET /site/content.json` |
+| Contact inbox | read, done, delete | same | `POST /api/public/contact` |
+| Website text (announcement, extra questions) | change | change | inside `GET /site/content.json` |
+| Crash reports (opt-in, grouped by signature) | mark fixed / ignored | read | `POST /api/public/crash` |
+| Usage counts (opt-in, daily totals) | read | read | `POST /api/public/usage` |
+
+- Nothing stored identifies a person: no IP addresses (rate limits use a salted hash that changes daily), no install ids. Crash text is scrubbed of paths, file URLs, emails and long numbers on arrival.
+- A daily cron deletes crash groups and counters after 90 days and contact messages after a year.
+- Config and registry feeds are signed with Ed25519 when the `CONFIG_SIGNING_KEY` secret is set (`node apps/console/scripts/config-key.mjs` makes a pair). The Editor ignores unsigned feeds and uses its built-in defaults.
+- Public POSTs accept CORS only from `ALLOWED_ORIGINS` (the website and the web editor).
+
 ## Develop
+
+```
+pnpm --filter @framewright/console dev:local   # http://localhost:8788, signed in as owner, with example data
+```
+
+The local server runs the real Worker code on an in-memory SQLite database (`scripts/dev-local.mjs`; add `--moderator` to see the moderator view). Nothing it does reaches Cloudflare or GitHub. Set `CONFIG_SIGNING_KEY` (from `scripts/config-key.mjs`) to sign the feeds as the deployed Worker does, and `ALLOWED_ORIGINS` (comma separated) to let a local editor build send reports to it.
 
 ```
 pnpm --filter @framewright/console test        # handlers on SQLite, Access checks with real RS256 tokens
@@ -25,4 +50,5 @@ pnpm --filter @framewright/console typecheck
 2. `npx wrangler d1 migrations apply framewright-console --remote`
 3. Zero Trust > Access > Applications: add a self-hosted app for `console.framewright.shubhranshusahu.in` with a policy that allows only your email (and a second factor). Copy the team domain and the application's audience tag into `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
 4. Set `OWNER_EMAILS` to your email, then `npx wrangler deploy` and add the custom domain to the Worker.
-5. Leave `/feed/*` reachable without Access (an Access bypass rule for that path), because installed apps read it.
+5. Leave `/feed/*`, `/config/*`, `/registry/*`, `/site/*` and `/api/public/*` reachable without Access (bypass rules for those paths), because installed apps, the website build and website visitors use them.
+6. `npx wrangler secret put CONFIG_SIGNING_KEY` and `npx wrangler secret put RATE_SALT`; set `ALLOWED_ORIGINS` to the website and web editor addresses.
