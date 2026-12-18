@@ -1,0 +1,32 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, LEGAL_UPDATED } from "../data/legal";
+---
+<Base title="Accessibility" description="Framewright's accessibility target, what works today and the known gaps.">
+  <PageHead kicker="Legal" title="Accessibility." lede="Framewright aims to meet WCAG 2.2 level AA in the editor and on this website. Here is where it stands." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <p class="updated">Last updated {LEGAL_UPDATED}</p>
+    <h2>What works today</h2>
+    <ul>
+      <li>Every text colour in both themes meets the AA contrast ratio.</li>
+      <li>Every editing action has a keyboard shortcut, and every command can be run by name from the command palette (<kbd>Ctrl+K</kbd>).</li>
+      <li>Shortcuts can be remapped, with layouts for other editors' habits.</li>
+      <li>Buttons have names that screen readers announce, and tooltips name the shortcut.</li>
+      <li>Visible focus rings on every control.</li>
+      <li>Captions can be made automatically and exported as .srt and .vtt, so your viewers can read your videos too.</li>
+      <li>This website works with a keyboard alone, at 400% zoom and without JavaScript (except the PC check and the filters).</li>
+    </ul>
+
+    <h2>Known gaps</h2>
+    <ul>
+      <li>The timeline is drawn on a canvas. Clips are mirrored in a hidden list for screen readers, but dragging and trimming need a pointer or shortcuts.</li>
+      <li>Some panels on the Color page have dense controls that are hard to use at very large zoom.</li>
+      <li>A full audit with assistive technology users has not happened yet; it is planned before version 1.0.</li>
+    </ul>
+
+    <h2>Tell us</h2>
+    <p>If something stops you from using Framewright, <a href="/contact">tell us</a>. Accessibility problems are treated as bugs, not wishes.</p>
+  </DocLayout>
+</Base>

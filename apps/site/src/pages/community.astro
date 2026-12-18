@@ -1,0 +1,38 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { DISCUSSIONS, ISSUES, REPO } from "../data/site";
+const ways = [
+  { title: "Use it and tell us", text: "The most useful thing you can do: edit a real video and tell us where Framewright got in your way.", href: DISCUSSIONS, cta: "Share feedback" },
+  { title: "Report a bug", text: "Steps, what you expected, what happened, and your graphics card. A short screen recording helps a lot.", href: ISSUES, cta: "Open an issue" },
+  { title: "Write code", text: "The engine is Rust compiled to WebAssembly and WebGPU; the interface is TypeScript and React. Small, focused pull requests are easiest to review.", href: REPO, cta: "Read the source" },
+  { title: "Translate", text: "Framewright is written in plain English first, with Hindi next. Translations of the interface and this site are welcome.", href: DISCUSSIONS, cta: "Offer a translation" },
+  { title: "Teach", text: "Made a tutorial? Send it to the showcase and it can be linked from the Learn pages.", href: "/showcase#send", cta: "Send a tutorial" },
+  { title: "Spread the word", text: "Write or make a video about Framewright. The press kit has logos, screenshots and the facts.", href: "/press", cta: "Press kit" },
+];
+---
+<Base title="Community" description="Ways to help Framewright: feedback, bug reports, code, translations and tutorials.">
+  <PageHead kicker="Community" title="Built in the open, with you." lede="Framewright is free software. Every report, idea, fix and tutorial makes it better for everyone who edits." />
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <div class="groups">
+        {ways.map((w) => <div class="group"><h3>{w.title}</h3><p class="muted">{w.text}</p><a class="btn btn--small" href={w.href}>{w.cta}</a></div>)}
+      </div>
+    </div>
+  </section>
+  <section class="band band--surface">
+    <div class="wrap prose">
+      <h2 style="margin-top:0">Ground rules</h2>
+      <ul>
+        <li>Be kind and assume good intent. Beginners are welcome here.</li>
+        <li>Every contribution is under the AGPL-3.0, the same as the rest of Framewright.</li>
+        <li>New features start as a short proposal with a real use case before code is written.</li>
+        <li>Nothing that uploads users' media, tracks them or adds a paid lock is accepted.</li>
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .group .btn { margin-top: 16px; }
+</style>

@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, LEGAL_UPDATED } from "../data/legal";
+import { LICENSE_URL } from "../data/site";
+---
+<Base title="Terms of use" description="Terms for this website and for downloading Framewright.">
+  <PageHead kicker="Legal" title="Terms of use." lede="Short terms for this website and the downloads. The software itself is covered by its free software licence." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <span class="draft">Draft · to be reviewed before version 1.0</span>
+    <p class="updated">Last updated {LEGAL_UPDATED}</p>
+
+    <h2>1. The software</h2>
+    <p>Framewright is free software licensed under the <a href={LICENSE_URL}>GNU Affero General Public License, version 3 or later</a> (AGPL-3.0). That licence, not these terms, sets out what you may do with the software: you may run it for any purpose, study and change it, and share copies, under the conditions it describes. Nothing on this page limits the rights the licence gives you.</p>
+
+    <h2>2. What you make is yours</h2>
+    <p>Videos, sound, pictures and projects you create with Framewright belong to you (or to whoever owns the material you used). We claim no rights over them, and the licence places no conditions on them.</p>
+
+    <h2>3. No warranty</h2>
+    <p>Framewright is provided "as is", without warranty of any kind, as the AGPL-3.0 states. Keep your own backups of important media and projects. Preview builds may contain bugs.</p>
+
+    <h2>4. AI models and third-party content</h2>
+    <p>Some tools download models made by others. Each model is published under its own licence, shown before it downloads and listed on the <a href="/licence">licence and notices</a> page. Sound effects, templates and other assets you download keep their own licences, shown with each item.</p>
+
+    <h2>5. Using this website</h2>
+    <ul>
+      <li>Do not try to break, overload or gain unauthorised access to the site or its services.</li>
+      <li>When you send a review, a showcase entry or a message, you confirm it is your own and that you have the right to share it. You allow us to publish reviews and showcase entries you mark for publication, with the name you give. You can ask us to remove them at any time.</li>
+      <li>We may remove submissions that are unlawful, abusive, misleading or off topic.</li>
+    </ul>
+
+    <h2>6. Names and logos</h2>
+    <p>The Framewright name and logo identify this project. You may use them to refer to Framewright, for example in a review, a tutorial or a news story. Please do not use them in a way that suggests a modified version or another product is the official Framewright.</p>
+
+    <h2>7. Liability</h2>
+    <p>To the extent the law allows, we are not liable for any loss arising from use of the website or the software. Nothing here excludes liability that cannot be excluded by law.</p>
+
+    <h2>8. Changes</h2>
+    <p>We may update these terms; the date above shows the latest version, and significant changes are noted in the release notes.</p>
+
+    <h2>9. Contact</h2>
+    <p>Questions about these terms: <a href="/contact">contact us</a>.</p>
+  </DocLayout>
+</Base>
