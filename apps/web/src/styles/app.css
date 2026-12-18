@@ -88,7 +88,7 @@ button { font: inherit; color: inherit; }
   grid-template-rows: minmax(0, 55%) minmax(0, 1fr);
 }
 .page--edit .area-timeline { grid-column: 1 / -1; }
-.page--media { grid-template-columns: minmax(200px, 18%) minmax(0, 1fr) minmax(240px, 24%); }
+.page--media { grid-template-columns: minmax(340px, 30%) minmax(0, 1fr) minmax(260px, 22%); }
 .page--color { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 30%); grid-template-rows: minmax(0, 62%) minmax(0, 1fr); }
 .page--color > .panel:first-child { grid-column: 1 / 3; grid-row: 1; }
 .page--color .area-primaries { grid-column: 3; grid-row: 1 / -1; }

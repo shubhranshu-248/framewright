@@ -102,7 +102,7 @@ export default function AudioPage() {
             <div className="strip strip--master">
               <span className="strip__name">Master</span>
               <canvas ref={meterRef("master")} className="strip__meter" width={22} height={200} aria-label="Master level meter" />
-              <span className="strip__db timecode">out</span>
+              <span className="strip__db timecode">Stereo out</span>
             </div>
           </div>
         )}

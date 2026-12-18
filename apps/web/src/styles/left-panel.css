@@ -7,4 +7,8 @@
 .area-left { container-type: inline-size; }
 @container (max-width: 300px) {
   .area-left .panel__tab:not([aria-pressed="true"]) .panel__tab-label { display: none; }
+  /* The open tab takes the room the icon-only tabs leave, so its name is never cut. */
+  .area-left .panel__tabs { grid-auto-columns: auto; grid-template-columns: none; display: flex; }
+  .area-left .panel__tab { flex: 0 0 36px; }
+  .area-left .panel__tab[aria-pressed="true"] { flex: 1 1 auto; }
 }
