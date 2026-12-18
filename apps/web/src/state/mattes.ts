@@ -7,6 +7,7 @@ import { cutoutPoint, packName } from "../ai/matte-pack";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
 import { SerialWorker } from "../ai/serial-worker";
+import { aiStart } from "../platform/gate";
 
 /**
  * Background removal (8.6): a matte per frame, worked out once per clip
@@ -71,6 +72,11 @@ export async function analyseClip(clipId: string): Promise<boolean> {
   const m = c && view?.media.find((x) => x.id === c.media);
   if (!c?.cutout || !m || worker.has(clipId)) return false;
   const kind = c.cutout;
+  const blocked = aiStart("cutout");
+  if (blocked) {
+    setJob(clipId, { stage: "error", message: blocked });
+    return false;
+  }
   const src = await exportSource(m.fingerprint);
   if (!src || src.proxy) {
     setJob(clipId, { stage: "error", message: "The original file is offline; relink it to remove the background" });

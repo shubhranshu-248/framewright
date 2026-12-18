@@ -1,4 +1,5 @@
 import type { MtMessage, MtRequest } from "./translate-protocol";
+import { aiStart } from "../platform/gate";
 
 export type MtProgress = { stage: "loading"; step: number; loaded: number; total: number } | { stage: "translating"; done: number; total: number };
 
@@ -41,6 +42,8 @@ export function setMtWorkerFactory(f: () => WorkerLike): void {
 /** Translate each text along the route; the result has one entry per input, in order. */
 export function translateTexts(req: Omit<MtRequest, "type">, onProgress?: (p: MtProgress) => void, signal?: AbortSignal): Promise<string[]> {
   if (busy) return Promise.reject(new Error("a translation is already running"));
+  const blocked = aiStart("translate");
+  if (blocked) return Promise.reject(new Error(blocked));
   if (signal?.aborted) return Promise.reject(new MtCancelledError("cancelled"));
   busy = true;
   stopIdle();

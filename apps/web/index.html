@@ -7,9 +7,19 @@
     <meta name="theme-color" content="#16181B" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Framewright</title>
+    <script>
+      // The chosen theme (Preferences > General), before the first paint.
+      try {
+        var t = localStorage.getItem("fw.theme");
+        if (t === "light" || (t === "system" && matchMedia("(prefers-color-scheme: light)").matches)) {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch (e) {}
+    </script>
     <style>
-      /* Painted before any script runs, so there is never a white flash. */
+      /* Painted before any script runs, so there is never a flash of the other theme. */
       html, body, #root { margin: 0; height: 100%; background: #16181b; color: #e6e8eb; }
+      html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #root { background: #f3f4f6; color: #1a1d21; }
     </style>
   </head>
   <body>

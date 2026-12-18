@@ -6,6 +6,7 @@ import { useProjectsDialog } from "./Projects";
 import { useProjectSettings } from "./ProjectSettings";
 import { useShortcutsHelp } from "./ShortcutsHelp";
 import { useWelcome } from "./Welcome";
+import { usePreferences } from "./Preferences";
 import { goToPage } from "./TopBar";
 import "../styles/app-menu.css";
 
@@ -30,6 +31,7 @@ export const MENUS: { name: string; groups: Item[][] }[] = [
       [
         { label: "Projects: new, open, templates…", run: () => useProjectsDialog.getState().set(true) },
         { label: "Project settings…", run: () => useProjectSettings.getState().set(true) },
+        { label: "Preferences…", keys: "Ctrl+,", run: () => usePreferences.getState().set(true) },
       ],
       ids("import"),
       ids("save", "save-version"),
@@ -85,6 +87,11 @@ export const MENUS: { name: string; groups: Item[][] }[] = [
         { label: "Search every command…", keys: "Ctrl+K", run: () => usePalette.getState().set(true) },
         { label: "Keyboard shortcuts", keys: "?", run: () => useShortcutsHelp.getState().set(true) },
         { label: "Welcome screen", run: () => useWelcome.getState().set(true) },
+      ],
+      [
+        { label: "Check for updates…", run: () => usePreferences.getState().set(true, "updates") },
+        { label: "Privacy and reports…", run: () => usePreferences.getState().set(true, "privacy") },
+        { label: "About Framewright", run: () => usePreferences.getState().set(true, "about") },
       ],
     ],
   },

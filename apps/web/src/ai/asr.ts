@@ -1,4 +1,5 @@
 import type { AsrMessage, AsrRequest, AsrWord } from "./asr-protocol";
+import { aiStart } from "../platform/gate";
 
 export type AsrProgress =
   | { stage: "loading"; loaded: number; total: number }
@@ -47,6 +48,8 @@ export function setAsrWorkerFactory(f: () => WorkerLike): void {
  */
 export function transcribe(req: Omit<AsrRequest, "type">, onProgress?: (p: AsrProgress) => void, signal?: AbortSignal): Promise<AsrWord[]> {
   if (busy) return Promise.reject(new Error("captions are already being made"));
+  const blocked = aiStart("captions");
+  if (blocked) return Promise.reject(new Error(blocked));
   if (signal?.aborted) return Promise.reject(new AsrCancelledError("cancelled"));
   busy = true;
   stopIdle();

@@ -8,6 +8,7 @@ import { clipSpan } from "./mattes";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
 import { SerialWorker } from "../ai/serial-worker";
+import { aiStart } from "../platform/gate";
 
 /** Face finding jobs by clip id: running or failed. */
 export type FaceJob = { stage: "loading"; loaded: number; total: number } | { stage: "working"; done: number; total: number } | { stage: "error"; message: string };
@@ -53,6 +54,11 @@ export async function findFaces(clipId: string): Promise<boolean> {
   const m = c && view?.media.find((x) => x.id === c.media);
   if (!c || !m || !view || worker.has(clipId)) return false;
   if (await clipFaces(view, c)) return true;
+  const blocked = aiStart("faces");
+  if (blocked) {
+    setJob(clipId, { stage: "error", message: blocked });
+    return false;
+  }
   const src = await exportSource(m.fingerprint);
   if (!src || src.proxy) {
     setJob(clipId, { stage: "error", message: "The original file is offline; relink it to blur faces" });

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { saveNow } from "../state/project";
+import { reportCrash } from "../platform/crash";
 import "../styles/error-boundary.css";
 
 interface Props {
@@ -47,6 +48,8 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     this.setState({ stack: info.componentStack ?? "" });
     console.error(`[framewright] ${this.props.name} stopped`, error);
+    // Only sent if "Send crash reports" is on in Preferences > Privacy.
+    void reportCrash(error);
   }
 
   private retry = () => this.setState({ error: null, stack: "", copied: false });

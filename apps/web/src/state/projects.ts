@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { MemoryDir, OpfsDir, type Dir } from "@framewright/storage";
 import { FIRST_PROJECT, projectId, switchProject, useProject } from "./project";
 import { captureProjectThumbSoon, forgetProjectThumb } from "./project-thumbs";
+import { count } from "../platform/usage";
 
 /**
  * Several projects and project templates. Each project autosaves into its
@@ -73,6 +74,7 @@ function newId(prefix: string): string {
 
 async function openAs(id: string, seed: Uint8Array | ({ name: string } & Partial<ProjectSettings>) | undefined, notice: string): Promise<void> {
   refreshProjects();
+  count("projects_opened");
   // Keep a picture of the project being left for the Projects list.
   if (useProject.getState().session && id !== projectId()) await captureProjectThumbSoon();
   await switchProject(id, seed, notice);

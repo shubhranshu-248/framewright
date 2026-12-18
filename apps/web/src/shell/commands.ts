@@ -70,6 +70,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "gain-down", label: "Lower the selected clips' volume by 1 dB", keys: "Alt+↓", words: "quieter softer volume gain level audio sound down" },
   { id: "nudge-right", label: "Nudge the selected clips a frame right", keys: "Alt+.", words: "move shift later frame step" },
   { id: "find-clip", label: "Find a clip on the timeline", keys: "Ctrl+Shift+F", words: "search name file title jump locate" },
+  { id: "preferences", label: "Preferences: privacy, updates, storage", keys: "Ctrl+,", words: "settings options privacy crash reports update version storage about" },
   { id: "go-to-time", label: "Go to a time", keys: "Ctrl+G", words: "jump timecode seek playhead position" },
   { id: "clip-duration", label: "Change the selected clip's duration", keys: "Ctrl+R", words: "length speed time fit seconds long short stretch" },
   { id: "rename-clip", label: "Rename the selected clips", keys: "F2", words: "name label title clip" },
