@@ -1,0 +1,117 @@
+name: release-draft
+
+# Builds the Windows installers for a version and attaches them to a DRAFT
+# GitHub release. Nothing is published: the owner reviews the draft, then
+# publishes it and registers it in the Console (Releases > Add).
+#
+# Optional repository secrets (the build works without them, unsigned):
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#       updater key from `pnpm --filter @framewright/desktop tauri signer generate`;
+#       with it the build also makes the .sig files the updater checks.
+# Optional repository variables, built into the app:
+#   FW_CONSOLE_URL      Console address (crash reports, remote config, updates)
+#   FW_CONFIG_PUBLIC_KEY  public half of the Console's CONFIG_SIGNING_KEY
+#   FW_UPDATER_PUBKEY   public half of the updater key
+# Code signing of the installer itself (SignPath) is added when the
+# certificate is in place.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, like 0.2.0 (must match tauri.conf.json)"
+        required: true
+      channel:
+        description: "Channel the build is for"
+        type: choice
+        options: [nightly, beta, stable]
+        default: beta
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-draft
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VITE_APP_VERSION: ${{ inputs.version }}
+      VITE_CHANNEL: ${{ inputs.channel }}
+      VITE_CONSOLE_URL: ${{ vars.FW_CONSOLE_URL }}
+      VITE_CONFIG_PUBLIC_KEY: ${{ vars.FW_CONFIG_PUBLIC_KEY }}
+      FW_UPDATE_URL: ${{ vars.FW_CONSOLE_URL }}
+      FW_UPDATER_PUBKEY: ${{ vars.FW_UPDATER_PUBKEY }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version matches the app
+        shell: bash
+        run: |
+          app=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "$app" != "${{ inputs.version }}" ]; then
+            echo "::error::tauri.conf.json says $app, asked for ${{ inputs.version }}"; exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Engine toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" \
+            --component rust-src --target wasm32-unknown-unknown --profile minimal
+          v=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+
+      - name: Build the engine
+        shell: bash
+        run: ./scripts/build-wasm.sh
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        shell: bash
+        run: |
+          pnpm --filter @framewright/web test
+          (cd apps/desktop/src-tauri && cargo test --locked)
+
+      - name: Build the installers
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            pnpm --filter @framewright/desktop exec tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            echo "::warning::No updater key: installers are built without update signatures."
+            pnpm --filter @framewright/desktop build
+          fi
+
+      - name: Checksums
+        shell: bash
+        working-directory: apps/desktop/src-tauri/target/release/bundle
+        run: sha256sum nsis/*.exe msi/*.msi > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: apps/desktop/src-tauri/target/release/bundle
+        run: |
+          tag="v${{ inputs.version }}"
+          files=(nsis/*.exe msi/*.msi SHA256SUMS.txt)
+          for s in nsis/*.sig; do [ -e "$s" ] && files+=("$s"); done
+          pre=""; [ "${{ inputs.channel }}" != "stable" ] && pre="--prerelease"
+          gh release create "$tag" "${files[@]}" --draft $pre --target "${{ github.sha }}" \
+            --title "Framewright ${{ inputs.version }}" \
+            --notes "Draft for the ${{ inputs.channel }} channel. Review, then publish and add it in the Console."

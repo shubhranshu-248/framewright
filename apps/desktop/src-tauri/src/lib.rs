@@ -3,9 +3,13 @@
 //! WebView2 on Windows is Chromium, so WebGPU, WebCodecs and WASM threads
 //! behave as in Chrome. The shell adds what a browser cannot: a single
 //! instance that receives files opened from Explorer, no storage eviction
-//! and a native installer. The native engine arrives in stage 2.
+//! and a native installer, plus the organisation policy file and signed
+//! updates. The native engine arrives in stage 2.
 
 use tauri::{Emitter, Manager};
+
+mod policy;
+mod update;
 
 /// Files passed on the command line (double-clicked `.fwproj`, "Open with").
 fn file_args(args: &[String]) -> Vec<String> {
@@ -36,7 +40,8 @@ pub fn run() {
                 let _ = app.emit("open-files", files);
             }
         }))
-        .invoke_handler(tauri::generate_handler![launch_files])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![launch_files, policy::read_policy, update::install_update])
         .run(tauri::generate_context!())
         .expect("error while running Framewright");
 }
