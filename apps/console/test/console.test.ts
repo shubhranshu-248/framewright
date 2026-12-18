@@ -69,7 +69,9 @@ describe("releases and the update feed", () => {
       version: "0.1.0",
       platforms: { "windows-x86_64": { signature: "dW50cnVzdGVkIGNvbW1lbnQ=", url: expect.stringContaining("setup.exe") } },
     });
-    expect((await call(deps, "GET", "/feed/stable.json")).status).toBe(204);
+    const empty = await call(deps, "GET", "/feed/stable.json");
+    expect(empty.status).toBe(204);
+    expect(empty.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
   it("promotes, stages, pauses and falls back to the previous live release", async () => {

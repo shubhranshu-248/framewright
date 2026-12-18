@@ -70,7 +70,7 @@ async function handlePublic(req: Request, path: string, deps: Deps): Promise<Res
   if (feedMatch && req.method === "GET") {
     const body = await feed(deps.db, feedMatch[1] as "nightly" | "beta" | "stable");
     // 204 tells the Tauri updater there is nothing to install.
-    if (!body) return new Response(null, { status: 204 });
+    if (!body) return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*" } });
     return json(body, 200, { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" });
   }
   const configMatch = /^\/config\/(nightly|beta|stable)\.json$/.exec(path);
