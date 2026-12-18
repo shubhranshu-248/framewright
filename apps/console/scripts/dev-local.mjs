@@ -38,7 +38,10 @@ const assets = async (req) => {
   }
 };
 const offlineGithub = async () => Response.json([{ tag_name: "v0.1.0", published_at: "2026-12-18T00:00:00Z", prerelease: true, assets: [{ name: "Framewright_0.1.0_x64-setup.exe", download_count: 42 }] }]);
-const deps = { db, fetch: offlineGithub, identify: async () => who, repo: "local/demo", assets, allowedOrigins: ["http://localhost:4321"] };
+// CONFIG_SIGNING_KEY (from scripts/config-key.mjs) signs the feeds like the
+// real Worker; ALLOWED_ORIGINS adds origins, such as the editor's preview.
+const origins = ["http://localhost:4321", ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean)];
+const deps = { db, fetch: offlineGithub, identify: async () => who, repo: "local/demo", assets, allowedOrigins: origins, signingKey: process.env.CONFIG_SIGNING_KEY || undefined };
 
 const call = (method, path, body, headers = {}) => handle(new Request(`http://local${path}`, { method, headers, body: body && JSON.stringify(body) }), { ...deps, identify: async () => ({ email: "owner@example.com", role: "owner" }) });
 
