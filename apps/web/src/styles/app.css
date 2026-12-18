@@ -171,7 +171,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tl__label { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font-family: var(--fw-font-mono); color: var(--fw-text-muted); }
 /* Fixed rows, so the layout is the same whether or not the banner shows. */
 .app > .topbar { grid-row: 1; }
-.app > .banner { grid-row: 2; }
+.app > .banner, .app__banners { grid-row: 2; }
 .app > .pages { grid-row: 3; }
 .app > .statusline { grid-row: 4; }
 .pool__item { align-items: center; }

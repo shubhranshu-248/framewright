@@ -5,6 +5,7 @@ import { Autosave, type Dir, MemoryDir, OpfsDir, type SaveState, type Snapshot, 
 import { setLutLoader } from "../player/luts";
 import { setPictureLoader } from "../player/pictures";
 import { originalFile } from "./media-files";
+import { count } from "../platform/usage";
 
 /** The top bar's save badge: Saving…, Saved, or Not saved. */
 export const useSaveState = create<SaveState>(() => ({ pending: false, savedAt: null, error: null }));
@@ -205,6 +206,7 @@ export async function startProject(deps: StartDeps = {}): Promise<void> {
 export function restoreSnapshot(index = 0): void {
   const snaps = useProject.getState().snapshots.slice(index);
   if (!factory || snaps.length === 0) return;
+  count("crashes_recovered");
   const good = openNewestGood(factory, snaps);
   if (!good) {
     useProject.setState({ notice: "None of the autosaves could be opened. Start a new project; the old files stay in the browser's storage." });

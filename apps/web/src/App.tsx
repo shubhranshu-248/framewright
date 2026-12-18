@@ -27,6 +27,8 @@ import { AutoCaptionsDialog } from "./shell/AutoCaptions";
 import { SlideshowDialog } from "./shell/Slideshow";
 import { DropAnywhere } from "./shell/DropAnywhere";
 import { StoryboardDialog } from "./shell/Storyboard";
+import { PreferencesDialog } from "./shell/Preferences";
+import { MessageBar } from "./shell/MessageBar";
 import { installExportAlerts } from "./state/export-alerts";
 
 installExportAlerts();
@@ -39,12 +41,17 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
-      <ErrorBoundary name="The recovery banner" compact>
-        <RecoveryBanner />
-      </ErrorBoundary>
-      <ErrorBoundary name="The shape banner" compact>
-        <ShapeBanner />
-      </ErrorBoundary>
+      <div className="app__banners">
+        <ErrorBoundary name="The recovery banner" compact>
+          <RecoveryBanner />
+        </ErrorBoundary>
+        <ErrorBoundary name="The shape banner" compact>
+          <ShapeBanner />
+        </ErrorBoundary>
+        <ErrorBoundary name="The message bar" compact>
+          <MessageBar />
+        </ErrorBoundary>
+      </div>
       <PageHost />
       <StatusLine />
       <ErrorBoundary name="Keyboard shortcuts" compact>
@@ -97,6 +104,9 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary name="The storyboard" compact>
         <StoryboardDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="Preferences" compact>
+        <PreferencesDialog />
       </ErrorBoundary>
     </div>
   );

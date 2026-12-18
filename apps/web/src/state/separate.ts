@@ -6,6 +6,7 @@ import type { StemKeep, StemsMessage } from "../ai/stems-protocol";
 import { clipSpan } from "./mattes";
 import { exportSource } from "./media-files";
 import { useProject } from "./project";
+import { aiStart } from "../platform/gate";
 
 /**
  * Voice and music separation (ADR-019): keep only the voice of a clip
@@ -96,6 +97,11 @@ export async function separateSound(clipId: string, keep: StemKeep): Promise<boo
   const media = clip && view.media.find((m) => m.id === clip.media);
   if (!clip || !media || !media.hasAudio) return false;
   const set = (stage: SeparateStage) => useSeparate.setState({ stage });
+  const blocked = aiStart("stems");
+  if (blocked) {
+    set({ kind: "error", clip: clipId, message: blocked });
+    return false;
+  }
   const working = (progress: number, note: string) => set({ kind: "working", clip: clipId, keep, progress, note });
   working(0, "Reading the sound");
   try {

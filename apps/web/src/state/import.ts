@@ -6,6 +6,7 @@ import { registerFile } from "./media-files";
 import { isImageFile, probeStill, stillSeconds } from "./stills";
 import { SUBTITLE_STYLE, isSubtitleFile, parseSubtitles } from "./subtitles";
 import { isTimelineFile, parseTimeline, planImport } from "./timeline-import";
+import { count } from "../platform/usage";
 
 /** A saved project (.framewright) or a project packed with its media (.zip). */
 export function isProjectFile(file: { name: string }): boolean {
@@ -122,6 +123,7 @@ export async function importFiles(
     return out;
   }
   const n = out.added.length;
+  if (n > 0) count("imports", n);
   const subs = lines > 0 ? ` and ${lines} subtitle${lines === 1 ? "" : "s"}` : "";
   const notice =
     out.failed.length === 0

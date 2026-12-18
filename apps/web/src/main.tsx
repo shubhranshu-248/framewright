@@ -12,6 +12,7 @@ import { startProject, useProject } from "./state/project";
 import { setDeviceTier } from "./state/media-cache";
 import { detectTier } from "./perf/tier";
 import { installTooltips } from "./ui/tooltip";
+import { installPlatform } from "./platform/install";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
@@ -33,4 +34,5 @@ void detectTier().then(({ tier, reason }) => {
   } else {
     setDeviceTier(tier);
   }
+  void installPlatform(tier);
 });

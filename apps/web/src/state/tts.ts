@@ -5,6 +5,7 @@ import { SerialWorker } from "../ai/serial-worker";
 import type { TtsMessage } from "../ai/tts-protocol";
 import { useProject } from "./project";
 import { freeAudioTrack } from "./voiceover";
+import { aiStart } from "../platform/gate";
 
 /**
  * AI voice-over from typed text (ADR-020). The speech is made on this
@@ -49,6 +50,11 @@ export async function createVoiceover(text: string, voice: TtsVoice, speed: numb
   const session = useProject.getState().session;
   if (!session || useTts.getState().stage.kind === "working") return null;
   const set = (stage: TtsStage) => useTts.setState({ stage });
+  const blocked = aiStart("voiceover");
+  if (blocked) {
+    set({ kind: "error", message: blocked });
+    return null;
+  }
   set({ kind: "working", progress: 0, note: "Starting" });
   try {
     const { audio, rate } = await synthesize(text, voice, speed, (progress, note) => set({ kind: "working", progress, note }));
