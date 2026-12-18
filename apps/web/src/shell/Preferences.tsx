@@ -137,12 +137,12 @@ function Updates() {
       <p className="prefs__hint">{CHANNEL_HINT[eff.channel]}</p>
       <label className="prefs__field">
         <span>
-          When one is ready <Managed on={eff.locked.updates} />
+          Checking <Managed on={eff.locked.updates} />
         </span>
         <select value={eff.updates} disabled={eff.locked.updates} onChange={(e) => prefs.set({ updates: e.target.value as typeof eff.updates })}>
-          <option value="auto">Download it, install on next start</option>
-          <option value="notify">Tell me, I'll choose</option>
-          <option value="off">Don't check</option>
+          <option value="auto">Check every day and tell me</option>
+          <option value="notify">Only when I press Check now</option>
+          <option value="off">Never check</option>
         </select>
       </label>
       <div className="prefs__update" role="status" aria-live="polite">
@@ -169,7 +169,7 @@ function Updates() {
                       ? state.reason
                       : "Not checked yet."}
             </span>
-            <button type="button" className="btn" disabled={state.kind === "checking" || !CONSOLE_URL} onClick={() => void checkForUpdate(true)}>
+            <button type="button" className="btn" disabled={state.kind === "checking" || !CONSOLE_URL || (eff.locked.updates && eff.updates === "off")} onClick={() => void checkForUpdate(true)}>
               Check now
             </button>
           </>

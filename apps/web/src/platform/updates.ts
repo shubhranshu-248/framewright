@@ -46,7 +46,9 @@ export async function checkForUpdate(manual = false, fetchImpl: typeof fetch = f
   const set = (state: UpdateState) => (useUpdates.setState({ state }), state);
   const prefs = effective();
   if (!url) return set({ kind: "off", reason: "This build has no update server set." });
-  if (prefs.updates === "off" && !manual) return set({ kind: "off", reason: prefs.locked.updates ? "Your organisation manages updates." : "Update checks are off." });
+  if (prefs.updates === "off" && prefs.locked.updates) return set({ kind: "off", reason: "Your organisation has turned update checks off." });
+  // Only "auto" checks by itself; the others wait for Check now.
+  if (!manual && prefs.updates !== "auto") return set({ kind: "off", reason: prefs.updates === "off" ? "Update checks are off." : "Updates are checked when you press Check now." });
   if (!manual) {
     const last = Number(globalThis.localStorage?.getItem(LAST) ?? 0);
     if (now - last < DAY) return useUpdates.getState().state;
@@ -68,8 +70,8 @@ export async function checkForUpdate(manual = false, fetchImpl: typeof fetch = f
 /** Installs the offered update: the desktop updater, or a reload on the web. */
 export async function installUpdate(): Promise<void> {
   if (isDesktop()) {
-    const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke: (cmd: string) => Promise<unknown> } }).__TAURI_INTERNALS__;
-    await tauri?.invoke("install_update");
+    const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    await tauri?.invoke("install_update", { channel: effective().channel });
     return;
   }
   location.reload();

@@ -226,10 +226,18 @@ describe("updates", () => {
     expect(f).toHaveBeenCalledWith("https://c/feed/beta.json", expect.anything());
   });
 
-  it("skip automatic checks when off, and say why", async () => {
+  it("check by itself only on auto, and say why", async () => {
     usePrefs.getState().set({ updates: "off" });
     const f = vi.fn();
     expect((await checkForUpdate(false, f as unknown as typeof fetch, "https://c")).kind).toBe("off");
+    usePrefs.getState().set({ updates: "notify" });
+    expect((await checkForUpdate(false, f as unknown as typeof fetch, "https://c")).kind).toBe("off");
     expect(f).not.toHaveBeenCalled();
+    // Check now still works unless the organisation turned checks off.
+    const ok = vi.fn(async () => new Response(null, { status: 204 }));
+    expect((await checkForUpdate(true, ok as unknown as typeof fetch, "https://c")).kind).toBe("none");
+    usePolicy.setState({ policy: { updates: "off" } });
+    expect((await checkForUpdate(true, ok as unknown as typeof fetch, "https://c")).kind).toBe("off");
+    expect(ok).toHaveBeenCalledTimes(1);
   });
 });
