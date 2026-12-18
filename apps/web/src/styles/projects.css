@@ -17,3 +17,5 @@
 .projects__new > .btn { height: 72px; flex-direction: column; gap: 8px; font-weight: 600; border-radius: var(--fw-radius-panel); }
 .projects__new > .btn:hover:not(:disabled) { border-color: var(--fw-accent); }
 .projects__new > .btn--primary { border-color: var(--fw-accent); background: var(--fw-accent-soft); }
+.projects__shape-name { display: inline-flex; gap: 6px; align-items: baseline; }
+.projects__shape-name .timecode { font-size: var(--fw-size-xs); font-weight: 400; }

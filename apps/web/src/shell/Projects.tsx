@@ -29,6 +29,13 @@ export const useProjectsDialog = create<{ open: boolean; set: (open: boolean) =>
   set: (open) => set({ open }),
 }));
 
+/** The same names the start screen uses, so a shape is called one thing everywhere. */
+const NEW_SHAPES = [
+  { shape: "16:9", label: "Landscape" },
+  { shape: "9:16", label: "Vertical" },
+  { shape: "1:1", label: "Square" },
+] as const;
+
 export function when(ms: number): string {
   const d = new Date(ms);
   const today = new Date();
@@ -91,10 +98,12 @@ export function ProjectsDialog() {
       <div className="projects__actions">
         <span className="projects__new" role="group" aria-label="New project">
           <span className="muted">New project:</span>
-          {(["16:9", "9:16", "1:1"] as const).map((shape) => (
+          {NEW_SHAPES.map(({ shape, label }) => (
             <button key={shape} type="button" className={`btn${shape === "16:9" ? " btn--primary" : ""}`} disabled={busy} title={`New ${SHAPE_NAMES[shape]} project`} onClick={() => run(() => newProject(shape))}>
               <span className={`projects__shape projects__shape--${shape.replace(":", "x")}`} aria-hidden="true" />
-              {shape}
+              <span className="projects__shape-name">
+                {label} <span className="timecode">{shape}</span>
+              </span>
             </button>
           ))}
         </span>
@@ -132,7 +141,7 @@ export function ProjectsDialog() {
             <button type="button" className="projects__open" disabled={busy || p.id === openId} onClick={() => run(() => openProject(p.id))}>
               <ProjectThumb id={p.id} />
               <span className="projects__name">{p.name}</span>
-              <span className="muted timecode">{p.id === openId ? "open" : when(p.openedAt)}</span>
+              <span className="muted timecode">{p.id === openId ? "Open now" : when(p.openedAt)}</span>
             </button>
             {p.id === openId ? null : (
               <button type="button" className="btn btn--ghost" aria-label={`Delete ${p.name}`} title="Delete this project and its autosaves (media files are not touched)" disabled={busy} onClick={() => run(() => deleteProject(p.id), false)}>

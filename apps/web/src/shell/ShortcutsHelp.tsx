@@ -36,7 +36,7 @@ export function ShortcutsHelp() {
   }, [open]);
 
   return (
-    <dialog ref={dialog} className="help" aria-labelledby="help-title" onClose={() => setOpen(false)}>
+    <dialog ref={dialog} className="help help--keys" aria-labelledby="help-title" onClose={() => setOpen(false)}>
       <div className="help__head">
         <h2 id="help-title">Keyboard shortcuts</h2>
         <button type="button" className="btn" onClick={() => setOpen(false)} aria-label="Close">

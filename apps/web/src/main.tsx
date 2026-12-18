@@ -6,6 +6,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/ui.css";
+import "./styles/phone.css";
 import { App } from "./App";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { startProject, useProject } from "./state/project";
