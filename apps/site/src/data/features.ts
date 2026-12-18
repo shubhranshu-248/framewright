@@ -80,7 +80,7 @@ export const AREAS: Area[] = [
     headline: "Your files stay where they are.",
     intro:
       "Bring in video, sound and pictures from any folder. Framewright reads them in place, makes light proxies when a file is heavy, and checks every file by fingerprint so a moved drive relinks in one click.",
-    shot: { src: "/screens/media.jpg", alt: "The Media page with a grid of clips, bins and file details." },
+    shot: { src: "/screens/media.jpg", alt: "The Media page: a grid of clips, the source viewer and the selected clip's details, rating and notes." },
     groups: [
       {
         title: "Organise",
@@ -160,7 +160,7 @@ export const AREAS: Area[] = [
     headline: "Sound that holds up on every speaker.",
     intro:
       "A console with track and bus faders, pan, meters and loudness targets. Clean up voices, duck the music under speech and hit the right level for YouTube, podcasts or broadcast in one click.",
-    shot: { src: "/screens/audio.jpg", alt: "The Audio page with a mixing console, meters and loudness readout." },
+    shot: { src: "/screens/audio.jpg", alt: "The Audio page: a mixing console with level meters, EQ and a full-height master strip, beside the program viewer." },
     groups: [
       {
         title: "Mix",
@@ -269,7 +269,7 @@ export const AREAS: Area[] = [
     headline: "Made for people who post.",
     intro:
       "Tools for YouTube, Instagram, X and LinkedIn: aspect versions from one edit, thumbnails from any frame, chapter bars, highlight reels and presets that warn you before a platform cuts your video short.",
-    shot: { src: "/screens/creator.jpg", alt: "The start screen with presets for YouTube, Shorts, Reels and other platforms." },
+    shot: { src: "/screens/creator.jpg", alt: "The start screen: pick landscape, vertical or square, then bring in your media." },
     groups: [
       {
         title: "Shape",
