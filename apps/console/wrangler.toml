@@ -24,3 +24,12 @@ ACCESS_AUD = "REPLACE_WITH_ACCESS_AUD"
 OWNER_EMAILS = ""
 MODERATOR_EMAILS = ""
 GITHUB_REPO = "shubhranshu-248/framewright"
+# Origins that may send the website forms and the Editor's opt-in reports.
+ALLOWED_ORIGINS = ""
+# Secrets (set with `wrangler secret put`, never in this file):
+#   CONFIG_SIGNING_KEY  Ed25519 private key, PKCS#8 base64 (scripts/config-key.mjs makes one)
+#   RATE_SALT           any long random string
+
+[triggers]
+# Daily clean-up: crash reports and counters after 90 days, contact messages after a year.
+crons = ["17 3 * * *"]
