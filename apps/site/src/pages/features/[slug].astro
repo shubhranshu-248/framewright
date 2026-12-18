@@ -1,0 +1,68 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import CtaBand from "../../components/CtaBand.astro";
+import { AREAS, type Area } from "../../data/features";
+
+export function getStaticPaths() {
+  return AREAS.map((a, i) => ({ params: { slug: a.slug }, props: { a, next: AREAS[(i + 1) % AREAS.length] } }));
+}
+const { a, next } = Astro.props as { a: Area; next: Area };
+---
+<Base title={a.name} description={a.line}>
+  <PageHead kicker={a.name} title={a.headline} lede={a.intro} crumbs={[{ href: "/features", label: "Features" }]}>
+    <nav class="area-tabs" aria-label="Feature pages">
+      {AREAS.map((x) => <a href={`/features/${x.slug}`} aria-current={x.slug === a.slug ? "page" : undefined}>{x.name}</a>)}
+    </nav>
+  </PageHead>
+
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <figure class="shot">
+        <img src={a.shot.src} alt={a.shot.alt} width="2880" height="1800" fetchpriority="high" />
+        <figcaption>{a.shot.alt}</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band band--surface">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">In the app today</span>
+        <h2>What the {a.name} page does.</h2>
+      </div>
+      <div class="groups">
+        {
+          a.groups.map((g) => (
+            <div class="group">
+              <h3>{g.title}</h3>
+              <ul class="ticks">
+                {g.items.map((i) => (
+                  <li>{i}</li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+      <p class="notice" style="margin-top:32px"><strong>What it needs.</strong> {a.tierNote} <a href="/download#check">Check your PC</a>.</p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap next">
+      <span class="kicker">Next page</span>
+      <a href={`/features/${next.slug}`}>
+        <h2>{next.name} →</h2>
+        <p class="muted">{next.line}</p>
+      </a>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .next a { text-decoration: none; color: var(--text); display: inline-block; }
+  .next a:hover h2 { color: var(--amber); }
+</style>

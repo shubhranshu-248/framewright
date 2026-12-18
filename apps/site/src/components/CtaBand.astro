@@ -1,0 +1,18 @@
+---
+import { APP_URL, latest } from "../data/site";
+interface Props {
+  title?: string;
+  text?: string;
+}
+const { title = "Start editing tonight.", text = "Free, with no account, no watermark and no subscription. Your media stays on your computer." } = Astro.props;
+---
+<section class="cta-band">
+  <div class="wrap">
+    <h2>{title}</h2>
+    <p>{text}</p>
+    <div class="hero__cta">
+      <a class="btn btn--primary" href="/download">Download for Windows <small>{latest.version ?? "preview soon"}</small></a>
+      <a class="btn" href={APP_URL}>Open in the browser</a>
+    </div>
+  </div>
+</section>
