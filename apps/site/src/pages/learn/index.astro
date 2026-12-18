@@ -1,0 +1,33 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import { SHORTCUTS } from "../../../../web/src/shell/shortcut-list";
+import { FAQ } from "../../data/learn";
+const keyCount = SHORTCUTS.reduce((n, g) => n + g.keys.length, 0);
+const cards = [
+  { href: "/learn/getting-started", title: "Getting started", text: "Install, import, cut, grade and export your first video in about ten minutes." },
+  { href: "/learn/shortcuts", title: "Keyboard shortcuts", text: `All ${keyCount} shortcuts, searchable, straight from the editor's own list.` },
+  { href: "/learn/faq", title: "Questions", text: `${FAQ.length} short answers on files, hardware, privacy and the licence.` },
+];
+---
+<Base title="Learn" description="Getting started with Framewright, every keyboard shortcut and answers to common questions.">
+  <PageHead kicker="Learn" title="Learn Framewright." lede="Start with the ten-minute guide, keep the shortcuts close, and find answers before you need them." />
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <div class="areas">
+        {
+          cards.map((c) => (
+            <a class="area-card" href={c.href}>
+              <div>
+                <h3>{c.title}</h3>
+                <p>{c.text}</p>
+                <span class="more">Open →</span>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+      <p class="notice" style="margin-top:40px"><strong>Inside the app.</strong> Press <kbd>?</kbd> for the shortcut list, <kbd>Ctrl+K</kbd> to search every command by name, and hover any button for its name and key.</p>
+    </div>
+  </section>
+</Base>

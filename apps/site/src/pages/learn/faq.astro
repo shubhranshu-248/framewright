@@ -1,0 +1,31 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import DocLayout from "../../components/DocLayout.astro";
+import { FAQ, LEARN_LINKS } from "../../data/learn";
+---
+<Base title="Questions" description="Answers about Framewright: price, privacy, hardware, files and the licence.">
+  <PageHead title="Questions, answered." lede="If yours is not here, ask on GitHub and it may join the list." crumbs={[{ href: "/learn", label: "Learn" }]} />
+  <DocLayout section="Learn" links={LEARN_LINKS}>
+    <div class="faq">
+      {
+        FAQ.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </DocLayout>
+</Base>
+
+<style>
+  .faq { display: grid; gap: 10px; }
+  .faq details { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .faq summary { cursor: pointer; padding: 18px 22px; font-weight: 600; color: var(--text); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--amber); font-family: var(--mono); }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { padding: 0 22px 20px; margin: 0; }
+</style>

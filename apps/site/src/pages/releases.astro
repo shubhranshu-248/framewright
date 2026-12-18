@@ -1,0 +1,49 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { REPO, latest } from "../data/site";
+import changelog from "../data/changelog.json";
+
+type Item = { pr: number; kind: "new" | "fixed" | "faster"; area: string; text: string };
+const days = changelog as { day: string; items: Item[] }[];
+const label = { new: "New", fixed: "Fixed", faster: "Faster" } as const;
+const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const total = days.reduce((n, d) => n + d.items.length, 0);
+---
+<Base title="Release notes" description="Every change to Framewright, newest first.">
+  <PageHead kicker="Release notes" title="Every change, newest first." lede={latest.version ? `The latest build is ${latest.version}. Below is everything that has landed, day by day.` : `There is no public build yet. Below are the ${total} changes that have landed in the source so far, day by day; the first preview will be built from them.`} />
+  <section class="band" style="border-top:0">
+    <div class="wrap" style="max-width:900px">
+      <div class="timeline">
+        {
+          days.map((d, i) => (
+            <article data-state={i === 0 ? "now" : "done"} id={d.day}>
+              <h3>{fmt(d.day)}</h3>
+              <span class="when">{d.items.length} changes</span>
+              <ul class="changes">
+                {d.items.map((it) => (
+                  <li>
+                    <span class={`tag tag--${it.kind}`}>{label[it.kind]}</span>
+                    <span>{it.text}</span>
+                    <a class="mono pr" href={`${REPO}/pull/${it.pr}`} aria-label={`Pull request ${it.pr}`}>#{it.pr}</a>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .changes li { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid rgba(58, 63, 70, 0.5); color: var(--muted); font-size: 0.95rem; }
+  .tag { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .tag--new { color: var(--amber); }
+  .tag--fixed { color: var(--signal); }
+  .tag--faster { color: var(--ok); }
+  .pr { color: var(--muted); text-decoration: none; font-size: 0.8rem; }
+  .pr:hover { color: var(--text); }
+</style>

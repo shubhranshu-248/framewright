@@ -1,0 +1,2203 @@
+[
+ {
+  "day": "2026-12-17",
+  "items": [
+   {
+    "pr": 301,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Rename clips with F2 or the clip menu"
+   },
+   {
+    "pr": 302,
+    "kind": "new",
+    "area": "media",
+    "text": "Keep favourite parts of a file from the source viewer"
+   },
+   {
+    "pr": 303,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Paste insert with Ctrl+Shift+V pushes the rest of the edit later"
+   },
+   {
+    "pr": 304,
+    "kind": "new",
+    "area": "source",
+    "text": "Insert pushes the edit later and a new overwrite replaces in place"
+   },
+   {
+    "pr": 305,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Find a clip by name with Ctrl+Shift+F"
+   },
+   {
+    "pr": 306,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Drag a box from an empty spot to select clips"
+   },
+   {
+    "pr": 307,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Snapping on or off with Alt+N"
+   },
+   {
+    "pr": 308,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Duplicate a track and select all clips on a track"
+   },
+   {
+    "pr": 309,
+    "kind": "new",
+    "area": "media",
+    "text": "Skim clips in the media pool by moving over their picture"
+   },
+   {
+    "pr": 310,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Burn in timecode for review copies"
+   },
+   {
+    "pr": 311,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Zoom slider and zoom to the selected clips"
+   },
+   {
+    "pr": 312,
+    "kind": "new",
+    "area": "edit",
+    "text": "Remove attributes from the selected clips"
+   },
+   {
+    "pr": 313,
+    "kind": "new",
+    "area": "projects",
+    "text": "A picture of each project in the Projects list"
+   },
+   {
+    "pr": 314,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Tooltip with a clip's details when the pointer rests on it"
+   },
+   {
+    "pr": 315,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Show in red where a clip's sound would distort"
+   },
+   {
+    "pr": 316,
+    "kind": "new",
+    "area": "timeline",
+    "text": "The playhead dragged on the ruler sticks to cuts and markers"
+   },
+   {
+    "pr": 317,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Extend edit with E brings a clip's nearer edge to the playhead"
+   },
+   {
+    "pr": 318,
+    "kind": "fixed",
+    "area": "shell",
+    "text": "Stop fast typing in the command palette from crashing the app"
+   },
+   {
+    "pr": 319,
+    "kind": "new",
+    "area": "edit",
+    "text": "Clip volume keys and select every clip from the same file"
+   },
+   {
+    "pr": 320,
+    "kind": "new",
+    "area": "edit",
+    "text": "Type a new duration for a clip with Ctrl+R"
+   },
+   {
+    "pr": 321,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Click a gap and press Delete to close it"
+   },
+   {
+    "pr": 322,
+    "kind": "new",
+    "area": "edit",
+    "text": "Mark clip with X sets In and Out around a clip"
+   },
+   {
+    "pr": 323,
+    "kind": "new",
+    "area": "edit",
+    "text": "Swap a clip with its neighbour using Alt+[ and Alt+]"
+   },
+   {
+    "pr": 324,
+    "kind": "new",
+    "area": "edit",
+    "text": "Join a cut that changed nothing back into one clip"
+   },
+   {
+    "pr": 325,
+    "kind": "new",
+    "area": "audio",
+    "text": "Sound crossfade at the nearest audio cut (Shift+D)"
+   },
+   {
+    "pr": 326,
+    "kind": "fixed",
+    "area": "edit",
+    "text": "Splitting clips on several tracks is one undo step"
+   },
+   {
+    "pr": 327,
+    "kind": "new",
+    "area": "edit",
+    "text": "Fade in up to the playhead and out from it (Alt+I / Alt+O)"
+   },
+   {
+    "pr": 328,
+    "kind": "new",
+    "area": "audio",
+    "text": "Mute a clip's sound while its picture plays on (Alt+M)"
+   },
+   {
+    "pr": 329,
+    "kind": "new",
+    "area": "edit",
+    "text": "Roll the cut near the playhead a frame with Ctrl+arrows"
+   },
+   {
+    "pr": 330,
+    "kind": "new",
+    "area": "edit",
+    "text": "Linked clips, so detached sound moves with its picture (Ctrl+L)"
+   },
+   {
+    "pr": 331,
+    "kind": "new",
+    "area": "edit",
+    "text": "Out-of-sync badge on linked clips with move or slip into sync"
+   },
+   {
+    "pr": 332,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Waveform band under video clips that have their own sound"
+   },
+   {
+    "pr": 333,
+    "kind": "fixed",
+    "area": "edit",
+    "text": "Pasted copies of linked clips no longer join the originals' link"
+   },
+   {
+    "pr": 334,
+    "kind": "new",
+    "area": "edit",
+    "text": "Ripple trims and ripple deletes keep linked picture and sound in sync"
+   },
+   {
+    "pr": 335,
+    "kind": "new",
+    "area": "edit",
+    "text": "Removing pauses cuts the linked picture or sound too"
+   },
+   {
+    "pr": 336,
+    "kind": "new",
+    "area": "edit",
+    "text": "Speed and reverse change the linked sound too"
+   },
+   {
+    "pr": 337,
+    "kind": "new",
+    "area": "edit",
+    "text": "Slip and speed up pauses carry the linked sound too"
+   },
+   {
+    "pr": 338,
+    "kind": "new",
+    "area": "inspector",
+    "text": "Mute switch and linked-clip hints in the Sound group"
+   },
+   {
+    "pr": 339,
+    "kind": "new",
+    "area": "",
+    "text": "Range markers over In to Out"
+   },
+   {
+    "pr": 340,
+    "kind": "new",
+    "area": "",
+    "text": "Export each range marker as its own file"
+   },
+   {
+    "pr": 341,
+    "kind": "new",
+    "area": "",
+    "text": "Split every clip at the markers"
+   },
+   {
+    "pr": 342,
+    "kind": "new",
+    "area": "",
+    "text": "Paste a chapter list as markers"
+   },
+   {
+    "pr": 343,
+    "kind": "new",
+    "area": "",
+    "text": "Mark scene cuts with markers"
+   },
+   {
+    "pr": 344,
+    "kind": "new",
+    "area": "",
+    "text": "Repeat a clip to fill up to Out or the playhead"
+   },
+   {
+    "pr": 345,
+    "kind": "new",
+    "area": "",
+    "text": "Check the timeline before exporting"
+   },
+   {
+    "pr": 346,
+    "kind": "new",
+    "area": "",
+    "text": "Keep only In to Out or the range markers"
+   },
+   {
+    "pr": 347,
+    "kind": "new",
+    "area": "",
+    "text": "Chapter titles from markers"
+   },
+   {
+    "pr": 348,
+    "kind": "new",
+    "area": "",
+    "text": "Insert space at In to Out or the playhead"
+   },
+   {
+    "pr": 349,
+    "kind": "new",
+    "area": "",
+    "text": "Flag flash frames before export"
+   },
+   {
+    "pr": 350,
+    "kind": "new",
+    "area": "",
+    "text": "Select every clip between In and Out"
+   },
+   {
+    "pr": 351,
+    "kind": "new",
+    "area": "",
+    "text": "Move clips to the track above or below"
+   },
+   {
+    "pr": 352,
+    "kind": "new",
+    "area": "",
+    "text": "Show which parts of each media file the timeline uses"
+   },
+   {
+    "pr": 353,
+    "kind": "new",
+    "area": "",
+    "text": "X and LinkedIn export presets with length limits"
+   },
+   {
+    "pr": 354,
+    "kind": "new",
+    "area": "",
+    "text": "Soften sound cuts with short fades"
+   },
+   {
+    "pr": 355,
+    "kind": "new",
+    "area": "",
+    "text": "Choose how long new photos last"
+   },
+   {
+    "pr": 356,
+    "kind": "new",
+    "area": "ui",
+    "text": "Shared controls, icon top bar, styled tooltips and viewer transport"
+   },
+   {
+    "pr": 357,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Editor toolbar and icon track heads"
+   },
+   {
+    "pr": 358,
+    "kind": "new",
+    "area": "ui",
+    "text": "Media pool grid with import drop zone, tabbed Inspector"
+   },
+   {
+    "pr": 359,
+    "kind": "new",
+    "area": "ui",
+    "text": "Deliver preset cards and a console look for the Audio mixer"
+   },
+   {
+    "pr": 360,
+    "kind": "new",
+    "area": "edit",
+    "text": "Elements tab with titles, shapes, overlays and effects as tiles"
+   },
+   {
+    "pr": 361,
+    "kind": "new",
+    "area": "shell",
+    "text": "App menu with every command grouped like a menu bar"
+   },
+   {
+    "pr": 362,
+    "kind": "fixed",
+    "area": "ui",
+    "text": "Roomier dialogs, new-project cards and the light theme top bar"
+   },
+   {
+    "pr": 363,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Rounded clips with a readable name chip"
+   },
+   {
+    "pr": 364,
+    "kind": "new",
+    "area": "ui",
+    "text": "Inspector clip header and a playhead cap"
+   },
+   {
+    "pr": 365,
+    "kind": "new",
+    "area": "color",
+    "text": "Tool tabs for grading, icon curve and scope tabs, grouped motion properties"
+   },
+   {
+    "pr": 366,
+    "kind": "new",
+    "area": "shell",
+    "text": "Start screen with frame shapes, import and recent projects"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-16",
+  "items": [
+   {
+    "pr": 219,
+    "kind": "new",
+    "area": "",
+    "text": "Highlighter title animation"
+   },
+   {
+    "pr": 220,
+    "kind": "new",
+    "area": "",
+    "text": "Flash transition"
+   },
+   {
+    "pr": 221,
+    "kind": "new",
+    "area": "",
+    "text": "Posterize effect"
+   },
+   {
+    "pr": 222,
+    "kind": "new",
+    "area": "effects",
+    "text": "VHS look"
+   },
+   {
+    "pr": 223,
+    "kind": "new",
+    "area": "effects",
+    "text": "Kaleidoscope"
+   },
+   {
+    "pr": 224,
+    "kind": "fixed",
+    "area": "color",
+    "text": "Auto colour ignores black bars inside the picture"
+   },
+   {
+    "pr": 225,
+    "kind": "new",
+    "area": "edit",
+    "text": "Stop motion"
+   },
+   {
+    "pr": 226,
+    "kind": "new",
+    "area": "effects",
+    "text": "Tilt-shift miniature"
+   },
+   {
+    "pr": 227,
+    "kind": "new",
+    "area": "effects",
+    "text": "Lens bulge"
+   },
+   {
+    "pr": 228,
+    "kind": "new",
+    "area": "effects",
+    "text": "Glitch"
+   },
+   {
+    "pr": 229,
+    "kind": "new",
+    "area": "edit",
+    "text": "Boomerang clips"
+   },
+   {
+    "pr": 230,
+    "kind": "new",
+    "area": "titles",
+    "text": "Subscribe and follow call-to-action shapes"
+   },
+   {
+    "pr": 231,
+    "kind": "fixed",
+    "area": "import",
+    "text": "List file extensions in the import window"
+   },
+   {
+    "pr": 232,
+    "kind": "new",
+    "area": "effects",
+    "text": "Halftone comic dots"
+   },
+   {
+    "pr": 233,
+    "kind": "new",
+    "area": "color",
+    "text": "Old film, night vision and thermal looks"
+   },
+   {
+    "pr": 234,
+    "kind": "new",
+    "area": "titles",
+    "text": "Decode animation"
+   },
+   {
+    "pr": 235,
+    "kind": "new",
+    "area": "effects",
+    "text": "Zoom blur"
+   },
+   {
+    "pr": 236,
+    "kind": "new",
+    "area": "effects",
+    "text": "Cartoon look"
+   },
+   {
+    "pr": 237,
+    "kind": "new",
+    "area": "effects",
+    "text": "Pixelate effect and transition"
+   },
+   {
+    "pr": 238,
+    "kind": "new",
+    "area": "effects",
+    "text": "Pencil sketch"
+   },
+   {
+    "pr": 239,
+    "kind": "new",
+    "area": "transitions",
+    "text": "Doors open and box out"
+   },
+   {
+    "pr": 240,
+    "kind": "new",
+    "area": "audio",
+    "text": "Monster, echo and cave voices"
+   },
+   {
+    "pr": 241,
+    "kind": "new",
+    "area": "titles",
+    "text": "Spin, zoom and flicker animations"
+   },
+   {
+    "pr": 242,
+    "kind": "new",
+    "area": "library",
+    "text": "More stickers and sound effects"
+   },
+   {
+    "pr": 243,
+    "kind": "new",
+    "area": "edit",
+    "text": "Cut to the beat"
+   },
+   {
+    "pr": 244,
+    "kind": "new",
+    "area": "audio",
+    "text": "Teleprompter for voice-overs"
+   },
+   {
+    "pr": 245,
+    "kind": "new",
+    "area": "effects",
+    "text": "Ripple"
+   },
+   {
+    "pr": 246,
+    "kind": "new",
+    "area": "titles",
+    "text": "One-click end screen"
+   },
+   {
+    "pr": 247,
+    "kind": "new",
+    "area": "effects",
+    "text": "Neon edges and swirl"
+   },
+   {
+    "pr": 248,
+    "kind": "new",
+    "area": "transitions",
+    "text": "Heart and diamond reveals"
+   },
+   {
+    "pr": 249,
+    "kind": "new",
+    "area": "effects",
+    "text": "Sticker-style outline"
+   },
+   {
+    "pr": 250,
+    "kind": "new",
+    "area": "effects",
+    "text": "Drop shadow"
+   },
+   {
+    "pr": 251,
+    "kind": "new",
+    "area": "web",
+    "text": "Paste screenshots into the media pool, Ctrl+I imports"
+   },
+   {
+    "pr": 252,
+    "kind": "new",
+    "area": "web",
+    "text": "Emoji picker for titles"
+   },
+   {
+    "pr": 253,
+    "kind": "new",
+    "area": "web",
+    "text": "Eyedropper for colours"
+   },
+   {
+    "pr": 254,
+    "kind": "new",
+    "area": "web",
+    "text": "Audio scrubbing"
+   },
+   {
+    "pr": 255,
+    "kind": "new",
+    "area": "web",
+    "text": "Command palette"
+   },
+   {
+    "pr": 256,
+    "kind": "new",
+    "area": "web",
+    "text": "Export under a file size"
+   },
+   {
+    "pr": 257,
+    "kind": "new",
+    "area": "web",
+    "text": "Auto zoom on the action for screen recordings"
+   },
+   {
+    "pr": 258,
+    "kind": "new",
+    "area": "web",
+    "text": "Getting started list"
+   },
+   {
+    "pr": 259,
+    "kind": "new",
+    "area": "web",
+    "text": "Background music library"
+   },
+   {
+    "pr": 260,
+    "kind": "new",
+    "area": "web",
+    "text": "QR code cards for links"
+   },
+   {
+    "pr": 261,
+    "kind": "new",
+    "area": "",
+    "text": "News ticker title animation"
+   },
+   {
+    "pr": 262,
+    "kind": "new",
+    "area": "",
+    "text": "Flip clips left to right or upside down"
+   },
+   {
+    "pr": 263,
+    "kind": "new",
+    "area": "",
+    "text": "Colour pop keeps one colour and turns the rest black and white"
+   },
+   {
+    "pr": 264,
+    "kind": "new",
+    "area": "",
+    "text": "Find and replace text in every title and caption"
+   },
+   {
+    "pr": 265,
+    "kind": "new",
+    "area": "",
+    "text": "Lens flare effect"
+   },
+   {
+    "pr": 266,
+    "kind": "new",
+    "area": "",
+    "text": "Bleep words from the transcript"
+   },
+   {
+    "pr": 267,
+    "kind": "new",
+    "area": "",
+    "text": "Add fitting emojis to captions in one click"
+   },
+   {
+    "pr": 268,
+    "kind": "new",
+    "area": "",
+    "text": "Before and after comparison on the Color page"
+   },
+   {
+    "pr": 269,
+    "kind": "new",
+    "area": "",
+    "text": "Copy the frame at the playhead to the clipboard"
+   },
+   {
+    "pr": 270,
+    "kind": "new",
+    "area": "",
+    "text": "Recent and brand colours as swatches in every colour picker"
+   },
+   {
+    "pr": 271,
+    "kind": "new",
+    "area": "",
+    "text": "Switch clips off and on without removing them"
+   },
+   {
+    "pr": 273,
+    "kind": "new",
+    "area": "projects",
+    "text": "Named versions to go back to, Ctrl+S saves now"
+   },
+   {
+    "pr": 274,
+    "kind": "fixed",
+    "area": "storage",
+    "text": "A normal reload or tab close is not reported as a crash"
+   },
+   {
+    "pr": 275,
+    "kind": "new",
+    "area": "edit",
+    "text": "Photo slideshow maker with slow zoom, transitions and music"
+   },
+   {
+    "pr": 276,
+    "kind": "new",
+    "area": "transcript",
+    "text": "Find retakes and cut the earlier takes"
+   },
+   {
+    "pr": 277,
+    "kind": "new",
+    "area": "color",
+    "text": "Zebras show blown-out and crushed parts of the picture"
+   },
+   {
+    "pr": 278,
+    "kind": "new",
+    "area": "color",
+    "text": "Histogram scope"
+   },
+   {
+    "pr": 279,
+    "kind": "new",
+    "area": "transcript",
+    "text": "Shift caption timing, change caption case, find captions too fast to read"
+   },
+   {
+    "pr": 280,
+    "kind": "new",
+    "area": "media",
+    "text": "Remove every unused file from the project in one step"
+   },
+   {
+    "pr": 282,
+    "kind": "new",
+    "area": "projects",
+    "text": "Save a project with its media as a ZIP and open it again"
+   },
+   {
+    "pr": 283,
+    "kind": "new",
+    "area": "edit",
+    "text": "Storyboard to reorder clips as cards"
+   },
+   {
+    "pr": 284,
+    "kind": "new",
+    "area": "transcript",
+    "text": "Copy or save the transcript as text"
+   },
+   {
+    "pr": 285,
+    "kind": "new",
+    "area": "import",
+    "text": "Drop files anywhere in the window, and open dropped projects"
+   },
+   {
+    "pr": 286,
+    "kind": "new",
+    "area": "projects",
+    "text": "Copy a project in another shape with each picture refitted"
+   },
+   {
+    "pr": 287,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Speed, play backwards and freeze frame in the clip menu"
+   },
+   {
+    "pr": 288,
+    "kind": "new",
+    "area": "media",
+    "text": "Sort the media pool and show it as a grid of pictures"
+   },
+   {
+    "pr": 289,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export progress in the tab title and a notification when it ends"
+   },
+   {
+    "pr": 290,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Small to huge track sizes"
+   },
+   {
+    "pr": 291,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Select every clip from the playhead on"
+   },
+   {
+    "pr": 292,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Show a clip's file in Media from the clip menu"
+   },
+   {
+    "pr": 293,
+    "kind": "new",
+    "area": "markers",
+    "text": "Review notes with colours, a done tick and copy as text"
+   },
+   {
+    "pr": 294,
+    "kind": "fixed",
+    "area": "markers",
+    "text": "Markers follow extracts and transcript cuts"
+   },
+   {
+    "pr": 295,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Nudge selected clips a frame with Alt+comma and Alt+period"
+   },
+   {
+    "pr": 296,
+    "kind": "fixed",
+    "area": "timeline",
+    "text": "Marking both In and Out no longer freezes the app"
+   },
+   {
+    "pr": 297,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export between the timeline In and Out or over the selected clips"
+   },
+   {
+    "pr": 298,
+    "kind": "new",
+    "area": "app",
+    "text": "Keep the app running when one page or dialog fails to draw"
+   },
+   {
+    "pr": 299,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Go to a typed time with Ctrl+G or a click on the timecode"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-15",
+  "items": [
+   {
+    "pr": 200,
+    "kind": "new",
+    "area": "",
+    "text": "Put title text behind the person in the picture"
+   },
+   {
+    "pr": 201,
+    "kind": "new",
+    "area": "",
+    "text": "Blur part of the picture on a copy above the clip"
+   },
+   {
+    "pr": 202,
+    "kind": "new",
+    "area": "",
+    "text": "Rolling credits title animation"
+   },
+   {
+    "pr": 203,
+    "kind": "new",
+    "area": "",
+    "text": "Fit to fill a gap"
+   },
+   {
+    "pr": 204,
+    "kind": "new",
+    "area": "",
+    "text": "Fade handles on timeline clips"
+   },
+   {
+    "pr": 205,
+    "kind": "new",
+    "area": "",
+    "text": "Picture frame (rounded corners, border, shadow)"
+   },
+   {
+    "pr": 206,
+    "kind": "new",
+    "area": "",
+    "text": "Blurred background fill"
+   },
+   {
+    "pr": 207,
+    "kind": "new",
+    "area": "",
+    "text": "Cinema bars"
+   },
+   {
+    "pr": 208,
+    "kind": "new",
+    "area": "",
+    "text": "Snap to markers"
+   },
+   {
+    "pr": 209,
+    "kind": "new",
+    "area": "",
+    "text": "RGB split and camera shake"
+   },
+   {
+    "pr": 210,
+    "kind": "new",
+    "area": "",
+    "text": "Titles follow a tracked object"
+   },
+   {
+    "pr": 211,
+    "kind": "new",
+    "area": "",
+    "text": "Whip pan, spin and blur transitions"
+   },
+   {
+    "pr": 212,
+    "kind": "new",
+    "area": "",
+    "text": "Spotlight part of the picture"
+   },
+   {
+    "pr": 213,
+    "kind": "new",
+    "area": "",
+    "text": "Rain and light leak overlays"
+   },
+   {
+    "pr": 214,
+    "kind": "new",
+    "area": "",
+    "text": "Glitch and zoom-out transitions"
+   },
+   {
+    "pr": 215,
+    "kind": "new",
+    "area": "",
+    "text": "Bounce, slide and wiggle title animations"
+   },
+   {
+    "pr": 216,
+    "kind": "new",
+    "area": "",
+    "text": "Circle reveal transition"
+   },
+   {
+    "pr": 217,
+    "kind": "new",
+    "area": "",
+    "text": "Neon glow titles"
+   },
+   {
+    "pr": 218,
+    "kind": "new",
+    "area": "",
+    "text": "Duotone colour looks"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-14",
+  "items": [
+   {
+    "pr": 161,
+    "kind": "new",
+    "area": "export",
+    "text": "Render exports in a background worker so the editor stays smooth"
+   },
+   {
+    "pr": 162,
+    "kind": "new",
+    "area": "cutout",
+    "text": "Click an object in the viewer to keep only it, followed through the clip"
+   },
+   {
+    "pr": 163,
+    "kind": "new",
+    "area": "export",
+    "text": "Sharpen clips smaller than the frame with an AI upscaler on export"
+   },
+   {
+    "pr": 164,
+    "kind": "fixed",
+    "area": "player",
+    "text": "Edits made during playback reach the sound right away"
+   },
+   {
+    "pr": 165,
+    "kind": "fixed",
+    "area": "player",
+    "text": "A late frame draw no longer paints over a newer one while playing"
+   },
+   {
+    "pr": 166,
+    "kind": "faster",
+    "area": "export",
+    "text": "Mix only the exported range of sound, with a one-second lead-in"
+   },
+   {
+    "pr": 167,
+    "kind": "fixed",
+    "area": "export",
+    "text": "GIF, WebP and PNG exports keep their speed in a background tab"
+   },
+   {
+    "pr": 168,
+    "kind": "faster",
+    "area": "project",
+    "text": "Adding a clip, title or adjustment layer no longer rebuilds the whole project view"
+   },
+   {
+    "pr": 169,
+    "kind": "faster",
+    "area": "audio",
+    "text": "Enhance speech a minute at a time so long recordings fit in memory"
+   },
+   {
+    "pr": 170,
+    "kind": "faster",
+    "area": "engine",
+    "text": "Leave default clip settings out of the project view"
+   },
+   {
+    "pr": 171,
+    "kind": "faster",
+    "area": "compositor",
+    "text": "Upload titles, colour fills and stills once instead of every frame"
+   },
+   {
+    "pr": 172,
+    "kind": "new",
+    "area": "",
+    "text": "Smooth slow motion with AI frame interpolation"
+   },
+   {
+    "pr": 173,
+    "kind": "faster",
+    "area": "",
+    "text": "Reuse recent still frames and never queue up scrub decodes"
+   },
+   {
+    "pr": 174,
+    "kind": "faster",
+    "area": "",
+    "text": "One uniform write and cached bind groups per compositor layer"
+   },
+   {
+    "pr": 175,
+    "kind": "new",
+    "area": "",
+    "text": "Keep only the voice or only the music of a clip"
+   },
+   {
+    "pr": 176,
+    "kind": "new",
+    "area": "",
+    "text": "AI voice-over from typed text with Kokoro voices"
+   },
+   {
+    "pr": 177,
+    "kind": "new",
+    "area": "",
+    "text": "Auto colour and shot matching on the Color page"
+   },
+   {
+    "pr": 178,
+    "kind": "new",
+    "area": "",
+    "text": "Denoise effect for grainy low-light footage"
+   },
+   {
+    "pr": 179,
+    "kind": "new",
+    "area": "",
+    "text": "Motion blur for moving titles and keyframed pictures"
+   },
+   {
+    "pr": 180,
+    "kind": "new",
+    "area": "",
+    "text": "Auto colour or match every clip in one step"
+   },
+   {
+    "pr": 181,
+    "kind": "new",
+    "area": "",
+    "text": "Smooth skin effect"
+   },
+   {
+    "pr": 182,
+    "kind": "new",
+    "area": "",
+    "text": "Voice effects for clip sound"
+   },
+   {
+    "pr": 183,
+    "kind": "fixed",
+    "area": "",
+    "text": "Auto colour on vertical clips, download progress, sound row layout, stronger skin smoothing"
+   },
+   {
+    "pr": 184,
+    "kind": "fixed",
+    "area": "",
+    "text": "Pick object keeps the whole thing, follows it reliably and faster"
+   },
+   {
+    "pr": 185,
+    "kind": "fixed",
+    "area": "",
+    "text": "Voice and music separation loads in the browser"
+   },
+   {
+    "pr": 186,
+    "kind": "fixed",
+    "area": "",
+    "text": "Separation progress by part; cutout label fits"
+   },
+   {
+    "pr": 187,
+    "kind": "new",
+    "area": "",
+    "text": "Zoom every other jump cut"
+   },
+   {
+    "pr": 188,
+    "kind": "new",
+    "area": "",
+    "text": "Record the screen and camera"
+   },
+   {
+    "pr": 189,
+    "kind": "new",
+    "area": "",
+    "text": "Round camera bubble; media pool rows fit"
+   },
+   {
+    "pr": 190,
+    "kind": "new",
+    "area": "",
+    "text": "Multicam follows the speaker"
+   },
+   {
+    "pr": 191,
+    "kind": "new",
+    "area": "",
+    "text": "Fit music to the video on the beat"
+   },
+   {
+    "pr": 192,
+    "kind": "new",
+    "area": "",
+    "text": "Key layouts from other editors"
+   },
+   {
+    "pr": 193,
+    "kind": "new",
+    "area": "",
+    "text": "Add a logo over the whole video"
+   },
+   {
+    "pr": 194,
+    "kind": "new",
+    "area": "",
+    "text": "Slow zoom on photos"
+   },
+   {
+    "pr": 195,
+    "kind": "new",
+    "area": "",
+    "text": "Thirds and phone-app guides, move titles clear of app buttons"
+   },
+   {
+    "pr": 196,
+    "kind": "new",
+    "area": "",
+    "text": "Speed up pauses instead of cutting them"
+   },
+   {
+    "pr": 197,
+    "kind": "new",
+    "area": "",
+    "text": "Lay out selected clips side by side, stacked or in a grid"
+   },
+   {
+    "pr": 198,
+    "kind": "new",
+    "area": "",
+    "text": "Pixelate faces or cover them with a black box"
+   },
+   {
+    "pr": 199,
+    "kind": "new",
+    "area": "",
+    "text": "Output level meter beside the program transport"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-13",
+  "items": [
+   {
+    "pr": 126,
+    "kind": "new",
+    "area": "captions",
+    "text": "Auto captions from speech with Whisper on this device"
+   },
+   {
+    "pr": 127,
+    "kind": "new",
+    "area": "transcript",
+    "text": "Edit the video by its words, with real word timing in captions"
+   },
+   {
+    "pr": 128,
+    "kind": "new",
+    "area": "cutout",
+    "text": "Remove a clip's background on this device"
+   },
+   {
+    "pr": 129,
+    "kind": "fixed",
+    "area": "captions",
+    "text": "Run each speech model where it is quickest"
+   },
+   {
+    "pr": 130,
+    "kind": "new",
+    "area": "faces",
+    "text": "Blur faces on this device"
+   },
+   {
+    "pr": 131,
+    "kind": "new",
+    "area": "captions",
+    "text": "Translate captions on this device"
+   },
+   {
+    "pr": 132,
+    "kind": "new",
+    "area": "reframe",
+    "text": "Follow faces when reframing"
+   },
+   {
+    "pr": 133,
+    "kind": "new",
+    "area": "audio",
+    "text": "Enhance speech on this device"
+   },
+   {
+    "pr": 134,
+    "kind": "new",
+    "area": "storage",
+    "text": "Show and free what Framewright keeps on this device"
+   },
+   {
+    "pr": 135,
+    "kind": "new",
+    "area": "edit",
+    "text": "Compound clips"
+   },
+   {
+    "pr": 136,
+    "kind": "fixed",
+    "area": "project",
+    "text": "Keep work safe when edits fail, saves break or tabs collide"
+   },
+   {
+    "pr": 137,
+    "kind": "fixed",
+    "area": "player",
+    "text": "Right frames in same-file dissolves, no black flash at cuts, catch up when decode lags"
+   },
+   {
+    "pr": 138,
+    "kind": "faster",
+    "area": "ui",
+    "text": "Stop re-rendering panels 60 times a second while playing"
+   },
+   {
+    "pr": 139,
+    "kind": "fixed",
+    "area": "ui",
+    "text": "Real save state, keyboard Export, no dead Quick/Pro switch"
+   },
+   {
+    "pr": 140,
+    "kind": "new",
+    "area": "edit",
+    "text": "Drag media from the pool onto the timeline"
+   },
+   {
+    "pr": 141,
+    "kind": "new",
+    "area": "inspector",
+    "text": "Collapsible groups instead of one long scroll"
+   },
+   {
+    "pr": 142,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Start on the preset that fits the project, show time left"
+   },
+   {
+    "pr": 143,
+    "kind": "faster",
+    "area": "ai",
+    "text": "One shared worker for background removal and face blur"
+   },
+   {
+    "pr": 144,
+    "kind": "faster",
+    "area": "project",
+    "text": "Save the current state without the edit history"
+   },
+   {
+    "pr": 145,
+    "kind": "faster",
+    "area": "project",
+    "text": "Split and cut pauses without rebuilding the whole view"
+   },
+   {
+    "pr": 146,
+    "kind": "faster",
+    "area": "ai",
+    "text": "Let the speech and translation models go after a quiet minute"
+   },
+   {
+    "pr": 147,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Right-click menu on clips"
+   },
+   {
+    "pr": 148,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Show transitions on the timeline"
+   },
+   {
+    "pr": 149,
+    "kind": "new",
+    "area": "timelines",
+    "text": "More than one timeline in a project"
+   },
+   {
+    "pr": 150,
+    "kind": "fixed",
+    "area": "ux",
+    "text": "Frame shape at the start, steady import order, fresher notices"
+   },
+   {
+    "pr": 151,
+    "kind": "new",
+    "area": "edit",
+    "text": "Resizable panels on the Edit page"
+   },
+   {
+    "pr": 152,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Show the change while moving or trimming a clip"
+   },
+   {
+    "pr": 153,
+    "kind": "fixed",
+    "area": "ai",
+    "text": "Clean translations, and run cutout and face finding where they work"
+   },
+   {
+    "pr": 154,
+    "kind": "fixed",
+    "area": "ux",
+    "text": "Source viewer shows the first frame, clearer panel labels"
+   },
+   {
+    "pr": 156,
+    "kind": "fixed",
+    "area": "ai",
+    "text": "Background removal on a graphics card again, with clean mattes"
+   },
+   {
+    "pr": 157,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Thumbnail, chapters and subtitles beside the export settings"
+   },
+   {
+    "pr": 158,
+    "kind": "faster",
+    "area": "ai",
+    "text": "Scale background mattes on the canvas instead of in JS"
+   },
+   {
+    "pr": 159,
+    "kind": "fixed",
+    "area": "core",
+    "text": "Keep History in step with Undo once it holds 10,000 edits"
+   },
+   {
+    "pr": 160,
+    "kind": "faster",
+    "area": "player",
+    "text": "Look media up by id from a cached table during playback"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-12",
+  "items": [
+   {
+    "pr": 56,
+    "kind": "new",
+    "area": "transitions",
+    "text": "Wipes, slides, pushes and zoom"
+   },
+   {
+    "pr": 57,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Slip and slide edits"
+   },
+   {
+    "pr": 58,
+    "kind": "new",
+    "area": "audio",
+    "text": "Detach a video clip's sound to an audio track"
+   },
+   {
+    "pr": 59,
+    "kind": "new",
+    "area": "edit",
+    "text": "Track lock and History panel"
+   },
+   {
+    "pr": 60,
+    "kind": "new",
+    "area": "viewer",
+    "text": "Loop playback, safe-area guides and full screen"
+   },
+   {
+    "pr": 61,
+    "kind": "new",
+    "area": "color",
+    "text": "Rectangle and ellipse masks"
+   },
+   {
+    "pr": 62,
+    "kind": "new",
+    "area": "color",
+    "text": "Master and RGB tone curves"
+   },
+   {
+    "pr": 63,
+    "kind": "new",
+    "area": "audio",
+    "text": "Record voice-overs against the picture"
+   },
+   {
+    "pr": 64,
+    "kind": "new",
+    "area": "edit",
+    "text": "Play clips backwards"
+   },
+   {
+    "pr": 65,
+    "kind": "new",
+    "area": "edit",
+    "text": "Split a clip at its scene cuts"
+   },
+   {
+    "pr": 66,
+    "kind": "new",
+    "area": "audio",
+    "text": "Mark the beat of the music and snap to it"
+   },
+   {
+    "pr": 67,
+    "kind": "new",
+    "area": "edit",
+    "text": "Remove pauses from speech in one step"
+   },
+   {
+    "pr": 68,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export an animated GIF"
+   },
+   {
+    "pr": 69,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Render queue"
+   },
+   {
+    "pr": 70,
+    "kind": "new",
+    "area": "motion",
+    "text": "Smart reframe follows the action"
+   },
+   {
+    "pr": 71,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export the cut as OpenTimelineIO or EDL"
+   },
+   {
+    "pr": 72,
+    "kind": "new",
+    "area": "color",
+    "text": "HSL qualifier for secondary corrections"
+   },
+   {
+    "pr": 73,
+    "kind": "new",
+    "area": "edit",
+    "text": "Sync clips by sound"
+   },
+   {
+    "pr": 74,
+    "kind": "new",
+    "area": "color",
+    "text": "Luma key for overlays shot on black or white"
+   },
+   {
+    "pr": 75,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Animated WebP export"
+   },
+   {
+    "pr": 76,
+    "kind": "new",
+    "area": "deliver",
+    "text": "PNG sequence export with transparency"
+   },
+   {
+    "pr": 77,
+    "kind": "new",
+    "area": "edit",
+    "text": "Find highlights by sound"
+   },
+   {
+    "pr": 78,
+    "kind": "new",
+    "area": "edit",
+    "text": "Adjustment layers"
+   },
+   {
+    "pr": 79,
+    "kind": "new",
+    "area": "color",
+    "text": "Mask tracking"
+   },
+   {
+    "pr": 80,
+    "kind": "new",
+    "area": "edit",
+    "text": "Stabilise"
+   },
+   {
+    "pr": 81,
+    "kind": "new",
+    "area": "color",
+    "text": "Glow, grain and film looks"
+   },
+   {
+    "pr": 82,
+    "kind": "new",
+    "area": "deliver",
+    "text": "FLAC and M4A sound-only exports"
+   },
+   {
+    "pr": 83,
+    "kind": "new",
+    "area": "titles",
+    "text": "Word-by-word and karaoke captions"
+   },
+   {
+    "pr": 84,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Rate stretch"
+   },
+   {
+    "pr": 85,
+    "kind": "new",
+    "area": "deliver",
+    "text": "MP3 sound-only export"
+   },
+   {
+    "pr": 86,
+    "kind": "new",
+    "area": "color",
+    "text": "Lift, gamma, gain and offset colour wheels"
+   },
+   {
+    "pr": 87,
+    "kind": "new",
+    "area": "color",
+    "text": "Hue vs hue, hue vs saturation and hue vs luminance curves"
+   },
+   {
+    "pr": 88,
+    "kind": "new",
+    "area": "edit",
+    "text": "Picture-in-picture and split-screen presets"
+   },
+   {
+    "pr": 89,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Thumbnail maker"
+   },
+   {
+    "pr": 90,
+    "kind": "new",
+    "area": "audio",
+    "text": "De-esser, reverb and limiter per track"
+   },
+   {
+    "pr": 91,
+    "kind": "new",
+    "area": "edit",
+    "text": "J and L cuts"
+   },
+   {
+    "pr": 92,
+    "kind": "new",
+    "area": "audio",
+    "text": "Loudness meter with platform targets"
+   },
+   {
+    "pr": 93,
+    "kind": "new",
+    "area": "titles",
+    "text": "Brand kit of saved looks and colours"
+   },
+   {
+    "pr": 94,
+    "kind": "new",
+    "area": "edit",
+    "text": "Move clips on the beat"
+   },
+   {
+    "pr": 95,
+    "kind": "new",
+    "area": "color",
+    "text": "Stills gallery with apply and wipe compare"
+   },
+   {
+    "pr": 96,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Final Cut Pro 7 XML export for Premiere and Resolve"
+   },
+   {
+    "pr": 97,
+    "kind": "new",
+    "area": "media",
+    "text": "Import timelines from .otio, FCP XML and EDL"
+   },
+   {
+    "pr": 98,
+    "kind": "new",
+    "area": "media",
+    "text": "Ratings, tags, notes and smart bins in the media pool"
+   },
+   {
+    "pr": 99,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Vertical, square and wide versions from one edit"
+   },
+   {
+    "pr": 100,
+    "kind": "new",
+    "area": "titles",
+    "text": "Gradient fill, outline colour, shadow and letter-by-letter animation"
+   },
+   {
+    "pr": 101,
+    "kind": "new",
+    "area": "audio",
+    "text": "Mix buses and sends"
+   },
+   {
+    "pr": 102,
+    "kind": "new",
+    "area": "edit",
+    "text": "Multicam editing"
+   },
+   {
+    "pr": 103,
+    "kind": "new",
+    "area": "app",
+    "text": "Projects, project files and templates"
+   },
+   {
+    "pr": 104,
+    "kind": "new",
+    "area": "edit",
+    "text": "Replace media"
+   },
+   {
+    "pr": 105,
+    "kind": "new",
+    "area": "titles",
+    "text": "Text on a path"
+   },
+   {
+    "pr": 106,
+    "kind": "new",
+    "area": "titles",
+    "text": "Shapes and lower thirds"
+   },
+   {
+    "pr": 107,
+    "kind": "new",
+    "area": "titles",
+    "text": "Particles"
+   },
+   {
+    "pr": 108,
+    "kind": "new",
+    "area": "motion",
+    "text": "Keyframe easing"
+   },
+   {
+    "pr": 109,
+    "kind": "new",
+    "area": "audio",
+    "text": "Stereo pan for tracks and clips"
+   },
+   {
+    "pr": 110,
+    "kind": "new",
+    "area": "media",
+    "text": "Library of sound effects and stickers"
+   },
+   {
+    "pr": 111,
+    "kind": "new",
+    "area": "color",
+    "text": "Keyframe blur, sharpen, vignette, glow and grain"
+   },
+   {
+    "pr": 112,
+    "kind": "new",
+    "area": "titles",
+    "text": "Audio visualiser"
+   },
+   {
+    "pr": 113,
+    "kind": "new",
+    "area": "audio",
+    "text": "Clip-level sound effects"
+   },
+   {
+    "pr": 114,
+    "kind": "new",
+    "area": "audio",
+    "text": "Pan keyframes"
+   },
+   {
+    "pr": 115,
+    "kind": "new",
+    "area": "edit",
+    "text": "Paste attributes"
+   },
+   {
+    "pr": 116,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Magnetic mode"
+   },
+   {
+    "pr": 117,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Clip colour labels and close gaps"
+   },
+   {
+    "pr": 118,
+    "kind": "new",
+    "area": "titles",
+    "text": "Chapter progress bar"
+   },
+   {
+    "pr": 119,
+    "kind": "new",
+    "area": "audio",
+    "text": "Normalise clip loudness"
+   },
+   {
+    "pr": 120,
+    "kind": "new",
+    "area": "edit",
+    "text": "Apply a transition to every cut"
+   },
+   {
+    "pr": 121,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Jump between edit points"
+   },
+   {
+    "pr": 122,
+    "kind": "new",
+    "area": "titles",
+    "text": "Live text for timers and chapter names"
+   },
+   {
+    "pr": 123,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Mark In/Out, lift and extract"
+   },
+   {
+    "pr": 124,
+    "kind": "new",
+    "area": "export",
+    "text": "Frame blending for slow motion"
+   },
+   {
+    "pr": 125,
+    "kind": "new",
+    "area": "edit",
+    "text": "Match frame"
+   }
+  ]
+ },
+ {
+  "day": "2026-12-11",
+  "items": [
+   {
+    "pr": 1,
+    "kind": "new",
+    "area": "",
+    "text": "Engine spike, project model and editor foundations"
+   },
+   {
+    "pr": 2,
+    "kind": "new",
+    "area": "player",
+    "text": "Play the timeline in the program viewer"
+   },
+   {
+    "pr": 3,
+    "kind": "new",
+    "area": "player",
+    "text": "Play timeline audio and let it drive the picture"
+   },
+   {
+    "pr": 4,
+    "kind": "new",
+    "area": "viewer",
+    "text": "WebGPU compositor for stacked clips"
+   },
+   {
+    "pr": 5,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Canvas timeline with drag, trim, snap and zoom"
+   },
+   {
+    "pr": 6,
+    "kind": "new",
+    "area": "timeline",
+    "text": "Split at playhead, film strips and waveforms"
+   },
+   {
+    "pr": 7,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export the timeline to MP4"
+   },
+   {
+    "pr": 8,
+    "kind": "new",
+    "area": "media",
+    "text": "Keep files linked across restarts and relink offline media"
+   },
+   {
+    "pr": 9,
+    "kind": "new",
+    "area": "clips",
+    "text": "Volume and fade in/out for picture and sound"
+   },
+   {
+    "pr": 10,
+    "kind": "new",
+    "area": "titles",
+    "text": "Text titles on video tracks"
+   },
+   {
+    "pr": 11,
+    "kind": "new",
+    "area": "edit",
+    "text": "Source viewer with In/Out marks, insert and append"
+   },
+   {
+    "pr": 12,
+    "kind": "new",
+    "area": "shell",
+    "text": "Keyboard shortcuts list and project name in the top bar"
+   },
+   {
+    "pr": 13,
+    "kind": "new",
+    "area": "web",
+    "text": "J/K/L shuttle"
+   },
+   {
+    "pr": 14,
+    "kind": "new",
+    "area": "",
+    "text": "Cross-dissolve between clips"
+   },
+   {
+    "pr": 15,
+    "kind": "new",
+    "area": "",
+    "text": "Color page with primary correction"
+   },
+   {
+    "pr": 16,
+    "kind": "new",
+    "area": "",
+    "text": "Track mute, solo and hide"
+   },
+   {
+    "pr": 17,
+    "kind": "new",
+    "area": "site",
+    "text": "Product website (W1)"
+   },
+   {
+    "pr": 18,
+    "kind": "new",
+    "area": "console",
+    "text": "Owner Console (C1)"
+   },
+   {
+    "pr": 19,
+    "kind": "new",
+    "area": "",
+    "text": "Audio page mixer"
+   },
+   {
+    "pr": 20,
+    "kind": "new",
+    "area": "",
+    "text": "Timeline markers and YouTube chapters"
+   },
+   {
+    "pr": 21,
+    "kind": "new",
+    "area": "audio",
+    "text": "Crossfade sound under dissolves"
+   },
+   {
+    "pr": 22,
+    "kind": "new",
+    "area": "edit",
+    "text": "Ripple trim and roll edit"
+   },
+   {
+    "pr": 23,
+    "kind": "new",
+    "area": "color",
+    "text": "Waveform, RGB parade and vectorscope"
+   },
+   {
+    "pr": 24,
+    "kind": "new",
+    "area": "edit",
+    "text": "Clip position, size, rotation and crop"
+   },
+   {
+    "pr": 25,
+    "kind": "new",
+    "area": "project",
+    "text": "Frame size, frame rate and name settings"
+   },
+   {
+    "pr": 26,
+    "kind": "new",
+    "area": "edit",
+    "text": "Clip speed from 10% to 1000%"
+   },
+   {
+    "pr": 27,
+    "kind": "new",
+    "area": "edit",
+    "text": "Transform keyframes"
+   },
+   {
+    "pr": 28,
+    "kind": "new",
+    "area": "edit",
+    "text": "Copy, paste and duplicate clips"
+   },
+   {
+    "pr": 29,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export a range between markers and save a still frame"
+   },
+   {
+    "pr": 30,
+    "kind": "new",
+    "area": "edit",
+    "text": "Rename, reorder and delete tracks"
+   },
+   {
+    "pr": 31,
+    "kind": "new",
+    "area": "edit",
+    "text": "Select several clips and move, delete or copy them together"
+   },
+   {
+    "pr": 32,
+    "kind": "new",
+    "area": "titles",
+    "text": "Font, weight, alignment, outline and one-click styles"
+   },
+   {
+    "pr": 33,
+    "kind": "new",
+    "area": "edit",
+    "text": "Dip to black and dip to white transitions"
+   },
+   {
+    "pr": 34,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Loudness normalisation"
+   },
+   {
+    "pr": 35,
+    "kind": "new",
+    "area": "edit",
+    "text": "Opacity and volume keyframes"
+   },
+   {
+    "pr": 36,
+    "kind": "new",
+    "area": "media",
+    "text": "Working Media page"
+   },
+   {
+    "pr": 37,
+    "kind": "new",
+    "area": "motion",
+    "text": "Keyframe curve editor"
+   },
+   {
+    "pr": 38,
+    "kind": "new",
+    "area": "deliver",
+    "text": "More formats and output sizes"
+   },
+   {
+    "pr": 39,
+    "kind": "new",
+    "area": "audio",
+    "text": "Keep pitch at other speeds"
+   },
+   {
+    "pr": 40,
+    "kind": "new",
+    "area": "titles",
+    "text": "Title animations"
+   },
+   {
+    "pr": 41,
+    "kind": "new",
+    "area": "edit",
+    "text": "Freeze frame"
+   },
+   {
+    "pr": 42,
+    "kind": "new",
+    "area": "color",
+    "text": ".cube LUTs"
+   },
+   {
+    "pr": 43,
+    "kind": "new",
+    "area": "audio",
+    "text": "Track EQ and voice compressor"
+   },
+   {
+    "pr": 44,
+    "kind": "new",
+    "area": "color",
+    "text": "Chroma key"
+   },
+   {
+    "pr": 45,
+    "kind": "new",
+    "area": "color",
+    "text": "Blur, sharpen and vignette"
+   },
+   {
+    "pr": 46,
+    "kind": "new",
+    "area": "media",
+    "text": "Photos and logos as stills"
+   },
+   {
+    "pr": 47,
+    "kind": "new",
+    "area": "media",
+    "text": "Logos keep transparency"
+   },
+   {
+    "pr": 48,
+    "kind": "new",
+    "area": "motion",
+    "text": "Ken Burns for photos"
+   },
+   {
+    "pr": 49,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Export presets"
+   },
+   {
+    "pr": 50,
+    "kind": "new",
+    "area": "audio",
+    "text": "Auto ducking"
+   },
+   {
+    "pr": 51,
+    "kind": "new",
+    "area": "edit",
+    "text": "Import .srt and .vtt subtitles"
+   },
+   {
+    "pr": 52,
+    "kind": "new",
+    "area": "deliver",
+    "text": "Save subtitles as .srt or .vtt"
+   },
+   {
+    "pr": 53,
+    "kind": "new",
+    "area": "audio",
+    "text": "Voice clean-up (rumble cut and noise gate)"
+   },
+   {
+    "pr": 54,
+    "kind": "new",
+    "area": "edit",
+    "text": "Speed ramps"
+   }
+  ]
+ }
+]

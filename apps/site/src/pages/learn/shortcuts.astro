@@ -1,0 +1,66 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import DocLayout from "../../components/DocLayout.astro";
+import { LEARN_LINKS } from "../../data/learn";
+import { SHORTCUTS } from "../../../../web/src/shell/shortcut-list";
+
+/** "Ctrl+Shift+S / Ctrl+S" -> [["Ctrl","Shift","S"], "/", ["Ctrl","S"]] for key caps. */
+function caps(combo: string): (string | string[])[] {
+  return combo.split(/(\s\/\s|\sor\s|\s…\s)/).map((part) => (/^\s/.test(part) ? part.trim() : part.split("+").filter(Boolean)));
+}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+---
+<Base title="Keyboard shortcuts" description="Every keyboard shortcut in Framewright, from the editor's own list.">
+  <PageHead title="Keyboard shortcuts." lede="This list is built from the same data as the editor's own help, so it always matches the current build. In the app, press ? to see it, or Ctrl+K to run any command by name." crumbs={[{ href: "/learn", label: "Learn" }]} />
+  <DocLayout section="Learn" links={LEARN_LINKS}>
+    <label class="sr-only" for="key-search">Filter shortcuts</label>
+    <input id="key-search" class="key-search" type="search" placeholder="Filter, for example “split” or “Ctrl”" autocomplete="off" />
+    <p class="muted" style="font-size:0.9rem">Groups: {SHORTCUTS.map((g, i) => <>{i > 0 && " · "}<a href={`#${slug(g.group)}`}>{g.group}</a></>)}</p>
+    {
+      SHORTCUTS.map((g) => (
+        <section class="key-group" id={slug(g.group)}>
+          <h2>{g.group}</h2>
+          <table class="keys">
+            <tbody>
+              {g.keys.map(([combo, what]) => (
+                <tr data-text={`${combo} ${what}`.toLowerCase()}>
+                  <td>
+                    {caps(combo).map((p) => (typeof p === "string" ? <span class="muted"> {p} </span> : p.map((k, i) => <>{i > 0 && "+"}<kbd>{k}</kbd></>)))}
+                  </td>
+                  <td>{what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))
+    }
+    <p id="no-keys" class="empty" hidden>No shortcut matches that. Try a shorter word.</p>
+  </DocLayout>
+</Base>
+
+<script>
+  const input = document.getElementById("key-search") as HTMLInputElement;
+  const none = document.getElementById("no-keys")!;
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll<HTMLElement>(".key-group").forEach((g) => {
+      let inGroup = 0;
+      g.querySelectorAll<HTMLTableRowElement>("tr").forEach((r) => {
+        const hit = !q || (r.dataset.text ?? "").includes(q);
+        r.hidden = !hit;
+        if (hit) inGroup++;
+      });
+      g.hidden = inGroup === 0;
+      shown += inGroup;
+    });
+    none.hidden = shown > 0;
+  });
+</script>
+
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .key-group h2 { margin-top: 1.6em; }
+</style>
