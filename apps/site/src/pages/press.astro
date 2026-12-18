@@ -1,0 +1,56 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { AREAS } from "../data/features";
+import { DESCRIPTOR, TAGLINE } from "../data/site";
+const colours = [
+  { name: "Graphite", hex: "#16181B", use: "Backgrounds" },
+  { name: "Paper", hex: "#E6E8EB", use: "Text on dark" },
+  { name: "Amber", hex: "#F0A63A", use: "The cut, playhead, actions" },
+  { name: "Signal", hex: "#5FB4D6", use: "Links and information" },
+];
+const files = [
+  { href: "/press/framewright-mark.svg", label: "Logo mark (SVG)" },
+  { href: "/press/framewright-icon-512.png", label: "App icon, 512 px (PNG)" },
+  { href: "/press/framewright-lockup-dark.png", label: "Logo with name, for dark backgrounds (PNG)" },
+  { href: "/press/framewright-brand-guidelines.pdf", label: "Brand guidelines (PDF, 15 pages)" },
+];
+---
+<Base title="Press kit" description="Framewright logos, colours, screenshots and a short description for articles and videos.">
+  <PageHead kicker="Press kit" title="Writing about Framewright?" lede="Logos, colours, screenshots and the facts, free to use when you write or make videos about Framewright." />
+  <section class="band" style="border-top:0">
+    <div class="wrap split" style="align-items:start">
+      <div>
+        <h2>In one paragraph</h2>
+        <p class="muted">Framewright is a free, open source video editor for Windows and the web. It brings a professional timeline, colour grading, a mixer, motion graphics and AI tools such as automatic captions and background removal into one app, and runs all of it on the user's own graphics card. Footage never leaves the computer: there is no account, no upload and no watermark. Framewright is licensed under the AGPL-3.0.</p>
+        <p class="muted"><strong style="color:var(--text)">Tagline:</strong> {TAGLINE}<br /><strong style="color:var(--text)">Descriptor:</strong> {DESCRIPTOR}</p>
+        <p class="muted">Write the name as <strong style="color:var(--text)">Framewright</strong>: one word, capital F.</p>
+      </div>
+      <div class="card">
+        <h3>Downloads</h3>
+        <ul class="ticks">
+          {files.map((f) => <li><a href={f.href} download>{f.label}</a></li>)}
+        </ul>
+        <p style="margin-top:16px;font-size:0.9rem">Please keep clear space around the logo, do not stretch or recolour it, and do not place it on busy pictures.</p>
+      </div>
+    </div>
+  </section>
+  <section class="band band--surface">
+    <div class="wrap">
+      <h2>Colours</h2>
+      <div class="swatches" style="margin-top:24px">
+        {colours.map((c) => <div class="swatch"><div style={`background:${c.hex}`}></div><p>{c.name}<span class="mono">{c.hex}</span><span class="mono">{c.use}</span></p></div>)}
+      </div>
+      <p class="muted" style="margin-top:20px">Type: Space Grotesk for headings and interface, JetBrains Mono for timecode and numbers, Noto Sans Devanagari for Hindi.</p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <h2>Screenshots</h2>
+      <p class="muted">Taken from the current build. Click to open full size.</p>
+      <div class="areas" style="margin-top:24px">
+        {AREAS.map((a) => <a class="area-card" href={a.shot.src}><img src={a.shot.src} alt={a.shot.alt} width="1440" height="900" loading="lazy" /><div><h3>{a.name}</h3></div></a>)}
+      </div>
+    </div>
+  </section>
+</Base>

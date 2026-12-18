@@ -1,0 +1,61 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, THIRD_PARTY } from "../data/legal";
+import { LICENSE_URL, REPO } from "../data/site";
+import { ASR_MODELS, MATTE_MODELS, UPSCALE_MODEL, FACE_MODEL, INTERPOLATE_MODEL, STEMS_MODEL, TTS_MODEL, RUNTIME } from "../../../web/src/ai/models";
+import { MT_LICENCE } from "../../../web/src/ai/translate-models";
+
+const models = [
+  ...ASR_MODELS.map((m) => ({ tool: "Captions and transcripts", name: `Whisper (${m.label.toLowerCase()})`, licence: m.licence, src: `https://huggingface.co/${m.repo}` })),
+  ...MATTE_MODELS.filter((m) => !m.paused).map((m) => ({ tool: "Background removal", name: m.label, licence: m.licence, src: `https://huggingface.co/${m.repo}` })),
+  { tool: "Face blur", name: FACE_MODEL.name, licence: FACE_MODEL.licence, src: `https://huggingface.co/${FACE_MODEL.repo}` },
+  { tool: "Translate captions", name: "OPUS-MT (Helsinki-NLP)", licence: MT_LICENCE, src: "https://huggingface.co/Helsinki-NLP" },
+  { tool: "Enhance speech", name: "GTCRN", licence: "MIT", src: "https://github.com/Xiaobin-Rong/gtcrn" },
+  { tool: "Voice and music", name: STEMS_MODEL.name, licence: STEMS_MODEL.licence, src: `https://huggingface.co/${STEMS_MODEL.repo}` },
+  { tool: "AI voiceover", name: TTS_MODEL.name, licence: TTS_MODEL.licence, src: `https://huggingface.co/${TTS_MODEL.repo}` },
+  { tool: "Smooth slow motion", name: INTERPOLATE_MODEL.name, licence: INTERPOLATE_MODEL.licence, src: "https://github.com/hzwer/Practical-RIFE" },
+  { tool: "Upscaling", name: UPSCALE_MODEL.name, licence: UPSCALE_MODEL.licence, src: `https://huggingface.co/${UPSCALE_MODEL.repo}` },
+  { tool: "All AI tools", name: RUNTIME.name, licence: RUNTIME.licence, src: "https://github.com/microsoft/onnxruntime" },
+];
+---
+<Base title="Licence and notices" description="Framewright's AGPL-3.0 licence, the third-party code it uses and the licences of its AI models.">
+  <PageHead kicker="Legal" title="Licence and notices." lede="Framewright is free software. Here is its licence, the open source work it stands on, and the licence of every AI model it can download." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <h2>Framewright</h2>
+    <p>Framewright is licensed under the <a href={LICENSE_URL}>GNU Affero General Public License, version 3 or later</a>. You may use it for any purpose, including commercial work, study and change the <a href={REPO}>source code</a>, and share copies. If you distribute a modified version, or run one as a network service, you must offer its source under the same licence.</p>
+
+    <h2>Third-party code</h2>
+    <p>The main libraries in the editor. The full list, with every transitive dependency, is in the source repository's lock files.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Project</th><th>Used for</th><th>Licence</th></tr></thead>
+        <tbody>
+          {THIRD_PARTY.map((t) => <tr><td><a href={t.url}>{t.name}</a></td><td>{t.use}</td><td class="mono">{t.licence}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+
+    <h2>AI models</h2>
+    <p>No model is inside the installer. Each downloads on first use, after its licence is shown, and can be deleted in Settings &gt; Storage. Every model here allows use in an AGPL app and commercial use; models with non-commercial licences are never offered.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tool</th><th>Model</th><th>Licence</th></tr></thead>
+        <tbody>
+          {models.map((m) => <tr><td>{m.tool}</td><td><a href={m.src}>{m.name}</a></td><td class="mono">{m.licence}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <p>Translation models are by Helsinki-NLP (OPUS-MT), used under CC-BY 4.0; credit is also shown in the translation panel.</p>
+
+    <h2>Brand</h2>
+    <p>The Framewright name and logo identify this project; see the <a href="/terms">terms of use</a> and the <a href="/press">press kit</a> for how to use them.</p>
+  </DocLayout>
+</Base>
+
+<style>
+  .table-wrap { margin: 1em 0 1.6em; }
+  .table-wrap table { margin: 0; }
+  td.mono { font-size: 0.82rem; }
+</style>

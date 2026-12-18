@@ -1,0 +1,47 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { CONSOLE_URL, DISCUSSIONS, ISSUES, REPO } from "../data/site";
+const routes = [
+  { title: "Something is broken", text: "Open an issue with what you did, what you expected and what happened.", href: ISSUES, cta: "Report a problem" },
+  { title: "A question or an idea", text: "Ask in Discussions, where other users can answer and ideas are talked through.", href: DISCUSSIONS, cta: "Open Discussions" },
+  { title: "A security problem", text: "Report it privately so it can be fixed before anyone else knows.", href: "/security", cta: "Security policy" },
+];
+---
+<Base title="Contact" description="How to reach the people behind Framewright.">
+  <PageHead kicker="Contact" title="Get in touch." lede="Most questions get the fastest answer in public, where others can help. For anything else, write to us here." />
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <div class="groups">
+        {routes.map((r) => <div class="group"><h3>{r.title}</h3><p class="muted">{r.text}</p><a class="btn btn--small" href={r.href}>{r.cta}</a></div>)}
+      </div>
+    </div>
+  </section>
+  <section class="band band--surface">
+    <div class="wrap split" style="align-items:start">
+      <div>
+        <span class="kicker">Everything else</span>
+        <h2>Write to us.</h2>
+        <p class="muted">Press, partnerships, privacy requests, schools and teaching. We read every message and reply within a few days.</p>
+        {!CONSOLE_URL && <p class="notice">This form switches on with the first public preview. Until then, use <a href={DISCUSSIONS}>GitHub Discussions</a> or the <a href={REPO}>repository</a>.</p>}
+      </div>
+      <form class="form" data-console-path="/api/public/contact">
+        <label><span>Your name</span><input name="name" required maxlength="80" autocomplete="name" /></label>
+        <label><span>Email, so we can reply</span><input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
+        <label><span>About</span>
+          <select name="topic"><option>General</option><option>Press</option><option>Privacy request</option><option>Schools and teaching</option><option>Partnership</option></select>
+        </label>
+        <label><span>Message</span><textarea name="message" required maxlength="4000"></textarea></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+        <button class="btn btn--primary" type="submit">Send message</button>
+        <p class="form-status" role="status"></p>
+        <p class="muted" style="font-size:0.85rem;margin:0">We use your email only to reply, and delete messages after 12 months. See the <a href="/privacy">privacy policy</a>.</p>
+      </form>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { wireForms } from "../scripts/forms";
+  wireForms(import.meta.env.PUBLIC_CONSOLE_URL || "");
+</script>

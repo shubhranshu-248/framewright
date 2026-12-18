@@ -1,19 +1,55 @@
 ---
 import Base from "../layouts/Base.astro";
-import { REPO } from "../data/site";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, LEGAL_UPDATED } from "../data/legal";
+import { ISSUES } from "../data/site";
 ---
-<Base title="Privacy" description="What Framewright and this website collect: nothing by default.">
-  <section class="hero">
-    <div class="wrap" style="max-width:780px">
-      <div class="hero__eyebrow">Privacy · draft</div>
-      <h1>Nothing by default.</h1>
-      <p class="notice"><strong>Draft.</strong> This page will be reviewed before version 1.0. It describes how things work today.</p>
-      <h2 style="margin-top:48px">The app</h2>
-      <p class="muted">Framewright edits files on your own computer. It has no account and no upload step. Your footage, projects, file names and exports never leave your device. Optional crash reports and usage counts are planned; both will be off until you switch them on, and the app will show you exactly what each would send.</p>
-      <h2 style="margin-top:40px">This website</h2>
-      <p class="muted">This site is a set of static pages. It sets no cookies, runs no analytics, and loads nothing from other companies: the fonts and images are served from here. The "Will it run on my PC?" check runs in your browser and sends nothing. Downloads are served from GitHub, which keeps its own logs under <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
-      <h2 style="margin-top:40px">Questions</h2>
-      <p class="muted">Open an issue on <a href={`${REPO}/issues`}>GitHub</a>.</p>
-    </div>
-  </section>
+<Base title="Privacy" description="What Framewright, this website and the update service collect: nothing by default.">
+  <PageHead kicker="Legal" title="Privacy: nothing by default." lede="Framewright is built so that your work never needs to leave your computer. This page explains exactly what does, and when." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <span class="draft">Draft · to be reviewed before version 1.0</span>
+    <p class="updated">Last updated {LEGAL_UPDATED}</p>
+
+    <h2>The short version</h2>
+    <ul>
+      <li><strong>Your media, projects, file names, transcripts and exports never leave your computer.</strong> There is no account and no upload step.</li>
+      <li>The AI tools run on your own computer. Models download once from their public hosts and are then used offline.</li>
+      <li>Crash reports and usage counts are <strong>off</strong> until you switch them on, and the app shows a sample of exactly what each would send.</li>
+      <li>This website sets no cookies, runs no analytics and loads nothing from other companies.</li>
+    </ul>
+
+    <h2>The app</h2>
+    <h3>What stays on your computer</h3>
+    <p>Everything you make: footage, sound, pictures, projects, autosave snapshots, transcripts, captions, colour grades, exports and settings. In the Windows app they live in your user folder; in the web version, in your browser's private storage for this site.</p>
+    <h3>What the app downloads</h3>
+    <ul>
+      <li><strong>AI models</strong>, only when you first use a tool that needs one, from the model's public host (for example Hugging Face). That host sees an ordinary download request from your IP address, as with any website. Framewright sends nothing about your media.</li>
+      <li><strong>Updates</strong> (Windows app): once a day the app reads a small public file listing the newest version for its update channel. The request carries no identifier. Whether to update is decided on your computer, using a random number that never leaves it.</li>
+      <li><strong>Remote settings</strong>: at most once a day, a small signed file that can switch a broken feature off. It carries no identifier.</li>
+    </ul>
+    <h3>What you can choose to send</h3>
+    <table>
+      <thead><tr><th>Switch</th><th>What it sends</th><th>What it never sends</th></tr></thead>
+      <tbody>
+        <tr><td>Send crash reports (off)</td><td>App version, Windows version, graphics card and driver, performance tier, and the error with its stack trace</td><td>Media, file names or paths, project contents, transcripts, captions</td></tr>
+        <tr><td>Share anonymous usage counts (off)</td><td>Daily totals such as "3 exports" and "2 projects opened", the app version and performance tier</td><td>Anything that identifies you, a timeline of what you did, any content</td></tr>
+      </tbody>
+    </table>
+    <p>Both live in Settings &gt; Privacy, where <strong>Show a sample</strong> displays the exact text that would be sent. Reports are kept for 90 days and then deleted.</p>
+    <p>Organisations can lock both switches off on every computer with a policy file placed next to the app.</p>
+
+    <h2>This website</h2>
+    <p>The site is a set of static pages. It sets no cookies, runs no analytics, and loads its fonts and images from itself. The "Will it run on my PC?" check runs inside your browser and sends nothing. Downloads come from GitHub, which keeps its own logs under <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+    <p>If you send a review, a showcase entry or a message through a form on this site, we receive what you type and the time you sent it. Reviews are published only with your consent and only after a person approves them. Ask us at any time to remove what you sent and we will.</p>
+
+    <h2>Your rights</h2>
+    <p>Because the app keeps your data on your own computer, you already hold it: you can read, copy or delete it at any time. For anything you sent us (crash reports, counts, messages, reviews), you can ask for a copy or for deletion. We answer within 30 days.</p>
+
+    <h2>Children</h2>
+    <p>Framewright has no accounts and collects no personal data by default, so it is suitable at any age. The forms on this site are not intended for children under 13.</p>
+
+    <h2>Changes and contact</h2>
+    <p>Changes to this policy are listed in the release notes and dated above. Questions: <a href="/contact">contact us</a> or open an issue on <a href={ISSUES}>GitHub</a>.</p>
+  </DocLayout>
 </Base>

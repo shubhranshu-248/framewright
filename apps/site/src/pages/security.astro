@@ -1,0 +1,40 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, LEGAL_UPDATED } from "../data/legal";
+import { REPO } from "../data/site";
+---
+<Base title="Security" description="How to report a security problem in Framewright, and how releases are protected.">
+  <PageHead kicker="Legal" title="Security." lede="How to report a vulnerability privately, and what protects the app you install." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <p class="updated">Last updated {LEGAL_UPDATED}</p>
+    <h2>Report a vulnerability</h2>
+    <p>Please report security problems privately through <a href={`${REPO}/security/advisories/new`}>GitHub's private vulnerability reporting</a> for the Framewright repository. Do not open a public issue for a security problem.</p>
+    <p>Include what you found, the version, steps to reproduce, and what an attacker could do with it. We aim to:</p>
+    <ul>
+      <li>acknowledge your report within 3 days,</li>
+      <li>tell you how we plan to fix it within 10 days,</li>
+      <li>release a fix and credit you (if you wish) when it ships.</li>
+    </ul>
+    <p>Please give us a reasonable time to fix the problem before you publish it. We will not take legal action against good-faith research that respects users' privacy and does not damage data or services.</p>
+
+    <h2>In scope</h2>
+    <ul>
+      <li>The Framewright editor (Windows app and web version)</li>
+      <li>The installer and the update mechanism</li>
+      <li>This website and the Framewright console</li>
+    </ul>
+
+    <h2>How releases are protected</h2>
+    <ul>
+      <li><strong>Built in public:</strong> every installer is built by GitHub Actions from the public source; the build log is public.</li>
+      <li><strong>Checksums:</strong> the download page lists the SHA-256 of every file.</li>
+      <li><strong>Signed updates:</strong> the app installs an update only if its signature matches a key built into the app. The key is kept outside the update service, so even a compromised server cannot make the app install something unsigned.</li>
+      <li><strong>Code signing:</strong> see the <a href="/code-signing">code signing policy</a>.</li>
+    </ul>
+
+    <h2>Machine-readable contact</h2>
+    <p>This site publishes <a href="/.well-known/security.txt">security.txt</a> (RFC 9116).</p>
+  </DocLayout>
+</Base>

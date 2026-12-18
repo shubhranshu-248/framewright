@@ -1,0 +1,41 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import DocLayout from "../components/DocLayout.astro";
+import { LEGAL_LINKS, LEGAL_UPDATED } from "../data/legal";
+import { REPO } from "../data/site";
+---
+<Base title="Code signing policy" description="Who builds and signs Framewright releases, and from where.">
+  <PageHead kicker="Legal" title="Code signing policy." lede="Which files are signed, who approves a release, and how you can check what you downloaded." />
+  <DocLayout section="Legal" links={LEGAL_LINKS}>
+    <span class="draft">Draft · signing is not active yet</span>
+    <p class="updated">Last updated {LEGAL_UPDATED}</p>
+    <h2>Current state</h2>
+    <p>Preview builds are <strong>not yet code-signed</strong> with a Windows certificate, so Windows SmartScreen may show "Windows protected your PC". Choose <strong>More info</strong> and <strong>Run anyway</strong> only if the file's SHA-256 matches the one on the download page. Signed builds are required before version 1.0.</p>
+
+    <h2>What will be signed</h2>
+    <ul>
+      <li>The Windows installers (<code>Framewright-Setup-x64.exe</code> and the <code>.msi</code>) and the app executable inside them.</li>
+      <li>Every update package, with a separate update key (this applies from the first preview, even before Windows signing).</li>
+    </ul>
+
+    <h2>Where releases come from</h2>
+    <ul>
+      <li>Signed files are built only by GitHub Actions from the public repository <a href={REPO}>{REPO.replace("https://", "")}</a>, from a tagged commit on the main branch.</li>
+      <li>No file built on a personal computer is ever signed.</li>
+      <li>Each release is approved before signing by the project owner (GitHub: shubhranshu-248), who is the only approver.</li>
+    </ul>
+
+    <h2>Privacy of signed software</h2>
+    <p>Signed releases follow the same <a href="/privacy">privacy policy</a>: they send nothing about you or your work unless you switch on crash reports or usage counts.</p>
+
+    <h2>Check a download yourself</h2>
+    <p>On Windows, open PowerShell in the download folder and run:</p>
+    <pre><code>Get-FileHash .\Framewright-Setup-x64.exe -Algorithm SHA256</code></pre>
+    <p>The result must match the SHA-256 on the <a href="/download">download page</a>.</p>
+  </DocLayout>
+</Base>
+
+<style>
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+</style>

@@ -1,0 +1,70 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import CtaBand from "../components/CtaBand.astro";
+import { BEHIND, EDITORS, ROWS } from "../data/compare";
+const word = { yes: "Yes", part: "Partly", no: "No" } as const;
+---
+<Base title="Compare" description="An honest comparison of Framewright with DaVinci Resolve, Filmora and CapCut.">
+  <PageHead kicker="Compare" title="An honest comparison." lede="What Framewright does, where others are ahead, and the one thing it will never do: send your footage to a server." />
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <div class="table-wrap">
+        <table class="compare">
+          <thead>
+            <tr><th scope="col">Feature</th>{EDITORS.map((e) => <th scope="col">{e}</th>)}</tr>
+          </thead>
+          <tbody>
+            {
+              ROWS.map((r) => (
+                <tr>
+                  <th scope="row">{r.label}</th>
+                  {r.cells.map((c) => (
+                    <td class={c.v}>
+                      <span class={`m m--${c.v}`} role="img" aria-label={word[c.v]}></span>
+                      {c.note && <small>{c.note}</small>}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:0.88rem;margin-top:14px"><span class="m m--yes"></span> yes · <span class="m m--part"></span> partly · <span class="m m--no"></span> no. Based on each product's public information in December 2026; plans and prices change, so check each maker's site. Product names are trademarks of their owners and are used only to compare.</p>
+    </div>
+  </section>
+  <section class="band band--surface">
+    <div class="wrap">
+      <div class="band__head">
+        <span class="kicker">Fair is fair</span>
+        <h2>Where the others are ahead.</h2>
+        <p>Framewright is young. These are the things the established editors do better today.</p>
+      </div>
+      <div class="groups">
+        {
+          BEHIND.map((b) => (
+            <div class="group">
+              <h3>{b.who}</h3>
+              <p class="muted" style="margin:0">{b.what}</p>
+            </div>
+          ))
+        }
+      </div>
+      <p style="margin-top:28px"><a href="/roadmap">See what is coming on the roadmap →</a></p>
+    </div>
+  </section>
+  <CtaBand />
+</Base>
+
+<style>
+  .compare th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 0.95rem; color: var(--text); font-weight: 500; text-align: left; }
+  .compare thead th:nth-child(2) { color: var(--amber); }
+  .compare td { font-size: 1.1rem; }
+  .compare td:nth-child(2) { background: rgba(240, 166, 58, 0.05); }
+  .m { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+  .m--yes { background: var(--ok); }
+  .m--part { background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--warn); }
+  .m--no { width: 10px; height: 2px; border-radius: 1px; background: var(--muted); }
+  .compare small { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+</style>

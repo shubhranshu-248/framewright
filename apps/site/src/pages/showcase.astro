@@ -1,0 +1,87 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { CONSOLE_URL, DISCUSSIONS } from "../data/site";
+import reviews from "../data/reviews.json";
+
+type Review = { name: string; role: string; quote: string; date: string };
+type Showcase = { title: string; by: string; url: string; date: string };
+const r = reviews as { reviews: Review[]; showcase: Showcase[] };
+---
+<Base title="Showcase and reviews" description="Videos made with Framewright and what people say about it.">
+  <PageHead kicker="Community" title="Made with Framewright." lede="Videos people have made and what they say, published only with their consent and after a person has read them. Nothing here is invented." />
+  <section class="band" style="border-top:0">
+    <div class="wrap">
+      <h2>Showcase</h2>
+      {
+        r.showcase.length === 0 ? (
+          <div class="empty">
+            <h3>Be the first.</h3>
+            <p>Framewright's first public preview is close. Made something with it? Send it below and it may appear here.</p>
+          </div>
+        ) : (
+          <div class="areas">
+            {r.showcase.map((s) => (
+              <a class="area-card" href={s.url} rel="nofollow ugc">
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>by {s.by}</p>
+                </div>
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </div>
+  </section>
+  <section class="band band--surface">
+    <div class="wrap">
+      <h2>Reviews</h2>
+      {
+        r.reviews.length === 0 ? (
+          <div class="empty">
+            <h3>No reviews yet.</h3>
+            <p>We will not make any up. Reviews appear here when real users send them and agree to publication.</p>
+          </div>
+        ) : (
+          <div class="groups">
+            {r.reviews.map((x) => (
+              <blockquote class="group">
+                <p style="color:var(--text);font-size:1.05rem">“{x.quote}”</p>
+                <footer class="muted" style="margin-top:12px">{x.name}, {x.role}</footer>
+              </blockquote>
+            ))}
+          </div>
+        )
+      }
+    </div>
+  </section>
+  <section class="band" id="send">
+    <div class="wrap split" style="align-items:start">
+      <div>
+        <span class="kicker">Share yours</span>
+        <h2>Send a video or a review.</h2>
+        <p class="muted">A person reads every submission. We publish only what you mark for publication, with the name you give, and remove it whenever you ask.</p>
+        {!CONSOLE_URL && <p class="notice">Sending from this site switches on with the first public preview. Until then, post in <a href={DISCUSSIONS}>GitHub Discussions</a>.</p>}
+      </div>
+      <form class="form" data-console-path="/api/public/submissions">
+        <label><span>Kind</span>
+          <select name="kind"><option value="review">A review</option><option value="showcase">A video I made</option></select>
+        </label>
+        <label><span>Your name, as it should appear</span><input name="name" required maxlength="80" autocomplete="name" /></label>
+        <label><span>What you do (optional)</span><input name="role" maxlength="80" placeholder="For example: YouTuber, teacher, student" /></label>
+        <label><span>Link to the video (for a showcase)</span><input name="url" type="url" maxlength="300" placeholder="https://" /></label>
+        <label><span>Your review or a line about the video</span><textarea name="text" required maxlength="1200"></textarea></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+        <label class="check-line"><input type="checkbox" name="consent" required /><span>I made this, and Framewright may publish it with my name. I can ask for it to be removed at any time.</span></label>
+        <button class="btn btn--primary" type="submit">Send</button>
+        <p class="form-status" role="status"></p>
+      </form>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { wireForms } from "../scripts/forms";
+  wireForms(import.meta.env.PUBLIC_CONSOLE_URL || "");
+</script>
