@@ -164,8 +164,10 @@ describe("crash reports", () => {
     expect(await reportCrash(new Error("a"), f as unknown as typeof fetch, "https://c")).toBe(false);
     expect(f).not.toHaveBeenCalled();
     optIn({ crashReports: true });
-    expect(await reportCrash(new Error("b"), f as unknown as typeof fetch, "https://c")).toBe(true);
-    expect(await reportCrash(new Error("b"), f as unknown as typeof fetch, "https://c")).toBe(false);
+    // The same error thrown again (a re-render hitting the same fault) is sent once.
+    const again = new Error("b");
+    expect(await reportCrash(again, f as unknown as typeof fetch, "https://c")).toBe(true);
+    expect(await reportCrash(again, f as unknown as typeof fetch, "https://c")).toBe(false);
     expect(f).toHaveBeenCalledTimes(1);
     expect(f).toHaveBeenCalledWith("https://c/api/public/crash", expect.objectContaining({ method: "POST", credentials: "omit" }));
     usePolicy.setState({ policy: { crashReports: "off" } });
