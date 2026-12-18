@@ -1,0 +1,30 @@
+---
+interface Props {
+  kicker?: string;
+  title: string;
+  lede?: string;
+  crumbs?: { href: string; label: string }[];
+}
+const { kicker, title, lede, crumbs = [] } = Astro.props;
+---
+<section class="page-head">
+  <div class="cut-line" aria-hidden="true"></div>
+  <div class="wrap">
+    {
+      crumbs.length > 0 && (
+        <nav class="crumbs" aria-label="Breadcrumb">
+          {crumbs.map((c) => (
+            <>
+              <a href={c.href}>{c.label}</a>
+              <span aria-hidden="true">/</span>
+            </>
+          ))}
+        </nav>
+      )
+    }
+    {kicker && <span class="kicker">{kicker}</span>}
+    <h1>{title}</h1>
+    {lede && <p class="lede">{lede}</p>}
+    <slot />
+  </div>
+</section>

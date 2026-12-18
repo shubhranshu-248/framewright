@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import CtaBand from "../../components/CtaBand.astro";
+import { AREAS } from "../../data/features";
+const total = AREAS.reduce((n, a) => n + a.groups.reduce((m, g) => m + g.items.length, 0), 0);
+---
+<Base title="Features" description="Every page of Framewright: Edit, Media, Color, Audio, Motion, AI tools, Creator and Deliver.">
+  <PageHead kicker="Features" title="One editor, from first cut to final export." lede={`Eight pages and more than ${total} tools, all working in the current build. Anything not built yet is on the roadmap, not here.`} />
+  <section class="band band--surface" style="border-top:0">
+    <div class="wrap">
+      <div class="areas">
+        {
+          AREAS.map((a) => (
+            <a class="area-card" href={`/features/${a.slug}`}>
+              <img src={a.shot.src} alt="" width="1440" height="900" loading="lazy" />
+              <div>
+                <h3>{a.name}</h3>
+                <p>{a.line}</p>
+                <span class="more">{a.groups.reduce((m, g) => m + g.items.length, 0)} tools →</span>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+  <CtaBand />
+</Base>
