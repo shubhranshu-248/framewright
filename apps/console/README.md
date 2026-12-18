@@ -34,6 +34,12 @@ Signing stays out of the Console: the release workflow signs installers with the
 ## Develop
 
 ```
+pnpm --filter @framewright/console dev:local   # http://localhost:8788, signed in as owner, with example data
+```
+
+The local server runs the real Worker code on an in-memory SQLite database (`scripts/dev-local.mjs`; add `--moderator` to see the moderator view). Nothing it does reaches Cloudflare or GitHub.
+
+```
 pnpm --filter @framewright/console test        # handlers on SQLite, Access checks with real RS256 tokens
 pnpm --filter @framewright/console typecheck
 ```
