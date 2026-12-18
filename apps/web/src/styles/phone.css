@@ -1,0 +1,25 @@
+/* Phone and narrow-window fixes found in the 390 px review. Scoped under .app
+   so they win over the component styles that load after this file. */
+@media (max-width: 860px) {
+  /* The project side gives way to the actions instead of sliding under them. */
+  .app .topbar__project { overflow: hidden; }
+}
+@media (max-width: 620px) {
+  .app .topbar { gap: var(--fw-space-2); padding: 0 var(--fw-space-2); }
+  .app .topbar__name, .app .topbar__project .toolbar__sep, .app .topbar__history { display: none; }
+  .app .topbar__search .kbd, .app .topbar__actions > .icon-btn { display: none; }
+  .app .topbar__search { padding: 0 8px; }
+  .app .topbar__export { padding: 0 var(--fw-space-3); }
+
+  /* The app menu fits the screen: names on top, commands below, keys hidden. */
+  .app .appmenu__panel { position: fixed; left: 8px; right: 8px; top: 48px; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .app .appmenu__names { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--fw-border); }
+  .app .appmenu__name { width: auto; flex: none; }
+  .app .appmenu__item .kbd { display: none; }
+
+  /* Tools scroll sideways rather than running off the edge. */
+  .app .tlbar { overflow-x: auto; scrollbar-width: none; }
+  .app .tlbar::-webkit-scrollbar { display: none; }
+  .app .tlbar > * { flex: none; }
+  .app .deliver__range-quick.seg { flex-wrap: wrap; }
+}
