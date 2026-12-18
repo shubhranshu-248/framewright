@@ -1,0 +1,55 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import DocLayout from "../../components/DocLayout.astro";
+import { LEARN_LINKS } from "../../data/learn";
+import { APP_URL } from "../../data/site";
+---
+<Base title="Getting started" description="Install Framewright and make your first video in about ten minutes.">
+  <PageHead title="Your first video in ten minutes." lede="From install to a finished MP4: import, cut, add a title, grade, mix and export." crumbs={[{ href: "/learn", label: "Learn" }]} />
+  <DocLayout section="Learn" links={LEARN_LINKS}>
+    <ol class="steps">
+      <li>
+        <h2>Install or open</h2>
+        <p>On Windows, <a href="/download">download the installer</a> and double-click it. It installs for your user only, so it needs no administrator password. On any other desktop, <a href={APP_URL}>open the web version</a> in Chrome or Edge.</p>
+        <p>The start screen asks for a shape: <strong>Landscape 16:9</strong> for YouTube, <strong>Vertical 9:16</strong> for Shorts and Reels, or <strong>Square 1:1</strong>. You can change it later in Project settings.</p>
+      </li>
+      <li>
+        <h2>Import your media</h2>
+        <p>Drag files from Explorer anywhere into the window, or press <strong>Import</strong> in the media pool. Framewright links to the files where they are; nothing is copied or uploaded. Heavy 4K files get a light proxy in the background so playback stays smooth.</p>
+      </li>
+      <li>
+        <h2>Put clips on the timeline</h2>
+        <p>Double-click a clip to open it in the source viewer. Press <kbd>I</kbd> and <kbd>O</kbd> to mark the part you want, then <strong>Append</strong> to add it to the end of the timeline. You can also drag clips straight from the pool.</p>
+      </li>
+      <li>
+        <h2>Cut and trim</h2>
+        <p>Press <kbd>Space</kbd> to play, <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> to shuttle. Press <kbd>S</kbd> to split at the playhead, <kbd>Q</kbd> or <kbd>W</kbd> to trim a clip's start or end to the playhead, <kbd>Delete</kbd> to remove a clip, and <kbd>Shift+Delete</kbd> to remove it and close the gap. Every change is one step of <kbd>Ctrl+Z</kbd>.</p>
+      </li>
+      <li>
+        <h2>Add a title and a transition</h2>
+        <p>Press <kbd>T</kbd> for a title at the playhead and type in the Inspector. Press <kbd>D</kbd> near a cut to add a dissolve. The Elements tab has more titles, shapes and effects.</p>
+      </li>
+      <li>
+        <h2>Grade the colour</h2>
+        <p>Press <kbd>Shift+4</kbd> for the Color page. Start with <strong>Auto colour</strong>, then adjust exposure, temperature and the wheels while you watch the waveform. Use the stills gallery to copy a look to the next shot.</p>
+      </li>
+      <li>
+        <h2>Mix the sound</h2>
+        <p>Press <kbd>Shift+5</kbd> for the Audio page. Turn on <strong>Clean</strong> for voice tracks, let ducking lower the music under speech, and press <strong>Normalise</strong> to reach the loudness YouTube expects.</p>
+      </li>
+      <li>
+        <h2>Export</h2>
+        <p>Press <kbd>Shift+7</kbd> for Deliver, pick a preset such as YouTube 1080p, and press <strong>Export</strong>. Preflight warns you about missing media or flash frames first. Your file is saved straight to the folder you choose.</p>
+      </li>
+    </ol>
+    <p class="notice"><strong>Your work is safe.</strong> Framewright saves every two seconds. Press <kbd>Ctrl+Shift+S</kbd> to keep a named version you can go back to.</p>
+  </DocLayout>
+</Base>
+
+<style>
+  .steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 32px; }
+  .steps > li { counter-increment: step; position: relative; padding: 0 0 8px 56px; }
+  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--amber); font-family: var(--mono); font-size: 0.9rem; }
+  .steps h2 { font-size: 1.3rem; margin-top: 0; padding-top: 6px; }
+</style>

@@ -39,14 +39,15 @@
 
 /* Long-form text (legal, learn) */
 .prose { max-width: 760px; }
-.prose h2 { font-size: 1.6rem; margin-top: 2.2em; }
+.prose h2 { font-size: 1.6rem; margin-top: 2.2em; color: var(--text); }
+.prose h3 { color: var(--text); }
 .prose h3 { margin-top: 1.8em; }
 .prose p, .prose li { color: var(--muted); }
 .prose strong { color: var(--text); }
 .prose ul, .prose ol { padding-left: 1.2em; margin: 0 0 1em; }
 .prose li { margin: 0.35em 0; }
 .prose table { margin: 1em 0 1.6em; }
-.doc-layout { display: grid; grid-template-columns: 220px 1fr; gap: 56px; padding: 56px 0 96px; }
+.doc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 56px; padding-bottom: 96px; }
 .doc-nav { position: sticky; top: 96px; align-self: start; display: grid; gap: 2px; font-size: 0.92rem; }
 .doc-nav h2 { font-size: 0.75rem; font-family: var(--mono); font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; }
 .doc-nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; border-left: 2px solid transparent; }
@@ -59,6 +60,7 @@
 /* Keys */
 kbd { font-family: var(--mono); font-size: 0.8rem; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .keys td:first-child { white-space: nowrap; width: 1%; padding-right: 28px; }
+@media (max-width: 620px) { .keys tr { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); } .keys td { border: 0; padding: 0; white-space: normal !important; width: auto !important; } }
 .keys td { color: var(--muted); }
 .key-search { width: 100%; max-width: 420px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; margin-bottom: 24px; }
 .key-search:focus { outline: 2px solid var(--amber); outline-offset: 1px; }

@@ -1,0 +1,31 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import CtaBand from "../components/CtaBand.astro";
+import { ROADMAP } from "../data/roadmap";
+const badge = { done: "Shipped in the source", now: "Working on it", next: "Next", later: "Later" } as const;
+---
+<Base title="Roadmap" description="What Framewright has done, what it is doing now and what comes next.">
+  <PageHead kicker="Roadmap" title="What is done, and what is next." lede="Framewright is built in the open. This page shows the plan as it stands; nothing ahead of today is promised by date." />
+  <section class="band" style="border-top:0">
+    <div class="wrap" style="max-width:900px">
+      <div class="timeline">
+        {
+          ROADMAP.map((m) => (
+            <article data-state={m.stage}>
+              <h3>{m.title}</h3>
+              <span class="when">{m.when} · {badge[m.stage]}</span>
+              <ul class="ticks">
+                {m.items.map((i) => (
+                  <li>{i}</li>
+                ))}
+              </ul>
+            </article>
+          ))
+        }
+      </div>
+      <p class="notice">Want something that is not here? <a href="/community">Tell us on GitHub</a>. Every new feature needs a plan and a reason before it is built, so requests with a real use case move fastest.</p>
+    </div>
+  </section>
+  <CtaBand />
+</Base>
